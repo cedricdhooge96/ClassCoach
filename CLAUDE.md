@@ -32,6 +32,7 @@ ClassCoach/            the addon (this folder is what gets installed)
   ClassCoach.lua       wiring: events, refresh loop, /coach commands
 docs/EXTENDING.md      how to add a class or spec
 tools/gen_textures.py  draws the textures (python3, Pillow)
+tools/gen_logo.py      draws the project logo into docs/logo/ (python3, Pillow)
 tools/talentlinks.lua  rebuilds Data/TalentLinks.lua from Zbuilds' data
 tools/install.sh       installs into the game and checks the copy
 tests/                 offline tests against a fake Forever client

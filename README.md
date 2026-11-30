@@ -1,3 +1,5 @@
+<img src="docs/logo/logo-400.png" alt="ClassCoach logo: a gold ring around a lantern flame" width="128">
+
 # ClassCoach
 
 A beginner coach addon for **World of Warcraft Forever** (client 1.60.1). One ring under your character shows:
