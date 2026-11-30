@@ -35,7 +35,8 @@ local MAGE_SPELLS = {
   -- Mana back. Evocation speeds your regen 1500% for 8 s ("most of your mana", the guide): the share is a guess.
   ["Evocation"]        = { ids = { 12051 }, cd = true, cdTime = 480, restores = 0.5, learn = 20 },
   -- Forever's one spell for every mana gem you carry (2 minute cooldown). Agate gives about a third of your mana at 28.
-  ["Mana Gems"]        = { ids = { 1318827 }, cd = true, cdTime = 120, restores = 0.25, learn = 28 },
+  -- No `learn`: no source says the trainer teaches it or that it sits in your spellbook.
+  ["Mana Gems"]        = { ids = { 1318827 }, cd = true, cdTime = 120, restores = 0.25 },
   ["Conjure Mana Agate"]   = { ids = { 759 }, learn = 28 },
   ["Conjure Mana Jade"]    = { ids = { 3552 }, learn = 38 },
   ["Conjure Mana Citrine"] = { ids = { 10053 }, learn = 48 },
@@ -104,9 +105,22 @@ end
 local function blastDue(s)
   local ab, am = blasts(s)
   if ab >= 3 * (am + 1) then return false end
+  -- a new enemy: not while the stacks from the last one are still up (the next Blast would cost four times as much)
+  if ab == 0 and am == 0 then return s:sinceCast("Arcane Blast") >= 15 end
   if am == 0 then return true end
   -- after a round of Missiles: wait for the stacks to drop, unless the new round has begun
   return s:sinceCast("Arcane Blast") < s:sinceCast("Arcane Missiles") or s:sinceCast("Arcane Blast") >= 15
+end
+
+-- A mana gem in your bags: true / false, nil when the game won't say.
+local function hasGem(s)
+  if not s.itemCount then return nil end
+  for _, id in ipairs(GEM_ITEMS) do
+    local count = s.itemCount(id)
+    if count == nil then return nil end
+    if count > 0 then return true end
+  end
+  return false
 end
 
 -- The best mana gem spell you know.
@@ -159,7 +173,7 @@ ns.RegisterProfile({
     { spell = "Arcane Power", mana = "medium", when = tough,
       why = "A tough fight: Arcane Power now. 15 seconds of harder hits; your spells cost more meanwhile." },
     -- mana back: the gem first (2 minutes), Evocation after (8 minutes)
-    { spell = "Mana Gems", when = function(s) return s.manaLevel == "low" end,
+    { spell = "Mana Gems", when = function(s) return s.manaLevel == "low" and hasGem(s) ~= false end,
       why = "Mana low: use a mana gem. It is instant." },
     { spell = "Evocation", when = function(s) return s.manaLevel == "low" end,
       why = function(s)
@@ -245,15 +259,7 @@ ns.RegisterProfile({
       hint = "Get a wand as soon as you can (Lesser Magic Wand, level 5): at low levels it often beats your spells, and costs no mana." },
     -- a gem in the bag before a long fight (2 minute cooldown, so the journey panel, not every pull)
     { tip = true, label = "No mana gem", fix = bestGemSpell,
-      check = function(s)
-        if not bestGemSpell(s) or not s.itemCount then return false end
-        for _, id in ipairs(GEM_ITEMS) do
-          local count = s.itemCount(id)
-          if count == nil then return false end
-          if count > 0 then return false end
-        end
-        return true
-      end,
+      check = function(s) return bestGemSpell(s) ~= nil and hasGem(s) == false end,
       hint = function(s)
         local key = bestGemSpell(s)
         return "Cast " .. (key and s.spells[key].name or "your gem spell") .. " between fights: it gives you mana back in an emergency."
@@ -327,6 +333,11 @@ ns.RegisterProfile({
   },
 
   trainer = TRAINER,
+
+  -- The smart key is one fixed /castsequence: Frost Nova is only right when the enemy
+  -- is next to you, so it keeps its own key (react bar) and the coach shows when.
+  -- Pyroblast stays on the key from 58: the guide casts it after Fire Blasts.
+  smart = { skip = { ["Frost Nova"] = true } },
 
   -- /coach bar: three bars by purpose, the entries in the order they belong on the bar, best candidate first.
   -- An entry you cannot use yet takes no button (or leaves a gap, with the "fixed buttons" setting).

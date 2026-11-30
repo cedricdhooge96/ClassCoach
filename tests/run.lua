@@ -2223,6 +2223,7 @@ elseif SCENARIO == "mage" then
   cast(1326079); M.P.cooldowns[1326079] = M.now + 60; M.advance(1.5); f = tick(ns)
   check("then Arcane Blast 1 of 3", f.name.text == "Arcane Blast" and f.why.text:find("1 of 3", 1, true) ~= nil, f.name.text .. " / " .. f.why.text)
   check("the chain shows the round", nextText(f):find("^Arcane Blast > Arcane Blast") ~= nil, nextText(f))
+  check("the smart key leaves Frost Nova to its own key", not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, { macro = function() return true end }).sequence:find("Frost Nova", 1, true))
   cast(400574); M.advance(1.5); f = tick(ns)
   check("Arcane Blast 2 of 3", f.name.text == "Arcane Blast" and f.why.text:find("2 of 3", 1, true) ~= nil, f.why.text)
   cast(400574); M.advance(1.5); cast(400574); M.advance(1.5); f = tick(ns)
@@ -2238,6 +2239,10 @@ elseif SCENARIO == "mage" then
   -- Missiles early (Missile Barrage lit it up): the round ends there
   cast(400574); M.advance(1.5); cast(8417); M.advance(3); f = tick(ns)
   check("Missiles cast early: no Blast until the stacks drop", f.name.text ~= "Arcane Blast", f.name.text)
+  -- a new enemy while the stacks are up: no new round yet
+  target({ name = "Raptor", level = 26, hostile = true, guid = "Creature-28" })
+  f = tick(ns)
+  check("new enemy, stacks still up: no Arcane Blast yet", f.name.text ~= "Arcane Blast", f.name.text)
   -- low mana: Evocation
   M.P.mana = 120; M.advance(1); f = tick(ns)
   check("low mana: Evocation", f.name.text == "Evocation", f.name.text)
@@ -2272,7 +2277,9 @@ elseif SCENARIO == "mage" then
   M.P.cooldowns[8412] = nil; cast(8412); M.P.cooldowns[8412] = M.now + 8; M.advance(1.5); f = tick(ns)
   check("two Fire Blasts: Pyroblast", f.name.text == "Pyroblast", f.name.text)
   M.P.mana = 100; M.advance(1); f = tick(ns)
-  check("low mana: the mana gem first", f.name.text == "Mana Gems", f.name.text .. " " .. tostring(ns.C.lastState.manaPct) .. " " .. tostring(ns.C.lastState.manaLevel))
+  check("low mana, no gem in the bags: Evocation, not the gem", f.name.text == "Evocation", f.name.text)
+  M.P.items[8008] = 1; M.advance(1); f = tick(ns)
+  check("low mana with a Mana Ruby: the gem first", f.name.text == "Mana Gems", f.name.text)
   M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
   check("no errors logged", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
   check("no tick error", ns.C.lastError == nil, ns.C.lastError)
