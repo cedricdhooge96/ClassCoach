@@ -1,0 +1,49 @@
+# Publishes a release to CurseForge and GitHub when a version tag is pushed:
+#
+#   git tag v0.23.0 && git push origin v0.23.0
+#
+# The tag must match "## Version:" in ClassCoach/ClassCoach.toc. A tag with
+# "alpha" or "beta" in it is uploaded as an alpha or beta file. The tests and
+# the lint run first; a failure stops the upload.
+#
+# The BigWigs packager reads .pkgmeta (ship only the ClassCoach folder), the
+# project id from "## X-Curse-Project-ID:" in the .toc, and the game version
+# from "## Interface: 16001" (WoW Forever). It writes CHANGELOG.md from the
+# commits since the last tag. Secret: CF_API_KEY, a CurseForge API token
+# (curseforge.com/account/api-tokens).
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write   # the GitHub release with the zip
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the changelog needs the history and the tags
+      - name: The tag matches the .toc version
+        run: |
+          version=$(sed -n 's/^## Version: *//p' ClassCoach/ClassCoach.toc | tr -d '\r')
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "${tag%%-*}" != "$version" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match the .toc version $version" >&2
+            exit 1
+          fi
+      - name: Lua 5.1 and luacheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1 luarocks
+          sudo luarocks --lua-version=5.1 install luacheck 1.2.0
+      - name: Tests
+        run: tests/run.sh
+      - name: Lint
+        run: luacheck .
+      - name: Package and upload
+        uses: BigWigsMods/packager@v2
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_KEY }}
+          GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
