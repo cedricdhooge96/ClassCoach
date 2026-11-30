@@ -1,0 +1,14 @@
+# CurseForge packager: ship only the ClassCoach folder.
+# The repo keeps the addon in ClassCoach/ next to docs, tests and tools.
+package-as: ClassCoach
+
+move-folders:
+  ClassCoach/ClassCoach: ClassCoach
+
+ignore:
+  - docs
+  - tests
+  - tools
+  - CLAUDE.md
+  - .luacheckrc
+  - .luarc.json
