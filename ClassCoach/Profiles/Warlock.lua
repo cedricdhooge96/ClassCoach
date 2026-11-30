@@ -14,7 +14,7 @@ local WARLOCK_SPELLS = {
   ["Corruption"]     = { ids = { 172, 6222, 6223, 7648, 11671, 11672, 25311 }, debuff = 15, core = true, learn = 4 },
   ["Bane of Agony"]  = { ids = { 980, 1014, 6217, 11711, 11712, 11713 }, debuff = 24, core = true, learn = 8 },
   ["Siphon Life"]    = { ids = { 18265, 18879, 18880, 18881 }, debuff = 30 },          -- talent, from 30
-  ["Curse of the Elements"] = { ids = { 1490, 11721, 11722 }, debuff = 300 },         -- 20 in Forever
+  ["Curse of the Elements"] = { ids = { 440892, 1311676, 1311677, 1311680 }, debuff = 300 },   -- Forever: ranks at 20, 30, 40, 50
   ["Wrack"]          = { cd = true, harm = true },   -- new Forever talent (from 40): by name
   ["Life Tap"]       = { ids = { 1454, 1455, 1456, 11687, 11688, 11689 }, core = true, learn = 6, restores = 0.15 },
   ["Drain Life"]     = { ids = { 689, 699, 709, 7651, 11699, 11700 }, learn = 14, harm = true },

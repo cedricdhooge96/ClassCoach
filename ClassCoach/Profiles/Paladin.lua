@@ -7,22 +7,26 @@
 -- 4 Nov, rotation of 14 Nov, class quests of 27 Nov):
 --   https://www.icy-veins.com/wow-forever/retribution-paladin-melee-dps-pve-guide
 -- Every rank id, trainer level, cost and cooldown below was checked in Icy
--- Veins' Forever database (db.icy-veins.com/wow-forever) the same day. In
+-- Veins' Forever database (db.icy-veins.com/wow-forever) the same day, and again
+-- against foreverchanges.pro's Forever spellbook (tools/forever_spells.py). The
+-- order matches MythicSim's Forever Retribution list (github.com/sage3648/
+-- mythicsim-forever-engine-go, ui/retribution_paladin/apls/basic_ret.apl.json). In
 -- Forever a Seal lasts 30 seconds and Judgement does NOT use it up.
 --
 -- What the coach CANNOT see: Forever hides your buffs in a fight, so your
 -- active Seal, the Echo stacks of Unsealed Wrath and the enemy's health are
 -- invisible to the addon. The Seal is counted from your own casts (the last one
--- you cast, for 30 seconds); the Echo stacks from your weapon speed (three
--- swings, then switch). Hammer of Wrath shows only when the game says it is
--- usable (the enemy is below 20% health).
+-- you cast, for 30 seconds), and dropped early when the game reports it removed.
+-- The Echo stacks are counted from Forever's swing timer (three swings, then
+-- switch), or from your weapon speed when no swing was seen. Hammer of Wrath
+-- shows only when the game says it is usable (the enemy is below 20% health).
 local _, ns = ...
 
 local function n(f, key) return f.castCount[key] or 0 end
 
 local PALADIN_SPELLS = {
   -- the Seals: a buff on you (30 s). Only one at a time; the last one you cast is the one that is up.
-  ["Seal of Righteousness"] = { self = true, core = true, ids = { 20154, 21084, 20287, 20288, 20289, 20290, 20291, 20292, 20293 } },
+  ["Seal of Righteousness"] = { self = true, core = true, ids = { 20154, 20287, 20288, 20289, 20290, 20291, 20292, 20293 } },
   ["Seal of Command"]       = { self = true, core = true, ids = { 20375, 20915, 20918, 20919, 20920 } },          -- talent, 22 in the build
   ["Seal of the Crusader"]  = { self = true, ids = { 21082, 20162, 20305, 20306, 20307, 20308 }, learn = 6 },
   ["Seal of Wisdom"]        = { self = true, ids = { 20166, 20356, 20357 }, learn = 38 },
@@ -33,7 +37,7 @@ local PALADIN_SPELLS = {
   ["Exorcism"]        = { ids = { 879, 5614, 5615, 10312, 10313, 10314 }, cd = true, cdTime = 15, harm = true, learn = 20 },
   ["Hammer of Wrath"] = { ids = { 24275, 24274, 24239 }, cd = true, cdTime = 6, harm = true, learn = 44 },
   ["Holy Wrath"]      = { ids = { 2812, 10318 }, cd = true, cdTime = 60, harm = true, learn = 50 },
-  ["Holy Shock"]      = { cd = true, cdTime = 10, harm = true },                                                   -- talent (the Shockadin build)
+  ["Holy Shock"]      = { ids = { 1311606, 20473, 20929, 20930 }, cd = true, cdTime = 10, harm = true },             -- talent (the Shockadin build)
   ["Hammer of Justice"] = { ids = { 853, 5588, 5589, 10308 }, cd = true, cdTime = 60, harm = true, learn = 8 },
   ["Repentance"]      = { ids = { 20066 }, cd = true, cdTime = 60, harm = true },                                   -- talent, 33 in the build
   -- saving yourself
@@ -104,6 +108,8 @@ local function sealNow(s)
     local t = s:sinceCast(key)
     if t < age then best, age = key, t end
   end
+  -- the game reported it gone (a fight's aura update): no Seal, whatever the clock says
+  if best and s:buffDropped(best) then return nil end
   if best then return best, age end
   if s.buffs then
     for _, key in ipairs(SEALS) do
@@ -148,8 +154,14 @@ local function wantedSeal(s)
     -- slow weapon: three swings with Command, then one with Righteousness; a fast weapon the other way round
     local three, one = "Seal of Command", "Seal of Righteousness"
     if not slowWeapon(s) then three, one = one, three end
-    if cur == three then return (age and age >= 3 * speed(s)) and one or three end
-    if cur == one then return (age and age >= speed(s)) and three or one end
+    -- swings since the Seal went on: counted from the game's swing timer, else from the clock
+    local function swings(key)
+      local n = s:swingsSince(key)
+      if n ~= nil then return n end
+      return age and math.floor(age / speed(s)) or 0
+    end
+    if cur == three then return swings(three) >= 3 and one or three end
+    if cur == one then return swings(one) >= 1 and three or one end
     return three
   end
   return mainSeal(s)
@@ -240,8 +252,9 @@ ns.RegisterProfile({
           .. (s.level >= 25 and " It also keeps the Crusader mark on the enemy." or "")
       end },
     { spell = "Holy Shock", mana = "medium", why = "Holy Shock on cooldown: your Shockadin damage." },
-    -- one enemy while leveling: only with mana to spare (it costs more than Judgement and Holy Strike together)
-    { spell = "Consecration", mana = "high",
+    -- one enemy: only with mana to spare (it costs more than Judgement and Holy Strike together).
+    -- 70% or more, as MythicSim's Forever Retribution list (basic_ret.apl.json) does.
+    { spell = "Consecration", mana = "high", when = function(s) return s.manaPct == nil or s.manaPct >= 70 end,
       why = "Mana to spare: Consecration for 8 seconds of extra damage. Skip it if the enemy is nearly dead." },
     { spell = "Exorcism", mana = "medium", when = function(s) return undeadOrDemon(s) == true end,
       why = "An Undead or Demon: Exorcism on cooldown. It hits hard." },
@@ -268,8 +281,9 @@ ns.RegisterProfile({
     -- a Seal is already up: run in and open with Judgement (10 yards)
     { spell = "Judgement", when = function(s) return sealNow(s) ~= nil end,
       why = function(s)
-        return sealNow(s) == CRUSADER and "Run in: Judgement as soon as you are in range marks the enemy."
-          or "Your Seal is up: run in and open with Judgement as soon as you are in range."
+        local mark = sealNow(s) == CRUSADER and " It marks the enemy." or ""
+        if s.inMelee then return "In reach: Judgement now." .. mark end
+        return "Your Seal is up: run in and open with Judgement as soon as you are in range." .. mark
       end },
   },
 
@@ -355,7 +369,8 @@ ns.RegisterProfile({
 
   -- The smart key is one fixed /castsequence: a spell that fails stops it. Hammer of Wrath
   -- (below 20% only), Exorcism and Holy Wrath (Undead and Demons only) keep their own keys.
-  smart = { skip = { ["Hammer of Wrath"] = true, ["Exorcism"] = true, ["Holy Wrath"] = true } },
+  -- Every press also starts your auto attack: your Seal works through your swings.
+  smart = { attack = true, skip = { ["Hammer of Wrath"] = true, ["Exorcism"] = true, ["Holy Wrath"] = true } },
 
   bars = {
     fight = {

@@ -121,6 +121,24 @@ function State:castsOnTarget(key)
   return self.tracker:castsOnTarget(self.target and self.target.key, key)
 end
 
+-- Main-hand swings since your last cast of a spell, counted from the game's swing
+-- event. nil when no swing was ever seen (no event: the profile falls back to time).
+function State:swingsSince(key)
+  if not (self.tracker and self.tracker.swingTimes and #self.tracker.swingTimes > 0) then return nil end
+  return self.tracker:swingsSince(key, self.now)
+end
+
+-- The game saw this buff of yours (a profile spell key) fall off since you last
+-- cast it. Forever hides your buffs in a fight, but may still report a buff being
+-- removed (UNIT_AURA's removed aura ids). true / nil (not seen).
+function State:buffDropped(key)
+  local sp = self.spells[key]
+  local name = sp and sp.name or key
+  local at = self.dropped and self.dropped[name]
+  if not at then return nil end
+  return at > (self.tracker and self.tracker.lastCast[key] or -math.huge) or nil
+end
+
 -- Buff check by profile spell key or plain name. nil when buffs can't be read.
 function State:buff(keyOrName)
   if not self.buffs then return nil end
@@ -323,6 +341,19 @@ function Sim:sinceCast(key)
 end
 function Sim:castsOnTarget(key)
   return self.base:castsOnTarget(key) + (self.virtual[key] or 0)
+end
+-- Swings go on while the plan plays: one every weapon swing.
+function Sim:swingsSince(key)
+  local base = self.base:swingsSince(key)
+  if base == nil then return nil end
+  local every = self.swingSpeed or 3.5
+  if self.virtualAt[key] then return math.floor((self.now - self.virtualAt[key]) / every) end
+  return base + math.floor((self.now - self.base.now) / every)
+end
+-- A spell pressed in this plan is up again.
+function Sim:buffDropped(key)
+  if self.virtualAt[key] then return nil end
+  return self.base:buffDropped(key)
 end
 function Sim:usable(key, rank)
   local sp = self.spells[key]
@@ -1384,7 +1415,9 @@ end
 
 local function fmtTime(sec) return ("%ds"):format(math.floor(sec + 0.5)) end
 
--- Returns { headline = "...", casts = "...", tips = { ... } }
+-- Returns { headline = "...", casts = "...", tips = { ... }, goal = "..." }. The tips
+-- come most important first; `goal` is the first one, the one thing to practise in
+-- the next fight (a beginner learns one habit at a time). /coach last lists them all.
 function Engine.report(profile, summary, s)
   local out = { tips = {} }
   local parts = { fmtTime(summary.duration) }
@@ -1410,7 +1443,7 @@ function Engine.report(profile, summary, s)
   end
   out.casts = #castsText > 0 and table.concat(castsText, ", ") or nil
 
-  local function add(text) if text and #out.tips < 2 then out.tips[#out.tips + 1] = text end end
+  local function add(text) if text and #out.tips < 3 then out.tips[#out.tips + 1] = text end end
   -- A lot resisted: that is the enemy's level, not your play.
   local missed = summary.missed or 0
   if missed >= 2 and castTotal > 0 and missed / castTotal >= 0.25 then
@@ -1434,6 +1467,7 @@ function Engine.report(profile, summary, s)
     end
     if summary.endPct and summary.endPct < 30 then add("Drink before the next pull.") end
   end
+  out.goal = out.tips[1]
   return out
 end
 

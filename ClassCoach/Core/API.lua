@@ -180,7 +180,7 @@ local NEEDS = {
   "C_Spell.GetSpellCooldown", "C_Spell.GetSpellDescription", "C_Spell.GetSpellName", "C_Spell.GetSpellIDForSpellIdentifier", "QueryCastSequence", "C_Spell.GetSpellPowerCost",
   "C_Spell.GetSpellTexture", "C_Spell.IsAutoRepeatSpell", "C_Spell.IsSpellUsable", "C_Spell.PickupSpell",
   "C_SpellBook.GetNumSpellBookSkillLines", "C_SpellBook.GetSpellBookItemInfo", "C_SpellBook.GetSpellBookItemTexture",
-  "C_SpellBook.GetSpellBookSkillLineInfo", "C_SpellBook.IsSpellKnown", "C_Timer.After", "C_Timer.NewTicker", "debugprofilestop",
+  "C_SpellBook.GetSpellBookSkillLineInfo", "C_SpellBook.IsSpellKnown", "C_SwingTimer.IsTargetWithinSwingRange", "C_Timer.After", "C_Timer.NewTicker", "debugprofilestop",
   "Settings.RegisterVerticalLayoutCategory", "Settings.RegisterAddOnSetting", "Settings.RegisterAddOnCategory",
   "Settings.CreateCheckbox", "Settings.CreateSlider", "Settings.CreateSliderOptions", "Settings.CreateDropdown", "Settings.CreateControlTextContainer",
   "CreateSettingsButtonInitializer", "CreateSettingsListSectionHeaderInitializer",
@@ -530,17 +530,49 @@ function API.aurasReadable(inCombat)
 end
 
 -- Set of buff names on the player, or nil when the game hides them.
+-- Your buffs by name, and their aura ids (id -> name): the ids let a buff that
+-- falls off in a fight be recognised (API.removedAuras).
 function API.playerBuffs()
-  local names = {}
+  local names, ids = {}, {}
   pcall(function()
     for i = 1, 40 do
       local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
       if not aura then break end
       local name = field(aura, "name")
-      if name then names[name] = true end
+      if name then
+        names[name] = true
+        local id = field(aura, "auraInstanceID")
+        if type(id) == "number" then ids[id] = name end
+      end
     end
   end)
-  return names
+  return names, ids
+end
+
+-- The aura ids a UNIT_AURA update says were removed: a list of numbers (the
+-- hidden ones left out), or nil when the update says nothing readable.
+function API.removedAuras(info)
+  if type(plain(info)) ~= "table" then return nil end
+  local list = field(info, "removedAuraInstanceIDs")
+  if type(list) ~= "table" then return nil end
+  local out = {}
+  pcall(function()
+    for i = 1, upTo(#list, 40) do
+      local id = plain(list[i])
+      if type(id) == "number" then out[#out + 1] = id end
+    end
+  end)
+  return out
+end
+
+-- Is your target within reach of your main-hand swing? true / false / nil (the
+-- game can't say: no target, no weapon). Forever's own swing timer.
+function API.inMeleeRange()
+  if type(C_SwingTimer) ~= "table" then return nil end
+  local hand = Enum and Enum.PlayerSwingType and Enum.PlayerSwingType.MainHand or 0
+  local v = plain(try(C_SwingTimer.IsTargetWithinSwingRange, hand))
+  if type(v) ~= "boolean" then return nil end
+  return v
 end
 
 -- Is a temporary buff on your main-hand weapon (a Shaman imbue, a stone, an oil)?

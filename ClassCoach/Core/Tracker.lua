@@ -15,7 +15,8 @@ local PRECAST_WINDOW = 3   -- a cast this soon before combat belongs to the figh
 local RESULT_WINDOW, FLIGHT_WINDOW = 0.35, 1.6
 
 function Tracker.new()
-  return setmetatable({ lastCast = {}, dots = {}, totems = {}, pre = {}, recentCasts = {}, immune = {}, fight = nil, last = nil }, Tracker)
+  return setmetatable({ lastCast = {}, dots = {}, totems = {}, pre = {}, recentCasts = {}, immune = {}, fight = nil, last = nil,
+    swingTimes = {} }, Tracker)
 end
 
 -- A wand (and a hunter's Auto Shot) reports every shot as a new cast. Shots
@@ -142,8 +143,29 @@ function Tracker:isImmune(targetKey, name)
   return self.immune[(targetKey or "target") .. "|" .. name] == true
 end
 
-function Tracker:swing()
+-- A main-hand melee swing (the game's PLAYER_SWING, which Forever does not hide).
+-- `now` and `duration` (seconds to the next swing) are optional: without a time
+-- the swing only counts for the fight report.
+local SWINGS_KEPT = 16
+function Tracker:swing(now, duration)
   if self.fight then self.fight.swings = self.fight.swings + 1 end
+  if type(now) ~= "number" then return end
+  local list = self.swingTimes
+  list[#list + 1] = now
+  if #list > SWINGS_KEPT then table.remove(list, 1) end
+  if type(duration) == "number" and duration > 0 then self.swingDuration = duration end
+end
+
+-- Your swings since your last cast of `name` (all kept swings when never cast).
+function Tracker:swingsSince(name, now)
+  local from = self.lastCast[name] or -math.huge
+  local n = 0
+  for i = #self.swingTimes, 1, -1 do
+    local at = self.swingTimes[i]
+    if at <= from then break end
+    if at <= now then n = n + 1 end
+  end
+  return n
 end
 
 function Tracker:spent()

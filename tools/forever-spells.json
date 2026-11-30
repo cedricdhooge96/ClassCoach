@@ -1,0 +1,2689 @@
+{
+ "mage": {
+  "Amplify Magic": {
+   "ids": [
+    1008,
+    8455,
+    10169,
+    10170
+   ],
+   "level": 18,
+   "status": "changed"
+  },
+  "Arcane Blast": {
+   "ids": [
+    400574,
+    1239696,
+    1239697,
+    1239699,
+    1239700
+   ],
+   "level": 20,
+   "status": "talent"
+  },
+  "Arcane Brilliance": {
+   "ids": [
+    23028
+   ],
+   "level": 56,
+   "status": "changed"
+  },
+  "Arcane Explosion": {
+   "ids": [
+    1449,
+    8437,
+    8438,
+    8439,
+    10201,
+    10202
+   ],
+   "level": 14,
+   "status": "changed"
+  },
+  "Arcane Intellect": {
+   "ids": [
+    1459,
+    1460,
+    1461,
+    10156,
+    10157
+   ],
+   "level": 1,
+   "status": "changed"
+  },
+  "Arcane Missiles": {
+   "ids": [
+    5143,
+    5144,
+    5145,
+    8416,
+    8417,
+    10211,
+    10212,
+    25345
+   ],
+   "level": 8,
+   "status": "changed"
+  },
+  "Arcane Wrath": {
+   "ids": [
+    1326079,
+    1326080,
+    1326081,
+    1326082
+   ],
+   "level": 25,
+   "status": "talent"
+  },
+  "Blast Wave": {
+   "ids": [
+    11113,
+    13018,
+    13019,
+    13020,
+    13021
+   ],
+   "level": 30,
+   "status": "talent"
+  },
+  "Blink": {
+   "ids": [
+    1953
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Blizzard": {
+   "ids": [
+    10,
+    6141,
+    8427,
+    10185,
+    10186,
+    10187
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Comprehend Scroll": {
+   "ids": [
+    1296017,
+    1309965,
+    1309973,
+    1310029,
+    1310030
+   ],
+   "level": 6,
+   "status": "new"
+  },
+  "Cone of Cold": {
+   "ids": [
+    120,
+    8492,
+    10159,
+    10160,
+    10161
+   ],
+   "level": 26,
+   "status": "changed"
+  },
+  "Conjure Food": {
+   "ids": [
+    587,
+    597,
+    990,
+    6129,
+    10144,
+    10145,
+    28612
+   ],
+   "level": 6,
+   "status": "changed"
+  },
+  "Conjure Mana Agate": {
+   "ids": [
+    759
+   ],
+   "level": 28,
+   "status": "same"
+  },
+  "Conjure Mana Citrine": {
+   "ids": [
+    10053
+   ],
+   "level": 48,
+   "status": "same"
+  },
+  "Conjure Mana Jade": {
+   "ids": [
+    3552
+   ],
+   "level": 38,
+   "status": "same"
+  },
+  "Conjure Mana Ruby": {
+   "ids": [
+    10054
+   ],
+   "level": 58,
+   "status": "same"
+  },
+  "Conjure Water": {
+   "ids": [
+    5504,
+    5505,
+    5506,
+    6127,
+    10138,
+    10139,
+    10140
+   ],
+   "level": 4,
+   "status": "same"
+  },
+  "Counterspell": {
+   "ids": [
+    2139
+   ],
+   "level": 24,
+   "status": "same"
+  },
+  "Dampen Magic": {
+   "ids": [
+    604,
+    8450,
+    8451,
+    10173,
+    10174
+   ],
+   "level": 12,
+   "status": "changed"
+  },
+  "Evocation": {
+   "ids": [
+    12051
+   ],
+   "level": 20,
+   "status": "same"
+  },
+  "Felfire": {
+   "ids": [
+    11129,
+    24530
+   ],
+   "level": 60,
+   "status": "same"
+  },
+  "Fire Blast": {
+   "ids": [
+    2136,
+    2137,
+    2138,
+    8412,
+    8413,
+    10197,
+    10199
+   ],
+   "level": 6,
+   "status": "changed"
+  },
+  "Fire Ward": {
+   "ids": [
+    543,
+    8457,
+    8458,
+    10223,
+    10225
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Fireball": {
+   "ids": [
+    133,
+    143,
+    145,
+    3140,
+    8400,
+    8401,
+    8402,
+    10148,
+    10149,
+    10150,
+    10151,
+    25306
+   ],
+   "level": 1,
+   "status": "changed"
+  },
+  "Flamestrike": {
+   "ids": [
+    2120,
+    2121,
+    8422,
+    8423,
+    10215,
+    10216
+   ],
+   "level": 16,
+   "status": "changed"
+  },
+  "Frost Armor": {
+   "ids": [
+    168,
+    7300,
+    7301
+   ],
+   "level": 1,
+   "status": "same"
+  },
+  "Frost Nova": {
+   "ids": [
+    122,
+    865,
+    6131,
+    10230
+   ],
+   "level": 10,
+   "status": "changed"
+  },
+  "Frost Ward": {
+   "ids": [
+    6143,
+    8461,
+    8462,
+    10177,
+    28609
+   ],
+   "level": 22,
+   "status": "changed"
+  },
+  "Frostbolt": {
+   "ids": [
+    116,
+    205,
+    837,
+    7322,
+    8406,
+    8407,
+    8408,
+    10179,
+    10180,
+    10181,
+    25304
+   ],
+   "level": 4,
+   "status": "changed"
+  },
+  "Frostfire Bolt": {
+   "ids": [
+    401502,
+    1237312,
+    1237313
+   ],
+   "level": 40,
+   "status": "new"
+  },
+  "Ice Armor": {
+   "ids": [
+    7302,
+    7320,
+    10219,
+    10220
+   ],
+   "level": 30,
+   "status": "same"
+  },
+  "Ice Barrier": {
+   "ids": [
+    11426,
+    11958,
+    12472,
+    13031,
+    13032,
+    13033
+   ],
+   "level": 40,
+   "status": "talent"
+  },
+  "Ice Lance": {
+   "ids": [
+    400640,
+    1240044,
+    1240045,
+    1240046,
+    1240047,
+    1312002
+   ],
+   "level": 20,
+   "status": "talent"
+  },
+  "Mage Armor": {
+   "ids": [
+    6117,
+    22782,
+    22783
+   ],
+   "level": 34,
+   "status": "changed"
+  },
+  "Mana Shield": {
+   "ids": [
+    1463,
+    8494,
+    8495,
+    10191,
+    10192,
+    10193
+   ],
+   "level": 20,
+   "status": "same"
+  },
+  "Polymorph": {
+   "ids": [
+    118,
+    12824,
+    12825,
+    12826
+   ],
+   "level": 8,
+   "status": "same"
+  },
+  "Polymorph: Cow": {
+   "ids": [
+    12042,
+    12043,
+    28270
+   ],
+   "level": 60,
+   "status": "same"
+  },
+  "Portal: Darnassus": {
+   "ids": [
+    11419
+   ],
+   "level": 50,
+   "status": "same"
+  },
+  "Portal: Ironforge": {
+   "ids": [
+    11416
+   ],
+   "level": 40,
+   "status": "same"
+  },
+  "Portal: Orgrimmar": {
+   "ids": [
+    11417
+   ],
+   "level": 40,
+   "status": "same"
+  },
+  "Portal: Stormwind": {
+   "ids": [
+    10059
+   ],
+   "level": 40,
+   "status": "same"
+  },
+  "Portal: Thunder Bluff": {
+   "ids": [
+    11420
+   ],
+   "level": 50,
+   "status": "same"
+  },
+  "Portal: Undercity": {
+   "ids": [
+    11418
+   ],
+   "level": 40,
+   "status": "same"
+  },
+  "Pyroblast": {
+   "ids": [
+    11366,
+    12505,
+    12522,
+    12523,
+    12524,
+    12525,
+    12526,
+    18809
+   ],
+   "level": 20,
+   "status": "talent"
+  },
+  "Remove Lesser Curse": {
+   "ids": [
+    475
+   ],
+   "level": 18,
+   "status": "changed"
+  },
+  "Scorch": {
+   "ids": [
+    2948,
+    8444,
+    8445,
+    8446,
+    10205,
+    10206,
+    10207
+   ],
+   "level": 22,
+   "status": "changed"
+  },
+  "Slow Fall": {
+   "ids": [
+    130
+   ],
+   "level": 12,
+   "status": "same"
+  },
+  "Study": {
+   "ids": [
+    1302508
+   ],
+   "level": 6,
+   "status": "new"
+  },
+  "Teleport: Dalaran": {
+   "ids": [
+    1297659
+   ],
+   "level": 50,
+   "status": "new"
+  },
+  "Teleport: Darnassus": {
+   "ids": [
+    3565
+   ],
+   "level": 30,
+   "status": "same"
+  },
+  "Teleport: Ironforge": {
+   "ids": [
+    3562
+   ],
+   "level": 20,
+   "status": "same"
+  },
+  "Teleport: Orgrimmar": {
+   "ids": [
+    3567
+   ],
+   "level": 20,
+   "status": "same"
+  },
+  "Teleport: Stormwind": {
+   "ids": [
+    3561
+   ],
+   "level": 20,
+   "status": "same"
+  },
+  "Teleport: Thunder Bluff": {
+   "ids": [
+    3566
+   ],
+   "level": 30,
+   "status": "same"
+  },
+  "Teleport: Undercity": {
+   "ids": [
+    3563
+   ],
+   "level": 20,
+   "status": "same"
+  }
+ },
+ "paladin": {
+  "Blessing of Freedom": {
+   "ids": [
+    1044
+   ],
+   "level": 18,
+   "status": "same"
+  },
+  "Blessing of Kings": {
+   "ids": [
+    20217
+   ],
+   "level": 20,
+   "status": "baseline"
+  },
+  "Blessing of Might": {
+   "ids": [
+    19740,
+    19834,
+    19835,
+    19836,
+    19837,
+    19838,
+    25291
+   ],
+   "level": 4,
+   "status": "changed"
+  },
+  "Blessing of Protection": {
+   "ids": [
+    1022,
+    5599,
+    10278
+   ],
+   "level": 10,
+   "status": "changed"
+  },
+  "Blessing of Sacrifice": {
+   "ids": [
+    6940,
+    20729
+   ],
+   "level": 46,
+   "status": "same"
+  },
+  "Blessing of Wisdom": {
+   "ids": [
+    19742,
+    19850,
+    19852,
+    19853,
+    19854,
+    25290
+   ],
+   "level": 14,
+   "status": "changed"
+  },
+  "Cleanse": {
+   "ids": [
+    4987
+   ],
+   "level": 42,
+   "status": "same"
+  },
+  "Concentration Aura": {
+   "ids": [
+    19746
+   ],
+   "level": 22,
+   "status": "same"
+  },
+  "Consecration": {
+   "ids": [
+    20116,
+    20922,
+    20923,
+    20924,
+    26573
+   ],
+   "level": 20,
+   "status": "baseline"
+  },
+  "Devotion Aura": {
+   "ids": [
+    465,
+    643,
+    1032,
+    10290,
+    10291,
+    10292,
+    10293
+   ],
+   "level": 1,
+   "status": "same"
+  },
+  "Divine Intervention": {
+   "ids": [
+    19752
+   ],
+   "level": 30,
+   "status": "same"
+  },
+  "Divine Protection": {
+   "ids": [
+    498,
+    5573
+   ],
+   "level": 6,
+   "status": "changed"
+  },
+  "Divine Shield": {
+   "ids": [
+    642,
+    1020
+   ],
+   "level": 34,
+   "status": "changed"
+  },
+  "Exorcism": {
+   "ids": [
+    879,
+    5614,
+    5615,
+    10312,
+    10313,
+    10314
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Fire Resistance Aura": {
+   "ids": [
+    19891,
+    19899,
+    19900
+   ],
+   "level": 36,
+   "status": "changed"
+  },
+  "Flash of Light": {
+   "ids": [
+    19750,
+    19939,
+    19940,
+    19941,
+    19942,
+    19943
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Frost Resistance Aura": {
+   "ids": [
+    19888,
+    19897,
+    19898
+   ],
+   "level": 32,
+   "status": "changed"
+  },
+  "Greater Blessing of Kings": {
+   "ids": [
+    25898,
+    1310994,
+    1311015
+   ],
+   "level": 60,
+   "status": "changed"
+  },
+  "Greater Blessing of Might": {
+   "ids": [
+    20066,
+    25782,
+    25916
+   ],
+   "level": 52,
+   "status": "changed"
+  },
+  "Greater Blessing of Wisdom": {
+   "ids": [
+    20216,
+    25894,
+    25918
+   ],
+   "level": 54,
+   "status": "changed"
+  },
+  "Hammer of Justice": {
+   "ids": [
+    853,
+    5588,
+    5589,
+    10308
+   ],
+   "level": 8,
+   "status": "same"
+  },
+  "Hammer of Wrath": {
+   "ids": [
+    24239,
+    24274,
+    24275
+   ],
+   "level": 44,
+   "status": "changed"
+  },
+  "Holy Light": {
+   "ids": [
+    635,
+    639,
+    647,
+    1026,
+    1042,
+    3472,
+    10328,
+    10329,
+    25292
+   ],
+   "level": 1,
+   "status": "changed"
+  },
+  "Holy Shield": {
+   "ids": [
+    20925,
+    20927,
+    20928,
+    1239570
+   ],
+   "level": 30,
+   "status": "talent"
+  },
+  "Holy Shock": {
+   "ids": [
+    20473,
+    20929,
+    20930,
+    1311606
+   ],
+   "level": 30,
+   "status": "talent"
+  },
+  "Holy Strike": {
+   "ids": [
+    678,
+    679,
+    680,
+    1866,
+    2495,
+    5569,
+    10332,
+    10333
+   ],
+   "level": 6,
+   "status": "new"
+  },
+  "Holy Wrath": {
+   "ids": [
+    2812,
+    10318
+   ],
+   "level": 50,
+   "status": "changed"
+  },
+  "Judgement": {
+   "ids": [
+    20271
+   ],
+   "level": 4,
+   "status": "changed"
+  },
+  "Lay on Hands": {
+   "ids": [
+    633,
+    2800,
+    10310
+   ],
+   "level": 10,
+   "status": "changed"
+  },
+  "Light's Vigil": {
+   "ids": [
+    1310911,
+    1311590,
+    1311595
+   ],
+   "level": 40,
+   "status": "talent"
+  },
+  "Oath of Light": {
+   "ids": [
+    1328548
+   ],
+   "level": null,
+   "status": "talent"
+  },
+  "Purify": {
+   "ids": [
+    1152
+   ],
+   "level": 8,
+   "status": "same"
+  },
+  "Redemption": {
+   "ids": [
+    7328,
+    10322,
+    10324,
+    20772,
+    20773
+   ],
+   "level": 12,
+   "status": "same"
+  },
+  "Retribution Aura": {
+   "ids": [
+    7294,
+    10298,
+    10299,
+    10300,
+    10301
+   ],
+   "level": 16,
+   "status": "same"
+  },
+  "Righteous Fury": {
+   "ids": [
+    25780
+   ],
+   "level": 10,
+   "status": "earlier"
+  },
+  "Seal of Command": {
+   "ids": [
+    20375,
+    20915,
+    20918,
+    20919,
+    20920
+   ],
+   "level": 20,
+   "status": "talent"
+  },
+  "Seal of Fury": {
+   "ids": [
+    20163,
+    20419,
+    20421,
+    20422,
+    20423,
+    1311649,
+    1311656
+   ],
+   "level": 10,
+   "status": "new"
+  },
+  "Seal of Justice": {
+   "ids": [
+    20164
+   ],
+   "level": 22,
+   "status": "same"
+  },
+  "Seal of Light": {
+   "ids": [
+    20165,
+    20347,
+    20348,
+    20349
+   ],
+   "level": 30,
+   "status": "changed"
+  },
+  "Seal of Righteousness": {
+   "ids": [
+    20154,
+    20287,
+    20288,
+    20289,
+    20290,
+    20291,
+    20292,
+    20293
+   ],
+   "level": 1,
+   "status": "changed"
+  },
+  "Seal of Wisdom": {
+   "ids": [
+    20166,
+    20356,
+    20357
+   ],
+   "level": 38,
+   "status": "changed"
+  },
+  "Seal of the Crusader": {
+   "ids": [
+    20162,
+    20305,
+    20306,
+    20307,
+    20308,
+    21082
+   ],
+   "level": 6,
+   "status": "changed"
+  },
+  "Sense Undead": {
+   "ids": [
+    5502
+   ],
+   "level": null,
+   "status": "same"
+  },
+  "Shadow Resistance Aura": {
+   "ids": [
+    19876,
+    19895,
+    19896
+   ],
+   "level": 28,
+   "status": "changed"
+  },
+  "Summon Charger": {
+   "ids": [
+    23214
+   ],
+   "level": 60,
+   "status": "changed"
+  },
+  "Summon Warhorse": {
+   "ids": [
+    13819,
+    1279399
+   ],
+   "level": 40,
+   "status": "changed"
+  },
+  "Turn Undead": {
+   "ids": [
+    2878,
+    5627,
+    10326
+   ],
+   "level": 24,
+   "status": "same"
+  }
+ },
+ "priest": {
+  "Abolish Disease": {
+   "ids": [
+    552
+   ],
+   "level": 32,
+   "status": "changed"
+  },
+  "Chastise": {
+   "ids": [
+    1277331,
+    1277332,
+    1277333,
+    1277334,
+    1277335
+   ],
+   "level": 20,
+   "status": "new"
+  },
+  "Confounding Flash": {
+   "ids": [
+    1277455
+   ],
+   "level": 10,
+   "status": "new"
+  },
+  "Contingency Plan": {
+   "ids": [
+    1277462,
+    1277634,
+    1277638,
+    1277639,
+    1277640
+   ],
+   "level": 20,
+   "status": "new"
+  },
+  "Cure Disease": {
+   "ids": [
+    528
+   ],
+   "level": 14,
+   "status": "changed"
+  },
+  "Dark Sacrifice": {
+   "ids": [
+    1277324,
+    1277325,
+    1277326,
+    1277327,
+    1277328
+   ],
+   "level": 20,
+   "status": "new"
+  },
+  "Desperate Prayer": {
+   "ids": [
+    13908,
+    19236,
+    19238,
+    19240,
+    19241,
+    19242,
+    19243
+   ],
+   "level": 10,
+   "status": "race"
+  },
+  "Devouring Plague": {
+   "ids": [
+    2944,
+    19276,
+    19277,
+    19278,
+    19279,
+    19280
+   ],
+   "level": 20,
+   "status": "race"
+  },
+  "Dispel Magic": {
+   "ids": [
+    527,
+    988
+   ],
+   "level": 18,
+   "status": "same"
+  },
+  "Divine Grace": {
+   "ids": [
+    1277370,
+    1277371,
+    1277372,
+    1277374,
+    1277376,
+    1277377,
+    1277378
+   ],
+   "level": 10,
+   "status": "new"
+  },
+  "Divine Spirit": {
+   "ids": [
+    14752,
+    14818,
+    14819,
+    27841
+   ],
+   "level": 30,
+   "status": "baseline"
+  },
+  "Elune's Grace": {
+   "ids": [
+    2651
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Fade": {
+   "ids": [
+    586,
+    9578,
+    9579,
+    9592,
+    10941,
+    10942
+   ],
+   "level": 8,
+   "status": "same"
+  },
+  "Fear Ward": {
+   "ids": [
+    6346
+   ],
+   "level": 20,
+   "status": "race"
+  },
+  "Feedback": {
+   "ids": [
+    13896,
+    19271,
+    19273,
+    19274,
+    19275
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Flash Heal": {
+   "ids": [
+    2061,
+    9472,
+    9473,
+    9474,
+    10915,
+    10916,
+    10917
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Greater Heal": {
+   "ids": [
+    2060,
+    10963,
+    10964,
+    10965,
+    25314
+   ],
+   "level": 40,
+   "status": "changed"
+  },
+  "Heal": {
+   "ids": [
+    2054,
+    2055,
+    6063,
+    6064
+   ],
+   "level": 16,
+   "status": "changed"
+  },
+  "Hex of Weakness": {
+   "ids": [
+    9035,
+    19281,
+    19282,
+    19283,
+    19284,
+    19285
+   ],
+   "level": 10,
+   "status": "changed"
+  },
+  "Holy Fire": {
+   "ids": [
+    14914,
+    15261,
+    15262,
+    15263,
+    15264,
+    15265,
+    15266,
+    15267
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Holy Nova": {
+   "ids": [
+    15237,
+    15430,
+    15431,
+    27799,
+    27800,
+    27801
+   ],
+   "level": 20,
+   "status": "talent"
+  },
+  "Inner Fire": {
+   "ids": [
+    588,
+    602,
+    1006,
+    7128,
+    10951,
+    10952
+   ],
+   "level": 12,
+   "status": "same"
+  },
+  "Lesser Heal": {
+   "ids": [
+    2050,
+    2052,
+    2053
+   ],
+   "level": 1,
+   "status": "changed"
+  },
+  "Levitate": {
+   "ids": [
+    1706
+   ],
+   "level": 34,
+   "status": "changed"
+  },
+  "Lightwell": {
+   "ids": [
+    724,
+    27870,
+    27871
+   ],
+   "level": 40,
+   "status": "baseline"
+  },
+  "Lightwell Renew": {
+   "ids": [
+    7001,
+    27873,
+    27874
+   ],
+   "level": 40,
+   "status": "same"
+  },
+  "Mana Burn": {
+   "ids": [
+    8129,
+    8131,
+    10874,
+    10875,
+    10876
+   ],
+   "level": 24,
+   "status": "changed"
+  },
+  "Mind Blast": {
+   "ids": [
+    8092,
+    8102,
+    8103,
+    8104,
+    8105,
+    8106,
+    10945,
+    10946,
+    10947
+   ],
+   "level": 10,
+   "status": "changed"
+  },
+  "Mind Control": {
+   "ids": [
+    605,
+    10911,
+    10912
+   ],
+   "level": 30,
+   "status": "same"
+  },
+  "Mind Flay": {
+   "ids": [
+    15407,
+    17311,
+    17312,
+    17313,
+    17314,
+    18807
+   ],
+   "level": 20,
+   "status": "talent"
+  },
+  "Mind Soothe": {
+   "ids": [
+    453,
+    8192,
+    10953
+   ],
+   "level": 20,
+   "status": "same"
+  },
+  "Mind Vision": {
+   "ids": [
+    2096,
+    10909
+   ],
+   "level": 22,
+   "status": "same"
+  },
+  "Penance": {
+   "ids": [
+    402174,
+    1240720,
+    1240721,
+    1316995
+   ],
+   "level": 30,
+   "status": "talent"
+  },
+  "Power Word: Fortitude": {
+   "ids": [
+    1243,
+    1244,
+    1245,
+    2791,
+    10937,
+    10938
+   ],
+   "level": 1,
+   "status": "changed"
+  },
+  "Power Word: Shield": {
+   "ids": [
+    17,
+    592,
+    600,
+    3747,
+    6065,
+    6066,
+    10898,
+    10899,
+    10900,
+    10901
+   ],
+   "level": 6,
+   "status": "changed"
+  },
+  "Prayer of Fortitude": {
+   "ids": [
+    21562,
+    21564
+   ],
+   "level": 48,
+   "status": "changed"
+  },
+  "Prayer of Healing": {
+   "ids": [
+    596,
+    996,
+    10960,
+    10961,
+    25316
+   ],
+   "level": 30,
+   "status": "changed"
+  },
+  "Prayer of Mending": {
+   "ids": [
+    401859,
+    1240826,
+    1240827
+   ],
+   "level": 40,
+   "status": "talent"
+  },
+  "Prayer of Shadow Protection": {
+   "ids": [
+    15286,
+    15473,
+    15487,
+    27683
+   ],
+   "level": 56,
+   "status": "changed"
+  },
+  "Prayer of Spirit": {
+   "ids": [
+    10060,
+    14751,
+    27681
+   ],
+   "level": 60,
+   "status": "changed"
+  },
+  "Psychic Scream": {
+   "ids": [
+    8122,
+    8124,
+    10888,
+    10890
+   ],
+   "level": 14,
+   "status": "same"
+  },
+  "Renew": {
+   "ids": [
+    139,
+    6074,
+    6075,
+    6076,
+    6077,
+    6078,
+    10927,
+    10928,
+    10929,
+    25315
+   ],
+   "level": 8,
+   "status": "changed"
+  },
+  "Resurrection": {
+   "ids": [
+    2006,
+    2010,
+    10880,
+    10881,
+    20770
+   ],
+   "level": 10,
+   "status": "changed"
+  },
+  "Shackle Undead": {
+   "ids": [
+    9484,
+    9485,
+    10955
+   ],
+   "level": 20,
+   "status": "same"
+  },
+  "Shadow Protection": {
+   "ids": [
+    976,
+    10957,
+    10958
+   ],
+   "level": 30,
+   "status": "same"
+  },
+  "Shadow Word: Death": {
+   "ids": [
+    1309595,
+    1309633,
+    1309635,
+    1309636
+   ],
+   "level": 32,
+   "status": "new"
+  },
+  "Shadow Word: Pain": {
+   "ids": [
+    589,
+    594,
+    970,
+    992,
+    2767,
+    10892,
+    10893,
+    10894
+   ],
+   "level": 4,
+   "status": "changed"
+  },
+  "Shadowguard": {
+   "ids": [
+    18137,
+    19308,
+    19309,
+    19310,
+    19311,
+    19312
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Smite": {
+   "ids": [
+    585,
+    591,
+    598,
+    984,
+    1004,
+    6060,
+    10933,
+    10934
+   ],
+   "level": 1,
+   "status": "changed"
+  },
+  "Starshards": {
+   "ids": [
+    10797,
+    19296,
+    19299,
+    19302,
+    19303,
+    19304,
+    19305
+   ],
+   "level": 10,
+   "status": "changed"
+  },
+  "Touch of Weakness": {
+   "ids": [
+    2652,
+    19261,
+    19262,
+    19264,
+    19265,
+    19266
+   ],
+   "level": 10,
+   "status": "changed"
+  }
+ },
+ "shaman": {
+  "Ancestral Spirit": {
+   "ids": [
+    2008,
+    20609,
+    20610,
+    20776,
+    20777
+   ],
+   "level": 12,
+   "status": "same"
+  },
+  "Astral Recall": {
+   "ids": [
+    556
+   ],
+   "level": 30,
+   "status": "same"
+  },
+  "Call of the Ancestors": {
+   "ids": [
+    66843
+   ],
+   "level": 30,
+   "status": "new"
+  },
+  "Call of the Elements": {
+   "ids": [
+    66842
+   ],
+   "level": 20,
+   "status": "new"
+  },
+  "Call of the Spirits": {
+   "ids": [
+    66844
+   ],
+   "level": 40,
+   "status": "new"
+  },
+  "Chain Heal": {
+   "ids": [
+    1064,
+    10622,
+    10623
+   ],
+   "level": 40,
+   "status": "changed"
+  },
+  "Chain Lightning": {
+   "ids": [
+    421,
+    930,
+    2860,
+    10605
+   ],
+   "level": 32,
+   "status": "changed"
+  },
+  "Cure Disease": {
+   "ids": [
+    2870
+   ],
+   "level": 22,
+   "status": "same"
+  },
+  "Cure Poison": {
+   "ids": [
+    526
+   ],
+   "level": 16,
+   "status": "same"
+  },
+  "Disease Cleansing Totem": {
+   "ids": [
+    8170
+   ],
+   "level": 38,
+   "status": "changed"
+  },
+  "Earth Shock": {
+   "ids": [
+    8042,
+    8044,
+    8045,
+    8046,
+    10412,
+    10413,
+    10414
+   ],
+   "level": 4,
+   "status": "changed"
+  },
+  "Earthbind Totem": {
+   "ids": [
+    2484
+   ],
+   "level": 6,
+   "status": "same"
+  },
+  "Far Sight": {
+   "ids": [
+    6196
+   ],
+   "level": 26,
+   "status": "same"
+  },
+  "Fire Nova": {
+   "ids": [
+    408341,
+    408342,
+    408343,
+    408344,
+    408345
+   ],
+   "level": 12,
+   "status": "renamed"
+  },
+  "Fire Resistance Totem": {
+   "ids": [
+    8184,
+    10537,
+    10538
+   ],
+   "level": 28,
+   "status": "changed"
+  },
+  "Flame Shock": {
+   "ids": [
+    8050,
+    8052,
+    8053,
+    10447,
+    10448,
+    29228
+   ],
+   "level": 10,
+   "status": "changed"
+  },
+  "Flametongue Totem": {
+   "ids": [
+    8227,
+    8249,
+    10526,
+    16387
+   ],
+   "level": 28,
+   "status": "changed"
+  },
+  "Flametongue Weapon": {
+   "ids": [
+    8024,
+    8027,
+    8030,
+    16339,
+    16341,
+    16342
+   ],
+   "level": 10,
+   "status": "changed"
+  },
+  "Frost Resistance Totem": {
+   "ids": [
+    8181,
+    10478,
+    10479
+   ],
+   "level": 24,
+   "status": "changed"
+  },
+  "Frost Shock": {
+   "ids": [
+    8056,
+    8058,
+    10472,
+    10473
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Frostbrand Weapon": {
+   "ids": [
+    8033,
+    8038,
+    10456,
+    16355,
+    16356
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Ghost Wolf": {
+   "ids": [
+    2645
+   ],
+   "level": 20,
+   "status": "same"
+  },
+  "Grace of Air Totem": {
+   "ids": [
+    8835,
+    10627,
+    17364,
+    25359
+   ],
+   "level": 42,
+   "status": "changed"
+  },
+  "Grounding Totem": {
+   "ids": [
+    8177
+   ],
+   "level": 30,
+   "status": "same"
+  },
+  "Healing Stream Totem": {
+   "ids": [
+    5394,
+    6375,
+    6377,
+    10462,
+    10463
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Healing Wave": {
+   "ids": [
+    331,
+    332,
+    547,
+    913,
+    939,
+    959,
+    8005,
+    10395,
+    10396,
+    25357
+   ],
+   "level": 1,
+   "status": "changed"
+  },
+  "Lesser Healing Wave": {
+   "ids": [
+    8004,
+    8008,
+    8010,
+    10466,
+    10467,
+    10468
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Lightning Bolt": {
+   "ids": [
+    403,
+    529,
+    548,
+    915,
+    943,
+    6041,
+    10391,
+    10392,
+    15207,
+    15208
+   ],
+   "level": 1,
+   "status": "changed"
+  },
+  "Lightning Mastery": {
+   "ids": [
+    16166
+   ],
+   "level": null,
+   "status": "talent"
+  },
+  "Lightning Shield": {
+   "ids": [
+    324,
+    325,
+    905,
+    945,
+    8134,
+    10431,
+    10432
+   ],
+   "level": 8,
+   "status": "changed"
+  },
+  "Magma Totem": {
+   "ids": [
+    8190,
+    10585,
+    10586,
+    10587
+   ],
+   "level": 26,
+   "status": "changed"
+  },
+  "Mana Spring Totem": {
+   "ids": [
+    5675,
+    10495,
+    10496,
+    10497
+   ],
+   "level": 26,
+   "status": "changed"
+  },
+  "Mana Tide Totem": {
+   "ids": [
+    16190,
+    17354,
+    17359,
+    1325256
+   ],
+   "level": 25,
+   "status": "talent"
+  },
+  "Nature Resistance Totem": {
+   "ids": [
+    10595,
+    10600,
+    10601
+   ],
+   "level": 30,
+   "status": "changed"
+  },
+  "Poison Cleansing Totem": {
+   "ids": [
+    8166
+   ],
+   "level": 22,
+   "status": "changed"
+  },
+  "Purge": {
+   "ids": [
+    370,
+    8012
+   ],
+   "level": 12,
+   "status": "same"
+  },
+  "Rage of the Farseer": {
+   "ids": [
+    425336
+   ],
+   "level": null,
+   "status": "talent"
+  },
+  "Reincarnation": {
+   "ids": [
+    20608,
+    21169
+   ],
+   "level": 30,
+   "status": "same"
+  },
+  "Riptide": {
+   "ids": [
+    16188,
+    408510,
+    408521,
+    1239242,
+    1239243
+   ],
+   "level": 40,
+   "status": "talent"
+  },
+  "Rockbiter Weapon": {
+   "ids": [
+    8017,
+    8018,
+    8019,
+    10399,
+    16314,
+    16315,
+    16316
+   ],
+   "level": 1,
+   "status": "changed"
+  },
+  "Searing Totem": {
+   "ids": [
+    3599,
+    6363,
+    6364,
+    6365,
+    10437,
+    10438
+   ],
+   "level": 10,
+   "status": "same"
+  },
+  "Sentry Totem": {
+   "ids": [
+    6495
+   ],
+   "level": 34,
+   "status": "same"
+  },
+  "Stoneclaw Totem": {
+   "ids": [
+    5730,
+    6390,
+    6391,
+    6392,
+    10427,
+    10428
+   ],
+   "level": 8,
+   "status": "same"
+  },
+  "Stoneskin Totem": {
+   "ids": [
+    8071,
+    8154,
+    8155,
+    10406,
+    10407,
+    10408
+   ],
+   "level": 4,
+   "status": "changed"
+  },
+  "Strength of Earth Totem": {
+   "ids": [
+    8075,
+    8160,
+    8161,
+    10442,
+    25361
+   ],
+   "level": 10,
+   "status": "changed"
+  },
+  "Totemic Call": {
+   "ids": [
+    437009
+   ],
+   "level": 22,
+   "status": "new"
+  },
+  "Totemic Recall": {
+   "ids": [
+    36936
+   ],
+   "level": 20,
+   "status": "new"
+  },
+  "Tremor Totem": {
+   "ids": [
+    8143
+   ],
+   "level": 18,
+   "status": "changed"
+  },
+  "Water Breathing": {
+   "ids": [
+    131
+   ],
+   "level": 22,
+   "status": "same"
+  },
+  "Water Walking": {
+   "ids": [
+    546
+   ],
+   "level": 28,
+   "status": "same"
+  },
+  "Windfury Totem": {
+   "ids": [
+    8512,
+    10613,
+    10614
+   ],
+   "level": 32,
+   "status": "changed"
+  },
+  "Windfury Weapon": {
+   "ids": [
+    8232,
+    8235,
+    10486,
+    16362
+   ],
+   "level": 30,
+   "status": "changed"
+  },
+  "Windwall Totem": {
+   "ids": [
+    15107,
+    15111,
+    15112
+   ],
+   "level": 36,
+   "status": "changed"
+  }
+ },
+ "warlock": {
+  "Bane of Agony": {
+   "ids": [
+    980,
+    1014,
+    6217,
+    11711,
+    11712,
+    11713
+   ],
+   "level": 8,
+   "status": "renamed"
+  },
+  "Bane of Doom": {
+   "ids": [
+    603,
+    18288
+   ],
+   "level": 60,
+   "status": "renamed"
+  },
+  "Bane of Havoc": {
+   "ids": [
+    1225228
+   ],
+   "level": null,
+   "status": "talent"
+  },
+  "Banish": {
+   "ids": [
+    710,
+    18647
+   ],
+   "level": 28,
+   "status": "same"
+  },
+  "Blood Pact": {
+   "ids": [
+    6307,
+    7804,
+    7805,
+    11766,
+    11767
+   ],
+   "level": 4,
+   "status": "changed"
+  },
+  "Conflagrate": {
+   "ids": [
+    17962,
+    18930,
+    18931,
+    18932,
+    1293817,
+    1293818
+   ],
+   "level": 25,
+   "status": "talent"
+  },
+  "Consume Shadows": {
+   "ids": [
+    17767,
+    17850,
+    17851,
+    17852,
+    17853,
+    17854
+   ],
+   "level": 18,
+   "status": "changed"
+  },
+  "Corruption": {
+   "ids": [
+    172,
+    6222,
+    6223,
+    7648,
+    11671,
+    11672,
+    25311
+   ],
+   "level": 4,
+   "status": "changed"
+  },
+  "Create Firestone": {
+   "ids": [
+    6366,
+    17951,
+    17952,
+    17953
+   ],
+   "level": 28,
+   "status": "changed"
+  },
+  "Create Healthstone": {
+   "ids": [
+    5699,
+    6201,
+    6202,
+    11729,
+    11730
+   ],
+   "level": 10,
+   "status": "changed"
+  },
+  "Create Soulstone": {
+   "ids": [
+    693,
+    20752,
+    20755,
+    20756,
+    20757
+   ],
+   "level": 18,
+   "status": "same"
+  },
+  "Create Spellstone": {
+   "ids": [
+    2362,
+    17727,
+    17728
+   ],
+   "level": 36,
+   "status": "changed"
+  },
+  "Curse of Exhaustion": {
+   "ids": [
+    18223
+   ],
+   "level": null,
+   "status": "talent"
+  },
+  "Curse of Recklessness": {
+   "ids": [
+    704,
+    7658,
+    7659,
+    11717
+   ],
+   "level": 14,
+   "status": "changed"
+  },
+  "Curse of Tongues": {
+   "ids": [
+    1714,
+    11719
+   ],
+   "level": 26,
+   "status": "changed"
+  },
+  "Curse of Weakness": {
+   "ids": [
+    702,
+    1108,
+    6205,
+    7646,
+    11707,
+    11708
+   ],
+   "level": 4,
+   "status": "changed"
+  },
+  "Curse of the Elements": {
+   "ids": [
+    440892,
+    1311676,
+    1311677,
+    1311680
+   ],
+   "level": 20,
+   "status": "earlier"
+  },
+  "Death Coil": {
+   "ids": [
+    6789,
+    17925,
+    17926
+   ],
+   "level": 42,
+   "status": "changed"
+  },
+  "Demon Armor": {
+   "ids": [
+    706,
+    1086,
+    11733,
+    11734,
+    11735
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Demon Skin": {
+   "ids": [
+    687,
+    696
+   ],
+   "level": 1,
+   "status": "changed"
+  },
+  "Detect Invisibility": {
+   "ids": [
+    132,
+    2970,
+    11743
+   ],
+   "level": 26,
+   "status": "same"
+  },
+  "Devour Magic": {
+   "ids": [
+    19505,
+    19731,
+    19734,
+    19736
+   ],
+   "level": 30,
+   "status": "changed"
+  },
+  "Drain Life": {
+   "ids": [
+    689,
+    699,
+    709,
+    7651,
+    11699,
+    11700
+   ],
+   "level": 14,
+   "status": "changed"
+  },
+  "Drain Mana": {
+   "ids": [
+    5138,
+    6226,
+    11703,
+    11704
+   ],
+   "level": 24,
+   "status": "changed"
+  },
+  "Drain Soul": {
+   "ids": [
+    1120,
+    8288,
+    8289,
+    11675
+   ],
+   "level": 10,
+   "status": "changed"
+  },
+  "Eye of Kilrogg": {
+   "ids": [
+    126
+   ],
+   "level": 22,
+   "status": "same"
+  },
+  "Fear": {
+   "ids": [
+    5782,
+    6213,
+    6215
+   ],
+   "level": 8,
+   "status": "same"
+  },
+  "Fire Shield": {
+   "ids": [
+    2947,
+    8316,
+    8317,
+    11770,
+    11771
+   ],
+   "level": 14,
+   "status": "changed"
+  },
+  "Firebolt": {
+   "ids": [
+    3110,
+    7799,
+    7800,
+    7801,
+    7802,
+    11762,
+    11763
+   ],
+   "level": 1,
+   "status": "changed"
+  },
+  "Health Funnel": {
+   "ids": [
+    755,
+    3698,
+    3699,
+    3700,
+    11693,
+    11694,
+    11695
+   ],
+   "level": 12,
+   "status": "changed"
+  },
+  "Hellfire": {
+   "ids": [
+    1949,
+    11683,
+    11684
+   ],
+   "level": 30,
+   "status": "changed"
+  },
+  "Howl of Terror": {
+   "ids": [
+    5484,
+    17928
+   ],
+   "level": 40,
+   "status": "same"
+  },
+  "Immolate": {
+   "ids": [
+    348,
+    707,
+    1094,
+    2941,
+    11665,
+    11667,
+    11668,
+    25309
+   ],
+   "level": 1,
+   "status": "changed"
+  },
+  "Incinerate": {
+   "ids": [
+    412758,
+    1293812,
+    1293813
+   ],
+   "level": 40,
+   "status": "talent"
+  },
+  "Inferno": {
+   "ids": [
+    1122
+   ],
+   "level": 50,
+   "status": "same"
+  },
+  "Lash of Pain": {
+   "ids": [
+    7814,
+    7815,
+    7816,
+    11778,
+    11779,
+    11780
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Lesser Invisibility": {
+   "ids": [
+    7870
+   ],
+   "level": 32,
+   "status": "same"
+  },
+  "Life Tap": {
+   "ids": [
+    1454,
+    1455,
+    1456,
+    11687,
+    11688,
+    11689
+   ],
+   "level": 6,
+   "status": "changed"
+  },
+  "Paranoia": {
+   "ids": [
+    19480
+   ],
+   "level": 42,
+   "status": "changed"
+  },
+  "Phase Shift": {
+   "ids": [
+    4511
+   ],
+   "level": 12,
+   "status": "same"
+  },
+  "Portal of Summoning": {
+   "ids": [
+    437169
+   ],
+   "level": 60,
+   "status": "new"
+  },
+  "Rain of Fire": {
+   "ids": [
+    5740,
+    6219,
+    11677,
+    11678
+   ],
+   "level": 20,
+   "status": "changed"
+  },
+  "Ritual of Doom": {
+   "ids": [
+    18540,
+    18708,
+    18788
+   ],
+   "level": 60,
+   "status": "same"
+  },
+  "Ritual of Summoning": {
+   "ids": [
+    698
+   ],
+   "level": 20,
+   "status": "same"
+  },
+  "Sacrifice": {
+   "ids": [
+    7812,
+    19438,
+    19440,
+    19441,
+    19442,
+    19443
+   ],
+   "level": 16,
+   "status": "changed"
+  },
+  "Searing Pain": {
+   "ids": [
+    5676,
+    17919,
+    17920,
+    17921,
+    17922,
+    17923
+   ],
+   "level": 18,
+   "status": "changed"
+  },
+  "Seduction": {
+   "ids": [
+    6358
+   ],
+   "level": 26,
+   "status": "same"
+  },
+  "Sense Demons": {
+   "ids": [
+    5500
+   ],
+   "level": 24,
+   "status": "same"
+  },
+  "Shadow Bolt": {
+   "ids": [
+    686,
+    695,
+    705,
+    1088,
+    1106,
+    7641,
+    11659,
+    11660,
+    11661,
+    25307
+   ],
+   "level": 1,
+   "status": "changed"
+  },
+  "Shadow Ward": {
+   "ids": [
+    6229,
+    11739,
+    11740,
+    28610
+   ],
+   "level": 32,
+   "status": "same"
+  },
+  "Shadowburn": {
+   "ids": [
+    17877,
+    18867,
+    18868,
+    18869,
+    18870,
+    18871
+   ],
+   "level": 20,
+   "status": "talent"
+  },
+  "Siphon Life": {
+   "ids": [
+    18265,
+    18879,
+    18880,
+    18881
+   ],
+   "level": 30,
+   "status": "talent"
+  },
+  "Soothing Kiss": {
+   "ids": [
+    6360,
+    7813,
+    11784,
+    11785
+   ],
+   "level": 22,
+   "status": "same"
+  },
+  "Soul Fire": {
+   "ids": [
+    6353,
+    17924
+   ],
+   "level": 48,
+   "status": "changed"
+  },
+  "Soul Link": {
+   "ids": [
+    19028
+   ],
+   "level": null,
+   "status": "talent"
+  },
+  "Spell Lock": {
+   "ids": [
+    19244,
+    19647
+   ],
+   "level": 36,
+   "status": "same"
+  },
+  "Subjugate Demon": {
+   "ids": [
+    1098,
+    11725,
+    11726
+   ],
+   "level": 30,
+   "status": "same"
+  },
+  "Suffering": {
+   "ids": [
+    17735,
+    17750,
+    17751,
+    17752
+   ],
+   "level": 24,
+   "status": "same"
+  },
+  "Summon Dreadsteed": {
+   "ids": [
+    23161
+   ],
+   "level": 60,
+   "status": "changed"
+  },
+  "Summon Felhunter": {
+   "ids": [
+    691
+   ],
+   "level": 30,
+   "status": "same"
+  },
+  "Summon Felsteed": {
+   "ids": [
+    5784
+   ],
+   "level": 40,
+   "status": "changed"
+  },
+  "Summon Imp": {
+   "ids": [
+    688
+   ],
+   "level": 1,
+   "status": "same"
+  },
+  "Summon Incubus": {
+   "ids": [
+    713
+   ],
+   "level": 20,
+   "status": "same"
+  },
+  "Summon Succubus": {
+   "ids": [
+    712
+   ],
+   "level": 20,
+   "status": "same"
+  },
+  "Summon Voidwalker": {
+   "ids": [
+    697
+   ],
+   "level": 10,
+   "status": "same"
+  },
+  "Tainted Blood": {
+   "ids": [
+    19478,
+    19655,
+    19656,
+    19660
+   ],
+   "level": 32,
+   "status": "same"
+  },
+  "Torment": {
+   "ids": [
+    3716,
+    7809,
+    7810,
+    7811,
+    11774,
+    11775
+   ],
+   "level": 10,
+   "status": "same"
+  },
+  "Unending Breath": {
+   "ids": [
+    5697
+   ],
+   "level": 16,
+   "status": "same"
+  },
+  "Wrack": {
+   "ids": [
+    1316697
+   ],
+   "level": null,
+   "status": "talent"
+  }
+ }
+}

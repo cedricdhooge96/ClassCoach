@@ -272,13 +272,19 @@ C_Secrets = {
   HasSecretRestrictions = function() return true end,
   GetPowerTypeSecrecy = function() return 1 end,   -- the level's number; its meaning is not yet seen in game
 }
+-- Each buff keeps one aura id (as in the game, until it falls off and is cast again).
+M.auraIds, M.nextAuraId = {}, 500
+function M.auraId(name)
+  if not M.auraIds[name] then M.nextAuraId = M.nextAuraId + 1; M.auraIds[name] = M.nextAuraId end
+  return M.auraIds[name]
+end
 C_UnitAuras = {
   GetAuraDataByIndex = function(_, i)
     local list = {}
     for name in pairs(P.buffs) do list[#list + 1] = name end
     table.sort(list)
     if not list[i] then return nil end
-    return { name = hidden(list[i]) }
+    return { name = hidden(list[i]), auraInstanceID = hidden(M.auraId(list[i])) }
   end,
 }
 function GetTotemInfo(slot) return hidden(P.totems[slot] == true) end
@@ -337,6 +343,8 @@ function PlaceAction(slot)
 end
 function UnitClassification(u) if u == "target" and P.target then return P.target.elite and "elite" or "normal" end end
 function UnitCreatureType(u) if u == "target" and P.target then return hidden(P.target.kind) end end
+-- Forever's swing timer: in reach when the test says so (P.target.inMelee), nil without a target.
+C_SwingTimer = { IsTargetWithinSwingRange = function() if P.target then return P.target.inMelee == true end end }
 function UnitAttackSpeed(u) if u == "player" then return P.swingSpeed or 3.6, nil end end
 -- The game's talent window: PlayerSpellsFrame.TalentsFrame, one button per talent of P.tree.
 function M.talentWindow(open)

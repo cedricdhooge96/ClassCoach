@@ -12,6 +12,9 @@
 -- Perception (Human: stealth detection only).
 local _, ns = ...
 
+-- Cooldowns of the fight racials, in seconds (for counting them in a fight).
+ns.RacialCooldowns = { ["Berserking"] = 180, ["Blood Fury"] = 120, ["Eureka!"] = 120, ["Elune's Light"] = 180 }
+
 ns.Racials = {
   -- a damage cooldown: press it with your other cooldowns, on tough fights
   fight = {

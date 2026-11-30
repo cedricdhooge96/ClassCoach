@@ -9,7 +9,7 @@ A beginner's coaching addon for **World of Warcraft: Forever** (patch 1.60.x, in
 3. **Never raise an error into the game.** Every refresh, event, slash command and UI handler runs inside a guard (`safely`, `Style.guard`, `pcall`). A failure costs one line of advice.
 4. **Secret values.** In combat Forever hides mana, auras, enemy health and the combat log. Every read goes through `try` and `plain` in `Core/API.lua`; an unreadable value means "unknown" (nil), never false.
 5. **No unbounded loops.** A count that comes from the game goes through `API.upTo(n, most)` before a loop uses it.
-6. **Forever's own data.** Spell and trainer levels, talents, zone and dungeon levels and XP buffs come from Forever sources (Blizzard's posts for Forever, Forever guides, the Warcraft Wiki's Forever pages), not from the original game. Say so when something could not be confirmed.
+6. **Forever's own data.** Spell and trainer levels, talents, zone and dungeon levels and XP buffs come from Forever sources (Blizzard's posts for Forever, Forever guides, the Warcraft Wiki's Forever pages, Icy Veins' Forever database, foreverchanges.pro's Forever spellbooks; rotation orders also from MythicSim's Forever rotation lists, github.com/sage3648/mythicsim-forever-engine-go, MIT), not from the original game. Say so when something could not be confirmed.
 
 ## Layout
 
@@ -34,6 +34,7 @@ docs/EXTENDING.md      how to add a class or spec
 tools/gen_textures.py  draws the textures (python3, Pillow)
 tools/gen_logo.py      draws the project logo into docs/logo/ (python3, Pillow)
 tools/talentlinks.lua  rebuilds Data/TalentLinks.lua from Zbuilds' data
+tools/forever_spells.py  checks the profiles against Forever's spellbooks (foreverchanges.pro); daily in .github/workflows/forever-data.yml, baseline tools/forever-spells.json, profile spells listed by tools/profile_spells.lua
 tools/install.sh       installs into the game and checks the copy
 tests/                 offline tests against a fake Forever client
 .pkgmeta               CurseForge packaging: ship only the ClassCoach folder

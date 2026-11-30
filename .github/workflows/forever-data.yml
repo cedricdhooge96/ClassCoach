@@ -1,0 +1,25 @@
+# Every day: is Forever's spellbook still what the profiles say? Reads the
+# spellbooks of the classes with a profile from foreverchanges.pro and compares
+# them with tools/forever-spells.json (the baseline) and with the profiles'
+# learn levels and rank ids. A difference fails the run (GitHub emails the owner)
+# and the log lists it. After checking the profiles, accept a patch with:
+#   python3 tools/forever_spells.py --update
+name: forever data
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lua 5.1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+      - name: Compare Forever's spellbooks with the baseline and the profiles
+        run: python3 tools/forever_spells.py

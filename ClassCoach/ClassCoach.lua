@@ -7,7 +7,7 @@ local API, Mana, Tracker, Engine, Profiles = ns.API, ns.Mana, ns.Tracker, ns.Eng
 local KILL_SAMPLES = 5   -- fights needed before the "enemy nearly dead" guess is used
 local KILL_KEEP = 7      -- the usual kill time is the middle one of your last this many
 
-local C = {}            -- runtime state
+local C = { dropped = {} }   -- runtime state
 ns.C = C
 
 local function say(text) print("|cff8fc7ffClassCoach:|r " .. text) end
@@ -667,7 +667,11 @@ local function buildState(now)
   if not inCombat then
     if not C.buffsAt or now - C.buffsAt > 1 or C.aurasDirty then
       C.buffsAt, C.aurasDirty = now, false
-      C.buffs = API.aurasReadable(false) and API.playerBuffs() or nil
+      if API.aurasReadable(false) then
+        C.buffs, C.buffIds = API.playerBuffs()
+      else
+        C.buffs, C.buffIds = nil, nil
+      end
       C.mainHand = API.mainHandBuff()
       for element in pairs(API.TOTEM_SLOT) do C.tracker:setTotem(element, API.totemUp(element), now) end
     end
@@ -683,7 +687,8 @@ local function buildState(now)
     now = now, level = C.level or API.level(), inCombat = inCombat, inGroup = API.inGroup(),
     usesMana = C.usesMana, manaPct = manaPct, manaExact = exact, manaLevel = C.manaLevel, manaMax = C.manaMax,
     healthPct = (not inCombat) and API.healthPct() or nil, hasPet = hasPet,
-    target = currentTarget(), hasWand = C.hasWand, swingSpeed = C.swingSpeed, buffs = buffs, mainHandBuff = mainHand,
+    target = currentTarget(), hasWand = C.hasWand, swingSpeed = C.swingSpeed, dropped = C.dropped,
+    inMelee = API.inMeleeRange(), buffs = buffs, mainHandBuff = mainHand,
     keys = C.keys, spells = C.spells, bookReady = next(C.spells) ~= nil, tracker = C.tracker, fightTime = C.tracker:fightTime(now),
     check = { ready = API.ready, usable = API.usable, repeating = API.repeating }, barPage = API.barPage(),
     itemCount = API.itemCount, equipped = API.equipped, faction = C.faction, journey = (not inCombat) and C.journeyData(now) or nil,
@@ -1097,8 +1102,16 @@ function handlers.NAME_PLATE_UNIT_REMOVED()
   if C.targetMode == "count" then C.targetKey = nil end
 end
 
-function handlers.PLAYER_SWING()
-  C.tracker:swing()
+-- Forever's swing timer: (seconds to the next swing, which hand). Only main-hand
+-- melee swings are timed; the others still count for the fight report.
+function handlers.PLAYER_SWING(duration, swingType)
+  local hand = API.plain(swingType)
+  local main = Enum and Enum.PlayerSwingType and Enum.PlayerSwingType.MainHand or 0
+  if hand == nil or hand == main then
+    C.tracker:swing(GetTime(), API.plain(duration))
+  else
+    C.tracker:swing()
+  end
 end
 
 function handlers.PLAYER_REGEN_DISABLED()
@@ -1172,12 +1185,14 @@ local function finishFight()
   C.syncMacros(true)   -- the pull plan may have changed with what was learned this fight
   local report = Engine.report(C.profile, summary, s)
   C.lastReport = report
+  -- one goal for the next fight; the rest waits in /coach last
   local lines = { report.headline }
-  for _, tip in ipairs(report.tips) do lines[#lines + 1] = "• " .. tip end
+  if report.goal then lines[#lines + 1] = "Next fight: " .. report.goal end
+  if #report.tips > 1 then lines[#lines + 1] = ("(%d more: /coach last)"):format(#report.tips - 1) end
   ns.Panel.flash(lines, 15)
-  if ClassCoachDB.chat and #report.tips > 0 then
+  if ClassCoachDB.chat and report.goal then
     say(report.headline)
-    for _, tip in ipairs(report.tips) do say("• " .. tip) end
+    say("Next fight: " .. report.goal)
   end
 end
 
@@ -1246,8 +1261,21 @@ ns.Talents.onLearn = function(result, why)
   C.talentsStale = true
 end
 
-function handlers.UNIT_AURA(unit)
-  if API.plain(unit) == "player" then C.aurasDirty = true end
+-- Out of a fight the buffs are read whole (C.buffIds: aura id -> name). In a fight
+-- Forever hides them, but an update may still name the ids that were removed:
+-- a buff of yours that falls off (a Seal running out) is noted in C.dropped.
+function handlers.UNIT_AURA(unit, info)
+  if API.plain(unit) ~= "player" then return end
+  C.aurasDirty = true
+  if not (API.inCombat() and C.buffIds) then return end
+  for _, id in ipairs(API.removedAuras(info) or {}) do
+    local name = C.buffIds[id]
+    if name then
+      C.dropped[name] = GetTime()
+      C.buffIds[id] = nil
+      C.dropsSeen = (C.dropsSeen or 0) + 1
+    end
+  end
 end
 
 local function talentsChanged()
@@ -1471,6 +1499,10 @@ local function check(quiet)
   add("mana bar drawn by the game: %s; percent function %s, readable %s", tostring(not ns.Panel.manaRefused),
     tostring(UnitPowerPercent ~= nil), tostring(API.manaPct() ~= nil))
   add("buffs readable %s, weapon buff %s, wand %s", tostring(C.buffs ~= nil), tostring(API.mainHandBuff()), tostring(C.hasWand))
+  -- the two Forever reads a melee profile leans on: are they there in a real fight?
+  local swings = C.tracker.swingTimes
+  add("swings timed %d (last %s s apart), in melee range %s, buffs seen falling off in a fight %d",
+    #swings, swings[2] and ("%.1f"):format(swings[#swings] - swings[#swings - 1]) or "?", tostring(API.inMeleeRange()), C.dropsSeen or 0)
   add("events refused: %s", #C.refused > 0 and table.concat(C.refused, " ") or "none")
   add("errors logged: %d (see ClassCoachDB.log after /reload)", ClassCoachDB.log and #ClassCoachDB.log or 0)
   -- everything above also goes into the debug trace, so /coach trace export carries it

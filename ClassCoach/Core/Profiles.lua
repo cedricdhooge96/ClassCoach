@@ -39,6 +39,25 @@ function ns.RegisterProfile(p)
     end
   end
   p.priority = p.priority or {}
+  -- Your race's damage cooldown (Data/Racials.lua), for every profile: first on
+  -- tough fights, with your other big cooldowns. Only the race that has it ever
+  -- knows it. It keeps its own key: a fixed /castsequence would stop on its cooldown.
+  local fight = ns.Racials and ns.Racials.fight or {}
+  if #fight > 0 then
+    p.smart = p.smart or {}
+    p.smart.skip = p.smart.skip or {}
+    for i = #fight, 1, -1 do
+      local name = fight[i]
+      if not p.spells[name] then
+        p.spells[name] = { name = name, self = true, cd = true, racial = true,
+          cdTime = ns.RacialCooldowns and ns.RacialCooldowns[name] or 120 }
+        p.smart.skip[name] = true
+        table.insert(p.priority, 1, { spell = name,
+          when = function(s) return s.inGroup or (s.target and s.target.elite) end,
+          why = "A tough fight: " .. name .. " now, your race's ability. Use it with your other big cooldowns." })
+      end
+    end
+  end
   p.opener = p.opener or {}
   p.checklist = p.checklist or {}
   p.tips = p.tips or {}

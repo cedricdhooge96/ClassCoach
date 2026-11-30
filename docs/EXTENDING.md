@@ -96,6 +96,9 @@ Unknown values (the game hiding something) count as "fine", so advice never free
 | `s.target.exists`, `.hostile`, `.dead`, `.elite`, `.level` | Target (name may be hidden in combat) |
 | `s.target.kind` | The enemy's type (`"Undead"`, `"Demon"`, `"Beast"`...), kept from before the fight when the game hides it; nil when unknown |
 | `s.swingSpeed` | Seconds between your main-hand swings, read out of combat; nil when unknown |
+| `s:swingsSince(key)` | Main-hand swings since your last cast of that spell, from Forever's swing timer (`PLAYER_SWING`); nil when no swing was ever seen |
+| `s.inMelee` | Your target is within reach of your main-hand swing (Forever's swing timer); nil when the game can't say |
+| `s:buffDropped(key)` | The game reported this buff of yours removed in a fight since you last cast it (aura ids seen before the fight); nil when not seen |
 | `s.hasWand` | Something in the ranged slot |
 | `s.demon` | Which pet is out, when known (`"Imp"`, `"Voidwalker"`, ...) |
 | `s:debuffLeft(key)`, `s:timeOnTarget()`, `s.killTime` | Seconds left on your spell on this enemy; seconds on this enemy; your usual kill time |
@@ -183,6 +186,10 @@ milestones = {
 
 `"racial:fight"` (or `react`, `prep`) is your race's racial for that bar, from `Data/Racials.lua`: the
 first one your spellbook has. Put the profile's own entry after it, so other races keep that button.
+
+You do not add the fight racials (Berserking, Blood Fury, Eureka!, Elune's Light) to a profile's
+`priority`: `ns.RegisterProfile` adds them to every profile, first on tough fights (an elite or a group),
+with `racial = true` in `spells` and left off the smart key.
 
 A milestone with `done` stays on the journey panel until it is done; without it,
 it shows for that level and the next. Milestones for every class, and the zones

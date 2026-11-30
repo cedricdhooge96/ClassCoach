@@ -17,7 +17,7 @@ A beginner coach addon for **World of Warcraft Forever** (client 1.60.1). One ri
 - a smart key that walks the plan with one key, plus helper macros (`/coach smart`, `/coach macros`),
 - a second "journey" list for everything outside the fight: XP, rested XP, food buff, trainer, talents, repairs, bags, professions,
 - which two professions suit your class and what to do next in each (`/coach professions`),
-- a short report after each fight with what to improve,
+- a short report after each fight with one thing to practise in the next,
 - what to train and which talent to take when you level up.
 
 Advisory only: it never presses anything for you.

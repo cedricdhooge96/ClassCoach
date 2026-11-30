@@ -53,7 +53,7 @@ ClassCoach is made for **World of Warcraft: Forever** (patch 1.60.x) and no othe
 | `/coach build` | The talent build you follow. `/coach build 2` picks one from the list, `/coach build auto` lets the addon choose, and `/coach build` followed by an Icy Veins or Warcraft Tavern talent calculator link follows that build |
 | `/coach smart` | Shows the smart key's steps and key; `/coach smart 1` binds it to 1 |
 | `/coach bar` | Lays out the fight, react and prepare bars on empty buttons; `preview` only lists, `replace` overwrites |
-| `/coach last` | Repeats the last fight report in chat |
+| `/coach last` | Repeats the last fight report in chat, with every tip (after a fight the coach shows one goal for the next fight) |
 | `/coach hide` / `show` | Hides or shows the coach |
 | `/coach reset` | Puts the coach and the journey list back where they started |
 | `/coach spec Enhancement` | Picks a profile by hand; `/coach spec auto` goes back to automatic |
@@ -156,7 +156,7 @@ The steps follow the Forever guides on wow-professions.com, which are based on t
 - A bar that is switched off is skipped, and the addon tells you to turn it on (Esc > Options > Action Bars).
 - Optional setting: put newly learned spells on a free button automatically. It never overwrites or moves anything.
 - The prepare bar also gets **CC Rest** (one press drinks and eats the best you carry; it rewrites itself when your bags change), your best **bandage** and your **Hearthstone**. Warlocks get their **Healthstone** on the react bar. A used-up or weaker item on one of these buttons is swapped for the better one.
-- Your **race's abilities** get buttons too: a damage cooldown on the main bar (Troll Berserking, Orc Blood Fury, Gnome Eureka!, Night Elf Elune's Light), an escape or cleanse on the react bar (Undead Will of the Forsaken, Human Will to Survive, Gnome Escape Artist, Dwarf Stoneform, Orc Shatter Curse, Tauren War Stomp, Night Elf Shadowmeld), and a rest or travel ability on the prepare bar (Troll Rapid Regeneration, Undead Cannibalize, Skyborne Read Leyline, Dwarf Find Treasure). Each takes the place of a rarely used button, only for the races that have it.
+- Your **race's abilities** get buttons too: a damage cooldown on the main bar (Troll Berserking, Orc Blood Fury, Gnome Eureka!, Night Elf Elune's Light), an escape or cleanse on the react bar (Undead Will of the Forsaken, Human Will to Survive, Gnome Escape Artist, Dwarf Stoneform, Orc Shatter Curse, Tauren War Stomp, Night Elf Shadowmeld), and a rest or travel ability on the prepare bar (Troll Rapid Regeneration, Undead Cannibalize, Skyborne Read Leyline, Dwarf Find Treasure). Each takes the place of a rarely used button, only for the races that have it. Your race's damage cooldown also comes up in the ring on tough fights (an elite, or in a group), with your other big cooldowns.
 - A **healing potion** you carry gets its own button on the react bar (the strongest one you can use), and so does a **mana potion** for classes that have no other way to get mana back. A potion is instant and works in a fight: it is your emergency button. With none in your bags, the journey list says so from level 10 and how to get one: in Forever, First Aid makes healing potions (Minor from skill 55, Lesser from 85, Healing from 135).
 
 ### If your bars vanish

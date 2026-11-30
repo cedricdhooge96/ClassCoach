@@ -1234,7 +1234,7 @@ elseif SCENARIO == "sweep" then
     -- Restoration's talent spells: never in the Enhancement book this sweep uses
     local otherSpec = { ["Summon Incubus"] = true, ["Riptide"] = true, ["Nature's Swiftness"] = true, ["Mana Tide Totem"] = true,
       ["Holy Shock"] = true }   -- the Shockadin build's talent
-    if not otherSpec[key] then check(WANT .. " learn level for " .. key, def.learn[key] ~= nil) end
+    if not otherSpec[key] and not profile.spells[key].racial then check(WANT .. " learn level for " .. key, def.learn[key] ~= nil) end
   end
   local idOf, fake = {}, 90000
   for key, meta in pairs(profile.spells) do
@@ -2343,6 +2343,9 @@ elseif SCENARIO == "paladin" then
   check("no Exorcism on a Beast", not nextText(f):find("Exorcism", 1, true), nextText(f))
   cast(20305); M.advance(2); f = tick(ns)
   check("Seal of the Crusader up out of the fight: open with Judgement", f.name.text == "Judgement", f.name.text)
+  check("out of reach: run in first", f.why.text:find("run in", 1, true) ~= nil, f.why.text)
+  M.P.target.inMelee = true; M.advance(0.1); f = tick(ns)
+  check("in reach (Forever's swing range check): Judgement now", f.why.text:find("In reach", 1, true) ~= nil, f.why.text)
   M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true; M.advance(0.5); f = tick(ns)
   check("in the fight: Judgement marks the enemy", f.name.text == "Judgement" and f.why.text:find("mark", 1, true) ~= nil, f.name.text .. " / " .. f.why.text)
   cast(20271); M.P.cooldowns[20271] = M.now + 10; M.advance(1); f = tick(ns)
@@ -2419,6 +2422,34 @@ elseif SCENARIO == "paladin" then
   -- Seal of the Crusader makes you swing 40% faster: that reading is not the weapon's speed
   M.P.swingSpeed = 3.6 * 0.6; M.fire("SPELLS_CHANGED"); M.advance(2)
   check("a haste buff does not make a slow weapon fast", ns.C.swingSpeed == 3.6, tostring(ns.C.swingSpeed))
+  -- Forever's swing timer: count real swings, not the clock
+  M.P.mana = 2000; M.P.cooldowns = {}
+  M.advance(31); tick(ns)
+  target({ name = "Ogre", level = 43, hostile = true, guid = "Creature-46", kind = "Giant" })
+  M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true
+  for _, id in ipairs({ 20305, 20271 }) do cast(id); M.advance(1.5) end
+  M.P.cooldowns[20271] = M.now + 20; M.P.cooldowns[680] = M.now + 20
+  cast(20915); M.advance(0.5)
+  M.fire("PLAYER_SWING", 3.6, 0); M.advance(1); M.fire("PLAYER_SWING", 3.6, 0); M.advance(12); f = tick(ns)
+  check("two real swings with Command, though 13 s went by: keep Command", f.name.text ~= "Seal of Righteousness", f.name.text)
+  M.fire("PLAYER_SWING", 3.6, 0); M.advance(0.1); f = tick(ns)
+  check("the third swing: switch to Righteousness", f.name.text == "Seal of Righteousness", f.name.text)
+  M.fire("PLAYER_SWING", 2.0, 2); M.advance(0.1)
+  check("a ranged swing does not count as a melee one", ns.C.tracker:swingsSince("Seal of Command", M.now) == 3)
+  -- the game reports the Seal removed (an aura update in the fight): cast it again
+  cast(20289); M.advance(1); f = tick(ns)
+  M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
+  M.P.buffs = { ["Blessing of Kings"] = true, ["Devotion Aura"] = true, ["Seal of Righteousness"] = true }
+  M.fire("UNIT_AURA", "player"); M.advance(1.5); tick(ns)
+  M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true; M.advance(0.5); f = tick(ns)
+  check("Seal of Righteousness up: not cast again yet", f.name.text ~= "Seal of Righteousness" or f.why.text:find("Switch", 1, true) ~= nil, f.name.text)
+  M.fire("UNIT_AURA", "player", { removedAuraInstanceIDs = { M.auraId("Seal of Righteousness") } }); M.advance(0.1); f = tick(ns)
+  check("the game says it fell off: a Seal again", f.name.text:find("^Seal of") ~= nil and f.why.text:find("Switch", 1, true) == nil,
+    f.name.text .. " / " .. f.why.text)
+  check("/coach check counts the buff seen falling off", ns.C.dropsSeen == 1, tostring(ns.C.dropsSeen))
+  M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
+  target(nil)
+
   -- a fast weapon: three swings with Righteousness, one with Command
   M.P.mana = 2000; M.P.swingSpeed = 2.4; M.P.cooldowns = {}; M.P.equipped[16] = 12345
   M.fire("PLAYER_EQUIPMENT_CHANGED"); M.advance(31); tick(ns)
@@ -2429,7 +2460,26 @@ elseif SCENARIO == "paladin" then
   M.P.cooldowns[20271] = M.now + 10
   f = tick(ns)
   check("fast weapon: Seal of Righteousness first", f.name.text == "Seal of Righteousness", f.name.text)
+  M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
+  check("after the fight: one goal, the first tip", ns.C.lastReport and ns.C.lastReport.goal == ns.C.lastReport.tips[1],
+    ns.C.lastReport and tostring(ns.C.lastReport.goal))
+
+  -- your race's damage cooldown on the ring (an Orc would have Blood Fury): first on an elite, never on the smart key
+  spells, list = book({ [24275] = { name = "Hammer of Wrath", cost = 300 }, [20166] = { name = "Seal of Wisdom", cost = 120 },
+    [20572] = { name = "Blood Fury", cost = 0 } })
+  M.player({ class = "PALADIN", className = "Paladin", level = 44, mana = 2000, maxMana = 2000, spells = spells, book = list,
+    talents = { 0, 0, 34 } })
+  M.P.unusable = { [24275] = true }
+  M.P.buffs = { ["Blessing of Kings"] = true, ["Devotion Aura"] = true, ["Well Fed"] = true }
+  M.fire("SPELLS_CHANGED"); M.advance(31); tick(ns)
+  target({ name = "Ogre Boss", level = 45, hostile = true, elite = true, guid = "Creature-47", kind = "Giant" })
+  M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true; M.advance(0.5); f = tick(ns)
+  check("an elite: Blood Fury first", f.name.text == "Blood Fury", f.name.text .. " / " .. f.why.text)
+  check("Blood Fury keeps its own key", not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, { macro = function() return true end }).sequence:find("Blood Fury", 1, true))
+  cast(20572); M.P.cooldowns[20572] = M.now + 120; M.advance(1.5); f = tick(ns)
+  check("then not again while it cools down", f.name.text ~= "Blood Fury", f.name.text)
   M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
+  target(nil)
   check("no errors logged", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
   check("no tick error", ns.C.lastError == nil, ns.C.lastError)
 
