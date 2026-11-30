@@ -33,6 +33,7 @@ Advisory only: it never presses anything for you.
 | Priest | Discipline | Full |
 | Warlock | Affliction | Full |
 | Mage | Arcane | Full (Icy Veins' Forever Arcane guide: leveling rotation, level 60 rotation, talents). Procs such as Missile Barrage are hidden in a fight, so the plan is counted from your casts |
+| Paladin | Retribution | Full (Icy Veins' Forever Retribution guide: leveling rotation, Unsealed Wrath Seal switching, Shockadin, talents). Your Seal is hidden in a fight, so it is counted from your casts; Hammer of Wrath shows when the game says it is usable |
 | Anything else | General | Mana estimate, checklist and fight report |
 
 Adding a class is one file: see [docs/EXTENDING.md](docs/EXTENDING.md).

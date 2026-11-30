@@ -106,6 +106,13 @@ local function rescan()
   safely("talents", C.refreshTalents)
   C.talentsStale = false
   C.hasWand = API.equipped(18)
+  -- The weapon's own speed: the slowest reading for this weapon. A haste buff (a Paladin's
+  -- Seal of the Crusader: 40% faster) only makes a reading faster, never slower.
+  local speed, weapon = API.weaponSpeed()
+  if speed then
+    if weapon ~= C.swingWeapon then C.swingWeapon, C.swingSpeed = weapon, nil end
+    C.swingSpeed = math.max(C.swingSpeed or 0, speed)
+  end
   C.usesMana = API.usesMana()
   C.syncMacros(true)
   C.barPending = true   -- newly learned spells may want their place on your bars (see tick)
@@ -205,8 +212,13 @@ end
 local function currentTarget()
   local t = API.target()
   if t.exists then
-    if not C.targetKey then C.targetKey, C.targetMode = API.targetKey() end
+    if not C.targetKey then
+      C.targetKey, C.targetMode = API.targetKey()
+      C.targetKind = nil   -- a new enemy
+    end
     t.key = C.targetKey
+    -- the enemy's type (Undead, Demon...) may be hidden in a fight: keep what was read before it
+    if t.kind then C.targetKind = t.kind else t.kind = C.targetKind end
   end
   return t
 end
@@ -671,7 +683,7 @@ local function buildState(now)
     now = now, level = C.level or API.level(), inCombat = inCombat, inGroup = API.inGroup(),
     usesMana = C.usesMana, manaPct = manaPct, manaExact = exact, manaLevel = C.manaLevel, manaMax = C.manaMax,
     healthPct = (not inCombat) and API.healthPct() or nil, hasPet = hasPet,
-    target = currentTarget(), hasWand = C.hasWand, buffs = buffs, mainHandBuff = mainHand,
+    target = currentTarget(), hasWand = C.hasWand, swingSpeed = C.swingSpeed, buffs = buffs, mainHandBuff = mainHand,
     keys = C.keys, spells = C.spells, bookReady = next(C.spells) ~= nil, tracker = C.tracker, fightTime = C.tracker:fightTime(now),
     check = { ready = API.ready, usable = API.usable, repeating = API.repeating }, barPage = API.barPage(),
     itemCount = API.itemCount, equipped = API.equipped, faction = C.faction, journey = (not inCombat) and C.journeyData(now) or nil,

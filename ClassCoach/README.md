@@ -72,6 +72,7 @@ Everything else is in the settings window.
 | Priest | Discipline | Full |
 | Warlock | Affliction | Full: demon check, Life Tap advice, Soul Shard check, wand filler |
 | Mage | Arcane | Full: Arcane Blast and Arcane Missiles rounds, Arcane Wrath, Evocation and mana gems, conjured food and water, the level 60 Arcane Fire rotation |
+| Paladin | Retribution | Full: the Crusader mark, your damage Seal and when to cast it again, Judgement and Holy Strike, Consecration, Exorcism on Undead and Demons, Hammer of Wrath, Seal of Wisdom on low mana, Unsealed Wrath Seal switching by weapon speed |
 | Every other class | General | Mana coach, drink/food checks, fight report, level-up reminders |
 
 The profile is picked from your talent points (the tree with the most points); before level 10 the class's default spec is used. Adding a class or spec is one file: see `docs/EXTENDING.md` in the project.

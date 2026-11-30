@@ -166,7 +166,7 @@ local NEEDS = {
   "GetInventoryItemID", "GetInventoryItemDurability", "CanMerchantRepair", "GetActionInfo", "GetActionBarToggles", "PlaceAction", "PickupAction",
   "PickupMacro", "ClearCursor", "CreateMacro", "EditMacro", "GetMacroBody", "GetMacroIndexByName", "GetMacroInfo", "GetNumMacros",
   "GetBindingKey", "GetBindingAction", "SetBinding", "SetBindingClick", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
-  "UnitAffectingCombat", "UnitCanAttack", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitExists", "UnitFactionGroup",
+  "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
   "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
   "C_UI.Reload", "C_AddOns.GetAddOnMetadata",
   "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetPowerRegen",
@@ -234,7 +234,17 @@ function API.target()
   t.level = plain(try(UnitLevel, "target"))
   local class = plain(try(UnitClassification, "target"))
   t.elite = class == "elite" or class == "rareelite" or class == "worldboss"
+  -- "Undead", "Demon", "Beast"... (the client's language); nil when hidden
+  t.kind = plain(try(UnitCreatureType, "target"))
   return t
+end
+
+-- Seconds between your main-hand swings as the game says now (haste included, so
+-- a haste buff makes it read faster), and the main-hand item's id. nil when unknown.
+function API.weaponSpeed()
+  local speed = plain(try(UnitAttackSpeed, "player"))
+  if type(speed) ~= "number" or speed <= 0 then return nil end
+  return speed, plain(try(GetInventoryItemID, "player", 16))
 end
 
 -- A key that tells enemies apart, so damage-over-time timers stay with the

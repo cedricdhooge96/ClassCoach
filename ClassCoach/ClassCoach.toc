@@ -4,7 +4,7 @@
 ## Notes: For WoW Forever. A beginner's coach for any class: mana coach, pre-fight checklist, next-ability hint, fight summary and level-up tips. It never presses anything for you.
 ## Author: Cedric
 ## X-Curse-Project-ID: 1843170
-## Version: 0.22.1
+## Version: 0.23.0
 ## Category: Combat
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: ClassCoach_OnAddonCompartmentClick
@@ -29,6 +29,7 @@ Profiles\Generic.lua
 Profiles\Shaman.lua
 Profiles\Priest.lua
 Profiles\Warlock.lua
+Profiles\Paladin.lua
 Profiles\Mage.lua
 
 UI\Style.lua

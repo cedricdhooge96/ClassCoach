@@ -247,6 +247,7 @@ C_Spell = {
   IsSpellUsable = function(id)
     local s = P.spells[id]
     if not s or not (P.knownIds and P.knownIds[id]) then return false, false end
+    if P.unusable and P.unusable[id] then return false, false end   -- the game says no (Hammer of Wrath above 20%)
     local short = (s.cost or 0) > P.mana
     return not short, short
   end,
@@ -335,6 +336,8 @@ function PlaceAction(slot)
   if held then P.actions[slot] = held.spell or held end   -- a spell id, { macro = name } or { item = id }
 end
 function UnitClassification(u) if u == "target" and P.target then return P.target.elite and "elite" or "normal" end end
+function UnitCreatureType(u) if u == "target" and P.target then return hidden(P.target.kind) end end
+function UnitAttackSpeed(u) if u == "player" then return P.swingSpeed or 3.6, nil end end
 -- The game's talent window: PlayerSpellsFrame.TalentsFrame, one button per talent of P.tree.
 function M.talentWindow(open)
   if open == nil then PlayerSpellsFrame = nil return end

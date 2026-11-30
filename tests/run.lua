@@ -1211,6 +1211,13 @@ elseif SCENARIO == "sweep" then
       ["Evocation"] = 20, ["Arcane Wrath"] = 27, ["Mana Gems"] = 28, ["Conjure Mana Agate"] = 28, ["Ice Armor"] = 30,
       ["Mage Armor"] = 34, ["Conjure Mana Jade"] = 38, ["Arcane Power"] = 42, ["Conjure Mana Citrine"] = 48,
       ["Pyroblast"] = 57, ["Conjure Mana Ruby"] = 58 } },   -- talent spells at the level the build's link takes them
+    PALADIN = { name = "Paladin", melee = true, learn = {
+      ["Seal of Righteousness"] = 1, ["Devotion Aura"] = 1, ["Holy Light"] = 1, ["Judgement"] = 4, ["Blessing of Might"] = 4,
+      ["Seal of the Crusader"] = 6, ["Holy Strike"] = 6, ["Divine Protection"] = 6, ["Hammer of Justice"] = 8,
+      ["Lay on Hands"] = 10, ["Blessing of Protection"] = 10, ["Blessing of Wisdom"] = 14, ["Retribution Aura"] = 16,
+      ["Blessing of Freedom"] = 18, ["Consecration"] = 20, ["Exorcism"] = 20, ["Flash of Light"] = 20,
+      ["Blessing of Kings"] = 20, ["Seal of Command"] = 22, ["Repentance"] = 33, ["Divine Shield"] = 34,
+      ["Seal of Wisdom"] = 38, ["Hammer of Wrath"] = 44, ["Holy Wrath"] = 50 } },   -- talent spells at the level the build's link takes them
     PRIEST = { name = "Priest", wand = true, learn = {
       ["Smite"] = 1, ["Lesser Heal"] = 1, ["Power Word: Fortitude"] = 1, ["Shoot"] = 1, ["Shadow Word: Pain"] = 4,
       ["Power Word: Shield"] = 6, ["Renew"] = 8, ["Mind Blast"] = 10, ["Inner Fire"] = 12, ["Flash Heal"] = 20,
@@ -1225,7 +1232,8 @@ elseif SCENARIO == "sweep" then
   for key in pairs(def.learn) do check(WANT .. " test knows " .. key, profile.spells[key] ~= nil) end
   for key in pairs(profile.spells) do
     -- Restoration's talent spells: never in the Enhancement book this sweep uses
-    local otherSpec = { ["Summon Incubus"] = true, ["Riptide"] = true, ["Nature's Swiftness"] = true, ["Mana Tide Totem"] = true }
+    local otherSpec = { ["Summon Incubus"] = true, ["Riptide"] = true, ["Nature's Swiftness"] = true, ["Mana Tide Totem"] = true,
+      ["Holy Shock"] = true }   -- the Shockadin build's talent
     if not otherSpec[key] then check(WANT .. " learn level for " .. key, def.learn[key] ~= nil) end
   end
   local idOf, fake = {}, 90000
@@ -1280,7 +1288,9 @@ elseif SCENARIO == "sweep" then
     local s = ns.C.lastState
     local made = {}
     for _, m in ipairs(ns.Engine.macros(profile, s)) do made[m.name] = true end
-    check(("%s L%d: the pull macro fits the game's 255 characters"):format(WANT, level), made["CC Pull"] == true)
+    -- a melee class with its Seal still up and nothing to open with (a Paladin before Judgement) just walks in
+    local walksIn = def.melee and level < 4
+    check(("%s L%d: the pull macro fits the game's 255 characters"):format(WANT, level), made["CC Pull"] == true or walksIn)
     for _, variant in ipairs({ "with its macros", "without any macro" }) do
       local has = { macro = function(name) return variant == "with its macros" and made[name] == true end,
         shoot = variant == "with its macros" and "!Shoot" or nil }
@@ -1361,7 +1371,7 @@ elseif SCENARIO == "sweep" then
           target({ name = "Boar", level = level, hostile = true, guid = ("Creature-%d-%s-%s-%d"):format(level, tostring(wand), tostring(pet), mana) })
           f = look(level, opts, spells, "pull")
           if mana == 300 then
-            check(("%s L%d: pulls with a spell, not melee"):format(WANT, level), f.name.text ~= "Melee", f.name.text)
+            check(("%s L%d: pulls with a spell, not melee"):format(WANT, level), f.name.text ~= "Melee" or (def.melee and level < 4), f.name.text)
           end
           local line = { f.name.text }
           M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true
@@ -2280,6 +2290,145 @@ elseif SCENARIO == "mage" then
   check("low mana, no gem in the bags: Evocation, not the gem", f.name.text == "Evocation", f.name.text)
   M.P.items[8008] = 1; M.advance(1); f = tick(ns)
   check("low mana with a Mana Ruby: the gem first", f.name.text == "Mana Gems", f.name.text)
+  M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
+  check("no errors logged", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
+  check("no tick error", ns.C.lastError == nil, ns.C.lastError)
+
+---------------------------------------------------------------------------
+-- Retribution Paladin (Icy Veins' Forever guide): the Crusader mark, the damage Seal
+-- counted from your casts, Judgement and Holy Strike, Exorcism on Undead, Hammer of
+-- Wrath only when the game allows it, Seal of Wisdom on low mana, and the Unsealed
+-- Wrath Seal switching by weapon speed.
+elseif SCENARIO == "paladin" then
+  local PAL = {
+    [20289] = { name = "Seal of Righteousness", cost = 80 }, [20915] = { name = "Seal of Command", cost = 90 },
+    [20305] = { name = "Seal of the Crusader", cost = 100 }, [20271] = { name = "Judgement", cost = 30 },
+    [680] = { name = "Holy Strike", cost = 30 }, [20116] = { name = "Consecration", cost = 300 },
+    [5614] = { name = "Exorcism", cost = 200 }, [5588] = { name = "Hammer of Justice", cost = 60 },
+    [20217] = { name = "Blessing of Kings", cost = 80 }, [10291] = { name = "Devotion Aura", cost = 0 },
+    [1042] = { name = "Holy Light", cost = 300 }, [20066] = { name = "Repentance", cost = 60 },
+  }
+  local function book(extra)
+    local spells, list = {}, {}
+    for id, sp in pairs(PAL) do spells[id] = sp; list[#list + 1] = id end
+    for id, sp in pairs(extra or {}) do spells[id] = sp; list[#list + 1] = id end
+    return spells, list
+  end
+  local spells, list = book()
+  M.player({ class = "PALADIN", className = "Paladin", level = 34, mana = 1000, maxMana = 1000, spells = spells, book = list,
+    talents = { 0, 0, 24 } })
+  M.P.swingSpeed = 3.6
+  local ns = load()
+  check("paladin profile chosen", ns.C.profile.spec == "Retribution", ns.C.profile.spec)
+  check("Holy Light found by name", ns.C.spells["Holy Light"] and ns.C.spells["Holy Light"].id == 1042)
+
+  local lv = ns.Engine.decodeBuild(ns.C.profile.builds[1].link, "PALADIN", ns.TalentLinks)
+  local at = function(level) return lv and lv[level - 9] and lv[level - 9].name end
+  check("leveling link: Seal of Command 22, Repentance 33, Unsealed Wrath 40",
+    at(22) == "Seal of Command" and at(33) == "Repentance" and at(40) == "Unsealed Wrath",
+    tostring(at(22)) .. " " .. tostring(at(33)) .. " " .. tostring(at(40)))
+  local shock = ns.Engine.decodeBuild(ns.C.profile.builds[3].link, "PALADIN", ns.TalentLinks)
+  check("the Shockadin link takes Holy Shock", shock and shock[#shock].name == "Holy Shock", shock and shock[#shock].name)
+
+  local f = tick(ns)
+  check("checklist: a Blessing and an Aura", missing(ns):find("No Blessing") ~= nil and missing(ns):find("No Aura") ~= nil, missing(ns))
+  M.P.buffs = { ["Blessing of Kings"] = true, ["Devotion Aura"] = true, ["Well Fed"] = true }
+  M.fire("UNIT_AURA", "player"); M.advance(1)
+
+  -- a Beast: Seal of the Crusader, Judgement to mark it, then Seal of Command
+  target({ name = "Boar", level = 33, hostile = true, guid = "Creature-34", kind = "Beast" })
+  f = tick(ns)
+  check("pull: Seal of the Crusader", f.name.text == "Seal of the Crusader", f.name.text)
+  check("plan: Judgement, then Seal of Command", nextText(f):find("^Judgement > Seal of Command") ~= nil, nextText(f))
+  check("no Exorcism on a Beast", not nextText(f):find("Exorcism", 1, true), nextText(f))
+  cast(20305); M.advance(2); f = tick(ns)
+  check("Seal of the Crusader up out of the fight: open with Judgement", f.name.text == "Judgement", f.name.text)
+  M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true; M.advance(0.5); f = tick(ns)
+  check("in the fight: Judgement marks the enemy", f.name.text == "Judgement" and f.why.text:find("mark", 1, true) ~= nil, f.name.text .. " / " .. f.why.text)
+  cast(20271); M.P.cooldowns[20271] = M.now + 10; M.advance(1); f = tick(ns)
+  check("then Seal of Command (slow weapon)", f.name.text == "Seal of Command" and f.why.text:find("marked", 1, true) ~= nil, f.name.text .. " / " .. f.why.text)
+  cast(20915); M.advance(1.5); f = tick(ns)
+  check("then Holy Strike", f.name.text == "Holy Strike", f.name.text)
+  cast(680); M.P.cooldowns[680] = M.now + 10; M.advance(1.5); f = tick(ns)
+  check("mana high, one enemy: Consecration after Judgement and Holy Strike", f.name.text == "Consecration", f.name.text)
+  cast(20116); M.P.cooldowns[20116] = M.now + 8; M.advance(1.5); f = tick(ns)
+  check("all on cooldown: keep hitting", f.name.text == "Melee", f.name.text)
+  check("no Seal of the Crusader again on a marked enemy", not nextText(f):find("Crusader", 1, true), nextText(f))
+  M.advance(10); f = tick(ns)
+  check("Judgement back: Judgement, not a new Seal yet", f.name.text == "Judgement", f.name.text)
+  cast(20271); M.P.cooldowns[20271] = M.now + 10; M.advance(13); f = tick(ns)   -- the Seal is 27.5 s old
+  check("Seal of Command about to run out: cast it again", f.name.text == "Seal of Command" and f.why.text:find("runs out", 1, true) ~= nil,
+    f.name.text .. " / " .. f.why.text)
+  check("the smart key leaves Exorcism and Hammer of Wrath to their own keys",
+    not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, { macro = function() return true end }).sequence:find("Exorcism", 1, true))
+  M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
+  target(nil)
+
+  -- an Undead: pull with Exorcism, and Exorcism in the fight
+  M.P.cooldowns = {}; M.P.mana = 1000
+  M.advance(31)
+  target({ name = "Skeleton", level = 33, hostile = true, guid = "Creature-35", kind = "Undead" })
+  f = tick(ns)
+  check("an Undead: pull with Exorcism", f.name.text == "Exorcism", f.name.text)
+  cast(5614); M.P.cooldowns[5614] = M.now + 15
+  M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true; M.advance(1.5)
+  for _, id in ipairs({ 20305, 20271, 20915, 680 }) do cast(id); M.P.cooldowns[id] = M.now + 10; M.advance(1.5) end
+  M.advance(9); M.P.cooldowns[5614] = nil; M.P.cooldowns[20271] = M.now + 5; M.P.cooldowns[680] = M.now + 5; M.P.cooldowns[20116] = M.now + 5; f = tick(ns)
+  check("its type hidden in the fight: the coach remembers it, Exorcism comes back", f.name.text == "Exorcism", f.name.text)
+  check("the macro: Repentance and Judgement together", (function()
+    for _, m in ipairs(ns.Engine.macros(ns.C.profile, ns.C.lastState)) do
+      if m.name == "CC Repent" then return m.body:find("/cast Repentance\n/cast Judgement", 1, true) ~= nil end
+    end
+  end)() == true)
+  M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
+  target(nil)
+
+  -- level 44: Unsealed Wrath (switch Seals by weapon speed), Hammer of Wrath, Seal of Wisdom
+  spells, list = book({ [24275] = { name = "Hammer of Wrath", cost = 300 }, [20166] = { name = "Seal of Wisdom", cost = 120 } })
+  M.player({ class = "PALADIN", className = "Paladin", level = 44, mana = 2000, maxMana = 2000, spells = spells, book = list,
+    talents = { 0, 0, 34 } })
+  M.P.swingSpeed = 3.6
+  M.P.unusable = { [24275] = true }   -- the enemy is above 20% health
+  M.P.buffs = { ["Blessing of Kings"] = true, ["Devotion Aura"] = true, ["Well Fed"] = true }
+  M.fire("PLAYER_LEVEL_UP", 44); M.fire("SPELLS_CHANGED"); M.advance(31)
+  target({ name = "Ogre", level = 43, hostile = true, guid = "Creature-44", kind = "Giant" })
+  M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true
+  for _, id in ipairs({ 20305, 20271 }) do cast(id); M.advance(1.5) end
+  M.P.cooldowns[20271] = M.now + 10
+  f = tick(ns)
+  check("44: no Hammer of Wrath while the game says no", f.name.text ~= "Hammer of Wrath" and not nextText(f):find("Hammer of Wrath", 1, true),
+    f.name.text .. " > " .. nextText(f))
+  check("slow weapon: Seal of Command first", f.name.text == "Seal of Command", f.name.text)
+  cast(20915); M.advance(1.5); cast(680); M.P.cooldowns[680] = M.now + 10; M.advance(9.5); f = tick(ns)
+  check("three swings with Command: switch to Righteousness", f.name.text == "Seal of Righteousness" and f.why.text:find("Switch", 1, true) ~= nil,
+    f.name.text .. " / " .. f.why.text)
+  cast(20289); M.advance(3.7); f = tick(ns)
+  check("one swing with Righteousness: back to Command", f.name.text == "Seal of Command", f.name.text)
+  M.P.unusable = nil; M.advance(0.1); f = tick(ns)
+  check("below 20%: Hammer of Wrath first", f.name.text == "Hammer of Wrath", f.name.text)
+  M.P.unusable = { [24275] = true }
+  -- mana runs low (read between two pulls: in a fight the game hides it)
+  M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.P.mana = 400; M.advance(1); tick(ns)
+  M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true; M.advance(0.5); f = tick(ns)
+  check("mana low: Seal of Wisdom", f.name.text == "Seal of Wisdom", f.name.text .. " / " .. f.why.text)
+  cast(20166); M.advance(1.5); f = tick(ns)
+  check("Seal of Wisdom up: no switching back while mana is low", not f.name.text:find("^Seal of"), f.name.text)
+  M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
+  target(nil)
+
+  -- Seal of the Crusader makes you swing 40% faster: that reading is not the weapon's speed
+  M.P.swingSpeed = 3.6 * 0.6; M.fire("SPELLS_CHANGED"); M.advance(2)
+  check("a haste buff does not make a slow weapon fast", ns.C.swingSpeed == 3.6, tostring(ns.C.swingSpeed))
+  -- a fast weapon: three swings with Righteousness, one with Command
+  M.P.mana = 2000; M.P.swingSpeed = 2.4; M.P.cooldowns = {}; M.P.equipped[16] = 12345
+  M.fire("PLAYER_EQUIPMENT_CHANGED"); M.advance(31); tick(ns)
+  check("a new weapon: its own speed", ns.C.swingSpeed == 2.4, tostring(ns.C.swingSpeed))
+  target({ name = "Ogre", level = 43, hostile = true, guid = "Creature-45", kind = "Giant" })
+  M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true
+  for _, id in ipairs({ 20305, 20271 }) do cast(id); M.advance(1.5) end
+  M.P.cooldowns[20271] = M.now + 10
+  f = tick(ns)
+  check("fast weapon: Seal of Righteousness first", f.name.text == "Seal of Righteousness", f.name.text)
   M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
   check("no errors logged", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
   check("no tick error", ns.C.lastError == nil, ns.C.lastError)

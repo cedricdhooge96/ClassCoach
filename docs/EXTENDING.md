@@ -94,6 +94,8 @@ Unknown values (the game hiding something) count as "fine", so advice never free
 | `s.level`, `s.inCombat`, `s.inGroup`, `s.fightTime` | Basics |
 | `s.manaPct`, `s.manaLevel` (`"high"`/`"medium"`/`"low"`), `s.manaExact`, `s.usesMana` | Mana |
 | `s.target.exists`, `.hostile`, `.dead`, `.elite`, `.level` | Target (name may be hidden in combat) |
+| `s.target.kind` | The enemy's type (`"Undead"`, `"Demon"`, `"Beast"`...), kept from before the fight when the game hides it; nil when unknown |
+| `s.swingSpeed` | Seconds between your main-hand swings, read out of combat; nil when unknown |
 | `s.hasWand` | Something in the ranged slot |
 | `s.demon` | Which pet is out, when known (`"Imp"`, `"Voidwalker"`, ...) |
 | `s:debuffLeft(key)`, `s:timeOnTarget()`, `s.killTime` | Seconds left on your spell on this enemy; seconds on this enemy; your usual kill time |
