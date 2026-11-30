@@ -1103,12 +1103,12 @@ function handlers.NAME_PLATE_UNIT_REMOVED()
 end
 
 -- Forever's swing timer: (seconds to the next swing, which hand). Only main-hand
--- melee swings are timed; the others still count for the fight report.
+-- melee swings are timed (an unreadable hand is not); every swing counts for the fight report.
 function handlers.PLAYER_SWING(duration, swingType)
   local hand = API.plain(swingType)
   local main = Enum and Enum.PlayerSwingType and Enum.PlayerSwingType.MainHand or 0
-  if hand == nil or hand == main then
-    C.tracker:swing(GetTime(), API.plain(duration))
+  if hand == main then
+    C.tracker:swing(GetTime())
   else
     C.tracker:swing()
   end
@@ -1187,12 +1187,15 @@ local function finishFight()
   C.lastReport = report
   -- one goal for the next fight; the rest waits in /coach last
   local lines = { report.headline }
+  if report.note then lines[#lines + 1] = report.note end
   if report.goal then lines[#lines + 1] = "Next fight: " .. report.goal end
-  if #report.tips > 1 then lines[#lines + 1] = ("(%d more: /coach last)"):format(#report.tips - 1) end
+  local more = #report.tips - (report.note and 1 or 0) - (report.goal and 1 or 0)
+  if more > 0 then lines[#lines + 1] = ("(%d more: /coach last)"):format(more) end
   ns.Panel.flash(lines, 15)
-  if ClassCoachDB.chat and report.goal then
+  if ClassCoachDB.chat and (report.goal or report.note) then
     say(report.headline)
-    say("Next fight: " .. report.goal)
+    if report.note then say(report.note) end
+    if report.goal then say("Next fight: " .. report.goal) end
   end
 end
 

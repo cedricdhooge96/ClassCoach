@@ -2476,6 +2476,17 @@ elseif SCENARIO == "paladin" then
   M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true; M.advance(0.5); f = tick(ns)
   check("an elite: Blood Fury first", f.name.text == "Blood Fury", f.name.text .. " / " .. f.why.text)
   check("Blood Fury keeps its own key", not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, { macro = function() return true end }).sequence:find("Blood Fury", 1, true))
+  M.P.group = true; M.advance(0.1); f = tick(ns)
+  check("in a group: Blood Fury first too", f.name.text == "Blood Fury", f.name.text)
+  local pull
+  for _, m in ipairs(ns.Engine.macros(ns.C.profile, ns.C.lastState)) do if m.name == "CC Pull" then pull = m.body end end
+  check("never in the CC Pull macro (its cooldown would stop the sequence)", pull ~= nil and not pull:find("Blood Fury", 1, true), tostring(pull))
+  M.P.group = nil
+  -- the report: a resist note is about the enemy, so it is never the goal
+  local r = ns.Engine.report(ns.C.profile, { duration = 20, casts = { { name = "Judgement", count = 8, mana = 0 } },
+    castCount = { Judgement = 8 }, spent = 0, spentBy = {}, missed = 3, missedBy = {}, targets = 1 }, ns.C.lastState)
+  check("report: the resist note is a note", r.note and r.note:find("resisted", 1, true) ~= nil, tostring(r.note))
+  check("report: the goal is about your play (Holy Strike unused)", r.goal and r.goal:find("Holy Strike", 1, true) ~= nil, tostring(r.goal))
   cast(20572); M.P.cooldowns[20572] = M.now + 120; M.advance(1.5); f = tick(ns)
   check("then not again while it cools down", f.name.text ~= "Blood Fury", f.name.text)
   M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)

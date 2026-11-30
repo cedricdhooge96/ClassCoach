@@ -144,16 +144,14 @@ function Tracker:isImmune(targetKey, name)
 end
 
 -- A main-hand melee swing (the game's PLAYER_SWING, which Forever does not hide).
--- `now` and `duration` (seconds to the next swing) are optional: without a time
--- the swing only counts for the fight report.
+-- `now` is optional: without a time the swing only counts for the fight report.
 local SWINGS_KEPT = 16
-function Tracker:swing(now, duration)
+function Tracker:swing(now)
   if self.fight then self.fight.swings = self.fight.swings + 1 end
   if type(now) ~= "number" then return end
   local list = self.swingTimes
   list[#list + 1] = now
   if #list > SWINGS_KEPT then table.remove(list, 1) end
-  if type(duration) == "number" and duration > 0 then self.swingDuration = duration end
 end
 
 -- Your swings since your last cast of `name` (all kept swings when never cast).

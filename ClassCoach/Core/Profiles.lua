@@ -24,6 +24,7 @@ function ns.RegisterProfile(p)
   if type(p.class) ~= "string" then return fail(p, "needs class (e.g. \"SHAMAN\", or \"ANY\")") end
   if type(p.spec) ~= "string" then return fail(p, "needs spec (e.g. \"Enhancement\")") end
   if type(p.spells) ~= "table" then p.spells = {} end
+  if p.smart ~= nil and type(p.smart) ~= "table" then return fail(p, "smart must be a table") end
   for key, data in pairs(p.spells) do
     if type(data) ~= "table" then return fail(p, "spell " .. tostring(key) .. " must be a table") end
     data.name = data.name or key
@@ -41,7 +42,10 @@ function ns.RegisterProfile(p)
   p.priority = p.priority or {}
   -- Your race's damage cooldown (Data/Racials.lua), for every profile: first on
   -- tough fights, with your other big cooldowns. Only the race that has it ever
-  -- knows it. It keeps its own key: a fixed /castsequence would stop on its cooldown.
+  -- knows it. Only for the fight in front of you, never in a plan (target key
+  -- "plan"): so never in the CC Pull macro or the smart key, where a fixed
+  -- /castsequence would stop on its cooldown. A profile that lists the spell
+  -- itself keeps its own rules; profiles sharing one spells table each get the entry.
   local fight = ns.Racials and ns.Racials.fight or {}
   if #fight > 0 then
     p.smart = p.smart or {}
@@ -51,9 +55,13 @@ function ns.RegisterProfile(p)
       if not p.spells[name] then
         p.spells[name] = { name = name, self = true, cd = true, racial = true,
           cdTime = ns.RacialCooldowns and ns.RacialCooldowns[name] or 120 }
+      end
+      if p.spells[name].racial then
         p.smart.skip[name] = true
         table.insert(p.priority, 1, { spell = name,
-          when = function(s) return s.inGroup or (s.target and s.target.elite) end,
+          when = function(s)
+            return s.target ~= nil and s.target.key ~= "plan" and (s.inGroup or s.target.elite == true)
+          end,
           why = "A tough fight: " .. name .. " now, your race's ability. Use it with your other big cooldowns." })
       end
     end

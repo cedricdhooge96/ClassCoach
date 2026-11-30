@@ -12,7 +12,8 @@ Two reports:
      found by name are skipped where the site has no level.
 
 The site is a Next.js page: the spellbook sits in its streamed data
-(self.__next_f.push), one object per spell with its ranks' Forever spell ids.
+(self.__next_f.push), one JSON object per spell with its ranks' Forever spell
+ids. If the site cannot be read, the run warns and passes: that is not a change.
 """
 import json, os, re, subprocess, sys, urllib.request
 
@@ -34,22 +35,31 @@ def stream(html):
     return "".join(out)
 
 def spells(html, cls):
+    """Every spell object of the class's page, decoded as JSON: trainer spells
+    ("paladin-...") and talent-only ones ("calc-paladin-retribution-...")."""
     text = stream(html)
-    starts = [m for m in re.finditer(r'\{"id":"%s-[^"]+","name":"((?:[^"\\]|\\.)*)"' % re.escape(cls), text)]
+    decoder = json.JSONDecoder()
     book = {}
-    for i, m in enumerate(starts):
-        end = starts[i + 1].start() if i + 1 < len(starts) else len(text)
-        body = text[m.start():end]
-        name = json.loads('"%s"' % m.group(1))
-        level = re.search(r'"level":(\d+|null)', body)
-        status = re.search(r'"status":"([^"]*)"', body)
-        ids = sorted({int(x) for x in re.findall(r'"forever":\{"spell_id":(\d+)', body)})
-        entry = {"level": int(level.group(1)) if level and level.group(1) != "null" else None,
-                 "status": status.group(1) if status else None, "ids": ids}
+    for m in re.finditer(r'\{"id":"(?:calc-)?%s-[^"]+","name":' % re.escape(cls), text):
+        try:
+            obj, _ = decoder.raw_decode(text, m.start())
+        except ValueError:
+            continue
+        name = obj.get("name")
+        if not isinstance(name, str):
+            continue
+        ids = set()
+        for rank in obj.get("ranks") or []:
+            forever = rank.get("forever") if isinstance(rank, dict) else None
+            # a "rank" with no text and no cost is an effect (Reincarnation's 21169), not a spell you cast
+            if isinstance(forever, dict) and isinstance(forever.get("spell_id"), int) and (forever.get("text") or forever.get("cost")):
+                ids.add(forever["spell_id"])
+        level = obj.get("level") if isinstance(obj.get("level"), int) else None
+        entry = {"level": level, "status": obj.get("status"), "ids": sorted(ids)}
         old = book.get(name)
         if old:   # the same spell listed twice (e.g. in two tabs): merge
-            entry["ids"] = sorted(set(old["ids"]) | set(ids))
-            entry["level"] = old["level"] if old["level"] is not None else entry["level"]
+            entry["ids"] = sorted(set(old["ids"]) | ids)
+            entry["level"] = old["level"] if old["level"] is not None else level
         book[name] = entry
     return book
 
@@ -65,7 +75,11 @@ def profiles():
 
 def main():
     update = "--update" in sys.argv
-    current = {cls: spells(fetch(cls), cls) for cls in CLASSES}
+    try:
+        current = {cls: spells(fetch(cls), cls) for cls in CLASSES}
+    except Exception as e:   # the site is down or slow: say so, it is not a Forever change
+        print(f"::warning::could not read foreverchanges.pro ({e}); nothing compared today")
+        return 0
     for cls, book in current.items():
         if len(book) < 20:
             print(f"{cls}: only {len(book)} spells read: the site's page changed, fix the parser")
@@ -95,6 +109,9 @@ def main():
         missing = [i for i in ids if b["ids"] and i not in b["ids"]]
         if missing:
             problems.append(f"ClassCoach {cls}: {key} has ids the site does not list: {missing}")
+        extra = [i for i in b["ids"] if ids and i not in ids]
+        if extra:   # a rank the profile does not know (it would not be used)
+            problems.append(f"ClassCoach {cls}: {key} lacks the site's ids {extra}")
     for p in problems: print(p)
     print(f"{len(problems)} difference(s)" if problems else "Forever's spellbooks match the baseline and the profiles.")
     return 1 if problems else 0

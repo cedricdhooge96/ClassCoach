@@ -65,6 +65,13 @@
    "level": 8,
    "status": "changed"
   },
+  "Arcane Power": {
+   "ids": [
+    12042
+   ],
+   "level": null,
+   "status": "talent"
+  },
   "Arcane Wrath": {
    "ids": [
     1326079,
@@ -104,6 +111,20 @@
    ],
    "level": 20,
    "status": "changed"
+  },
+  "Cold Snap": {
+   "ids": [
+    12472
+   ],
+   "level": null,
+   "status": "talent"
+  },
+  "Combustion": {
+   "ids": [
+    11129
+   ],
+   "level": null,
+   "status": "talent"
   },
   "Comprehend Scroll": {
    "ids": [
@@ -208,7 +229,6 @@
   },
   "Felfire": {
    "ids": [
-    11129,
     24530
    ],
    "level": 60,
@@ -337,13 +357,18 @@
   "Ice Barrier": {
    "ids": [
     11426,
-    11958,
-    12472,
     13031,
     13032,
     13033
    ],
    "level": 40,
+   "status": "talent"
+  },
+  "Ice Block": {
+   "ids": [
+    11958
+   ],
+   "level": null,
    "status": "talent"
   },
   "Ice Lance": {
@@ -391,8 +416,6 @@
   },
   "Polymorph: Cow": {
    "ids": [
-    12042,
-    12043,
     28270
    ],
    "level": 60,
@@ -439,6 +462,13 @@
    ],
    "level": 40,
    "status": "same"
+  },
+  "Presence of Mind": {
+   "ids": [
+    12043
+   ],
+   "level": null,
+   "status": "talent"
   },
   "Pyroblast": {
    "ids": [
@@ -633,6 +663,13 @@
    "level": 1,
    "status": "same"
   },
+  "Divine Favor": {
+   "ids": [
+    20216
+   ],
+   "level": null,
+   "status": "talent"
+  },
   "Divine Intervention": {
    "ids": [
     19752
@@ -700,16 +737,13 @@
   },
   "Greater Blessing of Kings": {
    "ids": [
-    25898,
-    1310994,
-    1311015
+    25898
    ],
    "level": 60,
    "status": "changed"
   },
   "Greater Blessing of Might": {
    "ids": [
-    20066,
     25782,
     25916
    ],
@@ -718,7 +752,6 @@
   },
   "Greater Blessing of Wisdom": {
    "ids": [
-    20216,
     25894,
     25918
    ],
@@ -851,6 +884,13 @@
    "level": 12,
    "status": "same"
   },
+  "Repentance": {
+   "ids": [
+    20066
+   ],
+   "level": null,
+   "status": "talent"
+  },
   "Retribution Aura": {
    "ids": [
     7294,
@@ -975,6 +1015,20 @@
    ],
    "level": 40,
    "status": "changed"
+  },
+  "Swift Judgement": {
+   "ids": [
+    1310994
+   ],
+   "level": null,
+   "status": "talent"
+  },
+  "Templar's Bulwark": {
+   "ids": [
+    1311015
+   ],
+   "level": null,
+   "status": "talent"
   },
   "Turn Undead": {
    "ids": [
@@ -1218,6 +1272,13 @@
    "level": 12,
    "status": "same"
   },
+  "Inner Focus": {
+   "ids": [
+    14751
+   ],
+   "level": null,
+   "status": "talent"
+  },
   "Lesser Heal": {
    "ids": [
     2050,
@@ -1244,11 +1305,7 @@
    "status": "baseline"
   },
   "Lightwell Renew": {
-   "ids": [
-    7001,
-    27873,
-    27874
-   ],
+   "ids": [],
    "level": 40,
    "status": "same"
   },
@@ -1326,6 +1383,13 @@
    "level": 30,
    "status": "talent"
   },
+  "Power Infusion": {
+   "ids": [
+    10060
+   ],
+   "level": null,
+   "status": "talent"
+  },
   "Power Word: Fortitude": {
    "ids": [
     1243,
@@ -1384,9 +1448,6 @@
   },
   "Prayer of Shadow Protection": {
    "ids": [
-    15286,
-    15473,
-    15487,
     27683
    ],
    "level": 56,
@@ -1394,8 +1455,6 @@
   },
   "Prayer of Spirit": {
    "ids": [
-    10060,
-    14751,
     27681
    ],
    "level": 60,
@@ -1480,6 +1539,13 @@
    "level": 4,
    "status": "changed"
   },
+  "Shadowform": {
+   "ids": [
+    15473
+   ],
+   "level": null,
+   "status": "talent"
+  },
   "Shadowguard": {
    "ids": [
     18137,
@@ -1491,6 +1557,13 @@
    ],
    "level": 20,
    "status": "changed"
+  },
+  "Silence": {
+   "ids": [
+    15487
+   ],
+   "level": null,
+   "status": "talent"
   },
   "Smite": {
    "ids": [
@@ -1530,6 +1603,13 @@
    ],
    "level": 10,
    "status": "changed"
+  },
+  "Vampiric Embrace": {
+   "ids": [
+    15286
+   ],
+   "level": null,
+   "status": "talent"
   }
  },
  "shaman": {
@@ -1734,7 +1814,6 @@
    "ids": [
     8835,
     10627,
-    17364,
     25359
    ],
    "level": 42,
@@ -1861,6 +1940,13 @@
    "level": 30,
    "status": "changed"
   },
+  "Nature's Swiftness": {
+   "ids": [
+    16188
+   ],
+   "level": null,
+   "status": "talent"
+  },
   "Poison Cleansing Totem": {
    "ids": [
     8166
@@ -1885,16 +1971,13 @@
   },
   "Reincarnation": {
    "ids": [
-    20608,
-    21169
+    20608
    ],
    "level": 30,
    "status": "same"
   },
   "Riptide": {
    "ids": [
-    16188,
-    408510,
     408521,
     1239242,
     1239243
@@ -1958,6 +2041,13 @@
    "level": 4,
    "status": "changed"
   },
+  "Stormstrike": {
+   "ids": [
+    17364
+   ],
+   "level": null,
+   "status": "talent"
+  },
   "Strength of Earth Totem": {
    "ids": [
     8075,
@@ -1997,6 +2087,13 @@
    "level": 22,
    "status": "same"
   },
+  "Water Shield": {
+   "ids": [
+    408510
+   ],
+   "level": null,
+   "status": "talent"
+  },
   "Water Walking": {
    "ids": [
     546
@@ -2034,6 +2131,13 @@
   }
  },
  "warlock": {
+  "Amplify Curse": {
+   "ids": [
+    18288
+   ],
+   "level": null,
+   "status": "talent"
+  },
   "Bane of Agony": {
    "ids": [
     980,
@@ -2048,8 +2152,7 @@
   },
   "Bane of Doom": {
    "ids": [
-    603,
-    18288
+    603
    ],
    "level": 60,
    "status": "renamed"
@@ -2233,6 +2336,13 @@
    "level": 1,
    "status": "changed"
   },
+  "Demonic Sacrifice": {
+   "ids": [
+    18788
+   ],
+   "level": null,
+   "status": "talent"
+  },
   "Detect Invisibility": {
    "ids": [
     132,
@@ -2299,6 +2409,13 @@
    ],
    "level": 8,
    "status": "same"
+  },
+  "Fel Domination": {
+   "ids": [
+    18708
+   ],
+   "level": null,
+   "status": "talent"
   },
   "Fire Shield": {
    "ids": [
@@ -2448,9 +2565,7 @@
   },
   "Ritual of Doom": {
    "ids": [
-    18540,
-    18708,
-    18788
+    18540
    ],
    "level": 60,
    "status": "same"

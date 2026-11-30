@@ -1415,9 +1415,10 @@ end
 
 local function fmtTime(sec) return ("%ds"):format(math.floor(sec + 0.5)) end
 
--- Returns { headline = "...", casts = "...", tips = { ... }, goal = "..." }. The tips
--- come most important first; `goal` is the first one, the one thing to practise in
--- the next fight (a beginner learns one habit at a time). /coach last lists them all.
+-- Returns { headline = "...", casts = "...", tips = { ... }, goal = "...", note = "..." }.
+-- The tips come most important first; `goal` is the first one about your play, the
+-- one thing to practise in the next fight (a beginner learns one habit at a time);
+-- `note` says many casts were resisted (the enemy's level). /coach last lists them all.
 function Engine.report(profile, summary, s)
   local out = { tips = {} }
   local parts = { fmtTime(summary.duration) }
@@ -1448,9 +1449,10 @@ function Engine.report(profile, summary, s)
   local missed = summary.missed or 0
   if missed >= 2 and castTotal > 0 and missed / castTotal >= 0.25 then
     local above = summary.targetLevel and summary.targetLevel > 0 and summary.targetLevel - s.level or 0
-    add(("%d of your %d casts were resisted. %s"):format(missed, castTotal, above >= 2
+    out.note = ("%d of your %d casts were resisted. %s"):format(missed, castTotal, above >= 2
       and ("That enemy was %d levels above you: higher enemies resist far more. Pick ones nearer your level."):format(above)
-      or "Bad luck this time; nothing you did wrong."))
+      or "Bad luck this time; nothing you did wrong.")
+    add(out.note)
   end
   for _, rule in ipairs(profile.tips) do
     local fine, text = pcall(rule, summary, s)
@@ -1467,7 +1469,10 @@ function Engine.report(profile, summary, s)
     end
     if summary.endPct and summary.endPct < 30 then add("Drink before the next pull.") end
   end
-  out.goal = out.tips[1]
+  -- the goal: the first tip about your play (a resist note is about the enemy, not a habit)
+  for _, tip in ipairs(out.tips) do
+    if tip ~= out.note then out.goal = tip break end
+  end
   return out
 end
 

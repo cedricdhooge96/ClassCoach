@@ -75,7 +75,7 @@ function UnitPowerMax(_, kind) if kind == 0 or kind == nil then return hidden(P.
 function GetPowerRegen() return hidden(P.regenIdle or 3), hidden(P.regenCasting or 0) end
 function UnitAffectingCombat(u) if u == "player" then return P.combat end end
 function InCombatLockdown() return P.combat end
-function IsInGroup() return false end
+function IsInGroup() return P.group == true end
 function UnitExists(u)
   if u == "target" then return P.target ~= nil end
   if u == "pet" then return P.pet ~= nil end
