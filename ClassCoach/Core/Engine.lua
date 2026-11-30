@@ -190,7 +190,7 @@ end
 
 local function step(entry, sp, s)
   local out = { key = entry.spell, label = sp.name, icon = sp.icon, keybind = s.keys and s.keys[sp.name],
-    why = text(entry.why, s) }
+    why = text(entry.why, s), again = entry.again }
   -- `rank = 1`: cast at rank 1 (a pull only has to bring the enemy to you). Macros and the
   -- smart key write "Name(Rank 1)", which Forever's /cast and /castsequence accept (seen in game).
   if entry.rank == 1 and sp.lowest and sp.lowest ~= sp.id then
@@ -457,7 +457,9 @@ function Engine.chain(profile, s, max, fight, known)
       opening = false
     end
     nextStep = nextStep or pick(profile.priority, sim) or filler(profile, sim)
-    if nextStep.key == current.key then break end   -- would repeat: nothing new to show
+    -- would repeat: nothing new to show. An entry with `again` (Arcane Blast, cast a few times
+    -- in a row) may follow itself; its own `when` ends the run, and `max` bounds it.
+    if nextStep.key == current.key and not nextStep.again then break end
     current = nextStep
   end
   return steps
@@ -1220,8 +1222,14 @@ function Engine.journey(profile, s, options)
       return pick
     end
     local data = options.data or {}
-    local function stock(count, what, icon, low, suggestion)
+    -- `make`: a spell of yours that conjures it (profile.conjure), so the line says "cast" instead of "buy"
+    local function stock(count, what, icon, low, suggestion, make)
       if count == nil then return end
+      local sp = make and s.spells[make]
+      if sp then
+        if count == 0 then add("do", "Out of " .. what, ("Cast %s: it makes them for free."):format(sp.name), sp.icon or icon) end
+        return
+      end
       local buy = suggestion and (" For your level: " .. suggestion .. ".") or ""
       if j.atVendor and count < low then
         add("do", ("Buy %s: %d left"):format(what, count), "You are at a vendor. If this one doesn't sell it, an innkeeper does." .. buy, icon)
@@ -1230,8 +1238,9 @@ function Engine.journey(profile, s, options)
       end
     end
     local water, bread = forLevel(data.drinks), forLevel(data.foods)
-    if s.usesMana then stock(sup.drink, "water", ICON.drink, 5, water and water[2]) end
-    stock(sup.food, "food", ICON.food, 5, bread and (bread[2] .. " fills you up; cooked food also gives the XP buff"))
+    local conjure = profile.conjure or {}
+    if s.usesMana then stock(sup.drink, "water", ICON.drink, 5, water and water[2], conjure.drink) end
+    stock(sup.food, "food", ICON.food, 5, bread and (bread[2] .. " fills you up; cooked food also gives the XP buff"), conjure.food)
     -- carrying water far below your level: say what would be better
     local best = sup.best and sup.best.drink
     if s.usesMana and best and water and sup.drink > 0 and best.level < water[1] and water[1] - best.level >= 10 then

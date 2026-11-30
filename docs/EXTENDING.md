@@ -27,6 +27,7 @@ Shared spell lists can be a local table at the top of the file (see `Shaman.lua`
 | `default` | no | `true` for the profile used before level 10 or with no matching tree |
 | `freeDamage` | no | What does damage for free, used in tips: `"your melee swings"`, `"your wand"` |
 | `restHint` | no | Hint shown when mana is low out of combat (default: "Drink before the next pull.") |
+| `conjure` | no | `{ drink = "Conjure Water", food = "Conjure Food" }`: spell keys that make water or food. When you run out, the journey list says "Cast X" instead of "buy some" |
 | `mana` | no | `{ low = 25, medium = 55 }`: mana % lines for the low / medium / high levels |
 | `spells` | yes | Every spell the profile mentions (see below) |
 | `priority` | no | In combat: what to press, in order |
@@ -112,7 +113,9 @@ have yet: `s:have({ "A", "B" })` returns the names of the ones that are known
 ("A and B", or `nil`). The level sweep in `tests/run.lua` fails if any text
 names a spell before it is learned.
 
-Entries also take `minLevel` / `maxLevel`. A `filler` entry with a `spell` follows
+Entries also take `minLevel` / `maxLevel`, and `again = true` for a spell cast a few times in a row
+(Arcane Blast): the chain normally stops when a step would follow itself; with `again` it goes on
+until the entry's own `when` says stop. A `filler` entry with a `spell` follows
 the same rules as a priority entry (known, ready, affordable, `mana`, `when`).
 
 The panel's chain strip is built from `priority`, `opener` and `filler`

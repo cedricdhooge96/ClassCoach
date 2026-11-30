@@ -27,8 +27,8 @@ done
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 n=0
-for entry in shaman priest warlock template warrior robust forever talents focus bars ui wand trace \
-             sweep:WARLOCK sweep:SHAMAN sweep:PRIEST; do
+for entry in shaman priest warlock mage template warrior robust forever talents focus bars ui wand trace \
+             sweep:WARLOCK sweep:SHAMAN sweep:PRIEST sweep:MAGE; do
   scenario=${entry%%:*}
   class=""
   [ "$scenario" != "$entry" ] && class=${entry#*:}

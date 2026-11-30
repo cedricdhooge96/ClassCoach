@@ -71,6 +71,7 @@ Everything else is in the settings window.
 | Shaman | Enhancement | Full: priority, checklist, tips, trainer, talents |
 | Priest | Discipline | Full |
 | Warlock | Affliction | Full: demon check, Life Tap advice, Soul Shard check, wand filler |
+| Mage | Arcane | Full: Arcane Blast and Arcane Missiles rounds, Arcane Wrath, Evocation and mana gems, conjured food and water, the level 60 Arcane Fire rotation |
 | Every other class | General | Mana coach, drink/food checks, fight report, level-up reminders |
 
 The profile is picked from your talent points (the tree with the most points); before level 10 the class's default spec is used. Adding a class or spec is one file: see `docs/EXTENDING.md` in the project.

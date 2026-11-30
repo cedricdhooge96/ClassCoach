@@ -30,6 +30,7 @@ Advisory only: it never presses anything for you.
 | Shaman | Restoration | Talents, totems and cooldowns; alone it levels like Icy Veins says. Whom to heal stays your call: the game hides party health from addons in a fight |
 | Priest | Discipline | Full |
 | Warlock | Affliction | Full |
+| Mage | Arcane | Full (Icy Veins' Forever Arcane guide: leveling rotation, level 60 rotation, talents). Procs such as Missile Barrage are hidden in a fight, so the plan is counted from your casts |
 | Anything else | General | Mana estimate, checklist and fight report |
 
 Adding a class is one file: see [docs/EXTENDING.md](docs/EXTENDING.md).
