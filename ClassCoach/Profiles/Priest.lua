@@ -166,7 +166,7 @@ ns.RegisterProfile({
       { "book:Shadow Word: Death" },
       { "book:Mind Flay" },
       { "book:Mana Burn" },
-      { "book:Holy Nova" },
+      { "racial:fight", "book:Holy Nova" },   -- your race's damage cooldown (Data/Racials.lua)
     },
     react = {
       { "macro:CC Shield", "Power Word: Shield" },
@@ -180,7 +180,7 @@ ns.RegisterProfile({
       { "book:Desperate Prayer" },
       { "item:manapotion", "book:Prayer of Healing" },      -- a potion you carry comes first
       { "item:healingpotion", "book:Shackle Undead" },
-      { "book:Prayer of Mending" },
+      { "racial:react", "book:Prayer of Mending" },
     },
     prep = {
       { "Power Word: Fortitude" },
@@ -190,7 +190,7 @@ ns.RegisterProfile({
       { "book:Fear Ward" },
       { "book:Resurrection" },
       { "book:Levitate" },
-      { "book:Mind Vision" },
+      { "racial:prep", "book:Mind Vision" },
       { "book:Prayer of Fortitude" },
       { "macro:CC Rest" },
       { "item:bandage" },

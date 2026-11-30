@@ -495,8 +495,15 @@ function Engine.bars(profile, s, has, fixed)
     for place, candidates in ipairs(layout[group] or {}) do
       for _, c in ipairs(type(candidates) == "table" and candidates or { candidates }) do
         local macro, book, item = c:match("^macro:(.+)$"), c:match("^book:(.+)$"), c:match("^item:(.+)$")
+        local racial = c:match("^racial:(.+)$")
         local entry
-        if item then
+        if racial then
+          -- "racial:react": the first racial of that kind in your spellbook (Data/Racials.lua) not placed yet
+          for _, name in ipairs(ns.Racials and ns.Racials[racial] or {}) do
+            local id = not seen[name] and has.book(name)
+            if id then entry = { label = name, spell = id } break end
+          end
+        elseif item then
           -- "item:bandage": the best one of that kind in your bags
           local found = has.item and has.item(item)
           if found then entry = { label = found.name or item, item = found.id, kindOfItem = item } end

@@ -2570,6 +2570,33 @@ elseif SCENARIO == "bars" then
   M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1); target(nil)
   M.P.level = 14; M.fire("PLAYER_LEVEL_UP", 14); M.advance(2); tick(ns)
   M.talentWindow(true); M.advance(1); tick(ns); M.talentWindow(false); M.advance(1); tick(ns)
+
+  -- Racials: each race gets its own on the right bar; other races keep the profile's next candidate
+  local function barsFor(racials)
+    local has = { macro = function() return true end, item = function() return nil end,
+      book = function(name) return racials[name] or (name == "Hellfire" and 1949) or (name == "Ritual of Summoning" and 698) or nil end }
+    local out = {}
+    for _, fixed in ipairs({ false, true }) do
+      local b = ns.Engine.bars(ns.C.profile, ns.C.lastState, has, fixed)
+      local labels = {}
+      for _, group in ipairs(ns.Engine.BAR_GROUPS) do
+        for _, e in ipairs(b[group]) do labels[#labels + 1] = group .. ":" .. e.label .. "@" .. e.index end
+      end
+      out[fixed and "fixed" or "packed"] = " " .. table.concat(labels, " ") .. " "
+    end
+    return out
+  end
+  local dwarf = barsFor({ ["Stoneform"] = 20594, ["Find Treasure"] = 2481 })
+  check("dwarf: Stoneform on the react bar, Find Treasure on the prep bar", dwarf.packed:find(" react:Stoneform@", 1, true) ~= nil
+    and dwarf.packed:find(" prep:Find Treasure@", 1, true) ~= nil and not dwarf.packed:find("Hellfire", 1, true), dwarf.packed)
+  local troll = barsFor({ ["Berserking"] = 20554, ["Rapid Regeneration"] = 1260270 })
+  check("troll: Berserking on the fight bar, Rapid Regeneration on prep", troll.packed:find(" fight:Berserking@", 1, true) ~= nil
+    and troll.packed:find(" prep:Rapid Regeneration@", 1, true) ~= nil, troll.packed)
+  local plain = barsFor({})
+  check("a race without that racial keeps the profile's own button", plain.packed:find(" react:Hellfire@", 1, true) ~= nil
+    and plain.packed:find(" prep:Ritual of Summoning@", 1, true) ~= nil, plain.packed)
+  check("fixed buttons: the racial takes the slot of the entry it replaces",
+    dwarf.fixed:match(" react:Stoneform@(%d+) ") == plain.fixed:match(" react:Hellfire@(%d+) "), dwarf.fixed .. " / " .. plain.fixed)
   check("no errors logged", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
   check("no tick error", ns.C.lastError == nil, ns.C.lastError)
 

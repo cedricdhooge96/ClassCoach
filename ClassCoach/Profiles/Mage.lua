@@ -354,7 +354,7 @@ ns.RegisterProfile({
       { "Arcane Power" },
       { "book:Presence of Mind" },
       { "book:Arcane Explosion" },
-      { "book:Flamestrike" },
+      { "racial:fight", "book:Flamestrike" },   -- your race's damage cooldown (Data/Racials.lua)
     },
     react = {
       { "Frost Nova" },
@@ -368,7 +368,7 @@ ns.RegisterProfile({
       { "book:Ice Block" },
       { "book:Remove Lesser Curse" },
       { "book:Blizzard" },
-      { "book:Frostfire Bolt" },
+      { "racial:react", "book:Frostfire Bolt" },
     },
     prep = {
       { "macro:CC Armor", "Mage Armor", "Ice Armor", "Frost Armor" },
@@ -379,7 +379,7 @@ ns.RegisterProfile({
       { "book:Slow Fall" },
       { "book:Dampen Magic" },
       { "book:Amplify Magic" },
-      { "book:Fire Ward" },
+      { "racial:prep", "book:Fire Ward" },
       { "macro:CC Rest" },
       { "item:bandage" },
       { "item:hearth" },

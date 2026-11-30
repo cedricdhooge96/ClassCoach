@@ -169,7 +169,7 @@ bars = {                                  -- three bars by purpose, up to 12 but
                                           -- one you cannot use yet takes no button, so the bar has no gaps
     { "macro:CC Pull", "Frostbolt" },     -- a CC macro, else a spell key
   },
-  react = { { "book:Blink" }, { "book:Counterspell" } },   -- Action Bar 2; "book:" = not in `spells`
+  react = { { "book:Blink" }, { "racial:react", "book:Counterspell" } },   -- Action Bar 2; "book:" = not in `spells`
   prep  = { { "book:Arcane Intellect" }, { "book:Conjure Water" } },   -- Action Bar 3
 },
 supplies = { { item = 17020, name = "Arcane Powder", needs = "Arcane Brilliance", low = 5 } },
@@ -178,6 +178,9 @@ milestones = {
   { level = 5, text = "Get a wand", done = function(s) return s.hasWand end },
 },
 ```
+
+`"racial:fight"` (or `react`, `prep`) is your race's racial for that bar, from `Data/Racials.lua`: the
+first one your spellbook has. Put the profile's own entry after it, so other races keep that button.
 
 A milestone with `done` stays on the journey panel until it is done; without it,
 it shows for that level and the next. Milestones for every class, and the zones

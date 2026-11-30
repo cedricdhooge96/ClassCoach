@@ -268,7 +268,7 @@ ns.RegisterProfile({
       { "Corruption" },
       { "Immolate" },
       { "Siphon Life" },
-      { "Curse of the Elements" },
+      { "racial:fight", "Curse of the Elements" },   -- your race's damage cooldown (Data/Racials.lua)
       { "Wrack" },
     },
     react = {
@@ -283,7 +283,7 @@ ns.RegisterProfile({
       { "book:Drain Mana" },
       { "item:healthstone" },
       { "book:Rain of Fire" },
-      { "book:Hellfire" },
+      { "racial:react", "book:Hellfire" },
     },
     prep = {
       { "Demon Armor", "Demon Skin" },
@@ -294,7 +294,7 @@ ns.RegisterProfile({
       { "book:Create Healthstone" },
       { "book:Create Soulstone" },
       { "book:Unending Breath" },
-      { "book:Ritual of Summoning" },
+      { "racial:prep", "book:Ritual of Summoning" },
       { "macro:CC Rest" },
       { "item:bandage" },
       { "item:hearth" },

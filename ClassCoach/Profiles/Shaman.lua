@@ -378,7 +378,7 @@ ns.RegisterProfile({
       { "Frost Shock" },
       { "Fire Nova" },
       { "Magma Totem" },
-      { "Chain Lightning" },
+      { "racial:fight", "Chain Lightning" },   -- your race's damage cooldown (Data/Racials.lua), else Chain Lightning
       { "Rage of the Farseer" },
       { "Strength of Earth Totem", "Stoneskin Totem" },
     },
@@ -392,7 +392,7 @@ ns.RegisterProfile({
       { "item:healingpotion", "Grounding Totem" },     -- a potion you carry comes first
       { "item:manapotion", "book:Tremor Totem" },
       { "book:Cure Poison" },
-      { "book:Cure Disease" },
+      { "racial:react", "book:Cure Disease" },   -- your race's escape or cleanse (Stoneform also removes diseases)
       { "Healing Stream Totem" },
       { "Windfury Totem", "Mana Spring Totem" },
     },
@@ -403,7 +403,7 @@ ns.RegisterProfile({
       { "Flametongue Weapon" },
       { "macro:CC Totems", "Call of the Elements" },
       { "Totemic Recall" },
-      { "book:Ancestral Spirit" },
+      { "racial:prep", "book:Ancestral Spirit" },   -- your race's rest or travel racial
       { "book:Astral Recall" },
       { "Chain Heal" },
       { "macro:CC Rest" },
@@ -536,7 +536,7 @@ ns.RegisterProfile({
       { "Lightning Bolt" },
       { "Flame Shock" },
       { "Chain Lightning" },
-      { "Fire Nova" },
+      { "racial:fight", "Fire Nova" },
       { "Searing Totem", "Magma Totem" },
     },
     react = {
@@ -550,7 +550,7 @@ ns.RegisterProfile({
       { "book:Cure Poison" },
       { "book:Cure Disease" },
       { "book:Poison Cleansing Totem" },
-      { "book:Disease Cleansing Totem" },
+      { "racial:react", "book:Disease Cleansing Totem" },
       { "Windfury Totem", "Strength of Earth Totem" },
     },
     prep = {
@@ -564,6 +564,8 @@ ns.RegisterProfile({
       { "macro:CC Rest" },
       { "item:bandage" },
       { "item:hearth" },
+      { "racial:prep" },          -- your race's rest or travel racials
+      { "racial:prep" },
     },
   },
 
