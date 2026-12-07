@@ -351,12 +351,13 @@ ns.RegisterProfile({
   },
 
   macros = {
-    { name = "CC Pull", about = "Follows the coach's pull plan, one spell per press.",
-      body = function(s, plan)
-        local order = ns.Engine.sequence(plan, nil, 3)
-        if #order == 0 then return nil end
-        return "#showtooltip\n" .. (#order == 1 and "/cast " or "/castsequence reset=target/combat ") .. table.concat(order, ", ")
-      end },
+    -- Retired: a Paladin has no single spell that always pulls. Judgement needs a Seal up and
+    -- has a cooldown (a sequence waits on it), Exorcism only works on Undead and Demons, and
+    -- the Seal to cast first changes with the counted Seal, so a key built from the plan did a
+    -- different thing from fight to fight. The copy on a bar is rewritten, never created anew.
+    { name = "CC Pull", keepOnly = true,
+      about = "Only starts your auto attack on your target. Cast your Seal and Judgement with their own buttons.",
+      body = function() return "/startattack [harm,nodead]" end },
     -- the guide's macro: Judgement is off the global cooldown, so both go off at once and the enemy stays asleep
     { name = "CC Repent", about = "Repentance and Judgement together: more Judgement damage, the enemy stays incapacitated.",
       body = function(s)
@@ -372,10 +373,10 @@ ns.RegisterProfile({
   -- Every press also starts your auto attack: your Seal works through your swings.
   smart = { attack = true, skip = { ["Hammer of Wrath"] = true, ["Exorcism"] = true, ["Holy Wrath"] = true } },
 
+  manaPotion = false,   -- no button for one on the react bar: Seal of Wisdom and Judgement give mana back
   bars = {
     fight = {
-      { "macro:CC Pull", "Seal of the Crusader" },
-      { "Seal of Command", "Seal of Righteousness" },
+      { "Seal of Command" },
       { "Seal of Righteousness" },
       { "Seal of the Crusader" },
       { "Judgement" },
@@ -383,9 +384,10 @@ ns.RegisterProfile({
       { "Consecration" },
       { "Exorcism" },
       { "Hammer of Wrath" },
-      { "Holy Shock", "Holy Wrath" },
+      { "Holy Shock" },
+      { "Holy Wrath" },
       { "Seal of Wisdom" },
-      { "racial:fight", "Holy Wrath" },   -- your race's damage cooldown (Data/Racials.lua)
+      { "racial:fight" },   -- your race's damage cooldown (Data/Racials.lua)
     },
     react = {
       { "Hammer of Justice" },
@@ -396,10 +398,11 @@ ns.RegisterProfile({
       { "Blessing of Freedom" },
       { "Holy Light" },
       { "Flash of Light" },
-      { "item:healingpotion", "book:Purify" },
-      { "item:manapotion", "book:Cleanse" },
+      { "item:healingpotion" },
+      -- no mana potion: twelve buttons, and a Paladin low on mana has Seal of Wisdom and Judgement for it
       { "book:Cleanse", "book:Purify" },
-      { "racial:react", "book:Turn Undead" },
+      { "racial:react" },
+      { "book:Turn Undead" },
     },
     prep = {
       { "Blessing of Kings", "Blessing of Might" },
@@ -410,7 +413,9 @@ ns.RegisterProfile({
       { "book:Concentration Aura" },
       { "book:Redemption" },
       { "book:Summon Warhorse" },
-      { "racial:prep", "book:Sense Undead" },
+      -- no prep racial: those are rest and travel extras (Find Treasure, Walk on Air), pressed far less than
+      -- a spell of your own, and as a first candidate one would hide Sense Undead
+      { "book:Sense Undead" },
       { "macro:CC Rest" },
       { "item:bandage" },
       { "item:hearth" },

@@ -237,10 +237,10 @@ local function currentDemon(hasPet)
   return nil
 end
 
--- Builds the profile's macros from the spells you know. With onlyExisting it
--- only refreshes macros you already made (after training new spells).
--- A macro on your bar lends its key and its button to the spells inside it:
--- any macro on your bars (the coach's own, or one you wrote), read from the game.
+-- A macro on your bar lends its key and its button to the spells it casts on a
+-- plain press (Engine.macroCasts): any macro on your bars, the coach's own or one
+-- you wrote, read from the game. Only those: the ring showing the CC Heal key for
+-- Lesser Healing Wave while that key casts Healing Wave sends the player's press to the wrong spell.
 function C.lendMacroKeys()
   local onBars = {}
   for k in pairs(C.keys or {}) do
@@ -256,9 +256,12 @@ function C.lendMacroKeys()
     local key = C.keys and C.keys["macro:" .. name]
     local slot = C.slots and C.slots["macro:" .. name]
     if body and (key or slot) then
+      local casts = Engine.macroCasts(body)
+      -- kept per scan of the keys, so /coach bar still gives a spell with a lent key its own button
+      if C.lentFor ~= C.keys then C.lent, C.lentFor = {}, C.keys end
       for _, sp in pairs(C.spells or {}) do
-        if body:find(sp.name, 1, true) then
-          if key and C.keys[sp.name] == nil then C.keys[sp.name] = key end
+        if casts[sp.name] then
+          if key and C.keys[sp.name] == nil then C.keys[sp.name], C.lent[sp.name] = key, true end
           if slot and C.slots[sp.name] == nil then C.slots[sp.name] = slot end
         end
       end
@@ -279,6 +282,8 @@ end
 local AUTO_EDITS_PER_MINUTE = 12
 local autoEdits, autoEditsSince = 0, 0
 
+-- Builds the profile's macros from the spells you know. With onlyExisting it
+-- only refreshes macros you already made (after training new spells).
 function C.syncMacros(onlyExisting)
   local s = C.lastState
   if not s or API.inCombat() then return {} end
@@ -292,8 +297,13 @@ function C.syncMacros(onlyExisting)
   local results = {}
   C.macroBodies = C.macroBodies or {}
   for _, m in ipairs(Engine.macros(C.profile, s)) do
-    local result = API.saveMacro(m.name, m.body, onlyExisting)
-    results[#results + 1] = { name = m.name, result = result, about = m.about, smart = m.smart }
+    -- keepOnly: a retired macro. A copy the player still has is rewritten so the
+    -- button holding it casts the new body; none is made. It is not deleted: the
+    -- addon calls no DeleteMacro (not in NEEDS), and a deleted macro empties its button.
+    local result = API.saveMacro(m.name, m.body, onlyExisting or m.keepOnly)
+    if not (m.keepOnly and result == nil) then
+      results[#results + 1] = { name = m.name, result = result, about = m.about, smart = m.smart }
+    end
     if result == "created" or result == "updated" or result == "same" then C.macroBodies[m.name] = m.body end
     if onlyExisting and result == "updated" then
       autoEdits = autoEdits + 1
@@ -306,7 +316,7 @@ function C.syncMacros(onlyExisting)
   end
   C.lendMacroKeys()
   C.syncSmart()
-  if s then C.planSeen, C.planNext = planLine(s), nil end   -- what the macros and the key now hold
+  if s then C.planSeen, C.planNext = planLine(s), nil end   -- what the key now holds
   return results
 end
 
@@ -338,7 +348,8 @@ end
 -- Lays out the profile's suggested bars: the fight on your main bar, reactions
 -- on Action Bar 2, preparation on Action Bar 3. mode:
 --   nil        fill only empty buttons; a taken spot sends the entry to the
---              next free button of the same bar, so nothing you use moves
+--              next free button of the same bar, so nothing you use moves,
+--              and a full bar to the first free button of another shown coach bar
 --   "replace"  put every entry on its own button, overwriting what is there,
 --              and take away the copy it leaves on another button of that bar
 --   "preview"  only say what would go where
@@ -369,78 +380,137 @@ function C.setupBar(mode, quiet)
   -- The button of an item entry that may be refreshed: one on this bar holding
   -- a weaker item of the same kind (old water, a smaller bandage), or the
   -- entry's own button when what is on it is used up.
-  local function stale(info, e)
+  local function weaker(info, e)
     if not e.item then return nil end
     for i = 1, 12 do
       local old = API.slotItem(info.first + i - 1)
       if old and old ~= e.item and supplies and supplies.kindOf[old] == e.kindOfItem then return i end
     end
+  end
+  local function stale(info, e)
+    if not e.item then return nil end
+    local button = weaker(info, e)
+    if button then return button end
+    if not e.index then return nil end
     local old = API.slotItem(info.first + e.index - 1)
     return old and old ~= e.item and API.itemCount(old) == 0 and e.index or nil
   end
   local plan = C.barPlan(s)
   local total, off, unsorted = 0, {}, false
+  local shown, results, homeless, filled = {}, {}, {}, {}
+  local function put(info, e, button, list)
+    if not API.placeAction(info.first + button - 1, e) then return false end
+    filled[info.first + button - 1] = true
+    list[#list + 1] = ("%d %s"):format(button, e.label)
+    unsorted = unsorted or button ~= e.index
+    return true
+  end
+  local function firstFree(info)
+    for i = 1, 12 do
+      if API.slotEmpty(info.first + i - 1) then return i end
+    end
+  end
   for _, group in ipairs(Engine.BAR_GROUPS) do
     local entries, bar = plan[group], BAR_OF[group]
     local info = API.barInfo(bar)
-    if #entries > 0 and API.barShown(bar) == false then
+    shown[group] = API.barShown(bar) ~= false
+    if #entries > 0 and not shown[group] then
       off[#off + 1] = ("%s (%d buttons for %s)"):format(info.name, #entries, BAR_TITLE[group]:lower())
     elseif #entries > 0 then
-      local placed, moved, already, full = {}, {}, {}, {}
-      local function put(e, button, list)
-        if not API.placeAction(info.first + button - 1, e) then return false end
-        list[#list + 1] = ("%d %s"):format(button, e.label)
-        unsorted = unsorted or button ~= e.index
-        return true
-      end
+      local r = { info = info, placed = {}, moved = {}, already = {}, full = {}, spilled = {} }
+      results[group], homeless[group] = r, {}
       if mode == "preview" then
-        for _, e in ipairs(entries) do placed[#placed + 1] = ("%d %s"):format(e.index, e.label) end
+        for _, e in ipairs(entries) do
+          if e.index then r.placed[#r.placed + 1] = ("%d %s"):format(e.index, e.label) else r.full[#r.full + 1] = e.label end
+        end
       else
         local waiting = {}
         for _, e in ipairs(entries) do
-          local onBar = C.keys and C.keys[e.item and ("item:" .. e.item) or e.macro and ("macro:" .. e.macro) or e.label] ~= nil
-          if mode == "replace" then
-            put(e, e.index, placed)
+          local keyName = e.item and ("item:" .. e.item) or e.macro and ("macro:" .. e.macro) or e.label
+          local onBar = C.keys and C.keys[keyName] ~= nil and not (C.lentFor == C.keys and C.lent[keyName])
+          if mode == "replace" and e.index then
+            put(info, e, e.index, r.placed)
           elseif onBar then
-            already[#already + 1] = e.label
+            r.already[#r.already + 1] = e.label
           else
             -- with fixed buttons an entry goes to its own button when that is free
-            local button = stale(info, e) or (fixed and API.slotEmpty(info.first + e.index - 1) and e.index)
-            if button then put(e, button, placed) else waiting[#waiting + 1] = e end
+            local button = stale(info, e) or (fixed and e.index and API.slotEmpty(info.first + e.index - 1) and e.index)
+            if button then put(info, e, button, r.placed) else waiting[#waiting + 1] = e end
           end
         end
         -- the rest, in the layout's order: the first free button of the bar, so
         -- a gap is filled first and nothing you already use has to move
         for _, e in ipairs(waiting) do
-          local free
-          for i = 1, 12 do
-            if API.slotEmpty(info.first + i - 1) then free = i break end
-          end
-          if not (free and put(e, free, fixed and moved or placed)) then full[#full + 1] = e.label end
+          local free = firstFree(info)
+          if not (free and put(info, e, free, fixed and r.moved or r.placed)) then homeless[group][#homeless[group] + 1] = e end
         end
         if mode == "replace" then
-          -- an entry that came from another button of this bar would now be on it twice
+          -- an entry that came from another button of this bar would now be on it twice;
+          -- a button this run filled (an entry past the twelfth has no own button) stays
           local own = {}
-          for _, e in ipairs(entries) do own[e.index] = true end
+          for _, e in ipairs(entries) do if e.index then own[e.index] = true end end
           for i = 1, 12 do
-            local had = not own[i] and API.slotContent(info.first + i - 1)
+            local had = not own[i] and not filled[info.first + i - 1] and API.slotContent(info.first + i - 1)
             for _, e in ipairs(had and entries or {}) do
               if sameAction(had, e) then API.clearAction(info.first + i - 1) break end
             end
           end
         end
       end
-      total = total + #placed + #moved
+    end
+  end
+  -- Only after every bar has its own entries: a spell with no room on its own bar
+  -- takes a free button on another coach bar (fight, react, prep order) rather
+  -- than not being on any bar. The key then means a different kind of thing,
+  -- which is the lesser harm; /coach bar reset sorts it out. Replace mode keeps
+  -- its own bars exact and does not spill.
+  for _, group in ipairs(Engine.BAR_GROUPS) do
+    local r = results[group]
+    for _, e in ipairs(homeless[group] or {}) do
+      local done = false
+      if mode == nil then
+        for _, other in ipairs(Engine.BAR_GROUPS) do
+          local info = API.barInfo(BAR_OF[other])
+          -- an item that spilled before is upgraded where it is, or each upgrade
+          -- would take one more button
+          local free = other ~= group and shown[other] and (weaker(info, e) or firstFree(info))
+          if free and API.placeAction(info.first + free - 1, e) then
+            r.spilled[info.name] = r.spilled[info.name] or {}
+            table.insert(r.spilled[info.name], e.label)
+            unsorted, done = true, true
+            break
+          end
+        end
+      end
+      if not done then r.full[#r.full + 1] = e.label end
+    end
+  end
+  for _, group in ipairs(Engine.BAR_GROUPS) do
+    local r = results[group]
+    if r then
+      local spilled = 0
       local parts = {}
-      if #placed > 0 then parts[#parts + 1] = table.concat(placed, ", ") end
-      if #moved > 0 then parts[#parts + 1] = "moved to a free button: " .. table.concat(moved, ", ") end
-      if #already > 0 then parts[#parts + 1] = "already on your bars: " .. table.concat(already, ", ") end
-      if #full > 0 then parts[#parts + 1] = "no room for: " .. table.concat(full, ", ") end
-      if #parts > 0 then report(("%s, %s: %s."):format(BAR_TITLE[group], info.name, table.concat(parts, "; "))) end
+      if #r.placed > 0 then parts[#parts + 1] = table.concat(r.placed, ", ") end
+      if #r.moved > 0 then parts[#parts + 1] = "moved to a free button: " .. table.concat(r.moved, ", ") end
+      for _, other in ipairs(Engine.BAR_GROUPS) do
+        local name = API.barInfo(BAR_OF[other]).name
+        local labels = r.spilled[name]
+        if labels then
+          spilled = spilled + #labels
+          parts[#parts + 1] = ("moved to a free button on %s: %s"):format(name, table.concat(labels, ", "))
+        end
+      end
+      if #r.already > 0 then parts[#parts + 1] = "already on your bars: " .. table.concat(r.already, ", ") end
+      if #r.full > 0 then parts[#parts + 1] = "no room for: " .. table.concat(r.full, ", ") end
+      if mode ~= "preview" then total = total + #r.placed + #r.moved + spilled end
+      if #parts > 0 then report(("%s, %s: %s."):format(BAR_TITLE[group], r.info.name, table.concat(parts, "; "))) end
+      -- the automatic fill is silent in chat, but what it left out must be findable (/coach errors)
+      if quiet and #r.full > 0 then log("automatic bar fill: %s, %s: no room for %s", BAR_TITLE[group], r.info.name, table.concat(r.full, ", ")) end
     end
   end
   if #off > 0 then
     report("Switched off: " .. table.concat(off, "; ") .. ". Turn it on in Esc > Options > Action Bars, then run /coach bar again.")
+    if quiet then log("automatic bar fill: switched off, so left out: %s", table.concat(off, "; ")) end
   end
   if mode == "preview" then report("That is the plan. /coach bar fills empty buttons; /coach bar reset makes your bars exactly this.")
   elseif total == 0 and #off == 0 then report("Your bars already have everything.")
@@ -471,7 +541,9 @@ function C.resetBars()
       off[#off + 1] = info.name
     elseif #entries > 0 then
       local wanted = {}
-      for _, e in ipairs(entries) do wanted[e.index] = e end
+      for _, e in ipairs(entries) do
+        if e.index then wanted[e.index] = e else failed[#failed + 1] = e.label end
+      end
       local set, kept, cleared = 0, 0, 0
       for i = 1, 12 do
         local slot = info.first + i - 1
@@ -734,15 +806,16 @@ local function tick()
     if ClassCoachDB.autoBar then safely("automatic bar fill", C.setupBar, nil, true) end
   end
   -- The pull plan follows your mana: when it changes between fights (you drank, or
-  -- spent mana on a buff), the CC Pull macro and the smart key are loaded again.
+  -- spent mana on a buff), the smart key is loaded again. The macros are not
+  -- rewritten here: a key on the bar that changed with mana did a different thing
+  -- from fight to fight, and the player could not learn it.
   if not s.inCombat and now >= (C.planCheckAt or 0) then
     C.planCheckAt = now + 2
     local plan = planLine(s)
     if not C.planSeen then
       C.planSeen = plan
     elseif plan ~= C.planSeen and plan == C.planNext then   -- the same new plan two checks running
-      safely("plan follows mana", C.syncMacros, true)
-      safely("plan follows mana", C.syncSmart)   -- also when automatic macro updates are off
+      safely("plan follows mana", C.syncSmart)
       C.planSeen = plan
     end
     C.planNext = plan
@@ -1182,7 +1255,7 @@ local function finishFight()
     ClassCoachCharDB.kill = kill
   end
   local s = C.lastState or buildState(GetTime())
-  C.syncMacros(true)   -- the pull plan may have changed with what was learned this fight
+  C.syncMacros(true)
   local report = Engine.report(C.profile, summary, s)
   C.lastReport = report
   -- one goal for the next fight; the rest waits in /coach last

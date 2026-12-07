@@ -134,6 +134,13 @@ local function bestArmor(s)
   return s:known("Mage Armor") and "Mage Armor" or s:known("Ice Armor") and "Ice Armor" or "Frost Armor"
 end
 
+-- The pull, in the opener's order. Frost Nova never: it only works with the enemy next to you.
+local function pullSpell(s)
+  for _, key in ipairs({ "Pyroblast", "Frostbolt", "Fireball" }) do
+    if s:known(key) then return key end
+  end
+end
+
 -- The spells that give mana back in a fight, named when you know them.
 local function manaBack(s) return s:have({ "Mana Gems", "Evocation" }) end
 
@@ -310,14 +317,20 @@ ns.RegisterProfile({
 
   -- /coach macros builds these from the spells you know.
   macros = {
+    -- One fixed spell, not the pull plan as a /castsequence: a sequence that followed
+    -- mana and cooldowns cast something different from fight to fight, and stalled on
+    -- Fire Blast's cooldown. The name stays so the copy already on the bar is rewritten.
     { name = "CC Pull",
       about = function(s)
-        return "Follows the coach's pull plan, one spell per press." .. (s:known("Shoot") and " Then use CC Wand." or "")
+        local key = pullSpell(s)
+        if not key then return nil end
+        return "Casts " .. s.spells[key].name .. " to start the fight, the same spell on every press."
+          .. (s:known("Shoot") and " Then use CC Wand." or "")
       end,
-      body = function(s, plan)
-        local order = ns.Engine.sequence(plan, nil, 3)
-        if #order == 0 then return nil end
-        return "#showtooltip\n" .. (#order == 1 and "/cast " or "/castsequence reset=target/combat ") .. table.concat(order, ", ")
+      body = function(s)
+        local key = pullSpell(s)
+        if not key then return nil end
+        return "#showtooltip\n/cast " .. s.spells[key].name
       end },
     { name = "CC Wand", about = "Starts your wand; pressing it again won't stop it.",
       body = function(s)
@@ -325,10 +338,14 @@ ns.RegisterProfile({
         local shoot = s.spells["Shoot"].name
         return "#showtooltip " .. shoot .. "\n/cast !" .. shoot
       end },
-    { name = "CC Armor", about = "Your best armor; with Shift Arcane Intellect.",
+    -- Retired: with Shift it cast Arcane Intellect, and a player who binds Shift+1
+    -- never got the armor. A copy still on a bar is rewritten to the armor alone;
+    -- the prep bar has plain armor and Arcane Intellect buttons instead.
+    { name = "CC Armor", keepOnly = true, about = "Casts your best armor.",
       body = function(s)
-        if not s:known("Arcane Intellect") then return nil end
-        return ("#showtooltip\n/cast [mod:shift,@player] %s; %s"):format(s.spells["Arcane Intellect"].name, s.spells[bestArmor(s)] and s.spells[bestArmor(s)].name or "Frost Armor")
+        local key = bestArmor(s)
+        if not s:known(key) then return nil end
+        return "#showtooltip\n/cast " .. s.spells[key].name
       end },
   },
 
@@ -342,20 +359,25 @@ ns.RegisterProfile({
   -- /coach bar: three bars by purpose, the entries in the order they belong on the bar, best candidate first.
   -- An entry you cannot use yet takes no button (or leaves a gap, with the "fixed buttons" setting).
   bars = {
+    -- Pyroblast only as CC Pull's stand-in: from 57 CC Pull casts it, and without
+    -- the macro (the automatic fill makes none) Pyroblast still gets a button.
     fight = {
-      { "macro:CC Pull", "Fireball" },
+      { "macro:CC Pull", "Pyroblast" },
       { "macro:CC Wand", "Shoot" },
-      { "Arcane Blast", "Fireball" },
+      { "Arcane Blast" },
       { "Arcane Missiles" },
       { "Arcane Wrath" },
       { "Fire Blast" },
+      { "Fireball" },
       { "Frostbolt" },
-      { "Pyroblast" },
       { "Arcane Power" },
       { "book:Presence of Mind" },
       { "book:Arcane Explosion" },
-      { "racial:fight", "book:Flamestrike" },   -- your race's damage cooldown (Data/Racials.lua)
+      { "racial:fight" },   -- your race's damage cooldown (Data/Racials.lua)
     },
+    -- Left out for room: Ice Block (a Frost talent the build never takes), Blizzard
+    -- (Arcane Explosion and Flamestrike cover groups of enemies) and Frostfire Bolt
+    -- (not in the rotation).
     react = {
       { "Frost Nova" },
       { "book:Blink" },
@@ -363,23 +385,24 @@ ns.RegisterProfile({
       { "book:Polymorph" },
       { "Mana Gems" },
       { "Evocation" },
-      { "item:healingpotion", "book:Mana Shield" },   -- a potion you carry comes first: it is the emergency button
-      { "item:manapotion", "book:Cone of Cold" },
-      { "book:Ice Block" },
-      { "book:Remove Lesser Curse" },
-      { "book:Blizzard" },
-      { "racial:react", "book:Frostfire Bolt" },
+      { "item:healingpotion" },
+      { "book:Mana Shield" },
+      { "item:manapotion" },
+      { "book:Cone of Cold" },
+      { "book:Flamestrike" },
+      { "racial:react" },
     },
+    -- Left out for room: Dampen Magic and Amplify Magic, rarely pressed while leveling.
     prep = {
-      { "macro:CC Armor", "Mage Armor", "Ice Armor", "Frost Armor" },
+      { "Mage Armor", "Ice Armor", "Frost Armor" },
       { "Arcane Intellect" },
       { "Conjure Water" },
       { "Conjure Food" },
       { "Conjure Mana Ruby", "Conjure Mana Citrine", "Conjure Mana Jade", "Conjure Mana Agate" },
+      { "racial:prep" },
+      { "book:Remove Lesser Curse" },
       { "book:Slow Fall" },
-      { "book:Dampen Magic" },
-      { "book:Amplify Magic" },
-      { "racial:prep", "book:Fire Ward" },
+      { "book:Fire Ward" },
       { "macro:CC Rest" },
       { "item:bandage" },
       { "item:hearth" },

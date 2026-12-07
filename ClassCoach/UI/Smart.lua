@@ -113,12 +113,17 @@ function Smart.status()
     end
   end
   local keys = keyCache
-  local out = { ready = b ~= nil and steps ~= nil and #steps > 0 and Smart.sequence ~= nil, count = steps and #steps or 0, keys = keys }
+  -- A key with only a fight spell (in a group with every buff and totem up there is
+  -- nothing to do before the pull) is still ready: in a fight it casts that spell.
+  local walks = steps ~= nil and #steps > 0 and Smart.sequence ~= nil
+  local out = { ready = b ~= nil and (walks or Smart.combat ~= nil), count = steps and #steps or 0, keys = keys }
   if out.ready and Smart.combat and inCombat() then
     -- a key that walks the pull plan only out of a fight: in a fight it casts one spell
     out.fightOnly = true
     out.nextLabel, out.nextText = Smart.combat.label, Smart.combat.text
-    out.firstLabel = steps[1].label
+    out.firstLabel = steps[1] and steps[1].label or Smart.combat.label
+  elseif out.ready and not walks then
+    out.ready = false   -- out of a fight this key does nothing: the coach shows each spell's own key
   elseif out.ready then
     -- the game's own record of the sequence: the step its next press casts
     local fine, index = pcall(QueryCastSequence, Smart.sequence)

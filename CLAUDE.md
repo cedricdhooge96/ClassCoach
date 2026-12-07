@@ -92,7 +92,7 @@ Forever's talent window is `PlayerSpellsFrame.TalentsFrame`; talents live in the
 
 ## Mana
 
-Forever hides mana from addons in combat, and on Cedric's client out of combat too. `Core/Mana.lua` keeps a ledger: exact readings when there are any, else the cost of every own cast, Life Tap's gift, regen from `GetPowerRegen` (or a guess) outside the five-second rule, faster while drinking, fenced by which spells are affordable. `Engine.plan` and the chain spend each step's cost from it (`Sim:pressed`, `Sim:usable`), so the pull plan, the `CC Pull` macro and the smart key follow the mana you have; out of combat a changed plan reloads them (`C.planSeen`). The smart key cannot change in combat.
+Forever hides mana from addons in combat, and on Cedric's client out of combat too. `Core/Mana.lua` keeps a ledger: exact readings when there are any, else the cost of every own cast, Life Tap's gift, regen from `GetPowerRegen` (or a guess) outside the five-second rule, faster while drinking, fenced by which spells are affordable. `Engine.plan` and the chain spend each step's cost from it (`Sim:pressed`, `Sim:usable`), so the pull plan on the ring and the smart key follow the mana you have; out of combat a changed plan reloads the smart key (`C.planSeen`). The smart key cannot change in combat. The `CC Pull` macro does not follow the plan: it is written from the spells you know, so its key does the same thing every fight.
 
 ## Workflow for every change
 

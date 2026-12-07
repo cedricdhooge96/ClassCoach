@@ -142,6 +142,23 @@ macros = {
 `body` and `about` also receive the coach's pull plan as a second argument:
 `function(s, plan)`. `ns.Engine.sequence(plan, skip, tail)` turns it into the
 spell names for a `/castsequence`. Bodies are limited to 255 characters and use the spell names from `s.spells[key].name`.
+Do not build a macro from the plan: the plan follows mana, so the key would do a
+different thing from fight to fight. Write it from the spells you know. A change of
+plan between fights reloads only the smart key, never the macros.
+`ns.Engine.pullPart(profile, plan, s)` gives the pull part of a plan: the buffs and
+totems, then the first spell on the enemy. In a group (`s.inGroup`) it stops before
+that spell (the tank pulls), and it never holds a spell with `cd = true` (a cast
+sequence stalls on it, and the cooldown is lost before the fight).
+
+A macro that is no longer wanted gets `keepOnly = true`: it is never created, but a
+copy the player still has is rewritten with its `body`, so the button on the bar keeps
+working. Use it to turn an old modifier macro into one plain spell. Macros are never deleted.
+
+A macro on a bar lends its key to the spells a plain press casts (`Engine.macroCasts`):
+the spell of each `/cast` clause without a `[mod...]` condition, and the
+`#showtooltip` spell. A `/castsequence` step or a `[mod:shift]` clause gets no key.
+Avoid modifier conditions: `/coach pages` frees Shift+number, so a macro bound to
+Shift+1 always casts its `[mod:shift]` clause.
 After-fight tips also get `f.demon`, `f.precast` (you cast before combat started),
 `f.targets` and `f.elite`.
 
@@ -162,8 +179,9 @@ smart = { attack = true, pull = true, combat = "Stormstrike" },
 --   be cast or drop a totem on an add. The coach shows the other spells, each on its own key.
 ```
 
-The smart key's steps come from the same pull plan as the macros
-(`Engine.smartSteps`). Macros it needs are ordinary `macros` entries marked
+The smart key's steps come from the pull plan (`Engine.smartSteps`, through
+`Engine.pullPart` for `pull = true`; in a group the key casts nothing on the enemy
+before the fight). Macros it needs are ordinary `macros` entries marked
 `smart = true`.
 
 ### bar, supplies, milestones
@@ -183,6 +201,14 @@ milestones = {
   { level = 5, text = "Get a wand", done = function(s) return s.hasWand end },
 },
 ```
+
+A bar has 12 buttons: an entry past the twelfth gets no button of its own. When
+an entry finds no free button on its own bar, `/coach bar` and the automatic fill put
+it on the first free button of another shown coach bar (fight, react, prep order) and
+say so; only then is it "no room". Nothing already on a bar is moved. The automatic
+fill writes what it left out to the log (`/coach errors`), not to chat. An entry with
+several candidates takes the first one you can use, so a later candidate never shows
+while an earlier one is usable: give a spell its own entry when it must be on a bar.
 
 `"racial:fight"` (or `react`, `prep`) is your race's racial for that bar, from `Data/Racials.lua`: the
 first one your spellbook has. Put the profile's own entry after it, so other races keep that button.

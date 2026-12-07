@@ -125,13 +125,17 @@ ns.RegisterProfile({
 
   -- /coach macros builds these from the spells you know.
   macros = {
-    { name = "CC Pull",
-      about = function(s) return "Follows the coach's pull plan, one spell per press." .. (s:known("Shoot") and " Then use CC Wand." or "") end,
-      body = function(s, plan)
-        -- the shield has its own key: it targets you, the rest target the enemy
-        local order = ns.Engine.sequence(plan, { ["Power Word: Shield"] = true }, 3)
-        if #order == 0 then return nil end
-        return "#showtooltip\n" .. (#order == 1 and "/cast " or "/castsequence reset=target/combat ") .. table.concat(order, ", ")
+    -- Retired: it was a /castsequence rebuilt from the pull plan, so the same key
+    -- cast different spells from one fight to the next, and a cooldown step
+    -- (Mind Blast) stalled it. The Shadow Word: Pain and Smite buttons, and the
+    -- opt-in smart key, cover the pull. keepOnly rewrites a copy the player still
+    -- has into one fixed press, so that key keeps its icon and its meaning.
+    { name = "CC Pull", keepOnly = true,
+      about = "Casts Shadow Word: Pain on your target (Smite before you learn it).",
+      body = function(s)
+        local key = s:known("Shadow Word: Pain") and "Shadow Word: Pain" or s:known("Smite") and "Smite"
+        if not key then return nil end
+        return "#showtooltip\n/cast " .. s.spells[key].name
       end },
     { name = "CC Shield", about = "Shields you without dropping your target.",
       body = function(s)
@@ -154,8 +158,9 @@ ns.RegisterProfile({
   -- /coach bar: three bars by purpose, the entries in the order they belong on the bar, best candidate first.
   -- An entry you cannot use yet takes no button (or leaves a gap, with the "fixed buttons" setting).
   bars = {
+    -- Mana Burn gave its button to Shackle Undead: a leveling Priest rarely burns
+    -- mana, and the react bar had no room left for the shackle.
     fight = {
-      { "macro:CC Pull", "Smite" },
       { "macro:CC Wand", "Shoot" },
       { "Smite" },
       { "Mind Blast" },
@@ -165,9 +170,11 @@ ns.RegisterProfile({
       { "book:Devouring Plague" },
       { "book:Shadow Word: Death" },
       { "book:Mind Flay" },
-      { "book:Mana Burn" },
-      { "racial:fight", "book:Holy Nova" },   -- your race's damage cooldown (Data/Racials.lua)
+      { "book:Shackle Undead" },
+      { "racial:fight" },   -- your race's damage cooldown (Data/Racials.lua)
+      { "book:Holy Nova" },
     },
+    -- Prayer of Mending is left out: Forever's trainer list above does not teach it.
     react = {
       { "macro:CC Shield", "Power Word: Shield" },
       { "Renew" },
@@ -176,21 +183,23 @@ ns.RegisterProfile({
       { "book:Psychic Scream" },
       { "book:Fade" },
       { "book:Dispel Magic" },
-      { "book:Abolish Disease", "book:Cure Disease" },
       { "book:Desperate Prayer" },
-      { "item:manapotion", "book:Prayer of Healing" },      -- a potion you carry comes first
-      { "item:healingpotion", "book:Shackle Undead" },
-      { "racial:react", "book:Prayer of Mending" },
+      { "book:Prayer of Healing" },
+      { "item:manapotion" },
+      { "item:healingpotion" },
+      { "racial:react" },
     },
+    -- Levitate and Mind Vision gave their buttons to the disease cure: they are
+    -- pressed a few times in a whole leveling, a cure after most disease fights.
     prep = {
       { "Power Word: Fortitude" },
       { "Inner Fire" },
       { "book:Divine Spirit" },
       { "book:Shadow Protection" },
       { "book:Fear Ward" },
+      { "book:Abolish Disease", "book:Cure Disease" },
       { "book:Resurrection" },
-      { "book:Levitate" },
-      { "racial:prep", "book:Mind Vision" },
+      { "racial:prep" },
       { "book:Prayer of Fortitude" },
       { "macro:CC Rest" },
       { "item:bandage" },

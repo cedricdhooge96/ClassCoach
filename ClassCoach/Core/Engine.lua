@@ -517,7 +517,9 @@ end
 Engine.BAR_GROUPS = { "fight", "react", "prep" }
 
 -- Returns { fight = { { index, label, macro = name } | { index, label, spell = id } }, react = ..., prep = ... }.
--- index is the button on that bar (1-12). Nothing appears twice.
+-- index is the button on that bar (1-12). Nothing appears twice. An entry past
+-- the twelfth has no index: a bar has 12 buttons, and button 13 would be the
+-- first button of another bar (C.setupBar finds it a free button, or says no room).
 function Engine.bars(profile, s, has, fixed)
   local layout = profile.bars or (profile.bar and { fight = profile.bar }) or {}
   local out, seen = {}, {}
@@ -548,7 +550,8 @@ function Engine.bars(profile, s, has, fixed)
         end
         if entry and not seen[entry.label] then
           seen[entry.label] = true
-          entry.index = fixed and place or #list + 1
+          local index = fixed and place or #list + 1
+          entry.index = index <= 12 and index or nil
           list[#list + 1] = entry
           break
         end
@@ -582,13 +585,19 @@ end
 Engine.SMART_LIMIT = 255     -- what one macro may hold
 Engine.SMART_RESET = "reset=target/combat"
 -- The pull part of a plan: its buffs and totems, up to and with the first step on the enemy.
-local function pullPart(profile, plan)
+-- In a group (s.inGroup) there is no step on the enemy: the tank pulls, and a
+-- shock or a strike from you before that takes the enemy off the tank.
+-- A spell with a cooldown (meta.cd) is never part of it: a /castsequence waits
+-- on a step that is not ready, and a cooldown spent before the pull is lost to the fight.
+local function pullPart(profile, plan, s)
   local part = {}
   for _, st in ipairs(plan) do
     if st.filler then break end
-    part[#part + 1] = st
     local meta = profile.spells[st.key]
-    if not (meta and (meta.totem or meta.self)) then break end
+    local onEnemy = not (meta and (meta.totem or meta.self))
+    if onEnemy and s and s.inGroup then break end
+    if not (meta and meta.cd) then part[#part + 1] = st end
+    if onEnemy then break end
   end
   return part
 end
@@ -606,26 +615,32 @@ Engine.pullPart = pullPart
 -- press while the bolt flies does not start over at the totems.
 local function pullSmartSteps(profile, s, has, smart)
   local entries = {}
-  for _, st in ipairs(pullPart(profile, Engine.plan(profile, s))) do
+  for _, st in ipairs(pullPart(profile, Engine.plan(profile, s), s)) do
     if s.spells[st.key] and not st.melee and not (smart.skip and smart.skip[st.key]) then
       entries[#entries + 1] = { key = st.key, label = st.label, text = st.text or st.label }
     end
   end
   local combat = smart.combat and s.spells[smart.combat] and smart.combat
-  local tail = combat or (entries[#entries] and not (profile.spells[entries[#entries].key] or {}).totem
-    and not (profile.spells[entries[#entries].key] or {}).self and entries[#entries].key)
+  -- In a group the sequence ends on the last buff or totem: a fight spell as its
+  -- last step would be cast at the enemy before the tank has it.
+  local tail = not s.inGroup and (combat or (entries[#entries] and not (profile.spells[entries[#entries].key] or {}).totem
+    and not (profile.spells[entries[#entries].key] or {}).self and entries[#entries].key))
   if tail and s.spells[tail] then
     local last = entries[#entries]
     local text = (not combat and last and last.key == tail) and last.text or s.spells[tail].name
     entries[#entries + 1] = { key = tail, label = s.spells[tail].name, text = text }
   end
-  if #entries == 0 then return { entries = {} } end
-  local texts = {}
-  for i, e in ipairs(entries) do texts[i] = e.text end
-  local sequence = Engine.SMART_RESET .. " " .. table.concat(texts, ", ")
+  if #entries == 0 and not combat then return { entries = {} } end
   local lines = {}
-  if smart.attack then lines[#lines + 1] = "/startattack [@target,harm,nodead]" end
-  lines[#lines + 1] = "/castsequence [nocombat] " .. sequence
+  -- out of a fight in a group, a swing would pull as surely as a spell
+  if smart.attack then lines[#lines + 1] = s.inGroup and "/startattack [combat,@target,harm,nodead]" or "/startattack [@target,harm,nodead]" end
+  local sequence
+  if #entries > 0 then
+    local texts = {}
+    for i, e in ipairs(entries) do texts[i] = e.text end
+    sequence = Engine.SMART_RESET .. " " .. table.concat(texts, ", ")
+    lines[#lines + 1] = "/castsequence [nocombat] " .. sequence
+  end
   local fight
   if combat then
     fight = { key = combat, label = s.spells[combat].name, text = s.spells[combat].name }
@@ -633,6 +648,8 @@ local function pullSmartSteps(profile, s, has, smart)
   end
   local macrotext = table.concat(lines, "\n")
   if #macrotext > Engine.SMART_LIMIT then return { entries = {} } end
+  -- With nothing to do before the pull the key still holds the fight spell; with no
+  -- sequence the coach does not follow the key and shows each spell's own key.
   return { entries = entries, sequence = sequence, macrotext = macrotext, combat = fight }
 end
 
@@ -664,7 +681,8 @@ function Engine.smartSteps(profile, s, has)
   end
   local lines = {}
   if smart.pet then lines[#lines + 1] = "/petattack [pet,@target,harm,nodead]" end
-  if smart.attack then lines[#lines + 1] = "/startattack [@target,harm,nodead]" end
+  -- the same gate as the pull key: out of a fight in a group, a swing pulls before the tank
+  if smart.attack then lines[#lines + 1] = s.inGroup and "/startattack [combat,@target,harm,nodead]" or "/startattack [@target,harm,nodead]" end
   local function build()
     local texts = {}
     for i, e in ipairs(entries) do texts[i] = e.text end
@@ -820,6 +838,38 @@ function Engine.sequence(plan, skip, tail)
   return names
 end
 
+-- The spells a macro surely casts when its key is pressed with no modifier held:
+-- a "/cast" clause without a [mod...] condition, and the #showtooltip spell.
+-- A /castsequence step is left out, since which step comes next depends on the
+-- presses before it. A modifier clause is left out because a key bound with Shift
+-- (Shift+1, freed by /coach pages) would always cast that clause instead.
+-- Returns { [spell name] = true }, names exactly as written (case and all).
+function Engine.macroCasts(body)
+  local casts = {}
+  if type(body) ~= "string" then return casts end
+  local function add(text)
+    text = text:gsub("%b[]", ""):gsub("%(Rank %d+%)", ""):gsub("^%s*!?", ""):gsub("%s+$", "")
+    if text ~= "" then casts[text] = true end
+  end
+  for line in body:gmatch("[^\r\n]+") do
+    local tip = line:match("^%s*#showtooltip%s+(.+)$")
+    local cast = line:match("^%s*/[cC][aA][sS][tT]%s+(.+)$")
+    if tip and not tip:find("[", 1, true) and not tip:find(";", 1, true) then add(tip) end
+    if cast then
+      for clause in (cast .. ";"):gmatch("([^;]*);") do
+        local held = false
+        for cond in clause:gmatch("%b[]") do
+          for token in cond:sub(2, -2):gmatch("[^,]+") do
+            if token:match("^%s*mod") then held = true end
+          end
+        end
+        if not held then add(clause) end
+      end
+    end
+  end
+  return casts
+end
+
 -- Macros every class gets.
 Engine.GENERIC_MACROS = {
   -- One key to rest: drinks and eats the best you carry. It rewrites itself
@@ -853,7 +903,7 @@ function Engine.macros(profile, s)
   for _, def in ipairs(defs) do
     local body = build(def.body)
     if type(body) == "string" and body ~= "" and #body <= 255 then
-      out[#out + 1] = { name = def.name, body = body, about = build(def.about), smart = def.smart }
+      out[#out + 1] = { name = def.name, body = body, about = build(def.about), smart = def.smart, keepOnly = def.keepOnly }
     end
   end
   return out

@@ -61,6 +61,21 @@ local TRAINER = {
 
 local function wandOrMelee(s) return s.hasWand and "wand" or "melee" end
 
+-- The opener's order, so CC Pull and the coach's pull advice name the same spell.
+local PULL_ORDER = { "Bane of Agony", "Corruption", "Shadow Bolt" }
+
+local function pullSpell(s)
+  for _, key in ipairs(PULL_ORDER) do
+    if s:known(key) then return key end
+  end
+end
+
+local function pullBody(s)
+  local key = pullSpell(s)
+  if not key then return nil end
+  return "#showtooltip\n" .. (s:have(DEMONS) and "/petattack [harm,nodead]\n" or "") .. "/cast " .. s.spells[key].name
+end
+
 -- How to pull depends on who is at your side:
 --   Voidwalker  the tank: it goes in with your first spell (Cedric's choice: no waiting for its first hit)
 --   Imp         ranged and fragile: the enemy comes to you, so just start casting
@@ -210,41 +225,32 @@ ns.RegisterProfile({
 
   -- /coach macros builds these from the spells you know.
   macros = {
+    -- One fixed press: what it casts depends only on the spells you know, never on
+    -- the plan, mana or group. The old /castsequence followed the plan and was
+    -- rewritten between fights, so the same key did different things.
     { name = "CC Pull",
-      about = function(s, plan)
-        local dots = #ns.Engine.sequence(plan)
-        local said = ("Follows the coach's pull plan, one spell per press (%d press%s)"):format(dots, dots == 1 and "" or "es")
-        if s:known("Shoot") then said = said .. ", then use CC Wand" end
-        if s:have(DEMONS) then said = said .. ". The first press also sends your demon in" end
+      about = function(s)
+        local key = pullSpell(s)
+        if not key then return nil end
+        local said = "Casts " .. s.spells[key].name .. " at your target"
+        if s:have(DEMONS) then said = said .. " and sends your demon in" end
         return said .. "."
       end,
-      body = function(s, plan)
-        -- without a wand the filler spell is added, so this one key carries the whole fight
-        local order = ns.Engine.sequence(plan, nil, 3)
-        if #order == 0 then return nil end
-        local lines = { "#showtooltip" }
-        if s:have(DEMONS) then
-          lines[#lines + 1] = "/petattack [harm,nodead]"
-        end
-        lines[#lines + 1] = (#order == 1 and "/cast " or "/castsequence reset=target/combat ") .. table.concat(order, ", ")
-        return table.concat(lines, "\n")
-      end },
-    { name = "CC Open", about = "Demon in, then your first spell.",
-      body = function(s, plan)
-        local first = ns.Engine.sequence(plan)[1]
-        if not first or not s:have(DEMONS) then return nil end
-        return "#showtooltip\n/petattack [harm,nodead]\n/cast " .. first
-      end },
+      body = pullBody },
+    -- Retired: CC Pull now does the same. keepOnly rewrites a copy you still have.
+    { name = "CC Open", keepOnly = true, body = pullBody },
     { name = "CC Wand", about = "Starts your wand and keeps your demon on the enemy.",
       body = function(s)
         if not s:known("Shoot") then return nil end
         local shoot = s.spells["Shoot"].name
         return "#showtooltip " .. shoot .. "\n" .. (s:have(DEMONS) and "/petattack [harm,nodead]\n" or "") .. "/cast !" .. shoot
       end },
-    { name = "CC Demon", about = "Summons your Voidwalker; hold Shift for the Imp.",
+    -- Retired: its Shift clause always won on a key bound with Shift (Shift+1 from
+    -- /coach pages). Each demon now has its own button on the prepare bar.
+    { name = "CC Demon", keepOnly = true,
       body = function(s)
-        if not (s:known("Summon Voidwalker") and s:known("Summon Imp")) then return nil end
-        return ("#showtooltip\n/cast [mod:shift] %s; %s"):format(s.spells["Summon Imp"].name, s.spells["Summon Voidwalker"].name)
+        if not s:known("Summon Voidwalker") then return nil end
+        return "/cast " .. s.spells["Summon Voidwalker"].name
       end },
   },
 
@@ -257,44 +263,51 @@ ns.RegisterProfile({
   -- An entry you cannot use yet takes no button (or leaves a gap, with the "fixed buttons" setting).
   manaPotion = false,   -- Life Tap is the Warlock's mana potion
   bars = {
+    -- Bane of Agony keeps its own button although CC Pull casts it: CC Pull also
+    -- sends your demon, so a Bane on a second enemy from that key would pull the
+    -- demon off the first. Curse of the Elements (elites only, from 40) moved to
+    -- the react bar to make room.
     fight = {
       { "macro:CC Pull", "Shadow Bolt" },
       { "macro:CC Wand", "Shoot" },
       { "Shadow Bolt" },
+      { "Bane of Agony" },
       { "Life Tap" },
       { "Drain Life" },
       { "Drain Soul" },
-      { "Bane of Agony" },
       { "Corruption" },
       { "Immolate" },
       { "Siphon Life" },
-      { "racial:fight", "Curse of the Elements" },   -- your race's damage cooldown (Data/Racials.lua)
       { "Wrack" },
+      { "racial:fight" },   -- your race's damage cooldown (Data/Racials.lua)
     },
+    -- Curse of Recklessness, Drain Mana and Rain of Fire were dropped to make room: a
+    -- leveling Affliction Warlock rarely presses them, and Hellfire covers groups of enemies.
     react = {
       { "Fear" },
       { "book:Death Coil" },
       { "book:Howl of Terror" },
       { "book:Health Funnel" },
       { "book:Banish" },
-      { "item:healingpotion", "book:Curse of Weakness" },   -- a potion you carry comes first: it is the emergency button
-      { "book:Curse of Recklessness" },
+      { "item:healingpotion" },
+      { "book:Curse of Weakness" },
       { "book:Shadow Ward" },
-      { "book:Drain Mana" },
       { "item:healthstone" },
-      { "book:Rain of Fire" },
-      { "racial:react", "book:Hellfire" },
+      { "Curse of the Elements" },
+      { "book:Hellfire" },
+      { "racial:react" },
     },
+    -- Unending Breath was dropped to make room: it is rarely pressed.
     prep = {
       { "Demon Armor", "Demon Skin" },
-      { "macro:CC Demon", "Summon Voidwalker", "Summon Imp" },
+      { "Summon Voidwalker" },
       { "Summon Imp" },
       { "Summon Succubus", "Summon Incubus" },
       { "Summon Felhunter" },
       { "book:Create Healthstone" },
       { "book:Create Soulstone" },
-      { "book:Unending Breath" },
-      { "racial:prep", "book:Ritual of Summoning" },
+      { "book:Ritual of Summoning" },
+      { "racial:prep" },
       { "macro:CC Rest" },
       { "item:bandage" },
       { "item:hearth" },

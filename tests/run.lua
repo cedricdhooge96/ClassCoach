@@ -493,16 +493,34 @@ if SCENARIO == "shaman" then
     f.name.text .. " / " .. nextText(f))
   SlashCmdList.CLASSCOACH("macros")
   local pullMacro = M.macros[GetMacroIndexByName("CC Pull")]
-  check("the pull macro: the shield, then the pull", pullMacro and pullMacro.body == "#showtooltip\n/castsequence reset=target/combat Lightning Shield, Lightning Bolt(Rank 1)",
-    pullMacro and pullMacro.body)
+  check("no shield: CC Pull is still only the rank 1 bolt (the shield is on the plan and the smart key)",
+    pullMacro and pullMacro.body == "#showtooltip\n/cast Lightning Bolt(Rank 1)", pullMacro and pullMacro.body)
   M.P.buffs["Lightning Shield"] = true; M.fire("UNIT_AURA", "player"); M.advance(1); f = tick(ns)
   SlashCmdList.CLASSCOACH("macros")
   pullMacro = M.macros[GetMacroIndexByName("CC Pull")]
-  check("shield up: it drops out of the plan and the macro", f.name.text == "Lightning Bolt"
+  check("shield up: it drops out of the plan; the macro stays the bolt", f.name.text == "Lightning Bolt"
     and pullMacro and pullMacro.body == "#showtooltip\n/cast Lightning Bolt(Rank 1)", pullMacro and pullMacro.body)
   M.P.mana = 50; M.P.buffs["Lightning Shield"] = nil; M.fire("UNIT_AURA", "player"); M.advance(1); f = tick(ns)
   check("no shield but little mana: no shield on the plan", f.name.text ~= "Lightning Shield", f.name.text)
   M.P.mana = 300; M.P.buffs["Lightning Shield"] = true; M.fire("UNIT_AURA", "player")
+  -- An old CC Shock (Shift and Ctrl clauses) still on a bar becomes the plain shock;
+  -- a player without one never gets it.
+  check("the retired CC Shock is not made", GetMacroIndexByName("CC Shock") == 0)
+  CreateMacro("CC Shock", "INV_MISC_QUESTIONMARK", "/startattack [harm,nodead]\n/cast [mod:shift] Flame Shock; [mod:ctrl] Frost Shock; Earth Shock")
+  ns.C.macrosAt = nil; ns.C.syncMacros(true)
+  local shock = M.macros[GetMacroIndexByName("CC Shock")]
+  check("an old CC Shock is rewritten to the plain Earth Shock", shock and shock.body == "#showtooltip\n/cast Earth Shock", shock and shock.body)
+  -- In a group CC Pull is the same bolt: it is one fixed press, not the plan
+  M.P.group = true; M.advance(1); tick(ns)
+  ns.C.macrosAt = nil; ns.C.syncMacros(true)
+  pullMacro = M.macros[GetMacroIndexByName("CC Pull")]
+  check("in a group CC Pull is still the same one bolt", pullMacro and pullMacro.body == "#showtooltip\n/cast Lightning Bolt(Rank 1)", pullMacro and pullMacro.body)
+
+  -- Restoration in a group: the healer does not open on the enemy
+  ClassCoachCharDB.specChoice = "Restoration"; M.advance(1); f = tick(ns)
+  check("Restoration in a group: no Lightning Bolt to open", f.name.text ~= "Lightning Bolt" and not nextText(f):find("Lightning Bolt", 1, true),
+    f.name.text .. " / " .. nextText(f))
+  M.P.group = nil; M.advance(1); tick(ns)
 
   -- Restoration (a dual spec): alone it levels with Icy Veins' damage plan
   ClassCoachCharDB.specChoice = "Restoration"; M.advance(1); f = tick(ns)
@@ -593,6 +611,80 @@ if SCENARIO == "shaman" then
   target(nil); M.advance(1); tick(ns)
   ClassCoachCharDB.specChoice = "auto"
   check("25: no errors", errors() == 0 and ns.C.lastError == nil, (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. tostring(ns.C.lastError))
+
+  ---------------------------------------------------------------------------
+  -- Enhancement at 40 in a group: the tank pulls. Before combat the pull part and
+  -- the smart key hold only the shield and totems: no shock, no Stormstrike, no
+  -- Rage of the Farseer (a cooldown spent before the fight, and a pull).
+  M.player({
+    class = "SHAMAN", className = "Shaman", level = 40, mana = 1800, maxMana = 1800,
+    spells = {
+      [403] = { name = "Lightning Bolt", cost = 15 }, [6041] = { name = "Lightning Bolt", cost = 160 }, [10412] = { name = "Earth Shock", cost = 200 },
+      [10447] = { name = "Flame Shock", cost = 250 }, [10472] = { name = "Frost Shock", cost = 250 },
+      [8134] = { name = "Lightning Shield", cost = 120 }, [10399] = { name = "Rockbiter Weapon", cost = 150 },
+      [10437] = { name = "Searing Totem", cost = 170 }, [8161] = { name = "Strength of Earth Totem", cost = 225 },
+      [17364] = { name = "Stormstrike", cost = 30 }, [425336] = { name = "Rage of the Farseer", cost = 0 },
+      [10395] = { name = "Healing Wave", cost = 400 }, [10466] = { name = "Lesser Healing Wave", cost = 300 },
+    },
+    book = { 403, 6041, 10412, 10447, 10472, 8134, 10399, 10437, 8161, 17364, 425336, 10395, 10466 },
+    actions = { [1] = 17364, [2] = 10412 },
+    bindings = { ACTIONBUTTON1 = "1", ACTIONBUTTON2 = "2" },
+    talents = { 0, 31, 0 },
+  })
+  M.P.buffs = { ["Well Fed"] = true }; M.P.mainHand = true; M.P.mainHandBuff = true; M.P.totems = {}
+  M.fire("PLAYER_LEVEL_UP", 40); M.fire("SPELLS_CHANGED"); M.fire("UNIT_AURA", "player"); M.advance(3)
+  ClassCoachCharDB.specChoice = "Enhancement"
+  target({ name = "Ogre", level = 40, hostile = true, guid = "Creature-400" })
+  M.advance(1); tick(ns)
+  SlashCmdList.CLASSCOACH("smart 9")
+  local key40 = ns.Smart.button
+  check("40 alone: the smart key pulls with the bolt", (key40:GetAttribute("cc-text") or ""):find("Lightning Bolt", 1, true) ~= nil, key40:GetAttribute("cc-text"))
+  -- joining a group between fights: the key on the bar changes by itself, out of combat
+  M.P.group = true
+  for _ = 1, 3 do M.advance(2.5); tick(ns) end
+  local loaded = key40:GetAttribute("cc-text") or ""
+  check("40 joins a group: the loaded key no longer casts at the enemy before combat",
+    not (loaded:match("/castsequence %[nocombat%][^\n]*") or ""):find("Lightning Bolt", 1, true)
+    and not (loaded:match("/castsequence %[nocombat%][^\n]*") or ""):find("Stormstrike", 1, true), loaded)
+  local s40 = ns.C.lastState
+  local names = {}
+  for _, st in ipairs(ns.Engine.pullPart(ns.C.profile, ns.Engine.plan(ns.C.profile, s40), s40)) do names[#names + 1] = st.key end
+  local pullLine = table.concat(names, ", ")
+  local function onEnemy(text)
+    return text:find("Flame Shock", 1, true) or text:find("Stormstrike", 1, true) or text:find("Rage of the Farseer", 1, true)
+      or text:find("Lightning Bolt", 1, true) or text:find("Earth Shock", 1, true)
+  end
+  check("40 in a group: the pull part is the shield and totems only", pullLine ~= "" and not onEnemy(pullLine), pullLine)
+  local built = ns.Engine.smartSteps(ns.C.profile, s40, { macro = function() return true end })
+  local before = (built.macrotext or ""):match("/castsequence %[nocombat%][^\n]*") or ""
+  check("40 in a group: the smart key casts nothing on the enemy before combat", not onEnemy(before), tostring(built.macrotext))
+  check("40 in a group: no auto attack before combat either", not (built.macrotext or ""):find("/startattack %[@target"), tostring(built.macrotext))
+  check("40 in a group: in the fight the key is still Stormstrike", (built.macrotext or ""):find("/cast [combat] Stormstrike", 1, true) ~= nil, tostring(built.macrotext))
+  M.P.buffs["Lightning Shield"] = true; M.P.totems = { true, true }; M.fire("UNIT_AURA", "player"); M.advance(1); tick(ns)
+  built = ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, { macro = function() return true end })
+  check("40 in a group, everything up: the key is Stormstrike in the fight and nothing before it", built.macrotext ~= nil
+    and not onEnemy(built.macrotext:match("/castsequence %[nocombat%][^\n]*") or "") and built.macrotext:find("/cast [combat] Stormstrike", 1, true) ~= nil,
+    tostring(built.macrotext))
+  for _ = 1, 3 do M.advance(2.5); tick(ns) end
+  ns.C.syncSmart()
+  M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); M.advance(1.5); local f40 = tick(ns)
+  check("40 in a group, nothing before the pull: in the fight the key casts Stormstrike", select(2, M.press(key40)) == "Stormstrike")
+  cast(425336); M.P.cooldowns[425336] = M.now + 60; M.advance(1.5); f40 = tick(ns)
+  check("...and the ring shows the key's binding on Stormstrike", f40.name.text == "Stormstrike" and f40.key.text == "9", f40.name.text .. " / " .. f40.key.text)
+  M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1); tick(ns)
+  M.P.group = nil
+  -- alone the pull part ends on its spell on the enemy, but never on a cooldown: it would stall the sequence
+  M.P.buffs["Lightning Shield"] = nil; M.fire("UNIT_AURA", "player"); M.advance(1); tick(ns)
+  names = {}
+  local cdSeen = {}
+  for _, st in ipairs(ns.Engine.pullPart(ns.C.profile, ns.Engine.plan(ns.C.profile, ns.C.lastState), ns.C.lastState)) do
+    names[#names + 1] = st.key
+    if (ns.C.profile.spells[st.key] or {}).cd then cdSeen[#cdSeen + 1] = st.key end
+  end
+  check("40 alone: the pull part has no cooldown spell", #cdSeen == 0, table.concat(names, ", "))
+  target(nil); M.advance(1); tick(ns)
+  ClassCoachCharDB.specChoice = "auto"
+  check("40: no errors", errors() == 0 and ns.C.lastError == nil, (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. tostring(ns.C.lastError))
 
 elseif SCENARIO == "priest" then
   M.player({
@@ -847,10 +939,11 @@ elseif SCENARIO == "warlock" then
   SlashCmdList.CLASSCOACH("macros")
   local pull = M.macros[GetMacroIndexByName("CC Pull")]
   check("pull macro made", pull ~= nil and pull.perChar == true)
-  check("pull macro: demon in and the first spell on the same press, spells in order", pull and pull.body ==
-    "#showtooltip\n/petattack [harm,nodead]\n/castsequence reset=target/combat Bane of Agony, Corruption, Immolate",
+  check("pull macro: demon in and one fixed spell on the same press", pull and pull.body ==
+    "#showtooltip\n/petattack [harm,nodead]\n/cast Bane of Agony",
     pull and pull.body)
-  check("wand and demon macros", GetMacroIndexByName("CC Wand") > 0 and GetMacroIndexByName("CC Demon") > 0)
+  check("wand macro made; the retired demon and opener macros are not", GetMacroIndexByName("CC Wand") > 0
+    and GetMacroIndexByName("CC Demon") == 0 and GetMacroIndexByName("CC Open") == 0)
   check("macros fit the game's limit", #pull.body <= 255)
   -- A client that hands macro text back changed must not make us rewrite it forever.
   local realBody, edits = GetMacroBody, 0
@@ -860,7 +953,7 @@ elseif SCENARIO == "warlock" then
   for _ = 1, 3 do M.fire("SPELLS_CHANGED"); M.advance(1); tick(ns) end
   check("unchanged macros are not rewritten", edits == 0, edits)
   GetMacroBody, EditMacro = realBody, realEdit
-  -- The macro follows the coach: short kills drop the long spell, and it rewrites itself after a fight.
+  -- Short kills change the plan, but not CC Pull: one key must cast the same spell every fight.
   ClassCoachCharDB.kill = { avg = 7, n = 5 }
   target({ name = "Boar", level = 11, hostile = true, guid = "Creature-12" })
   M.advance(1); tick(ns)
@@ -868,13 +961,13 @@ elseif SCENARIO == "warlock" then
   cast(172); M.advance(6)
   M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
   pull = M.macros[GetMacroIndexByName("CC Pull")]
-  check("macro rewritten from the new plan", pull.body:find("reset=target/combat Bane of Agony, Corruption, Immolate$") ~= nil, pull.body)
+  check("the pull macro does not follow the plan", pull.body == "#showtooltip\n/petattack [harm,nodead]\n/cast Bane of Agony", pull.body)
   ClassCoachCharDB.kill = nil; target(nil)
-  -- No wand: the filler spell rides along so one key carries the fight.
+  -- No wand: no filler rides along, the pull stays one spell.
   M.P.equipped = {}; M.fire("PLAYER_EQUIPMENT_CHANGED"); M.advance(1); tick(ns); M.advance(1)
   SlashCmdList.CLASSCOACH("macros")
   pull = M.macros[GetMacroIndexByName("CC Pull")]
-  check("no wand: filler added to the sequence", pull.body:find("Bane of Agony, Corruption, Immolate, Shadow Bolt, Shadow Bolt, Shadow Bolt$") ~= nil, pull.body)
+  check("no wand: still the one pull spell, no sequence", pull.body == "#showtooltip\n/petattack [harm,nodead]\n/cast Bane of Agony", pull.body)
 
   -- A resisted spell: the game only says "something was resisted on your target".
   M.P.equipped = { [18] = 11287 }; M.fire("PLAYER_EQUIPMENT_CHANGED"); M.advance(1); tick(ns)
@@ -1243,6 +1336,7 @@ elseif SCENARIO == "sweep" then
   end
 
   local samples = {}
+  local ringNamed   -- what look() saw the ring name, for the bar coverage check
   local function setup(level, opts)
     local spells, book = {}, {}
     for key, at in pairs(def.learn) do
@@ -1278,6 +1372,11 @@ elseif SCENARIO == "sweep" then
       check(tag .. ": no Shoot without a wand", f.name.text ~= "Shoot" and not nextText(f):find("Shoot"), f.name.text)
     end
     check(tag .. ": no error", ns.C.lastError == nil, ns.C.lastError)
+    if ringNamed then
+      ringNamed[f.name.text] = true
+      for _, u in ipairs(f.upcoming) do if u.shown and rawget(u, "title") then ringNamed[rawget(u, "title")] = true end end
+      for _, m in ipairs(f.missing) do if m.shown and rawget(m, "spell") then ringNamed[rawget(m, "spell")] = true end end
+    end
     return f
   end
 
@@ -1345,12 +1444,105 @@ elseif SCENARIO == "sweep" then
         if e.index ~= i then gapless = false end
         local other = fixed[group][i]
         if not other or other.label ~= e.label then same = false end
-        if other and (other.index < i or other.index > 12 or (i > 1 and other.index <= fixed[group][i - 1].index)) then rising = false end
+        if other and (not other.index or other.index < i or (i > 1 and other.index <= (fixed[group][i - 1].index or 0))) then rising = false end
         if e.spell and not spells[e.spell] then known = false end
       end
       check(tag .. ": no gaps", gapless)
       check(tag .. ": fixed buttons hold the same entries in the same order", same and rising)
       check(tag .. ": only spells you know", known)
+    end
+  end
+
+  -- The macros the player gets: no modifier clause (a key bound with Shift would
+  -- always cast it), and a CC Pull that is one fixed press, whatever the mana or group.
+  local pullBody = {}
+  local function macroRules(level, opts, variant)
+    local s = ns.C.lastState
+    local tag = ("%s L%d wand=%s pet=%s mana=%d %s"):format(WANT, level, tostring(opts.wand), tostring(opts.pet), opts.mana, variant)
+    local pull
+    for _, m in ipairs(ns.Engine.macros(profile, s)) do
+      check(tag .. ": " .. m.name .. " has no modifier clause", not m.body:find("[mod", 1, true) and not m.body:find("[nomod", 1, true), m.body)
+      if m.name == "CC Pull" then pull = m.body end
+    end
+    if pull then check(tag .. ": CC Pull is no cast sequence", not pull:find("/castsequence", 1, true), pull) end
+    if WANT == "SHAMAN" and level >= 20 then
+      local heal
+      for _, m in ipairs(ns.Engine.macros(profile, s)) do if m.name == "CC Heal" then heal = m.body end end
+      check(tag .. ": CC Heal is the one plain heal on yourself", heal == "#showtooltip\n/cast [@player] Lesser Healing Wave", tostring(heal))
+    end
+    -- a retired macro (keepOnly) is only ever rewritten where the player still has one
+    if variant == "solo" and opts.mana == 300 then
+      SlashCmdList.CLASSCOACH("macros")
+      for _, m in ipairs(ns.Engine.macros(profile, s)) do
+        if m.keepOnly then check(tag .. ": /coach macros does not make the retired " .. m.name, GetMacroIndexByName(m.name) == 0) end
+      end
+    end
+    local key = ("%d %s %s"):format(level, tostring(opts.wand), tostring(opts.pet))
+    if pullBody[key] == nil then pullBody[key] = pull or false
+    else check(tag .. ": CC Pull is the same at full mana, low mana and in a group", pullBody[key] == (pull or false), tostring(pull) .. " / " .. tostring(pullBody[key])) end
+    -- the pull part: never a cooldown spell, and in a group nothing on the enemy
+    for _, st in ipairs(ns.Engine.pullPart(profile, ns.Engine.plan(profile, s), s)) do
+      local meta = profile.spells[st.key]
+      check(tag .. ": the pull part holds no cooldown spell", not (meta and meta.cd), st.key)
+      if s.inGroup then check(tag .. ": in a group the pull part holds no step on the enemy", meta ~= nil and (meta.totem or meta.self), st.key) end
+    end
+    -- the smart key's /castsequence: a cooldown spell would stall it until ready
+    local made = {}
+    for _, m in ipairs(ns.Engine.macros(profile, s)) do made[m.name] = not m.keepOnly end
+    local built = ns.Engine.smartSteps(profile, s, { macro = function(name) return made[name] == true end, shoot = "!Shoot" })
+    -- Only the key that walks the pull (profile.smart.pull) is held to this. Its last
+    -- step may be the fight spell: [nocombat] never casts it, it parks the sequence
+    -- so a second press while the bolt flies does not start over at the totems.
+    -- The fight-long key (the other profiles) still holds Mind Blast, Judgement,
+    -- Fire Blast and the like: dropping them left the Paladin's key swapping Seals
+    -- on every press, so that needs a design decision, not a filter.
+    if s.inGroup and built.macrotext then
+      for line in built.macrotext:gmatch("[^\n]+") do
+        if line:find("^/startattack") then
+          check(tag .. ": in a group the smart key starts no auto attack before the fight", line:find("[combat,", 1, true) ~= nil, line)
+        end
+      end
+    end
+    local walksPull = (profile.smart or {}).pull
+    for i, e in ipairs(walksPull and built.entries or {}) do
+      local meta = profile.spells[e.key]
+      local parks = i == #built.entries and built.combat and e.key == built.combat.key
+      check(tag .. ": the pull key's sequence holds no cooldown spell", parks or not (meta and meta.cd), e.key .. " in " .. tostring(built.sequence))
+      if s.inGroup and (profile.smart or {}).pull then
+        check(tag .. ": in a group the smart key casts nothing on the enemy before the fight", meta ~= nil and (meta.totem or meta.self), e.key)
+      end
+    end
+  end
+
+  -- What the ring names must be somewhere you can press it: on the bar plan, or cast by
+  -- a macro on it (by the same rule that lends that macro's key).
+  local RING_ALLOW = {
+    Melee = "auto attack: no spell, the coach shows it as walking in and swinging",
+    Ready = "the ring's idle word, not a spell",
+  }
+  -- noMacros: the automatic bar fill makes no macro, so every ring spell needs a plain entry too
+  local function ringOnBars(level, opts, noMacros)
+    local s = ns.C.lastState
+    local tag = ("%s L%d wand=%s pet=%s mana=%d%s"):format(WANT, level, tostring(opts.wand), tostring(opts.pet), opts.mana, noMacros and " no macros" or "")
+    local bodies = {}
+    for _, m in ipairs(noMacros and {} or ns.Engine.macros(profile, s)) do if not m.keepOnly then bodies[m.name] = m.body end end
+    local byName = {}
+    for _, sp in pairs(s.spells) do if type(sp) == "table" and sp.name then byName[sp.name] = sp.id end end
+    local has = { macro = function(name) return bodies[name] ~= nil end, item = function() return nil end,
+      book = function(name) return byName[name] end }
+    local covered = {}
+    for _, group in ipairs(ns.Engine.BAR_GROUPS) do
+      for _, e in ipairs(ns.Engine.bars(profile, s, has)[group]) do
+        if e.index then
+          if e.spell then covered[e.label] = true end
+          if e.macro then for name in pairs(ns.Engine.macroCasts(bodies[e.macro])) do covered[name] = true end end
+        end
+      end
+    end
+    for name in pairs(ringNamed) do
+      if name ~= "" and not RING_ALLOW[name] and byName[name] then
+        check(tag .. ": the ring names " .. name .. ", and it has a button on the coach's bars", covered[name] == true, name)
+      end
     end
   end
 
@@ -1360,8 +1552,15 @@ elseif SCENARIO == "sweep" then
         for _, mana in ipairs({ 300, 120, 30 }) do
           local opts = { wand = wand and level >= 5, pet = pet, mana = mana, noImp = def.pet and not pet and level < 10 }
           local spells = setup(level, opts)
+          ringNamed = {}
           local f = look(level, opts, spells, "idle")
           if mana == 300 then smartKey(level, opts, spells); barLayout(level, spells) end
+          macroRules(level, opts, "solo")
+          if mana == 300 then
+            M.P.group = true; tick(ns)
+            macroRules(level, opts, "in a group")
+            M.P.group = nil; tick(ns)
+          end
           check(("%s L%d: a pull plan is shown"):format(WANT, level), ns.C.lastView.planning == true and f.name.text ~= "" and f.name.text ~= "Ready"
             and (f.chainLabel.text == "your pull plan" or not f.upcoming[1].shown), f.name.text)
           if opts.noImp then
@@ -1388,6 +1587,9 @@ elseif SCENARIO == "sweep" then
           end
           M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
           target(nil)
+          ringOnBars(level, opts)
+          ringOnBars(level, opts, true)
+          ringNamed = nil
           if mana == 300 then samples[#samples + 1] = ("L%-2d wand=%-5s pet=%-5s  %s"):format(level, tostring(opts.wand), tostring(pet), table.concat(line, " > ")) end
         end
       end
@@ -1481,7 +1683,9 @@ elseif SCENARIO == "robust" then
   local edits, realEdit, realBody = 0, EditMacro, GetMacroBody
   EditMacro = function(...) edits = edits + 1; return realEdit(...) end
   for i = 1, 200 do
-    ClassCoachCharDB.kill = { avg = 6 + (i % 2) * 20, n = 5 }   -- the plan flips every time
+    -- Learning and losing a spell flips CC Pull (Bane of Agony / Corruption), so
+    -- every pass has a real rewrite; the plan no longer reaches any macro body.
+    M.P.book[4] = (i % 2 == 0) and 980 or 686; M.P.knownIds[980] = (i % 2 == 0) or nil
     M.fire("SPELLS_CHANGED"); M.advance(2.1); refresh()
   end
   check("automatic macro rewrites stop themselves", ns.C.macrosPaused == true and edits <= 14, edits)
@@ -2593,7 +2797,7 @@ elseif SCENARIO == "bars" then
   SlashCmdList.CLASSCOACH("bar preview")
   check("preview changes nothing", A[1] == 980 and A[5] == 172 and on(9) == "MyOwn")
   SlashCmdList.CLASSCOACH("bar reset")
-  check("fight bar: the spells you have, side by side from button 1, with no gap for Drain Life or Drain Soul", barRow(1) == "CC Pull CC Wand 686 1454 980 172 348", barRow(1))
+  check("fight bar: the spells you have, side by side from button 1, with no gap for Drain Life or Drain Soul", barRow(1) == "CC Pull CC Wand 686 980 1454 172 348", barRow(1))
   check("fight bar: what the layout does not use is gone (the duplicate, the macro of your own, the mount)", A[8] == nil and A[9] == nil and A[12] == nil and A[10] == nil,
     tostring(A[9]) .. "/" .. tostring(A[12]))
   check("react bar: Fear on its button, the leftovers gone", A[61] == 5782 and A[66] == nil, tostring(A[61]) .. "/" .. tostring(A[66]))
@@ -2603,7 +2807,7 @@ elseif SCENARIO == "bars" then
   local exact = true
   for group, first in pairs({ fight = 1, react = 61, prep = 49 }) do
     local want = {}
-    for _, e in ipairs(plan[group]) do want[e.index] = e end
+    for _, e in ipairs(plan[group]) do if e.index then want[e.index] = e end end
     for i = 1, 12 do
       local e, a = want[i], A[first + i - 1]
       local same = (e == nil and a == nil) or (e ~= nil and (a == e.spell or (type(a) == "table" and (a.macro == e.macro and a.macro ~= nil or a.item == e.item and a.item ~= nil))))
@@ -2615,7 +2819,7 @@ elseif SCENARIO == "bars" then
   check("what was there is remembered for undo", backup and backup.slots[1].spell == 980 and backup.slots[9].macro == "MyOwn" and backup.slots[12].other == "summonmount"
     and backup.slots[2] == false and backup.slots[25] == nil)
   SlashCmdList.CLASSCOACH("bar reset")
-  check("a second reset changes nothing and keeps the layout", barRow(1) == "CC Pull CC Wand 686 1454 980 172 348" and A[61] == 5782, barRow(1))
+  check("a second reset changes nothing and keeps the layout", barRow(1) == "CC Pull CC Wand 686 980 1454 172 348" and A[61] == 5782, barRow(1))
 
   -- 3. Undo
   ClassCoachCharDB.barBackup = backup   -- the first reset's memory, as if you undo right away
@@ -2678,32 +2882,32 @@ elseif SCENARIO == "bars" then
   local fightBefore = barRow(1)
   M.P.spells[689] = { name = "Drain Life", cost = 55 }; M.P.book[#M.P.book + 1] = 689; M.P.knownIds[689] = true
   M.fire("SPELLS_CHANGED"); M.advance(3); tick(ns); M.advance(3); tick(ns)
-  check("learning a spell changes no bar by itself", barRow(1) == fightBefore and fightBefore == "CC Pull CC Wand 686 1454 980 172 348", barRow(1))
+  check("learning a spell changes no bar by itself", barRow(1) == fightBefore and fightBefore == "CC Pull CC Wand 686 980 1454 172 348", barRow(1))
   M.printed = {}
   SlashCmdList.CLASSCOACH("bar")
   check("/coach bar: the new spell takes the first free button, and nothing you already press moves", barRow(1) == fightBefore .. " 689", barRow(1))
   check("...and you are told how to sort the bars", table.concat(M.printed, " | "):find("/coach bar reset sorts all three bars", 1, true) ~= nil, table.concat(M.printed, " | "))
   M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
   SlashCmdList.CLASSCOACH("bar reset")
-  check("/coach bar reset: Drain Life goes to its place in the order and the rest closes up", barRow(1) == "CC Pull CC Wand 686 1454 689 980 172 348", barRow(1))
+  check("/coach bar reset: Drain Life goes to its place in the order and the rest closes up", barRow(1) == "CC Pull CC Wand 686 980 1454 689 172 348", barRow(1))
   M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
-  -- a hole you made yourself is filled first
+  -- a hole you made yourself is filled first: here Bane of Agony, which has a key lent by CC Pull
   A[4] = nil
   M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
   SlashCmdList.CLASSCOACH("bar")
-  check("a button you emptied is filled again before anything goes to the end", barRow(1) == "CC Pull CC Wand 686 1454 689 980 172 348", barRow(1))
+  check("a button you emptied is filled again before anything goes to the end", barRow(1) == "CC Pull CC Wand 686 980 1454 689 172 348", barRow(1))
   M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
   -- the other way, for who wants a key to mean the same spell for good
   ClassCoachDB.barFixed = true
   SlashCmdList.CLASSCOACH("bar reset")
-  check("fixed buttons: every spell on the button of its place in the list, with a gap for Drain Soul", barRow(1) == "CC Pull CC Wand 686 1454 689 - 980 172 348", barRow(1))
-  check("fixed buttons: the react and prepare bars keep their gaps too", A[61] == 5782 and A[62] == nil and on(66) == "item:858" and A[49] == 687 and A[51] == nil and on(59) == "item:1251",
+  check("fixed buttons: every spell on the button of its place in the list, with a gap for Drain Soul", barRow(1) == "CC Pull CC Wand 686 980 1454 689 - 172 348", barRow(1))
+  check("fixed buttons: the react and prepare bars keep their gaps too", A[61] == 5782 and A[62] == nil and on(66) == "item:858" and A[49] == 687 and A[50] == nil and A[51] == 688 and on(59) == "item:1251",
     barRow(61) .. " / " .. barRow(49))
   M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
   M.P.spells[1120] = { name = "Drain Soul", cost = 55 }; M.P.book[#M.P.book + 1] = 1120; M.P.knownIds[1120] = true
   M.fire("SPELLS_CHANGED"); M.advance(3); tick(ns); M.advance(3); tick(ns)
   SlashCmdList.CLASSCOACH("bar")
-  check("fixed buttons: a new spell fills its own gap", barRow(1) == "CC Pull CC Wand 686 1454 689 1120 980 172 348", barRow(1))
+  check("fixed buttons: a new spell fills its own gap", barRow(1) == "CC Pull CC Wand 686 980 1454 689 1120 172 348", barRow(1))
   M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
   -- back to the default from a layout with gaps: replace leaves nothing on a bar twice
   ClassCoachDB.barFixed = false
@@ -2790,25 +2994,185 @@ elseif SCENARIO == "bars" then
       local b = ns.Engine.bars(ns.C.profile, ns.C.lastState, has, fixed)
       local labels = {}
       for _, group in ipairs(ns.Engine.BAR_GROUPS) do
-        for _, e in ipairs(b[group]) do labels[#labels + 1] = group .. ":" .. e.label .. "@" .. e.index end
+        for _, e in ipairs(b[group]) do labels[#labels + 1] = group .. ":" .. e.label .. "@" .. tostring(e.index) end
       end
       out[fixed and "fixed" or "packed"] = " " .. table.concat(labels, " ") .. " "
     end
     return out
   end
   local dwarf = barsFor({ ["Stoneform"] = 20594, ["Find Treasure"] = 2481 })
-  check("dwarf: Stoneform on the react bar, Find Treasure on the prep bar", dwarf.packed:find(" react:Stoneform@", 1, true) ~= nil
-    and dwarf.packed:find(" prep:Find Treasure@", 1, true) ~= nil and not dwarf.packed:find("Hellfire", 1, true), dwarf.packed)
+  check("dwarf: Stoneform on the react bar beside Hellfire, Find Treasure on the prep bar", dwarf.packed:find(" react:Stoneform@", 1, true) ~= nil
+    and dwarf.packed:find(" prep:Find Treasure@", 1, true) ~= nil and dwarf.packed:find(" react:Hellfire@", 1, true) ~= nil, dwarf.packed)
   local troll = barsFor({ ["Berserking"] = 20554, ["Rapid Regeneration"] = 1260270 })
   check("troll: Berserking on the fight bar, Rapid Regeneration on prep", troll.packed:find(" fight:Berserking@", 1, true) ~= nil
     and troll.packed:find(" prep:Rapid Regeneration@", 1, true) ~= nil, troll.packed)
   local plain = barsFor({})
   check("a race without that racial keeps the profile's own button", plain.packed:find(" react:Hellfire@", 1, true) ~= nil
     and plain.packed:find(" prep:Ritual of Summoning@", 1, true) ~= nil, plain.packed)
-  check("fixed buttons: the racial takes the slot of the entry it replaces",
-    dwarf.fixed:match(" react:Stoneform@(%d+) ") == plain.fixed:match(" react:Hellfire@(%d+) "), dwarf.fixed .. " / " .. plain.fixed)
+  -- A racial no longer shares an entry with a spell, so it hides nothing and moves nothing.
+  check("fixed buttons: the racial has its own slot, and Hellfire keeps its slot with or without it",
+    dwarf.fixed:match(" react:Stoneform@(%d+) ") ~= nil
+    and dwarf.fixed:match(" react:Stoneform@(%d+) ") ~= dwarf.fixed:match(" react:Hellfire@(%d+) ")
+    and dwarf.fixed:match(" react:Hellfire@(%d+) ") == plain.fixed:match(" react:Hellfire@(%d+) "), dwarf.fixed .. " / " .. plain.fixed)
   check("no errors logged", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
   check("no tick error", ns.C.lastError == nil, ns.C.lastError)
+
+  -- 8. A macro lends its key only to the spells a plain press casts: not a
+  -- modifier clause, not a /castsequence step, never by part of a name
+  CreateMacro("CC Lend", "INV_MISC_QUESTIONMARK",
+    "#showtooltip Life Tap\n/cast [mod:shift,@player] Shadow Bolt; [@player] Fear\n/castsequence reset=target Corruption, Immolate")
+  ns.C.keys, ns.C.slots = { ["macro:CC Lend"] = "S1" }, { ["macro:CC Lend"] = 40 }
+  ns.C.lendMacroKeys()
+  local K = ns.C.keys
+  check("lent to the plain /cast clause and the tooltip spell", K["Fear"] == "S1" and K["Life Tap"] == "S1" and ns.C.slots["Fear"] == 40,
+    tostring(K["Fear"]) .. "/" .. tostring(K["Life Tap"]))
+  check("not lent to a Shift clause nor to the steps of a cast sequence", K["Shadow Bolt"] == nil and K["Corruption"] == nil and K["Immolate"] == nil,
+    tostring(K["Shadow Bolt"]) .. "/" .. tostring(K["Corruption"]))
+  -- the player's own case: a CC Heal key must not show up on the Healing Wave step of the ring
+  local realSpells = ns.C.spells
+  ns.C.spells = setmetatable({ ["Healing Wave"] = { name = "Healing Wave" }, ["Lesser Healing Wave"] = { name = "Lesser Healing Wave" } },
+    { __index = realSpells })
+  CreateMacro("CC Heal", "INV_MISC_QUESTIONMARK", "#showtooltip\n/cast [@player] Lesser Healing Wave")
+  ns.C.keys, ns.C.slots = { ["macro:CC Heal"] = "S1" }, { ["macro:CC Heal"] = 41 }
+  ns.C.lendMacroKeys()
+  check("CC Heal lends its key to Lesser Healing Wave, never to Healing Wave", ns.C.keys["Lesser Healing Wave"] == "S1"
+    and ns.C.keys["Healing Wave"] == nil and ns.C.slots["Healing Wave"] == nil, tostring(ns.C.keys["Healing Wave"]))
+  ns.C.spells = realSpells
+  local heal = ns.Engine.macroCasts("/cast [mod:shift,@player] Healing Wave; [@player] Lesser Healing Wave")
+  check("a whole name only: Healing Wave is not inside Lesser Healing Wave", heal["Lesser Healing Wave"] and not heal["Healing Wave"])
+  local ranked = ns.Engine.macroCasts("#showtooltip\n/cast Lightning Bolt(Rank 1)\n/cast [nomod] !Shoot")
+  check("a rank and a ! are not part of the name; [nomod] is a plain press", ranked["Lightning Bolt"] and ranked["Shoot"])
+  M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
+
+  -- 9. A retired macro (keepOnly) is never made, but a copy you still have is rewritten
+  local retired = { name = "CC Retired", keepOnly = true, body = function(s) return s:known("Shadow Bolt") and ("/cast " .. s.spells["Shadow Bolt"].name) or nil end }
+  table.insert(ns.C.profile.macros, retired)
+  M.printed = {}
+  SlashCmdList.CLASSCOACH("macros")
+  check("keepOnly: not created by /coach macros, and not listed", GetMacroIndexByName("CC Retired") == 0
+    and not table.concat(M.printed, " | "):find("CC Retired", 1, true), table.concat(M.printed, " | "))
+  ns.C.syncMacros(true)
+  check("keepOnly: not created by the automatic update either", GetMacroIndexByName("CC Retired") == 0)
+  CreateMacro("CC Retired", "INV_MISC_QUESTIONMARK", "/cast [mod:shift] Fear; Shadow Bolt")
+  ns.C.macrosAt = nil
+  ns.C.syncMacros(true)
+  check("keepOnly: the copy you have becomes the plain spell", M.macros[GetMacroIndexByName("CC Retired")].body == "/cast Shadow Bolt",
+    M.macros[GetMacroIndexByName("CC Retired")].body)
+  table.remove(ns.C.profile.macros)
+
+  -- 10. A full bar: the spell goes to a free button of another coach bar, never over something you use
+  SlashCmdList.CLASSCOACH("bar reset")
+  M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
+  for i = 1, 12 do A[i] = { macro = "MyOwn" } end
+  M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
+  local reactBefore = barRow(61)
+  M.printed = {}
+  SlashCmdList.CLASSCOACH("bar")
+  local said = table.concat(M.printed, " | ")
+  local pullAt
+  for i = 61, 72 do if type(A[i]) == "table" and A[i].macro == "CC Pull" then pullAt = i end end
+  check("the main bar full: CC Pull goes to a free button of Action Bar 2", pullAt ~= nil and barRow(61):sub(1, #reactBefore) == reactBefore, barRow(61))
+  check("...and you are told where it went", said:find("moved to a free button on Action Bar 2: CC Pull", 1, true) ~= nil, said)
+  local mine = true
+  for i = 1, 12 do if not (type(A[i]) == "table" and A[i].macro == "MyOwn") then mine = false end end
+  check("...and nothing of yours was moved or overwritten", mine, barRow(1))
+  -- the automatic fill: silent in chat, but what it left out is in the log
+  SlashCmdList.CLASSCOACH("bar reset")
+  M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
+  for i = 1, 12 do A[i] = { macro = "MyOwn" } end
+  M.P.bars = { false, false }
+  M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(61); tick(ns)
+  ClassCoachDB.log = nil; M.printed = {}
+  ns.C.barPaused = nil
+  ns.C.setupBar(nil, true)
+  local logged = table.concat(ClassCoachDB.log or {}, " || ")
+  check("automatic fill: nothing in chat", #M.printed == 0, table.concat(M.printed, " | "))
+  check("automatic fill: no room and switched-off bars go to the log", logged:find("no room for CC Pull", 1, true) ~= nil
+    and logged:find("switched off, so left out", 1, true) ~= nil, logged)
+  M.P.bars = nil; ClassCoachDB.log = nil
+  -- the main bar and Action Bar 2 both full: the fight entries go on to Action Bar 3
+  SlashCmdList.CLASSCOACH("bar reset")
+  M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
+  for i = 1, 12 do A[i] = { macro = "MyOwn" } end
+  for i = 61, 72 do A[i] = { macro = "MyOwn" } end
+  M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
+  local held = {}
+  for i = 1, 120 do if A[i] ~= nil then held[i] = A[i] end end
+  local violationsBefore = #M.violations
+  M.printed = {}
+  SlashCmdList.CLASSCOACH("bar")
+  said = table.concat(M.printed, " | ")
+  local onThird
+  for i = 49, 60 do if type(A[i]) == "table" and A[i].macro == "CC Pull" then onThird = i end end
+  check("main bar and Action Bar 2 full: CC Pull goes to a free button of Action Bar 3", onThird ~= nil
+    and said:find("moved to a free button on Action Bar 3: CC Pull", 1, true) ~= nil, barRow(49) .. " / " .. said)
+  local kept = true
+  for i, v in pairs(held) do if A[i] ~= v then kept = false end end
+  check("...and every button that held something holds the same thing", kept)
+  check("...and no frame of the game was changed", #M.violations == violationsBefore, table.concat(M.violations, " | "))
+
+  -- 11. A bar has 12 buttons: an entry past the twelfth gets none of its own
+  local long = { fight = {} }
+  for i = 1, 14 do long.fight[i] = "book:Spell " .. i end
+  local hasAll = { macro = function() return false end, item = function() return nil end, book = function(name) return 900000 + tonumber(name:match("%d+")) end }
+  for _, fixedMode in ipairs({ false, true }) do
+    local b = ns.Engine.bars({ bars = long, spells = {} }, ns.C.lastState, hasAll, fixedMode)
+    check("an entry past button 12 has no button of its own (" .. (fixedMode and "fixed" or "packed") .. ")",
+      #b.fight == 14 and b.fight[12].index == 12 and b.fight[13].index == nil and b.fight[14].index == nil)
+  end
+  -- ...and every bar command copes with it
+  local realPlan = ns.C.barPlan
+  ns.C.barPlan = function(s) return ns.Engine.bars({ bars = long, spells = {} }, s, hasAll, ClassCoachDB.barFixed) end
+  for _, fixedMode in ipairs({ false, true }) do
+    ClassCoachDB.barFixed = fixedMode
+    for i = 1, 12 do A[i] = nil end
+    A[3] = 686
+    M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
+    M.printed = {}
+    for _, command in ipairs({ "bar preview", "bar", "bar replace", "bar reset" }) do SlashCmdList.CLASSCOACH("bar undo"); SlashCmdList.CLASSCOACH(command) end
+    local said14 = table.concat(M.printed, " | ")
+    check("14 entries on one bar: preview, fill, replace and reset run without an error (" .. (fixedMode and "fixed" or "packed") .. ")",
+      errors() == 0 and ns.C.lastError == nil and A[12] == 900012 and A[13] ~= 900013, (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. said14)
+  end
+  -- replace with fixed buttons: an entry past the twelfth fills a gap and stays there
+  local hasGap = { macro = function() return false end, item = function() return nil end,
+    book = function(name) local n = tonumber(name:match("%d+")); return n ~= 5 and 900000 + n or nil end }
+  ns.C.barPlan = function(s) return ns.Engine.bars({ bars = long, spells = {} }, s, hasGap, ClassCoachDB.barFixed) end
+  ClassCoachDB.barFixed = true
+  for i = 1, 12 do A[i] = nil end
+  M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
+  M.printed = {}
+  SlashCmdList.CLASSCOACH("bar replace")
+  check("replace, fixed: the entry put on the free button 5 is still there afterwards", A[5] == 900013,
+    tostring(A[5]) .. " | " .. table.concat(M.printed, " | "))
+  ns.C.barPlan, ClassCoachDB.barFixed = realPlan, false
+  -- an item that spilled to another bar is upgraded where it is, not copied again
+  SlashCmdList.CLASSCOACH("bar reset")
+  for i = 49, 60 do A[i] = { macro = "MyOwn" } end
+  for i = 61, 72 do A[i] = { macro = "MyOwn" } end
+  for i = 1, 12 do A[i] = nil end
+  M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
+  local bandage = 1251
+  local s = ns.C.lastState
+  s.journey = s.journey or {}
+  local realSupplies = s.journey.supplies
+  s.journey.supplies = { kindOf = { [1251] = "bandage", [2581] = "bandage", [3530] = "bandage" }, best = {} }
+  ns.C.barPlan = function() return { fight = {}, react = {}, prep = { { index = 10, label = "Bandage " .. bandage, item = bandage, kindOfItem = "bandage" } } } end
+  for _, id in ipairs({ 1251, 2581, 3530 }) do
+    bandage = id
+    ns.C.keys = {}
+    ns.C.barPaused = nil
+    ns.C.setupBar(nil, true)
+    M.advance(30)
+  end
+  local copies = {}
+  for slot = 1, 72 do if type(A[slot]) == "table" and A[slot].item then copies[#copies + 1] = slot .. ":" .. A[slot].item end end
+  check("a spilled bandage is upgraded on its button: one button, the best bandage", #copies == 1 and copies[1]:find(":3530$") ~= nil, table.concat(copies, ", "))
+  s.journey.supplies, ns.C.barPlan = realSupplies, realPlan
+  SlashCmdList.CLASSCOACH("bar reset")
+  M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
+  check("no errors after the lending, retired macro and spill-over checks", errors() == 0 and ns.C.lastError == nil,
+    (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. tostring(ns.C.lastError))
 
 ---------------------------------------------------------------------------
 -- The ring: fonts, the cue, the lit bar button, click to cast, the demo

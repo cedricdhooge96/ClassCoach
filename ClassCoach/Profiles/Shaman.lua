@@ -118,8 +118,8 @@ local CHECKLIST = {
   { tip = true, item = 17030, needs = "Reincarnation", label = "No Ankh", icon = "Interface\\Icons\\INV_Jewelry_Talisman_06", hint = "Buy Ankhs at a reagent vendor so Reincarnation works." },
 }
 
--- No shield before a pull: it goes first on the pull plan, so the pull macro
--- and the smart key start with it. Only when your buffs can be read (out of
+-- No shield before a pull: it goes first on the pull plan, so the smart key
+-- starts with it. Only when your buffs can be read (out of
 -- combat) and the mana allows it; the plan is rebuilt out of combat, so once
 -- the shield is up it drops out again. A macro cannot check buffs or mana in a
 -- fight: a shield that runs out mid-fight is the coach's ring, not the key.
@@ -309,52 +309,52 @@ ns.RegisterProfile({
 
   -- /coach macros builds these from the spells you know. A macro cannot check mana,
   -- buffs, cooldowns or totems: each key does one kind of thing, the coach says which.
+  -- No modifier clauses: the player binds Shift+number keys (/coach pages frees them),
+  -- so a [mod:shift] clause turned his Shift+1 into the other spell on every press.
   macros = {
+    -- Built from the spells you know only, not from the pull plan: a sequence
+    -- rewritten between fights did something different from one pull to the next,
+    -- stalled on cooldowns and pulled in a group. The shield and the totems are on
+    -- their own buttons and on the smart key.
     { name = "CC Pull",
-      about = "Follows the coach's pull plan, one spell per press: a missing shield, the totems worth it, then Lightning Bolt rank 1.",
-      body = function(s, plan)
-        local order = ns.Engine.sequence(ns.Engine.pullPart({ spells = SHAMAN_SPELLS }, plan or {}))
-        if #order == 0 then
-          if not s:known("Lightning Bolt") then return nil end
-          local lb = s.spells["Lightning Bolt"]
-          order = { lb.name .. (lb.lowest and lb.lowest ~= lb.id and "(Rank 1)" or "") }
-        end
-        return "#showtooltip\n" .. (#order == 1 and "/cast " or "/castsequence reset=target/combat ") .. table.concat(order, ", ")
+      about = "Casts Lightning Bolt at rank 1: it only has to bring the enemy to you, for a fraction of the mana. Then melee.",
+      body = function(s)
+        if not s:known("Lightning Bolt") then return nil end
+        local lb = s.spells["Lightning Bolt"]
+        return "#showtooltip\n/cast " .. lb.name .. (lb.lowest and lb.lowest ~= lb.id and "(Rank 1)" or "")
       end },
     { name = "CC Strike", about = "Stormstrike, and it makes sure you are swinging.",
       body = function(s)
         if not s:known("Stormstrike") then return nil end
         return "#showtooltip\n/startattack\n/cast " .. s.spells["Stormstrike"].name
       end },
-    { name = "CC Shock", about = "Earth Shock; with Shift Flame Shock, with Ctrl Frost Shock. Press it when the coach shows a shock.",
+    -- Retired (keepOnly): each shock has its own button. A copy still on a bar is
+    -- rewritten to the shock it cast without a modifier, so its key keeps one meaning.
+    { name = "CC Shock", keepOnly = true, about = "Earth Shock.",
       body = function(s)
         if not s:known("Earth Shock") then return nil end
-        local parts = {}
-        if s:known("Flame Shock") then parts[#parts + 1] = "[mod:shift] " .. s.spells["Flame Shock"].name end
-        if s:known("Frost Shock") then parts[#parts + 1] = "[mod:ctrl] " .. s.spells["Frost Shock"].name end
-        parts[#parts + 1] = s.spells["Earth Shock"].name
-        return "#showtooltip\n/startattack [harm,nodead]\n/cast " .. table.concat(parts, "; ")
+        return "#showtooltip\n/cast " .. s.spells["Earth Shock"].name
       end },
     { name = "CC Interrupt", about = "Stops your own cast and interrupts the enemy's spell with Earth Shock.",
       body = function(s)
         if not s:known("Earth Shock") then return nil end
         return "#showtooltip " .. s.spells["Earth Shock"].name .. "\n/stopcasting\n/cast " .. s.spells["Earth Shock"].name
       end },
-    { name = "CC Totems", about = "Drops all four totems (Call of the Elements, a 3-second cast: for a long fight); with Shift takes them back (Totemic Recall, some mana back).",
+    -- Retired (keepOnly) for the same reason: Call of the Elements and Totemic
+    -- Recall each have their own button.
+    { name = "CC Totems", keepOnly = true, about = "Drops all four totems (Call of the Elements, a 3-second cast: for a long fight).",
       body = function(s)
         if not s:known("Call of the Elements") then return nil end
-        local recall = s:known("Totemic Recall") and ("[mod:shift] " .. s.spells["Totemic Recall"].name .. "; ") or ""
-        return "#showtooltip\n/cast " .. recall .. s.spells["Call of the Elements"].name
+        return "#showtooltip\n/cast " .. s.spells["Call of the Elements"].name
       end },
-    { name = "CC Heal", about = "Heals you without dropping your target: Lesser Healing Wave, with Shift Healing Wave.",
+    -- [@player]: the point is a heal on yourself while the enemy stays targeted.
+    -- Healing Wave keeps its own button for the big heal.
+    { name = "CC Heal", about = "Heals you, not your target, so the enemy stays targeted: Lesser Healing Wave (Healing Wave until you learn it).",
       body = function(s)
-        if not s:known("Healing Wave") then return nil end
-        local hw = s.spells["Healing Wave"].name
-        if not s:known("Lesser Healing Wave") then return "#showtooltip\n/cast [@player] " .. hw end
-        return "#showtooltip\n/cast [mod:shift,@player] " .. hw .. "; [@player] " .. s.spells["Lesser Healing Wave"].name
+        local key = s:known("Lesser Healing Wave") and "Lesser Healing Wave" or s:known("Healing Wave") and "Healing Wave"
+        if not key then return nil end
+        return "#showtooltip\n/cast [@player] " .. s.spells[key].name
       end },
-    { name = "CC Attack", about = "Keeps you swinging.",
-      body = function() return "/startattack" end },
   },
 
   trainer = TRAINER,
@@ -367,6 +367,11 @@ ns.RegisterProfile({
 
   -- /coach bar: three bars by purpose, the entries in the order they belong on the bar, best candidate first.
   -- An entry you cannot use yet takes no button (or leaves a gap, with the "fixed buttons" setting).
+  -- Several candidates in one entry only where one replaces the other: the first one
+  -- you can use takes the button and the rest never show. At most 12 entries a bar;
+  -- left out to make room, as rarely pressed by this spec: Chain Lightning, Chain Heal,
+  -- Astral Recall (the Hearthstone is here), the rest-and-travel racial and mana potions.
+  manaPotion = false,   -- so the journey does not send you to buy potions with no button
   bars = {
     fight = {
       { "macro:CC Pull", "Lightning Bolt" },
@@ -374,11 +379,12 @@ ns.RegisterProfile({
       { "Earth Shock" },
       { "Flame Shock" },
       { "Searing Totem" },
+      -- also on its own button: CC Pull casts rank 1, Maelstrom Weapon (43) wants the highest
       { "Lightning Bolt" },
       { "Frost Shock" },
       { "Fire Nova" },
       { "Magma Totem" },
-      { "racial:fight", "Chain Lightning" },   -- your race's damage cooldown (Data/Racials.lua), else Chain Lightning
+      { "racial:fight" },
       { "Rage of the Farseer" },
       { "Strength of Earth Totem", "Stoneskin Totem" },
     },
@@ -386,26 +392,27 @@ ns.RegisterProfile({
       { "macro:CC Heal", "Lesser Healing Wave", "Healing Wave" },
       { "Healing Wave" },
       { "macro:CC Interrupt" },
+      { "Grounding Totem" },
       { "Stoneclaw Totem" },
       { "Earthbind Totem" },
+      { "book:Tremor Totem" },
       { "book:Purge" },
-      { "item:healingpotion", "Grounding Totem" },     -- a potion you carry comes first
-      { "item:manapotion", "book:Tremor Totem" },
       { "book:Cure Poison" },
-      { "racial:react", "book:Cure Disease" },   -- your race's escape or cleanse (Stoneform also removes diseases)
-      { "Healing Stream Totem" },
-      { "Windfury Totem", "Mana Spring Totem" },
+      { "book:Cure Disease" },
+      { "racial:react" },
+      { "item:healingpotion" },
     },
     prep = {
-      { "Lightning Shield", "Water Shield" },
+      { "Water Shield", "Lightning Shield" },
       { "Windfury Weapon", "Rockbiter Weapon" },
-      { "Ghost Wolf" },
       { "Flametongue Weapon" },
-      { "macro:CC Totems", "Call of the Elements" },
+      { "Windfury Totem" },
+      -- one Water totem stands at a time; Icy Veins levels with Mana Spring once you have it
+      { "Mana Spring Totem", "Healing Stream Totem" },
+      { "Call of the Elements" },
       { "Totemic Recall" },
-      { "racial:prep", "book:Ancestral Spirit" },   -- your race's rest or travel racial
-      { "book:Astral Recall" },
-      { "Chain Heal" },
+      { "Ghost Wolf" },
+      { "book:Ancestral Spirit" },
       { "macro:CC Rest" },
       { "item:bandage" },
       { "item:hearth" },
@@ -476,8 +483,10 @@ ns.RegisterProfile({
     { label = "Melee", why = "Your swings cost nothing. Save mana for heals." },
   },
 
+  -- The pull only alone: in a group the tank pulls, and the healer's smart key
+  -- must not open on the enemy.
   opener = list(PREPULL_SHIELD, PREPULL_TOTEMS, {
-    { spell = "Lightning Bolt", why = "Open from range with Lightning Bolt (Chain Lightning on a group)." },
+    { spell = "Lightning Bolt", when = solo, why = "Open from range with Lightning Bolt (Chain Lightning on several enemies)." },
   }),
 
   checklist = CHECKLIST,
@@ -507,10 +516,12 @@ ns.RegisterProfile({
   },
 
   macros = {
-    { name = "CC Swift Heal", about = "Nature's Swiftness, then an instant Healing Wave: your emergency button.",
+    -- The tooltip shows Nature's Swiftness so the button shows its cooldown, the
+    -- one thing that decides whether the key works now.
+    { name = "CC Swift Heal", about = "Nature's Swiftness, then an instant Healing Wave on your target: your emergency button.",
       body = function(s)
         if not (s:known("Nature's Swiftness") and s:known("Healing Wave")) then return nil end
-        return "#showtooltip " .. s.spells["Healing Wave"].name .. "\n/cast " .. s.spells["Nature's Swiftness"].name
+        return "#showtooltip " .. s.spells["Nature's Swiftness"].name .. "\n/cast " .. s.spells["Nature's Swiftness"].name
           .. "\n/cast " .. s.spells["Healing Wave"].name
       end },
     { name = "CC Interrupt", about = "Stops your cast and interrupts with Earth Shock.",
@@ -536,35 +547,38 @@ ns.RegisterProfile({
       { "Lightning Bolt" },
       { "Flame Shock" },
       { "Chain Lightning" },
-      { "racial:fight", "Fire Nova" },
-      { "Searing Totem", "Magma Totem" },
+      { "racial:fight" },
+      { "Searing Totem" },
     },
+    -- Left out to make room: Fire Nova and Magma Totem (not in this spec's plan), the
+    -- cleansing totems (Cure Poison and Cure Disease do it), Astral Recall (the
+    -- Hearthstone is here) and a second rest-and-travel racial.
     react = {
       { "Healing Stream Totem" },
       { "Mana Spring Totem" },
+      { "Grounding Totem" },
+      { "book:Tremor Totem" },
       { "Stoneclaw Totem" },
       { "Earthbind Totem" },
       { "book:Purge" },
-      { "item:healingpotion", "Grounding Totem" },
-      { "item:manapotion", "book:Tremor Totem" },
       { "book:Cure Poison" },
       { "book:Cure Disease" },
-      { "book:Poison Cleansing Totem" },
-      { "racial:react", "book:Disease Cleansing Totem" },
-      { "Windfury Totem", "Strength of Earth Totem" },
+      { "racial:react" },
+      { "item:healingpotion" },
+      { "item:manapotion" },
     },
     prep = {
       { "Water Shield", "Lightning Shield" },
       { "Flametongue Weapon", "Rockbiter Weapon" },
-      { "Ghost Wolf" },
+      { "Windfury Totem" },
+      { "Strength of Earth Totem", "Stoneskin Totem" },
       { "Call of the Elements" },
       { "Totemic Recall" },
+      { "Ghost Wolf" },
       { "book:Ancestral Spirit" },
-      { "book:Astral Recall" },
       { "macro:CC Rest" },
       { "item:bandage" },
       { "item:hearth" },
-      { "racial:prep" },          -- your race's rest or travel racials
       { "racial:prep" },
     },
   },
