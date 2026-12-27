@@ -175,7 +175,8 @@ function Engine.smartSteps(profile, s, has)
   for i, st in ipairs(Engine.timeline(profile, s)) do
     local meta = profile.spells[st.key]
     -- Life Tap and the like are for when the fight needs them: the coach says so, with their own key
-    local own = meta and (meta.isForm or i > 1 and meta.restores)
+    -- A form, or a strike from stealth: the list starts over in the fight, and would stand still on it.
+    local own = meta and (meta.isForm or meta.stealth or i > 1 and meta.restores)
     if not st.melee and s.spells[st.key] and not (smart.skip and smart.skip[st.key]) and not own then
       local prev = entries[#entries]
       if not (prev and prev.key == st.key and st.filler) then entries[#entries + 1] = entry(st.key, st.label) end

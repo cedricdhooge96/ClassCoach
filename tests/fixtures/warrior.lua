@@ -32,8 +32,18 @@ local CHOICES = {
 local function due(key) return function(s) return s:debuffLeft(key) < 2 end end
 local function shout(s) return s:buffLeft("Battle Shout") == 0 end
 
+local BARS = {
+  react = { { "Shield Bash" }, { "Pummel" } },
+  prep = { { "Battle Shout" } },
+  forms = {
+    battle = { { "Charge" }, { "Rend" }, { "Overpower" }, { "Execute" }, { "Heroic Strike" }, { "Thunder Clap" }, { "Sunder Armor" } },
+    defensive = { { "Taunt" }, { "Revenge" }, { "Sunder Armor" }, { "Rend" } },
+    berserker = { { "Rend" }, { "Execute" }, { "Heroic Strike" } },
+  },
+}
+
 ns.RegisterProfile({
-  class = "WARRIOR", spec = "Arms", default = true, power = "rage", freeDamage = "your swings",
+  class = "WARRIOR", spec = "Arms", default = true, power = "rage", freeDamage = "your melee swings",
   spells = Kit.spells(SPELLS), choices = CHOICES,
   opener = {
     { spell = "Battle Shout", power = 10, when = shout, why = "Shout first: more attack power." },
@@ -48,19 +58,11 @@ ns.RegisterProfile({
     { spell = "Heroic Strike", power = 30, form = { "battle", "berserker" }, why = "Rage to spare: it goes with your next swing." },
   },
   filler = { { label = "Melee", why = "Your swings bring rage." } },
-  bars = {
-    react = { { "Shield Bash" } },
-    prep = { { "Battle Shout" } },
-    forms = {
-      battle = { { "Charge" }, { "Rend" }, { "Overpower" } },
-      defensive = { { "Taunt" }, { "Revenge" } },
-      berserker = { { "Rend" }, { "Pummel" } },
-    },
-  },
+  bars = BARS,
 })
 
 ns.RegisterProfile({
-  class = "WARRIOR", spec = "Protection", role = "tank", power = "rage", freeDamage = "your swings",
+  class = "WARRIOR", spec = "Protection", role = "tank", power = "rage", freeDamage = "your melee swings",
   spells = Kit.spells(SPELLS), choices = CHOICES,
   opener = { { spell = "Taunt", why = "Pull with it: it has to come to you." } },
   priority = {
@@ -69,5 +71,6 @@ ns.RegisterProfile({
     { spell = "Sunder Armor", when = function(s) return s:stacks("Sunder Armor") < 5 or s:debuffLeft("Sunder Armor") < 5 end,
       why = function(s) return ("Sunder Armor: %d of 5."):format(s:stacks("Sunder Armor") + 1) end },
   },
+  bars = BARS,
   filler = { { label = "Melee", why = "Your swings bring rage." } },
 })

@@ -19,7 +19,7 @@ local SPELLS = {
 }
 
 ns.RegisterProfile({
-  class = "DRUID", spec = "Feral", default = true, power = "energy", freeDamage = "your claws",
+  class = "DRUID", spec = "Feral", default = true, power = "energy", freeDamage = "melee: your claws",
   spells = Kit.spells(SPELLS),
   opener = {
     { spell = "Prowl", why = "Sneak up on it." },
@@ -33,7 +33,7 @@ ns.RegisterProfile({
   },
   filler = { { label = "Melee", why = "Wait for energy." } },
   bars = {
-    fight = { { "Wrath" }, { "Moonfire" } }, react = { { "Rejuvenation" } }, prep = { { "Bear Form" }, { "Cat Form" } },
+    fight = { { "Wrath" }, { "Moonfire" } }, react = { { "Rejuvenation" } }, prep = { { "Dire Bear Form", "Bear Form" }, { "Cat Form" }, { "Prowl" } },
     forms = { bear = { { "Maul" } }, cat = { { "Claw" }, { "Rip" } }, stealth = { { "Pounce" } } },
   },
 })
@@ -46,4 +46,5 @@ ns.RegisterProfile({
     { spell = "Wrath", when = function(s) return not s.inGroup end, why = "Your main damage." } },
   support = { { spell = "Rejuvenation", when = function(s) return s:hotLeft("Rejuvenation") < 2 end, why = "It heals them for 12 seconds." } },
   filler = { { label = "Heal", why = "Click the player who gets hurt." } },
+  bars = { fight = { { "Moonfire" }, { "Wrath" } }, react = { { "Rejuvenation" } } },
 })

@@ -49,7 +49,7 @@ local CHOICES = {
 }
 local function spec(name, role, default)
   ns.RegisterProfile({
-    class = "PALADIN", spec = name, role = role, default = default, freeDamage = "your swings",
+    class = "PALADIN", spec = name, role = role, default = default, freeDamage = "your melee swings",
     spells = Kit.spells(SPELLS), choices = CHOICES,
     opener = { { spell = "Seal of Righteousness", when = function(s) return s:buffLeft("Seal of Righteousness") == 0 end, why = "Your Seal first." },
       { spell = "Judgement", why = "It reaches further than your weapon." } },
@@ -58,6 +58,10 @@ local function spec(name, role, default)
       { spell = "Judgement", why = "It costs little and does not use up the Seal." },
     },
     support = role == "heal" and { { spell = "Holy Light", why = "Your big heal." } } or nil,
+    bars = {
+      fight = { { "Judgement" }, { "Seal of Righteousness" } }, react = { { "Holy Light" } },
+      prep = { { "Blessing of Might" }, { "Blessing of Wisdom" }, { "Blessing of Kings" }, { "Devotion Aura" }, { "Retribution Aura" } },
+    },
     filler = { { label = "Heal", when = function(s) return s.inGroup and s.role == "heal" end, why = "Click the player who gets hurt." },
       { label = "Melee", why = "Your swings cost nothing." } },
   })

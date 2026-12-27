@@ -17,6 +17,7 @@
 local ROOT, WANT = arg[1], arg[2]
 local HERE = arg[0]:match("^(.*)/tests/[^/]+$") or "."
 local M = dofile(HERE .. "/tests/mock.lua")
+local World = assert(loadfile(HERE .. "/tests/world.lua"))(M)
 M.readable.mana = "rest"   -- this test sets your mana and looks at the advice that follows
 date = function() return "00:00:00" end   -- the log's clock
 
@@ -151,6 +152,7 @@ local function record(class, spec)
   assert(profile.class == class and profile.spec == spec, "no profile " .. class .. "/" .. spec)
   M.advance(11); M.printed = {}   -- what the addon does in the seconds after login: the trace starts, the setup page opens
   local game, talents = classSpells(class, profile), classTalents(class)
+  local world = World.new(profile)
   C_Secrets.ShouldAurasBeSecret = function() return M.P.combat or M.P.hidden == true end
 
   local function player(level, o)
@@ -159,7 +161,9 @@ local function record(class, spec)
       local sp = game[name]
       if level >= sp.level then
         for i = 1, math.min(#sp.ids, 1 + math.floor((level - sp.level) / 8)) do
-          spells[sp.ids[i]] = { name = name, cost = (name == "Shoot" or name == "Life Tap") and 0 or 15 + 5 * i }
+          local spell = world:needs(name)
+          spell.name, spell.cost = name, (name == "Shoot" or name == "Life Tap" or spell.rage or spell.energy) and 0 or 15 + 5 * i
+          spells[sp.ids[i]] = spell
           book[#book + 1] = sp.ids[i]
         end
       end
@@ -167,8 +171,11 @@ local function record(class, spec)
     if o.racial then spells[20572] = { name = "Blood Fury", cost = 0 }; book[#book + 1] = 20572 end
     M.advance(3)   -- a rescan still waiting on its timer would read the next character's spells as this one's
     M.macros = {}
-    M.player({ class = class, className = NAMES[class], level = level, mana = o.mana, maxMana = math.max(300, o.mana), spells = spells, book = book,
-      equipped = o.wand and level >= 5 and WAND or {}, pet = o.pet and {} or nil, bindings = o.smart and { [SMART_BINDING] = "7" } or {} })
+    M.player(world:player({ class = class, className = NAMES[class], level = level, mana = o.mana, maxMana = math.max(300, o.mana), spells = spells, book = book,
+      equipped = o.wand and level >= 5 and WAND or {}, pet = o.pet and {} or nil, bindings = o.smart and { [SMART_BINDING] = "7" } or {} }))
+    local function first(name) return game[name] and game[name].ids[1] end
+    world:enter(function(name) return first(name) ~= nil and spells[first(name)] ~= nil end, first)
+    world:bind(spells, first)
     for _, b in ipairs(o.buffs or {}) do M.P.buffs[b] = true end
     M.P.group, M.P.hidden, M.P.bag = o.group, o.hidden, o.bag
     if o.talents then
@@ -195,6 +202,7 @@ local function record(class, spec)
     M.gcdUntil = M.now + 1.5
     M.fire("UNIT_SPELLCAST_START", "player", "g", sp.id)
     M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", sp.id)
+    world:pressed(step.key)
   end
 
   local function fight(level, i, o, elite)
@@ -222,7 +230,7 @@ local function record(class, spec)
       M.fire("PLAYER_SWING", 3.6, 0)
       if o.pack then if n == 8 then enemy("Ghoul", level, 3) end elseif n == 5 and i % 2 == 0 then enemy("Wolf", level, 2) end
       M.advance(0.4); look(ns)   -- during the global cooldown the game cannot say what is ready
-      M.advance(n % 3 == 0 and 4 or 1.2)
+      M.advance(n % 3 == 0 and 4 or 1.2); world:wait(n % 3 == 0 and 4.4 or 1.6, true)
       v = look(ns)
     end
     M.P.target.dead = true
