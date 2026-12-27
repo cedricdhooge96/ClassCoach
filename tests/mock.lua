@@ -455,6 +455,7 @@ function GetProfessionInfo(i)
   if p then return p.name, "Interface\\Icons\\Trade_" .. p.name, p.skill, p.max, 0, 0, 100 + i end
 end
 function UnitFactionGroup() return P.faction or "Alliance" end
+function UnitRace() return P.race, P.race end
 function CanMerchantRepair() return P.vendorRepairs == true end
 function GetBindingKey(b) return P.bindings[b] end
 function GetBuildInfo() return "1.60.1", "99999", "Nov 2026", 16001 end

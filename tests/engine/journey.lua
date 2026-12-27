@@ -1,0 +1,194 @@
+-- The journey list: where to be at every level for both sides and every race, the order
+-- of the lines, camping, professions by side, and the panel that shows it.
+local T = ...
+local M = T.M
+local check, load, tick, errors = T.check, T.frozen, T.tick, T.errors
+
+M.player({ class = "WARLOCK", className = "Warlock", level = 15, mana = 300, maxMana = 300,
+  spells = { [686] = { name = "Shadow Bolt", cost = 25 } }, book = { 686 } })
+local ns = load()
+local E, data = ns.Engine, ns.JourneyData
+
+-- One journey for a made-up class and moment. o: level, faction, class, race, and any field of s.journey.
+local BARE = { spells = {}, checklist = {}, trainer = {}, milestones = {}, talents = {} }
+local function journey(o)
+  local options = { data = data, professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks, class = o.class or "MAGE",
+    faction = o.faction or "Alliance", goal = "gear" }
+  local s = E.newState({ level = o.level or 15, faction = options.faction, spells = {}, keys = {}, buffs = o.buffs or {}, usesMana = true,
+    check = {}, journey = o })
+  return E.journey(o.profile or BARE, s, options)
+end
+local function line(j, text)
+  for i, l in ipairs(j.lines) do if l.text:find(text, 1, true) then return l, i <= j.shown end end
+end
+local function where(o) local l = journey(o).lines[1]; return l and l.kind == "where" and l or { text = "", hint = "" } end
+
+-- 1. Where to quest: one row for each level, on both sides
+for _, faction in ipairs({ "Alliance", "Horde" }) do
+  for level = 10, 60 do
+    local fits = 0
+    for _, row in ipairs(data.zones[faction]) do if level >= row[1] and level <= row[2] then fits = fits + 1 end end
+    if fits ~= 1 then check(faction .. " level " .. level .. ": one row says where to quest", false, fits) end
+  end
+  for level = 1, 60 do
+    local w = where({ level = level, faction = faction })
+    if not w.text:find("^Quest in: %S") then check(faction .. " level " .. level .. " says where to be", false, w.text) end
+    if (level >= 13) ~= (w.hint:find("With a group: ", 1, true) ~= nil) then check(faction .. " level " .. level .. ": a dungeon from 13 on", false, w.hint) end
+  end
+end
+check("level 15 is Westfall or Darkshore, not the Redridge Mountains", where({ level = 15 }).text == "Quest in: Westfall or Darkshore", where({ level = 15 }).text)
+check("the Horde has its own zones", where({ level = 15, faction = "Horde" }).text == "Quest in: Silverpine Forest", where({ level = 15, faction = "Horde" }).text)
+for race, zone in pairs({ Human = "Elwynn Forest", Dwarf = "Dun Morogh", Gnome = "Dun Morogh", NightElf = "Teldrassil", Orc = "Durotar", Troll = "Durotar",
+  Tauren = "Mulgore", Scourge = "Tirisfal Glades", Skyborne = "Zephras Isle" }) do
+  check(race .. " starts in " .. zone, where({ level = 4, race = race }).text == "Quest in: " .. zone, where({ level = 4, race = race }).text)
+end
+check("a race the game does not name: still a line", where({ level = 4 }).text == "Quest in: your starting zone")
+check("no side known: no zone, and no error", journey({ level = 30, faction = "Neutral" }).lines[1].kind ~= "where")
+
+-- 2. The dungeon named is the last one you are high enough for, not one you outgrew
+local function dungeon(level, faction) return where({ level = level, faction = faction }).hint:match("With a group: (.-%))%.") or "" end
+check("level 51 is not Uldaman any more", dungeon(51) == "Sunken Temple (Swamp of Sorrows)", dungeon(51))
+check("level 60 is not the Sunken Temple", dungeon(60):find("Scholomance", 1, true) ~= nil and not dungeon(60):find("Sunken", 1, true), dungeon(60))
+check("two that start together are both named", dungeon(41) == "Krol'dok Stronghold (Riverglades) or Uldaman (Badlands)", dungeon(41))
+check("Ruins of Lordaeron is for the Horde: few guides send Alliance there", dungeon(16, "Horde") == "Ruins of Lordaeron (Tirisfal Glades)"
+  and dungeon(16) == "Hall of Thanes (Ironforge)" and not where({ level = 16 }).hint:find("Lordaeron", 1, true), dungeon(16))
+check("what else is in range comes after it", where({ level = 25, faction = "Horde" }).hint:find("Also in range: Shadowfang Keep", 1, true) ~= nil,
+  where({ level = 25, faction = "Horde" }).hint)
+check("...three at most", select(2, where({ level = 47 }).hint:match("Also in range: (.-)%.\n?"):gsub("%(", "")) <= 3, where({ level = 47 }).hint)
+
+-- 3. Mount and Dual Specialization are two lines, and a class that gets its mount from a quest sees its own
+local steed = { spells = {}, checklist = {}, trainer = {}, milestones = { { level = 40, text = "Felsteed quest" } } }
+local at40 = journey({ level = 40, class = "WARLOCK", profile = steed })
+check("a Warlock at 40: the class quest and Dual Specialization, no mount to save for", line(at40, "Felsteed quest") and line(at40, "Dual Specialization")
+  and not line(at40, "first mount"))
+at40 = journey({ level = 40, class = "WARRIOR" })
+check("a Warrior at 40: a mount and Dual Specialization", line(at40, "Your first mount") and line(at40, "Dual Specialization"))
+local before = journey({ level = 35, class = "WARLOCK", profile = steed })
+check("before 40 the class quest is not hidden behind the shared milestone", line(before, "At level 40: Felsteed quest") and line(before, "At level 40: Dual Specialization"))
+
+-- 4. Few lines, the useful ones first, and nothing lost
+local supplies = { food = 0, drink = 0, best = {} }
+local busy = { level = 22, talentPoints = 1, durability = 10, freeSlots = 1, supplies = supplies, xp = { cur = 1, max = 100, rested = 0 },
+  professions = { { name = "Tailoring", skill = 62, max = 75, primary = true }, { name = "Enchanting", skill = 74, max = 75, primary = true } } }
+local j = journey(busy)
+local kinds = {}
+for i = 1, j.shown do kinds[i] = j.lines[i].kind end
+check("five lines: where to be, three to do now, one coming up", table.concat(kinds, " ") == "where do do do info", table.concat(kinds, " "))
+check("what is quick and helps most comes first", j.lines[2].text == "1 talent point to spend" and j.lines[3].text == "Gear at 10% durability", j.lines[2].text .. " | " .. j.lines[3].text)
+check("the others wait behind them: 'Also learn' last, and none is dropped", #j.lines > 10 and j.lines[#j.lines].text:find("^Also learn") ~= nil and line(j, "Out of food") ~= nil, #j.lines)
+local finished = {}
+for name, guide in pairs(ns.ProfessionData) do finished[#finished + 1] = { name = name, skill = 300, max = 300, primary = not guide.secondary } end
+j = journey({ level = 60, durability = 10, freeSlots = 0, supplies = { food = 0, drink = 0, best = { healingpotion = {}, manapotion = {}, bandage = {} } }, talentPoints = 2,
+  professions = finished, buffs = { ["Camp Benefits"] = true } })
+check("nothing coming up: the free row goes to one more thing to do", j.shown == 5 and j.lines[5].kind == "do", j.shown)
+j = journey({ level = 15, xp = { cur = 1, max = 100, rested = 0 } })
+check("no rested XP cannot be repaired on the spot", line(j, "No rested XP").kind == "info")
+local function tent(name) return name == "Camp Tent" end
+j = journey({ level = 15, xp = { cur = 1, max = 100, rested = 0 }, hasItem = tent })
+check("...except with a Camp Tent in your bags", line(j, "No rested XP").kind == "do" and line(j, "No rested XP").hint:find("Camp Tent", 1, true) ~= nil)
+local many = { spells = { A = { learn = 1 }, B = { learn = 1 }, C = { learn = 1 }, D = { learn = 1 } }, checklist = {}, trainer = {}, milestones = {}, talents = {} }
+local s = E.newState({ level = 9, spells = {}, bookReady = true, journey = {} })
+local trainLine = E.journey(many, s, {}).lines[1]
+check("many spells to train: one short line, all of them in the tooltip", trainLine.text == "Not trained: A and 3 more"
+  and trainLine.hint == "Your class trainer can teach you now: A, B, C and D.", trainLine.text .. " / " .. trainLine.hint)
+
+-- 5. A healing potion: which one your First Aid makes
+local function potion(skill)
+  local l = line(journey({ level = 12, supplies = { food = 9, drink = 9, best = {} }, professions = skill and { { name = "First Aid", skill = skill, max = 300 } } or {} }), "No healing potion")
+  return l and l.hint or ""
+end
+check("First Aid 1 makes the Minor one, 55 the Lesser, 110 the next", potion(1):find("make Minor Healing Potion", 1, true) and potion(54):find("make Minor Healing Potion", 1, true)
+  and potion(55):find("make Lesser Healing Potion", 1, true) and potion(110):find("make Healing Potion", 1, true), potion(55))
+check("without First Aid: learn it or buy", potion():find("Learn First Aid to make them, or buy", 1, true) ~= nil, potion())
+
+-- 6. Camping: one line, when it helps
+local function camp(class, professions, o)
+  local list = {}
+  for name, skill in pairs(professions) do list[#list + 1] = { name = name, skill = skill, max = 75 } end
+  o = o or {}
+  o.class, o.professions = class, list
+  local l = line(journey(o), "Camp: ")
+  return l and l.text .. " / " .. l.hint or ""
+end
+check("Cooking and First Aid at 20: camp for more health", camp("MAGE", { Cooking = 1, ["First Aid"] = 20 }):find("Camp: more health for an hour / Make a Basic Campfire Kit with Cooking and the First Aid Kit with First Aid", 1, true) ~= nil,
+  camp("MAGE", { Cooking = 1, ["First Aid"] = 20 }))
+check("the fire alone gives nothing", camp("MAGE", { Cooking = 60, ["First Aid"] = 19 }) == "" and camp("MAGE", { ["First Aid"] = 60 }) == "")
+check("not what your own class buff gives", camp("PRIEST", { Cooking = 1, ["First Aid"] = 20 }) == "" and camp("MAGE", { Cooking = 1, Herbalism = 20 }) == ""
+  and camp("WARLOCK", { Cooking = 1, Herbalism = 20 }):find("Incense Candle", 1, true) ~= nil)
+check("not what does nothing for your class", camp("WARLOCK", { Cooking = 1, Mining = 20 }) == "" and camp("ROGUE", { Cooking = 1, Alchemy = 20 }) == ""
+  and camp("ROGUE", { Cooking = 1, Mining = 20 }):find("Lodestone", 1, true) ~= nil)
+check("the more useful of two", camp("WARLOCK", { Cooking = 1, ["First Aid"] = 40, Enchanting = 20 }):find("Enchanted Lute", 1, true) ~= nil)
+local paladin = { Cooking = 1, Mining = 20, Alchemy = 20 }
+check("a Paladin: another kind than the Blessing that is on", camp("PALADIN", paladin, { buffs = { ["Blessing of Might"] = true } }):find("Mana Well", 1, true) ~= nil
+  and camp("PALADIN", paladin, { buffs = { ["Greater Blessing of Wisdom"] = true } }):find("Lodestone", 1, true) ~= nil)
+check("a Paladin without a Blessing: that first", camp("PALADIN", paladin) == "")
+check("somebody else's buff covers it too", camp("WARRIOR", { Cooking = 1, ["First Aid"] = 20 }, { buffs = { ["Power Word: Fortitude"] = true } }) == "")
+check("not with the buff on, in a rest area, or with a tent to pitch", camp("MAGE", { Cooking = 1, ["First Aid"] = 20 }, { buffs = { ["Camp Benefits"] = true } }) == ""
+  and camp("MAGE", { Cooking = 1, ["First Aid"] = 20 }, { xp = { cur = 1, max = 9, rested = 0, resting = true } }) == ""
+  and camp("MAGE", { Cooking = 1, ["First Aid"] = 20 }, { xp = { cur = 1, max = 9, rested = 0 }, hasItem = tent }) == "")
+for _, c in ipairs(ns.ProfessionPicks.camp) do
+  check(c.item .. " belongs to a profession", ns.ProfessionData[c.profession] ~= nil and type(c.gives) == "string" and type(c.twin) == "string")
+end
+
+-- 7. Professions: the trainer and the place of your own side
+local function profession(name, skill, max, faction)
+  return line(journey({ faction = faction, professions = { { name = name, skill = skill, max = max, primary = true } } }), name .. " " .. skill)
+end
+check("Expert Tailoring: Stormwind for one side, Undercity for the other", profession("Tailoring", 148, 150).hint:find("Georgio Bolero in Stormwind", 1, true) ~= nil
+  and profession("Tailoring", 148, 150, "Horde").hint:find("Josef Gregorian in Undercity", 1, true) ~= nil, profession("Tailoring", 148, 150, "Horde").hint)
+check("no Horde player is sent to Theramore for First Aid", profession("First Aid", 225, 225, "Horde").hint:find("Hammerfall", 1, true) ~= nil
+  and profession("First Aid", 225, 225).hint:find("Theramore", 1, true) ~= nil)
+check("where to mine, by side", profession("Mining", 70, 150).text:find("Wetlands", 1, true) ~= nil and profession("Mining", 70, 150, "Horde").text:find("The Barrens", 1, true) ~= nil)
+for name, guide in pairs(ns.ProfessionData) do
+  for _, faction in ipairs({ "Alliance", "Horde" }) do
+    for _, tier in ipairs(guide.tiers) do
+      local l = profession(name, tier.cap, tier.cap, faction)
+      if not (l and l.kind == "do" and l.hint:find("You need skill %d+") and not l.hint:find("table:", 1, true)) then
+        check(name .. " " .. tier.cap .. " " .. faction .. " says how to go on", false, l and l.hint)
+      end
+    end
+    for skill = 1, 299 do
+      local _, _, what = E.professionStep(guide, skill, faction)
+      if type(what) ~= "string" then check(name .. " " .. skill .. " " .. faction .. " has a step", false, tostring(what)) end
+    end
+  end
+end
+
+-- The hint of the first thing to do is drawn under the list, about 40 letters a line: three or four lines, not nine
+local function short(what, hint) if #hint > 150 then check(what .. " explains itself in a few lines", false, #hint .. ": " .. hint) end end
+for _, m in ipairs(data.milestones) do
+  for _, faction in ipairs({ "Alliance", "Horde" }) do short(m.text, E.text(m.hint, { faction = faction })) end
+end
+for _, faction in ipairs({ "Alliance", "Horde" }) do
+  for name, guide in pairs(ns.ProfessionData) do
+    for _, tier in ipairs(guide.tiers) do short(name .. " " .. tier.cap, profession(name, tier.cap, tier.cap, faction).hint) end
+  end
+end
+for _, goal in ipairs(ns.ProfessionPicks.goals) do
+  short("learn professions, " .. goal[1], E.professionLines({}, 10, { professionPicks = ns.ProfessionPicks, class = "MAGE", goal = goal[1] })[1].hint)
+end
+
+-- 8. The panel
+M.P.race, M.P.faction = "Orc", "Horde"
+M.P.talentPoints, M.P.durability, M.P.freeSlots, M.P.xp, M.P.rested = 1, 12, 1, 430, 0
+M.P.professions = { { name = "Tailoring", skill = 62, max = 75 }, { name = "Enchanting", skill = 40, max = 75 } }
+M.fire("PLAYER_ENTERING_WORLD"); ns.C.faction = ns.API.faction(); ns.C.journey = nil; M.advance(3); tick(ns)
+local f = ns.Journey.frame
+local view, shown = ns.C.lastJourney, 0
+for _, r in ipairs(f.rows) do if r.shown then shown = shown + 1 end end
+check("the first row is where to be, without the gold stripe of what to do now", f.rows[1].label.text == "Quest in: Silverpine Forest"
+  and f.rows[1].stripe.shown == false and f.rows[2].stripe.shown == true and f.rows[3].stripe.shown == false, f.rows[1].label.text)
+check("five rows, then how many more", shown == 5 and f.more.shown and f.more.label.text == ("+%d more"):format(#view.lines - 5), shown .. " " .. tostring(f.more.label.text))
+local hidden = true
+for i = 6, #view.lines do hidden = hidden and f.more.hint:find(view.lines[i].text, 1, true) ~= nil end
+check("...with the names of all of them on mouse-over", hidden and #view.lines > 5, f.more.hint)
+-- the client's own Forever layout puts the chat's top edge 315 above the bottom of a 768 high screen
+local top = 768 / 2 + f.point[5]
+check("the longest list ends above the game's chat window", top - rawget(f, "height") - 24 > 315, top - rawget(f, "height"))
+ns.Journey.render({ title = "Level 15", shown = 1, lines = { { kind = "where", text = "Quest in: Durotar", hint = "x" } } })
+check("nothing to do: it says so, under where to be", f.allSet.shown and f.allSet.text == "All set. Go quest." and f.rows[1].shown and not f.more.shown
+  and not f.doHead.shown and not f.laterHead.shown)
+ns.Journey.render({ title = "Level 15", lines = {} })
+check("no lines at all: no error", f.allSet.shown and not f.rows[1].shown)
+
+check("no errors logged", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

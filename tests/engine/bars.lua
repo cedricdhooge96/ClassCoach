@@ -117,10 +117,7 @@ M.P.bars = nil
 -- 5. Potions: found in your bags, on the react bar, and asked for when you have none
 M.P.bag = { { id = 2589, count = 12, class = 7, sub = 5, name = "Linen Cloth", min = 1 } }
 M.fire("BAG_UPDATE_DELAYED"); M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns); M.advance(3); tick(ns)
-local potionHint = ""
-for _, r in ipairs(ns.Journey.frame.rows) do if rawget(r, "title") == "No healing potion" then potionHint = rawget(r, "hint") end end
-check("level 13 with no potion: the journey list says so, and how to get one", journey(ns):find("No healing potion", 1, true) ~= nil
-  and potionHint:find("First Aid makes them in Forever from skill 55 (yours is 20)", 1, true) ~= nil and potionHint:find("works in a fight", 1, true) ~= nil, potionHint)
+check("level 13 with no potion: the journey list says so", journey(ns):find("No healing potion", 1, true) ~= nil, journey(ns))
 check("no bandages with First Aid learned: said too", journey(ns):find("No bandages", 1, true) ~= nil)
 check("a Warlock has Life Tap: no mana potion line", not journey(ns):find("No mana potion", 1, true))
 M.P.bag = {

@@ -166,7 +166,7 @@ local NEEDS = {
   "GetBindingKey", "GetBindingAction", "SetBinding", "SetBindingClick", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
   "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
   "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
-  "C_UI.Reload", "C_AddOns.GetAddOnMetadata",
+  "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata",
   "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetPowerRegen",
   "C_ActionBar.GetActionBarPage", "C_ActionBar.SetActionBarPage", "C_ActionBar.GetActionText", "C_ActionBar.GetActionTexture",
   "C_CVar.GetCVar", "C_CVar.SetCVar", "C_ClassTalents.GetActiveConfigID", "C_ClassTalents.HasUnspentTalentPoints",
@@ -742,6 +742,12 @@ end
 function API.faction()
   local f = plain(try(UnitFactionGroup, "player"))
   return type(f) == "string" and f or nil
+end
+
+-- Your race by the client's own name for it ("NightElf", "Scourge" for an Undead), the same in every language.
+function API.race()
+  local file = plain((select(2, try(UnitRace, "player"))))
+  return type(file) == "string" and file or nil
 end
 
 -- What you carry for the road. Returns
