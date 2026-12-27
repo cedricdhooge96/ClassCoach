@@ -169,6 +169,27 @@ end
 function duel.channel(name, seconds) duel.go(name); M.P.channel = { id = duel.ID[name], from = M.now, ends = M.now + seconds } end
 function duel.look(ns, seconds) M.advance(seconds or 0.1); return tick(ns) end
 
-return { M = M, ROOT = ROOT, duel = duel, count = count, check = check, tocFiles = tocFiles, load = load, frozen = frozen, tick = tick, cast = cast, target = target,
+-- A character of a real class for a small profile in tests/fixtures (its class in small letters).
+--   spells  { [name] = what M.player says of a spell }, each known by its first id in Data/Spells.lua
+--   more    more fields for M.player
+-- Returns the addon's table and id, a table of the ids by name.
+local DATA = {}
+assert(loadfile(ROOT .. "/ClassCoach/Data/Spells.lua"))("ClassCoach", DATA)
+local function hero(class, spec, level, spells, more)
+  local id, byId, book = {}, {}, {}
+  for name, spell in pairs(spells) do
+    id[name] = DATA.SpellData[class][name].ids[1]
+    spell.name = name
+    byId[id[name]], book[#book + 1] = spell, id[name]
+  end
+  table.sort(book)
+  local player = { class = class, className = class:sub(1, 1) .. class:sub(2):lower(), level = level, spells = byId, book = book }
+  for k, v in pairs(more or {}) do player[k] = v end
+  M.player(player)
+  ClassCoachDB, ClassCoachCharDB = nil, { specChoice = spec }
+  return frozen("tests/fixtures/" .. class:lower() .. ".lua"), id
+end
+
+return { M = M, ROOT = ROOT, duel = duel, hero = hero, count = count, check = check, tocFiles = tocFiles, load = load, frozen = frozen, tick = tick, cast = cast, target = target,
   missing = missing, journeyNow = journeyNow, journey = journey, errors = errors, nextText = nextText, dotIcons = dotIcons, timers = timers,
   keyOn = keyOn, barRow = barRow }

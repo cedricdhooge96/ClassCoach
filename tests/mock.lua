@@ -4,12 +4,13 @@
 -- What it hides follows Blizzard's own documentation of this client (build 1.60.1.71619,
 -- Blizzard_APIDocumentationGenerated); tests/fixtures/secrecy.lua holds the flags and the
 -- `secrecy` scenario compares. Comparing or adding a SECRET raises an error, as in the game.
---   always       your health and your mana
+--   always       your health, your mana, rage and energy, your combo points
 --   in combat    regen, attack speed, buffs (reading one raises an error), totems, cooldown times,
 --                what UNIT_AURA says; an enemy's name and type
 --   in a dungeon (P.instance) an enemy's id, name and type, also out of combat
 -- A test that needs a kinder client says so: M.readable = { health = true, identity = true, auras = true,
--- mana = true, or "rest": readable out of combat only }.
+-- power = true (rage and energy), points = true, mana = true, or "rest": readable out of combat only },
+-- and one that needs a stricter one: { forms = false }: no word about your stance.
 local M = { readable = {} }
 
 local SECRET = setmetatable({}, {
@@ -42,8 +43,10 @@ M.P = P
 function M.player(t)
   for k in pairs(P) do P[k] = nil end
   P.class = t.class; P.className = t.className; P.level = t.level or 10
-  P.powerType = t.powerType or 0
+  P.powerType, P.ownPower = t.powerType or 0, t.powerType or 0
   P.mana, P.maxMana = t.mana or 300, t.maxMana or 300
+  P.manaToo = t.manaToo            -- a Druid: his mana is still there in a form
+  P.power = t.power or {}          -- { [1] = rage, [3] = energy }
   P.combat = false
   P.buffs, P.mainHand, P.totems, P.items, P.equipped = {}, false, {}, {}, t.equipped or {}
   P.target = nil
@@ -55,18 +58,31 @@ function M.player(t)
   P.health, P.maxHealth = t.health or 200, t.maxHealth or 200
   P.knownIds = {}
   for _, id in ipairs(P.book) do P.knownIds[id] = true end
+  if M.forms then M.forms({}); M.mainBar(nil) end   -- the last character's stance bar
 end
 
 local function hidden(v) if P.combat then return SECRET end return v end
 
-function UnitClass(u) if u == "player" then return P.className, P.class end end
 -- Who a unit token stands for. P.plates = { nameplate1 = enemy }: the enemies with a nameplate on screen.
+-- P.party = { { class, level, role = "TANK", buffs, guid, away, dead } ... }; the same tables can be P.target.
 local function unitOf(u)
   if u == "player" then return P end
   if u == "target" then return P.target end
   if u == "pet" then return P.pet end
+  local i = type(u) == "string" and u:match("^party(%d)$")
+  if i then return P.party and P.party[tonumber(i)] end
   return P.plates and P.plates[u]
 end
+local function isMember(who) for _, m in ipairs(P.party or {}) do if m == who then return true end end return false end
+function UnitClass(u)
+  if u == "player" then return P.className, P.class end
+  local who = unitOf(u)
+  if who and who.class then return who.class:sub(1, 1) .. who.class:sub(2):lower(), who.class end
+end
+function UnitGroupRolesAssigned(u) local who = unitOf(u); return who and who.role or "NONE" end
+function UnitIsConnected(u) local who = unitOf(u); return who ~= nil and not who.away end
+function UnitIsVisible(u) local who = unitOf(u); return who ~= nil and not who.away end
+function UnitThreatSituation(_, u) local who = unitOf(u); return who and who.threat end   -- nil, or 0 to 3: 2 and 3 are "it attacks you"
 function UnitLevel(u) local who = unitOf(u); return who and who.level end
 function UnitPowerType() return P.powerType end
 -- Mana is hidden out of combat too (the documentation, and Cedric's client).
@@ -74,10 +90,17 @@ local function mana(v)
   if M.readable.mana == true or M.readable.mana == "rest" and not P.combat then return v end
   return SECRET
 end
-function UnitPower(_, kind) if kind == 0 or kind == nil then return mana(P.powerType == 0 and P.mana or 0) end end
+function UnitPower(_, kind)
+  if kind ~= 0 and kind ~= nil then return P.power[kind] == nil and 0 or M.readable.power and P.power[kind] or SECRET end
+  return mana((P.powerType == 0 or P.manaToo) and P.mana or 0)
+end
+function GetComboPoints(_, u) local who = unitOf(u); return M.readable.points and (who and who.points or 0) or SECRET end
 CurveConstants = { ScaleTo100 = "ScaleTo100" }
 function UnitPowerPercent() return mana(P.maxMana > 0 and P.mana / P.maxMana * 100 or 0) end
-function UnitPowerMax(_, kind) if kind == 0 or kind == nil then return P.powerType == 0 and P.maxMana or 0 end end   -- your own maximum is never hidden
+function UnitPowerMax(_, kind)   -- your own maximum is never hidden
+  if kind ~= 0 and kind ~= nil then return P.power[kind] and 100 or 0 end
+  return (P.powerType == 0 or P.manaToo) and P.maxMana or 0
+end
 -- Mana per second back outside and inside the five-second rule (hidden in combat, like the rest).
 function GetPowerRegen() return hidden(P.regenIdle or 3), hidden(P.regenCasting or 0) end
 -- P.target.fighting: somebody (the tank) already has it in a fight
@@ -87,7 +110,7 @@ function UnitAffectingCombat(u)
   return who ~= nil and (who.fighting == true or (u == "target" and P.combat))
 end
 function InCombatLockdown() return P.combat end
-function IsInGroup() return P.group == true end
+function IsInGroup() return P.group == true or P.party ~= nil end
 function UnitExists(u) return unitOf(u) ~= nil end
 function UnitHealth(u)
   if u == "player" and M.readable.health then return P.health end
@@ -98,7 +121,7 @@ function UnitCanAttack(_, u) local who = unitOf(u); return who ~= nil and who.ho
 function UnitIsDead(u) local who = unitOf(u); return who ~= nil and who.dead == true end
 -- Who an enemy is. Your group and other players are never hidden.
 local function identity(who, v, always)
-  if who == P or who.player or M.readable.identity then return v end
+  if who == P or who.player or isMember(who) or M.readable.identity then return v end
   if P.instance or (P.combat and not always) then return SECRET end
   return v
 end
@@ -106,7 +129,7 @@ function UnitName(u)
   local who = unitOf(u)
   if who then return identity(who, who == P and "Marida" or who.name) end
 end
-function UnitIsPlayer(u) if u == "player" then return true end return u == "target" and P.target ~= nil and P.target.player == true end
+function UnitIsPlayer(u) local who = unitOf(u); return who ~= nil and (who == P or who.player == true or isMember(who)) end
 C_UI = { Reload = function() M.reloaded = (M.reloaded or 0) + 1 end }
 C_AddOns = C_AddOns or {}
 C_AddOns.GetAddOnMetadata = function(addon, field) if addon == "ClassCoach" and field == "Version" then return "test" end end
@@ -235,17 +258,59 @@ C_SpellBook = {
 }
 -- Your own cast is never hidden. P.cast, P.channel = { id, from, ends, name } (times as GetTime gives them)
 local function underWay(c) return c and M.now >= c.from and M.now < c.ends and (c.name or P.spells[c.id].name) end
+-- P.target.casts = "cast" or "channel": then all is hidden but the number of its cast bar.
 function UnitCastingInfo(u)
+  if u == "target" and P.target and P.target.casts == "cast" then return SECRET, SECRET, SECRET, SECRET, SECRET, false, SECRET, SECRET, SECRET, 9, 0 end
   local c = u == "player" and P.cast
   local name = underWay(c)
   if name then return name, name, 136000 + c.id % 1000, c.from * 1000, c.ends * 1000, false, "cast-guid", false, c.id, 7, 0 end
 end
 function UnitChannelInfo(u)
+  if u == "target" and P.target and P.target.casts == "channel" then return SECRET, SECRET, SECRET, SECRET, SECRET, false, SECRET, SECRET, false, 0, 9 end
   local c = u == "player" and P.channel
   local name = underWay(c)
   if name then return name, name, 136000 + c.id % 1000, c.from * 1000, c.ends * 1000, false, false, c.id, false, 0, 7 end
 end
+-- Stances and forms. M.forms({ { id = 2457, bar = 1 }, { id = 768, bar = 1, power = 3 } }): each with its own
+-- set of the main bar (bar) and what it fights with (power); the game shows them on the stance bar.
+-- M.shape(2) takes the second, M.shape(nil) none; M.stealth(true, bar) hides you.
+function M.forms(list)
+  P.forms = list
+  for i = 1, 10 do M.gameFrames["StanceButton" .. i].shown = list[i] ~= nil end
+end
+function M.mainBar(bar)
+  P.bonusBar = bar
+  for i = 1, 12 do M.gameFrames["ActionButton" .. i].action = (bar and (5 + bar) * 12 or 0) + i end
+end
+function M.shape(i)
+  local form = i and P.forms[i] or {}
+  P.form, P.powerType = i, form.power or P.ownPower
+  M.mainBar(form.bar)
+  M.fire("UPDATE_SHAPESHIFT_FORM"); M.fire("UPDATE_BONUS_ACTIONBAR")
+end
+function M.stealth(on, bar)
+  P.stealthed = on == true
+  M.mainBar(on and bar or nil)
+  M.fire("UPDATE_STEALTH"); M.fire("UPDATE_BONUS_ACTIONBAR")
+end
+function IsStealthed() return P.stealthed == true end
+function GetNumShapeshiftForms() return #(P.forms or {}) end
+function GetShapeshiftFormInfo(i)
+  local form = P.forms and P.forms[i]
+  if form then return "Interface\\Icons\\form", M.readable.forms == false and SECRET or i == P.form, true, form.id end
+end
+C_SpellActivationOverlay = { IsSpellOverlayed = function(id) return P.lit ~= nil and P.lit[id] == true end }
+C_PetInfo = { GetPetHappiness = function() if P.pet and P.pet.happy then return P.pet.happy, 100, 0 end end }
+
+-- What a spell of P.spells may say about itself besides name, cost (mana), cast, range and text:
+--   rage, energy   what else it costs        form = { 1, 2 }   only in these of M.forms
+--   stealth = true                           points = true     a finishing move
+local function resource(s)
+  if s.rage then return 1, s.rage end
+  if s.energy then return 3, s.energy end
+end
 C_Spell = {
+  IsCurrentSpell = function(id) return P.queued == id or P.cast ~= nil and P.cast.id == id and underWay(P.cast) ~= nil end,
   GetSpellInfo = function(id) local s = P.spells[id]; return s and { name = s.name, spellID = id, castTime = (s.cast or 0) * 1000, minRange = 0, maxRange = s.range or 0 } end,
   -- P.target.yards: how far away it is. nil: the game cannot say (as for a spell without a range).
   IsSpellInRange = function(id)
@@ -262,12 +327,26 @@ C_Spell = {
     for id, sp in pairs(P.spells) do if sp.name == (bang or text) then return id end end
   end,
   GetSpellTexture = function(id) return "Interface\\Icons\\spell_" .. id end,
-  GetSpellPowerCost = function(id) local s = P.spells[id]; return s and { { type = 0, cost = s.cost or 0 } } or {} end,
+  GetSpellPowerCost = function(id)
+    local s = P.spells[id]
+    if not s then return {} end
+    local costs, kind, amount = { { type = 0, cost = s.cost or 0 } }, resource(s)
+    if kind then costs[2] = { type = kind, cost = amount } end
+    return costs
+  end,
   IsSpellUsable = function(id)
     local s = P.spells[id]
     if not s or not (P.knownIds and P.knownIds[id]) then return false, false end
     if P.unusable and P.unusable[id] then return false, false end   -- the game says no (Hammer of Wrath above 20%)
-    local short = (s.cost or 0) > P.mana
+    if s.form then
+      local right = false
+      for _, i in ipairs(s.form) do right = right or i == P.form end
+      if not right then return false, false end
+    end
+    if s.stealth and not P.stealthed then return false, false end
+    if s.points and (not P.target or (P.target.points or 0) == 0) then return false, false end
+    local kind, amount = resource(s)
+    local short = (s.cost or 0) > P.mana or kind ~= nil and amount > (P.power[kind] or 0)
     return not short, short
   end,
   GetSpellCooldown = function(id)
@@ -307,19 +386,20 @@ C_Secrets = {
   GetPowerTypeSecrecy = function(kind) return M.secrecy.power[kind] or 1 end,
   GetSpellAuraSecrecy = spellSecrecy, GetSpellCastSecrecy = spellSecrecy, GetSpellCooldownSecrecy = spellSecrecy,
 }
--- P.buffs = { [name] = true, or { left = seconds, lasts = seconds, spell = id } }
+-- P.buffs = { [name] = true, or { left = seconds, lasts = seconds, spell = id, from = "party1", or false: out of sight } }
 C_UnitAuras = {
-  GetAuraDataByIndex = function(_, i)
+  GetAuraDataByIndex = function(u, i)
     assert(not P.combat, "aura data cannot be read in combat")   -- RequiresUnitAuraAccess, failure mode "Error"
-    local list = {}
-    for name in pairs(P.buffs) do list[#list + 1] = name end
+    local who, list = unitOf(u), {}
+    for name in pairs(who and who.buffs or {}) do list[#list + 1] = name end
     table.sort(list)
     local name = list[i]
     if not name then return nil end
-    local b = P.buffs[name]
-    if b == true then return { name = name, expirationTime = 0, duration = 0, applications = 0 } end
-    b.ends = b.ends or M.now + b.left
-    return { name = name, expirationTime = b.ends, duration = b.lasts or b.left, applications = 0, spellId = b.spell }
+    local b = who.buffs[name]
+    if b == true then b = {} end
+    if b.left then b.ends = b.ends or M.now + b.left end
+    return { name = name, expirationTime = b.ends or 0, duration = b.lasts or b.left or 0, applications = 0, spellId = b.spell,
+      sourceUnit = b.from == nil and "player" or b.from or nil }
   end,
 }
 function GetTotemInfo(slot) return hidden(P.totems[slot] == true) end
@@ -342,7 +422,8 @@ C_Item = {
   end,
   GetItemInfoInstant = function(id)
     for _, it in ipairs(P.bag or {}) do if it.id == id then return id, "", "", "", 0, it.class, it.sub end end
-    if P.itemClass and P.itemClass[id] then return id, "", "", "", 0, P.itemClass[id], 0 end   -- 2 = a weapon, 4 = armor (a shield)
+    local kind = P.itemClass and P.itemClass[id]   -- 2 (a weapon), or { 2, 15 } (a dagger), { 4, 6 } (a shield)
+    if kind then return id, "", "", "", 0, type(kind) == "table" and kind[1] or kind, type(kind) == "table" and kind[2] or 0 end
   end,
 }
 function GetInventoryItemID(_, slot) return P.equipped[slot] end
@@ -365,7 +446,9 @@ C_ActionBar = {
   HasOverrideActionBar = function() return P.specialBar == "HasOverrideActionBar" end,
   HasVehicleActionBar = function() return P.specialBar == "HasVehicleActionBar" end,
   HasTempShapeshiftActionBar = function() return P.specialBar == "HasTempShapeshiftActionBar" end,
-  HasBonusActionBar = function() return P.specialBar == "HasBonusActionBar" end,
+  HasBonusActionBar = function() return P.specialBar == "HasBonusActionBar" or P.bonusBar ~= nil end,
+  GetBonusBarIndex = function() return 6 + (P.bonusBar or 0) end,
+  GetBonusBarOffset = function() return P.bonusBar or 0 end,
 }
 Constants = { MacroConsts = { MAX_CHARACTER_MACROS = 30, MAX_ACCOUNT_MACROS = 120 } }
 function ClearCursor() M.cursor = nil end
@@ -678,6 +761,8 @@ for bar, parent in pairs({ ActionButton = "MainActionBar", MultiBarBottomLeftBut
   if parent ~= "MainActionBar" then M.gameFrame(parent, "UIParent", { width = 600 }) end
   for i = 1, 12 do M.gameFrame(bar .. i, parent) end
 end
+M.gameFrame("StanceBar", "UIParent", { width = 300 })
+for i = 1, 10 do M.gameFrame("StanceButton" .. i, "StanceBar", { shown = false }) end
 -- The game's spellbook: PlayerSpellsFrame.SpellBookFrame, its page of spells (PagedSpellsFrame) and,
 -- on each, the spell it shows. Look-only, like the bars. names: the spells on the open page.
 function M.spellbook(open, names)

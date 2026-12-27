@@ -122,6 +122,18 @@ local function potionButton(p)
   return false
 end
 
+-- What stops an enemy's cast, the soonest back first.
+local function interruptSpells(p)
+  local keys = {}
+  for key, data in pairs(p.spells) do if data.interrupt then keys[#keys + 1] = key end end
+  local function seconds(key) return type(p.spells[key].cdTime) == "number" and p.spells[key].cdTime or 0 end
+  table.sort(keys, function(a, b)
+    if seconds(a) ~= seconds(b) then return seconds(a) < seconds(b) end
+    return a < b
+  end)
+  return keys
+end
+
 -- Names that must exist: a form nobody can take, a choice between spells the profile lacks.
 local function checkNames(p)
   local function form(where, wanted)
@@ -210,7 +222,7 @@ function ns.RegisterProfile(p)
   end
   p.role = p.role or "damage"
   p.power = p.power or "mana"
-  p.forms = formSpells(p)
+  p.forms, p.interrupts = formSpells(p), interruptSpells(p)
   p.trainer = trainerLines(p, forever)
   p.manaPotion = potionButton(p)
   checkNames(p)

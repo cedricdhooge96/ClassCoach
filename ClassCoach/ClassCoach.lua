@@ -87,7 +87,7 @@ local function rescan()
     for _, id in ipairs(spec.ids or {}) do idToKey[id] = key end
     local sp = API.resolveSpell(spec, book)
     if sp then
-      if spec.debuff then sp.duration = API.dotDuration(sp.id) or spec.debuff end
+      if type(spec.debuff) == "number" then sp.duration = API.dotDuration(sp.id) or spec.debuff end
       spells[key] = sp
       idToKey[sp.id] = key
       idToKey[sp.lowest] = key
@@ -113,7 +113,10 @@ local function rescan()
   refreshIcons()
   safely("talents", C.refreshTalents)
   C.talentsStale = false
-  C.hasWand = API.equipped(18)
+  local main, twoHand = API.weapon(16)
+  local off, ranged = API.weapon(17), API.weapon(18)
+  C.weapons = { mainHand = main, twoHand = twoHand, offHand = off == "shield" and off or off and "weapon", ranged = ranged }
+  C.hasWand = ranged == "wand" or ranged == nil and API.equipped(18)
   -- The weapon's own speed: the slowest reading for this weapon. A haste buff (a Paladin's
   -- Seal of the Crusader: 40% faster) only makes a reading faster, never slower.
   local speed, weapon = API.weaponSpeed()
@@ -388,12 +391,6 @@ end
 -- The update loop
 ---------------------------------------------------------------------------
 
--- Pet presence is readable out of combat; in combat we keep what it was at the pull.
-local function petState(inCombat)
-  if inCombat then return C.petAtPull end
-  return API.hasPet()
-end
-
 -- Slow-changing things for the journey panel: read every couple of seconds, never in combat.
 function C.journeyData(now)
   local j = C.journey
@@ -429,34 +426,67 @@ local function once(ask)
   end
 end
 
+-- The form a spell brings, for API.form. Not stealth: that is asked for by itself, and a Rogue's
+-- sits among the forms.
+local function formOf(id)
+  local meta = C.profile.spells[castKey(id)]
+  return meta and meta.isForm ~= "stealth" and meta.isForm or nil
+end
+
+-- The player of your side you target, and your group: for the buffs you give (Core/Choices.lua).
+local function currentFriend(target, inCombat)
+  if not (target.exists and target.friend) or target.dead then return nil end
+  local who = API.person("target", not inCombat)
+  if who and not who.you then who.key = target.key return who end
+end
+local function currentParty(now, inCombat)
+  if inCombat or not API.inGroup() then return nil end
+  if not C.party or now - C.partyAt > 2 then C.party, C.partyAt = API.party(), now end
+  return C.party
+end
+
 local function buildState(now)
+  local profile = C.profile
   local casting = API.casting(now)
   if casting then casting.key = castKey(casting.id) or casting.name end
   local inCombat = API.inCombat() or C.tracker.fight ~= nil
   if not inCombat and (not C.buffsAt or now - C.buffsAt > 1 or C.aurasDirty) then
     C.buffsAt, C.aurasDirty = now, false
-    C.buffs = API.aurasReadable(false) and API.playerBuffs() or nil
+    C.buffs = API.aurasReadable(false) and API.buffs("player") or nil
     C.mainHand, C.offHand = API.weaponBuff(0), API.weaponBuff(1)
     for element in pairs(API.TOTEM_SLOT) do C.tracker:setTotem(element, API.totemUp(element), now) end
   end
   local manaPct, exact = readMana(now, inCombat)   -- after the buffs: a drink counts from its first second
   local manaPad = inCombat and not exact and Mana.FIGHT_PAD or Mana.PAD
-  C.manaLevel = Mana.level(manaPct, C.profile.mana, C.manaLevel, manaPad)
-  local hasPet = petState(inCombat)
+  C.manaLevel = Mana.level(manaPct, profile.mana, C.manaLevel, manaPad)
+  local hasPet = API.hasPet()
   local demon
   if inCombat then demon = C.demonAtPull else demon = currentDemon(hasPet) end
   local kill = ClassCoachCharDB.kill
+  local target, inGroup = currentTarget(), API.inGroup()
+  local enemy = target.exists and target.hostile
+  local points, targetCasting, tanking
+  if enemy then points, targetCasting, tanking = API.comboPoints(), API.targetCasting(), API.tanking() end
+  local power, maxPower, powerKind = API.power(profile.power)
+  local weapons = C.weapons or {}
   return Engine.newState({
-    meta = C.profile.spells, demon = demon,
+    meta = profile.spells, forms = profile.forms, role = profile.role, demon = demon,
     killTime = ClassCoachDB.smartDots ~= false and kill and kill.n >= KILL_SAMPLES and kill.avg or nil,
-    now = now, level = C.level or API.level(), inCombat = inCombat, inGroup = API.inGroup(),
-    usesMana = C.usesMana, manaPct = manaPct, manaExact = exact, manaLevel = C.manaLevel, manaMax = C.manaMax,
+    now = now, level = C.level or API.level(), inCombat = inCombat, inGroup = inGroup,
+    -- a Druid who fights as a bear or a cat has mana, but only thinks of it between fights
+    usesMana = C.usesMana and (profile.power == "mana" or not inCombat), manaPct = manaPct, manaExact = exact, manaLevel = C.manaLevel, manaMax = C.manaMax,
     manaPad = manaPad, manaRegen = C.regen and C.regen.idle,
-    healthPct = (not inCombat) and API.healthPct() or nil, hasPet = hasPet,
-    casting = casting, target = currentTarget(), hasWand = C.hasWand, swingSpeed = C.swingSpeed,
-    inMelee = API.inMeleeRange(), buffs = C.buffs, buffsNow = not inCombat, mainHandBuff = C.mainHand, offHandBuff = C.offHand,
+    power = power, maxPower = maxPower, powerKind = powerKind, points = points,
+    form = API.form(formOf, profile.forms), stealthed = API.stealthed(),
+    healthPct = (not inCombat) and API.healthPct() or nil, pet = API.pet(), hasPet = hasPet,
+    casting = casting, target = target, targetCasting = targetCasting, tanking = tanking,
+    fighting = inCombat and API.enemiesFighting() or 0, friend = currentFriend(target, inCombat), party = currentParty(now, inCombat),
+    hasWand = C.hasWand, mainHand = weapons.mainHand, twoHand = weapons.twoHand, offHand = weapons.offHand, ranged = weapons.ranged,
+    swingSpeed = C.swingSpeed, lastFight = C.tracker.last,
+    inMelee = API.inMeleeRange(), buffs = C.buffs, buffsAt = C.buffsAt, buffsNow = not inCombat, mainHandBuff = C.mainHand, offHandBuff = C.offHand,
     keys = C.keys, spells = C.spells, bookReady = next(C.spells) ~= nil, tracker = C.tracker, fightTime = C.tracker:fightTime(now),
-    check = { ready = once(API.ready), usable = once(API.usable), inRange = API.inRange, repeating = API.repeating }, barPage = API.barPage(),
+    check = { ready = once(API.ready), usable = once(API.usable), inRange = API.inRange, repeating = API.repeating,
+      queued = API.queued, lit = API.lit }, barPage = API.barPage(),
     itemCount = API.itemCount, equipped = API.equipped, faction = C.faction, journey = (not inCombat) and C.journeyData(now) or nil,
     talentState = C.talentState,
   })
@@ -758,10 +788,13 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
   C.castStart = nil
   -- A buff, a heal, a totem or a demon is not cast on the enemy, also with one targeted
   -- (seen in game: Lightning Shield under "already cast" with "You cast it on this enemy").
-  if meta and (meta.self or meta.totem or meta.summons or meta.restores) then onKey = Tracker.SELF end
+  if meta and (meta.self or meta.totem or meta.summons or meta.restores or meta.hot) then onKey = Tracker.SELF end
   local sp = C.spells[key]
   Mana.spend(C.ledger, GetTime(), cost or 0, meta and meta.restores and C.manaMax and meta.restores * C.manaMax or 0)
-  C.tracker:cast(GetTime(), key, cost or 0, meta, onKey, sp and sp.duration)
+  -- how long it lasts as the last picture has it: this cast may have spent the points that decide it
+  C.tracker:cast(GetTime(), key, cost or 0, meta, onKey, { lasts = C.lastState and meta and C.lastState:duration(key),
+    friend = t.exists and t.friend and t.key or nil, enemy = castOn(t) })
+  C.party = nil   -- it may have been for somebody of your group
   -- In a fight nobody reads your buffs again: a recast starts the time read before it anew.
   local buff = C.buffs and C.buffs[sp and sp.name or key]
   if buff and buff.lasts then buff.ends = GetTime() + buff.lasts end
@@ -1017,6 +1050,19 @@ end
 -- In a fight this event says nothing: the game hides who and what (its documentation, and why
 -- "a buff fell off" was taken out again). Out of a fight it means: read them now.
 function handlers.UNIT_AURA() C.aurasDirty = true end
+
+-- Your stance, form or stealth changed: the ring answers at once, and the main bar holds other spells.
+function C.refreshNow() elapsed = 10 end
+handlers.UPDATE_SHAPESHIFT_FORM, handlers.UPDATE_STEALTH = C.refreshNow, C.refreshNow
+local function mainBarChanged()
+  C.keys = API.keysNow()
+  C.slots = API.barSlots
+  refreshIcons()
+  C.lendMacroKeys()
+  C.refreshNow()
+end
+handlers.UPDATE_BONUS_ACTIONBAR, handlers.ACTIONBAR_PAGE_CHANGED = mainBarChanged, mainBarChanged
+function handlers.GROUP_ROSTER_UPDATE() C.party = nil end
 
 -- A weapon buff ran out or went on. Readable in a fight too, so this keeps it right there.
 function handlers.WEAPON_ENCHANT_CHANGED() C.mainHand, C.offHand = API.weaponBuff(0), API.weaponBuff(1) end

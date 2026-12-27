@@ -11,6 +11,7 @@ M.player({ class = "SHAMAN", className = "Shaman", level = 20, mana = 200, maxMa
   pet = { family = "Wolf" } })
 local boar = { name = "Boar", kind = "Beast", level = 20, hostile = true, guid = "Creature-1" }
 M.P.combat, M.P.instance, M.P.target, M.P.plates, M.P.totems = true, true, boar, { nameplate1 = boar }, { true }
+M.P.power, M.P.party, boar.casts = { [1] = 20 }, { { class = "PRIEST", role = "HEALER" } }, "cast"
 M.P.cast, M.P.channel = { id = 403, from = M.now, ends = M.now + 2 }, { id = 403, from = M.now, ends = M.now + 2 }
 
 -- What each flag means for the questions the coach asks (Blizzard_APIDocumentationGenerated,
@@ -18,6 +19,9 @@ M.P.cast, M.P.channel = { id = 403, from = M.now, ends = M.now + 2 }, { id = 403
 local ASKED = {
   { "UnitHealth", "hidden", "player" }, { "UnitHealth", "hidden", "target" }, { "UnitHealthMax", "readable", "player" },
   { "UnitPower", "hidden", "player", 0 }, { "UnitPowerPercent", "hidden", "player", 0 }, { "UnitPowerMax", "readable", "player", 0 },
+  { "UnitPower", "hidden", "player", 1 }, { "UnitPowerMax", "readable", "player", 1 }, { "GetComboPoints", "hidden", "player", "target" },
+  { "UnitThreatSituation", "nothing", "player", "target" }, { "UnitGroupRolesAssigned", "readable", "party1" }, { "UnitClass", "readable", "party1" },
+  { "UnitCastingInfo", "hidden", "target" },
   { "GetPowerRegen", "hidden" }, { "UnitAttackSpeed", "hidden", "player" }, { "GetTotemInfo", "hidden", 1 },
   { "UnitName", "hidden", "target" }, { "UnitGUID", "hidden", "target" }, { "UnitCreatureType", "hidden", "target" },
   { "UnitClass", "readable", "player" }, { "UnitCreatureFamily", "readable", "pet" }, { "UnitIsUnit", "readable", "target", "nameplate1" },
@@ -42,6 +46,7 @@ for _, a in ipairs(ASKED) do
   local got = answer(a[1], a[3], a[4], a[5])
   check(("%s(%s): %s"):format(a[1], tostring(a[3]), a[2]), got == a[2], got)
 end
+check("that a target casts is told: the number of its cast bar", select(10, UnitCastingInfo("target")) == 9)
 M.gcdUntil = M.now + 1
 local cooldown = C_Spell.GetSpellCooldown(403)
 check("a cooldown: its times hidden, isActive never", issecretvalue(cooldown.startTime) and issecretvalue(cooldown.duration) and cooldown.isActive == true)
