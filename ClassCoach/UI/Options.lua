@@ -31,7 +31,7 @@ local function layout()
     { key = "stepsAfter", kind = "slider", name = "Steps shown after the current one", default = 2, min = 0, max = 4, step = 1,
       tip = "What comes next, on the right, each with its key." },
     { key = "showDots", kind = "check", name = "Show your damage over time on the enemy", default = true,
-      tip = "Above the ring: an icon for each of your spells ticking on this enemy, with the time it has left." },
+      tip = "Above the ring: your spells ticking on this enemy, with the time left. In a dungeon, keep enemy nameplates on: only they tell two enemies apart." },
     { key = "cue", kind = "check", name = "Pulse the ring when a new key is needed", default = true,
       tip = "Most of a fight is one steady key. The ring pulses when something else comes up, or a spell was resisted." },
     { key = "cueSound", kind = "choice", fixed = true, name = "Sound with the pulse", default = "click",

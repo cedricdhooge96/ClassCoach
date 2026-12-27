@@ -51,6 +51,7 @@ UI\Options.lua
 UI\Window.lua
 UI\Choices.lua
 UI\Trace.lua
+
 # The game side: ClassCoach.lua first, the others add to it
 ClassCoach.lua
 Game\Bars.lua

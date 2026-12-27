@@ -43,7 +43,7 @@ What the trainer teaches at each level, and whether to buy mana potions, the eng
 
 | Field | Meaning |
 |---|---|
-| `ids`, `learn`, `cdTime`, `taughtBy` | come from `Data/Spells.lua`. Write one only when it is wrong or missing there, and say why in a comment. `taughtBy = "quest"`, `"book"` or `"demon"`: not the trainer's, so nobody says "Not trained" |
+| `ids`, `learn`, `cdTime`, `taughtBy` | come from `Data/Spells.lua`. Write one only when it is wrong or missing there, and say why in a comment. `taughtBy = "quest"`, `"book"` or `"demon"`: not the trainer's, so nobody says "Not trained". A spell only some races can learn gets no `learn` either |
 | `cdTime` | its cooldown in seconds, or `function(s)` for a talent: `return 10 - (s:talent("Improved Judgement") or 0)` |
 | `cd = "shock"` | spells with the same word share a cooldown |
 | `harm = true` | it hurts or hinders the enemy, and can be resisted. `travel = true`: it flies there first |
@@ -342,7 +342,7 @@ milestones = {
 },
 ```
 
-A milestone with `done` stays until it is done, the others for two levels. The fight racials (Blood Fury, Berserking...) are put in `priority` for every profile.
+A milestone with `done` stays until it is done, the others for two levels. Keep a hint under 150 letters: the first one is drawn under the list. The fight racials (Blood Fury, Berserking...) are put in `priority` for every profile.
 
 ## Testing
 

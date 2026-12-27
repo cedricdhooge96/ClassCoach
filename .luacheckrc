@@ -33,7 +33,7 @@ read_globals = needs()
 for _, name in ipairs({
   "CreateFrame", "UIParent", "GameTooltip", "GameFontNormal", "GameFontHighlightSmall", "ChatFontNormal",
   "STANDARD_TEXT_FONT", "SOUNDKIT", "RAID_CLASS_COLORS", "Enum", "CurveConstants", "Constants",
-  "WOW_PROJECT_ID", "WOW_PROJECT_CAMELOT", "MinimalSliderWithSteppersMixin", "C_AssistedCombat", "date",
+  "WOW_PROJECT_ID", "WOW_PROJECT_CAMELOT", "C_AssistedCombat", "date",
 }) do read_globals[#read_globals + 1] = name end
 
 -- What the addon itself puts in the global table: saved variables, the slash
