@@ -20,6 +20,9 @@ local HALO_INSET = 0.25   -- how far in the halo texture its frame sits (see too
 
 -- A style or colour from saved settings, made safe.
 function Glow.style(v, fallback) return KNOWN[v] and v or (v == "off" and "off") or fallback or "glow" end
+-- The look for everything that is not on an action bar (the next talent, a spell to drag): the
+-- same as on the bars, and still there when you turned the bars' own light off.
+function Glow.look(db) return db.barGlow ~= "off" and db.barGlow or "glow" end
 function Glow.color(v)
   local key = PALETTE[v] or PALETTE.gold
   return ns.Style.COLORS[key]

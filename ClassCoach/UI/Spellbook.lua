@@ -62,13 +62,12 @@ end
 -- Returns "lit" (found and lit on the open page), "elsewhere" (the book is
 -- open on another page), "closed", or nil when there is nothing to do.
 function Book.update(name, db, inCombat)
-  if not name or inCombat or db.spellbookGlow == false then Book.hide() return nil end
+  if not name or inCombat then Book.hide() return nil end
   if not Book.open() then Book.hide() return "closed" end
   local button = Book.find(name)
   if not button then Book.hide() return "elsewhere" end
   Book.holder = Book.holder or ns.Glow.new("ClassCoachSpellbookGlow")
-  local style = db.barGlow ~= "off" and db.barGlow or "glow"
-  ns.Glow.show(Book.holder, button, style, db.glowColor)
+  ns.Glow.show(Book.holder, button, ns.Glow.look(db), db.glowColor)
   Book.lit = name
   return "lit"
 end

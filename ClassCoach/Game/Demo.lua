@@ -49,16 +49,26 @@ local function demoViews(real)
   }
 end
 
+-- The demo is over. Returns the page of the settings window it was started from, if any.
+local function finish()
+  local back = C.demo.back
+  C.demo = nil
+  ns.Panel.setDemo(nil)
+  return back
+end
+
 function C.toggleDemo()
   if C.demo then
-    C.demo = nil
-    ns.Panel.showHint(false)
-    say("Demo stopped.")
+    local back = finish()
+    if back then ns.Window.show(back) else say("Demo stopped.") end
     return false
   end
   if API.inCombat() then say("The demo only plays out of combat.") return false end
-  C.demo = { step = 0, untilTime = 0 }
-  say("Demo: the coach plays its states with your own spells. Type /coach demo again to stop.")
+  -- The window would lie over what it wants to show: it steps aside, and the coach gets a button that brings it back.
+  local back = ns.Window.isOpen() and ns.Window.current or nil
+  if back then ns.Window.close() else say("Demo: the coach plays its states with your own spells. Type /coach demo again to stop.") end
+  C.demo = { step = 0, untilTime = 0, back = back }
+  ns.Panel.setDemo({ label = back and "Done, back to settings" or "Stop the demo", click = C.toggleDemo })
   return true
 end
 
@@ -66,26 +76,23 @@ end
 function C.playDemo(now, real)
   local demo = C.demo
   if real.inCombat then
-    C.demo = nil
-    ns.Panel.showHint(false)
+    finish()
     ns.Panel.render(real)
     return
   end
   if now >= demo.untilTime then
     demo.views = demo.views or demoViews(real)
     if #demo.views == 0 then
-      C.demo = nil
-      ns.Panel.showHint(false)
+      finish()
       say("Demo: no spells to show yet.")
       ns.Panel.render(real)
       return
     end
     demo.step = demo.step % #demo.views + 1
     demo.untilTime = now + 3.5
-    ns.Panel.flash({ ("Demo %d of %d: %s"):format(demo.step, #demo.views, demo.views[demo.step][1]) }, 3.4)
+    ns.Panel.flash({ ("Demo %d of %d: %s"):format(demo.step, #demo.views, demo.views[demo.step][1]) }, 3.9)
   end
   ns.BarGlow.hide()
   safely("click to cast", ns.Click.update, ns.Panel.frame, {}, ClassCoachDB)
-  ns.Panel.showHint(true)
   ns.Panel.render(demo.views[demo.step][2])
 end

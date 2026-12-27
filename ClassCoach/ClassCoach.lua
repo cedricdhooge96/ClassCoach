@@ -3,7 +3,7 @@
 local ADDON, ns = ...
 local API, Mana, Tracker, Engine, Profiles = ns.API, ns.Mana, ns.Tracker, ns.Engine, ns.Profiles
 
--- Every option and its default lives in UI/Options.lua (the settings screen).
+-- Every option and its default lives in UI/Options.lua.
 local KILL_SAMPLES = 5   -- fights needed before the "enemy nearly dead" guess is used
 local KILL_KEEP = 7      -- the usual kill time is the middle one of your last this many
 
@@ -504,7 +504,7 @@ local function buildState(now)
   local lists = profile.bars and profile.bars.forms or {}
   return Engine.newState({
     meta = profile.spells, forms = profile.forms, role = profile.role, demon = demon,
-    killTime = ClassCoachDB.smartDots ~= false and kill and kill.n >= KILL_SAMPLES and kill.avg or nil,
+    killTime = kill and kill.n >= KILL_SAMPLES and kill.avg or nil,
     now = now, level = C.level or API.level(), inCombat = inCombat, inGroup = inGroup,
     -- a Druid who fights as a bear or a cat has mana, but only thinks of it between fights
     usesMana = C.usesMana and (profile.power == "mana" or not inCombat), manaPct = manaPct, manaExact = exact, manaLevel = C.manaLevel, manaMax = C.manaMax,
@@ -564,7 +564,6 @@ local function tick()
   C.lastState = s
   if s.target.dead then C.tracker:enemyDied(s.target.key, now) end
   local view = {
-    title = ("%s · %s · level %d"):format(profile.spec, profile.class == "ANY" and (C.class or "") or profile.class:sub(1, 1) .. profile.class:sub(2):lower(), s.level),
     usesMana = s.usesMana, manaPct = s.manaPct, manaExact = s.manaExact, manaLevel = s.manaLevel,
     inCombat = s.inCombat,
   }
@@ -643,7 +642,7 @@ local function tick()
     view.status = Engine.advice(profile, s)
     view.statusKind = (s.manaLevel == "low" or (s.barPage and s.barPage ~= 1)) and "warn" or nil
   else
-    local missing = Engine.checklist(profile, s, { drinkAt = ClassCoachDB.drinkAt, threat = ClassCoachDB.threat })
+    local missing = Engine.checklist(profile, s, { drinkAt = ClassCoachDB.drinkAt })
     view.missing = missing
     if #missing > 0 then
       -- the panel shows each as the icon of what fixes it; the line under them explains the first
@@ -656,11 +655,12 @@ local function tick()
       view.statusKind = "ok"
     end
     -- The journey panel is a separate thing: if it ever fails, the coach panel still draws.
-    safely("journey panel", function()
-      local db = ClassCoachDB
-      local journey = Engine.journey(profile, s, C.withOptions({ food = db.food, rested = db.remindRested, train = db.remindTrain, gear = db.remindGear,
-        supplies = db.remindSupplies, roadmap = db.roadmap, data = ns.JourneyData,
-        professions = db.remindProfessions }, C.professionOptions()))
+    -- Its list is only built when its data was read again (every two seconds, or at once after
+    -- C.journey = nil): the same list, five times over, was a quarter of the garbage of a refresh.
+    -- (food = true: the engine leaves that line out unless it is asked for.)
+    if s.journey ~= C.journeyDrawn then safely("journey panel", function()
+      C.journeyDrawn = s.journey
+      local journey = Engine.journey(profile, s, C.withOptions({ data = ns.JourneyData, food = true }, C.professionOptions()))
       journey.title = ("Level %d"):format(s.level)
       for _, line in ipairs(journey.lines) do
         if type(line.icon) == "table" then   -- { spell = key }: that spell's own icon, learned or not
@@ -670,9 +670,12 @@ local function tick()
       end
       C.lastJourney = journey
       ns.Journey.render(journey)
-    end)
+    end) end
   end
-  if s.inCombat then safely("journey panel", ns.Journey.render, { inCombat = true }) end
+  if s.inCombat then
+    C.journeyDrawn = nil   -- draw it again after the fight
+    safely("journey panel", ns.Journey.render, { inCombat = true })
+  end
   -- A step that is on none of your bars: say where to get it, once nothing more pressing is being said.
   -- (On a bar without a key is fine: its button is lit and can be clicked.)
   local slot = now1 and C.slots and C.slots[now1.label] or nil
@@ -996,11 +999,6 @@ local function finishFight(summary)
   local more = #report.tips - (report.note and 1 or 0) - (report.goal and 1 or 0)
   if more > 0 then lines[#lines + 1] = ("(%d more: /coach last)"):format(more) end
   ns.Panel.flash(lines, 15)
-  if ClassCoachDB.chat and (report.goal or report.note) then
-    say(report.headline)
-    if report.note then say(report.note) end
-    if report.goal then say("Next fight: " .. report.goal) end
-  end
 end
 
 function handlers.SPELL_UPDATE_COOLDOWN()
@@ -1037,7 +1035,7 @@ local function blocked(kind, addon, func)
     log("%s", line)
     if not C.blockedSaid then
       C.blockedSaid = true
-      say("The game blocked an action and blames this addon (" .. func .. "). Type /coach check and send the result, please.")
+      say("The game blocked an action and blames this addon (" .. func .. "). Type /coach debug: it makes a report and says where to send it.")
     end
   end
 end
@@ -1150,6 +1148,12 @@ local UPGRADES = {   -- ClassCoachDB, for every character
     end
     db.gameFont = nil   -- 0.13.0's setting; the game's font is now the default
   end,
+  function(db)   -- 1.0: settings with one good answer are gone; what they switched is always on now
+    for _, key in ipairs({ "showMana", "readyAlpha", "lantern", "threat", "smartDots", "spellbookGlow", "chat",
+      "talentGlow", "talentDim", "talentList", "talentToast", "journeyScale",
+      "food", "remindRested", "remindTrain", "remindGear", "remindSupplies", "remindProfessions", "roadmap",
+      "welcomed" }) do db[key] = nil end   -- welcomed: the setup is per character now (below)
+  end,
 }
 local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character
   function(char)   -- before 0.19
@@ -1158,6 +1162,10 @@ local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character
     -- dropped Immolate from the pull. Start over.
     if type(char.kill) == "table" and char.kill.v ~= 2 then char.kill = nil end
     if char.spec ~= nil then char.specChoice = char.spec; char.spec = nil end
+  end,
+  function(char)   -- 1.0: the setup page opens once per character. One that played before has seen it, or done without.
+    -- A brand new character runs these steps too, with an empty table: that one must see it.
+    if next(char) ~= nil then char.welcomed = true end
   end,
 }
 local function upgrade(saved, steps, what)
@@ -1192,14 +1200,8 @@ local function start()
   ns.Panel.classTint = { API.classColor() }   -- the lantern light under the coach takes your class colour
   ns.Panel.create(ClassCoachCharDB, ClassCoachDB)
   ns.Journey.create(ClassCoachCharDB, ClassCoachDB)
-  C.optionsReady = ns.Options.build(ClassCoachDB, ClassCoachCharDB, {
-    macros = function() C.run("macros") end,
-    reset = function() C.run("reset") end,
-    bar = function() C.run("bar") end,
-    barReset = function() C.run("bar reset") end,
-    window = function() safely("settings window", ns.Window.show, "Coach") end,
-  })
-  -- The debug trace: asks once, then records on this computer if you said yes (UI/Trace.lua).
+  C.optionsReady = ns.Options.register(function() safely("settings window", ns.Window.show, "Coach") end)
+  -- The debug trace records on this computer if you said yes to it (UI/Trace.lua).
   -- Ten seconds in (the typefaces are on by then) it notes what /coach check says, and the
   -- texts on screen that do not fit; then every minute the texts again (each problem once).
   C_Timer.After(4, function()
@@ -1208,11 +1210,12 @@ local function start()
   end)
   C_Timer.After(10, function() if ns.Trace.recording() and C.check then safely("trace", C.check, true) end end)
   C_Timer.NewTicker(60, function() if ns.Trace.recording() then safely("trace", C.noteLayout, "on screen") end end)
-  -- The first time: the setup page of the settings window, once, out of combat.
-  if not db.welcomed then
+  -- A character's first time: the setup page of the settings window, once, out of combat.
+  local char = ClassCoachCharDB
+  if not char.welcomed then
     C_Timer.After(6, function()
-      if db.welcomed or API.inCombat() then return end
-      db.welcomed = true
+      if char.welcomed or API.inCombat() then return end
+      char.welcomed = true
       safely("settings window", ns.Window.show, "start")
     end)
   end
