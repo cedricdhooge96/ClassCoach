@@ -57,13 +57,14 @@ local KINDS = { buff = true, weapon = true, offhand = true, form = true, pet = t
 
 -- What the spell table says goes in where the profile leaves it out. A cooldown needs its seconds:
 -- during the global cooldown the game cannot say which spell is really busy, and the ring asked for
--- Penance after every wand shot.
+-- Penance after every wand shot. A spell only some races get gets no level: "Not trained: Teleport:
+-- Orgrimmar" would send a Gnome to a trainer who refuses.
 local GLOBAL = 1.5
 local function complete(p, key, data, from)
   data.name = data.name or key
   data.ids = data.ids or from.ids
   data.taughtBy = data.taughtBy or from.taughtBy
-  if not data.learn and not data.taughtBy and not from.talent then data.learn = from.level end
+  if not (data.learn or data.taughtBy or from.talent or from.races) then data.learn = from.level end
   if not data.cdTime and from.cooldown and from.cooldown > GLOBAL then data.cdTime = from.cooldown end
   if data.cdTime then data.cd = data.cd or true
   elseif data.cd then note(p, "spell " .. key .. " has cd but no cdTime, and Data/Spells.lua does not know its seconds") end

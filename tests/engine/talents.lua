@@ -340,7 +340,7 @@ ns.C.journey = nil; M.advance(3); tick(ns)
 check("when the game will not say what you have, nothing is suggested", not journey(ns):find("Learn ", 1, true) and errors() == 0, journey(ns))
 GetProfessions = GetProfessionsReal
 SlashCmdList.CLASSCOACH("professions")
-local report = table.concat(E.professionReport(ns.API.professions(), "Affliction Warlock", ns.C.professionOptions()), "\n")
+local report = table.concat(E.professionReport(ns.API.professions(), "Affliction Warlock", ns.C.journeyOptions()), "\n")
 check("/coach professions: the pair for your goal, what you have, the next steps and the free ones", report:find("Suggested: Tailoring and Enchanting", 1, true) ~= nil
   and report:find("Herbalism 20 of 75: pick Peacebloom", 1, true) ~= nil and report:find("from 70: pick Mageroyal", 1, true) ~= nil
   and report:find("Mining 70 of 75", 1, true) ~= nil and report:find("Free to learn, they use no profession slot: Fishing.", 1, true) ~= nil, report)

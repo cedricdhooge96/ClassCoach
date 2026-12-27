@@ -222,41 +222,15 @@ press(button("Make a report"))
 check("the same from the window", report.shown)
 press(report.close)
 
--- 4c. What to use: every family of which one can be on, the one for now in gold
-local real, family = ns.Engine.choices, {}   -- a stand-in until the engine has it: the contract of the specification
-ns.Engine.choices = function() return family.list or {} end
-ns.C.profile.sources = nil
+-- 4c. What to use (with families to choose from: the scenario `choices`)
 SlashCmdList.CLASSCOACH("use")
 page = W.frame.pages.use
 check("/coach use with nothing to choose says so", W.current == "use" and page.about.text:find("nothing to choose between yet", 1, true) ~= nil and page.sourceHead.text == "", page.about.text)
-family.list = { { id = "armor", name = "Armor", kind = "buff", now = "Demon Skin", pick = "Demon Armor", why = "More armor, and shadow resistance.", ok = false, note = "It lasts 30 minutes.",
-  rows = { { key = "Demon Armor", name = "Demon Armor", icon = "a", text = "Always.", known = true, picked = true },
-    { key = "Demon Skin", name = "Demon Skin", icon = "b", text = "Until level 20.", known = true, now = true },
-    { key = "Fel Armor", name = "Fel Armor", text = "Later.", known = false } } } }
-ns.C.profile.sources = { { site = "Icy Veins", url = "x", read = "2026-12-27", updated = "2026-12-20", for_ = "rotation" }, { site = "Wowhead", url = "y", read = "2026-12-27" } }
-page.scripts.OnUpdate(page, 0.6)
-local fam = page.families[1]
-local r1, r2, r3 = fam.rows[1], fam.rows[2], fam.rows[3]
-check("the row for now is gold, says now and why", fam.head.text == "Armor" and r1.pill.shown and r1.now.text == "now" and r1.wash.shown and r1.ring.shown
-  and r1.text.text == "More armor, and shadow resistance.", r1.text.text)
-check("the others say when to use them", not r2.pill.shown and r2.now.text == "" and r2.text.text == "Until level 20." and r2.name.text == "Demon Skin")
-check("one you do not have yet is grey and says so", r3.later.text == "not learned" and rawget(r3.icon, "alpha") == 0.5)
-check("what is on you now stands beside the name of the family", fam.status.text == "Demon Skin is on", fam.status.text)
-check("the note, and the pages it comes from with their dates", fam.note.text == "It lasts 30 minutes."
-  and page.sources.text == "Icy Veins (rotation): updated 20 December 2026, read 27 December 2026\nWowhead: read 27 December 2026", page.sources.text)
-family.list[1].now, family.list[1].ok = "Demon Armor", true
-page.scripts.OnUpdate(page, 0.6)
-check("the right one cast while you read: it says so at once", fam.status.text == "Demon Armor is on", fam.status.text)
-family.list[1].ok = nil; family.list[1].now = nil
-page.scripts.OnUpdate(page, 0.6)
-check("buffs the game hides: nothing is claimed", fam.status.text == "")
-family.list = nil
-page.scripts.OnUpdate(page, 0.6)
-check("a family that is gone leaves nothing behind", not fam.box.shown and fam.head.text == "" and fam.note.text == "")
+local real = ns.Engine.choices
 ns.Engine.choices = function() error("a mistake in a profile") end
 page.signature = nil; page.scripts.OnUpdate(page, 0.6)
 check("a mistake in a profile leaves the page empty", page.about.text:find("nothing to choose between yet", 1, true) ~= nil and errors() == 0)
-ns.Engine.choices, ns.C.profile.sources = real, nil
+ns.Engine.choices = real
 
 -- 5. Sharing settings as one line
 page = W.show("share")

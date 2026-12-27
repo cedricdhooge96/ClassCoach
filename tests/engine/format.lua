@@ -19,7 +19,7 @@ for i = 1, 7 do ns.SpellData.DUELIST["Extra " .. i] = { ids = { 9100 + i }, leve
 local count = 0
 local function register(fields)
   count = count + 1
-  local p = { class = "DUELIST", spec = "Test " .. count, spells = { ["Cut"] = {}, ["Hide"] = {}, ["Leap"] = {}, ["Bear Shape"] = { isForm = "bear" }, ["Great Bear Shape"] = { isForm = "bear" } } }
+  local p = { class = "DUELIST", spec = "Test " .. count, spells = { ["Cut"] = {}, ["Hide"] = {}, ["Leap"] = {}, ["Far Step"] = {}, ["Bear Shape"] = { isForm = "bear" }, ["Great Bear Shape"] = { isForm = "bear" } } }
   for k, v in pairs(fields or {}) do p[k] = v end
   Profiles.problems = {}
   return ns.RegisterProfile(p), table.concat(Profiles.problems, " | ")
@@ -30,7 +30,8 @@ local p, problems = register()
 check("a profile without mistakes", p ~= nil and problems == "", problems)
 local cut = p.spells.Cut
 check("ids, level and cooldown come from Data/Spells.lua", cut.ids[1] == 9001 and cut.learn == 4 and cut.cdTime == 8 and cut.cd == true, tostring(cut.learn) .. " " .. tostring(cut.cdTime))
-check("a quest or a talent is not the trainer's: no level to be nagged at", p.spells.Hide.learn == nil and p.spells.Hide.taughtBy == "quest" and p.spells.Leap.learn == nil)
+check("a quest or a talent is not the trainer's, and he refuses another race: no level to be nagged at", p.spells.Hide.learn == nil
+  and p.spells.Hide.taughtBy == "quest" and p.spells.Leap.learn == nil and p.spells["Far Step"].learn == nil)
 check("the trainer's list: your own spells first, no quest, talent or race", p.trainer[4] == "Cut, Shout", p.trainer[4])
 check("a long list is cut off", p.trainer[6] == "Extra 1, Extra 2, Extra 3, Extra 4, Extra 5 and 2 more", p.trainer[6])
 check("the best spell of a form comes first", table.concat(p.forms.bear, ", ") == "Great Bear Shape, Bear Shape", table.concat(p.forms.bear, ", "))

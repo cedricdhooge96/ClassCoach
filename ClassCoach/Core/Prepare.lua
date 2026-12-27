@@ -140,10 +140,8 @@ function Engine.checklist(profile, s, options)
     missing[#missing + 1] = { kind = "danger", text = "Main bar is on page " .. s.barPage, badge = "P" .. s.barPage, icon = ICON.page,
       hint = "Your spells are on page 1. Press Shift+1 to go back. /coach pages stops Shift+number from switching pages." }
   end
-  if options.threat ~= false then
-    local threat = Engine.threat(s)
-    if threat then missing[#missing + 1] = threat end
-  end
+  local threat = Engine.threat(s)
+  if threat then missing[#missing + 1] = threat end
   for _, entry in ipairs(profile.checklist) do
     if not entry.tip then
       local item = evaluate(entry, s)
@@ -394,14 +392,13 @@ end
 function Engine.journey(profile, s, options)
   options = options or {}
   local j = s.journey or {}
-  local out, lines = {}, {}
+  local data, out, lines = options.data or {}, {}, {}
   -- icon: a texture path, or { spell = key } for that spell's own icon
   local function add(what, kind, line, hint, icon) lines[#lines + 1] = { what = what, kind = kind, text = line, hint = hint, icon = icon } end
 
-  local train, restedOn, gear = options.train ~= false, options.rested ~= false, options.gear ~= false
   -- a number, or true when the game says "some" without a count
   local unspent = j.talentPoints
-  if train and (unspent == true or (type(unspent) == "number" and unspent > 0)) then
+  if unspent == true or (type(unspent) == "number" and unspent > 0) then
     -- from the build you follow and the talents you already have; by level only when the game hides them
     local plan = s.talentState and s.talentState.plan
     local pick = plan and plan.readable and Engine.nextTalent(plan) or Engine.talentFor(plan, s.level)
@@ -409,7 +406,7 @@ function Engine.journey(profile, s, options)
       pick and ("Suggested: " .. pick .. ".") or "Open your talents (N) and spend it.", ICON.talent)
   end
 
-  if train and s.bookReady then
+  if s.bookReady then
     local untrained = {}
     for key, meta in pairs(profile.spells) do
       if meta.learn and s.level >= meta.learn and not s:known(key) then untrained[#untrained + 1] = key end
@@ -428,7 +425,7 @@ function Engine.journey(profile, s, options)
     end
   end
 
-  if options.food ~= false and s.level >= 5 and buffWith(s, "Well Fed") == false then
+  if s.level >= 5 and buffWith(s, "Well Fed") == false then
     add("food", "do", "No food buff", "Eat cooked food (it says Nutritious) for 10 seconds: 5% more XP from kills for 15 minutes.", ICON.food)
   end
 
@@ -439,10 +436,8 @@ function Engine.journey(profile, s, options)
     out.xp = { pct = (xp.cur or 0) / xp.max * 100, resting = xp.resting == true }
     local rested = xp.rested or 0
     out.xp.restedPct = rested / xp.max * 100
-    tentNow = restedOn and tent and not xp.resting and out.xp.restedPct < 5
-    if not restedOn then  -- luacheck: ignore 542
-      -- the bar still shows it; just no reminders
-    elseif xp.resting then
+    tentNow = tent and not xp.resting and out.xp.restedPct < 5
+    if xp.resting then
       add("rest", "info", "In a rest area", "Log out here: rested XP builds while you are away, and doubles XP from kills.", ICON.rest)
     elseif rested <= 0 and tent then
       add("tent", "do", "No rested XP", "Pitch your Camp Tent at a campfire (once an hour), or log out in an inn or city.", ICON.rest)
@@ -455,12 +450,12 @@ function Engine.journey(profile, s, options)
   end
 
   -- Forever calls the sleeping bag's buff "Well-Rested"
-  if restedOn and j.hasItem and j.hasItem("Cozy Sleeping Bag") and buffWith(s, "Well-Rested") == false and s.level < 60 then
+  if j.hasItem and j.hasItem("Cozy Sleeping Bag") and buffWith(s, "Well-Rested") == false and s.level < 60 then
     add("bed", "do", "Sleeping bag buff missing", "Lie on your Cozy Sleeping Bag for 3 minutes: 3% more XP for two hours.", ICON.sleep)
   end
 
   -- You add one camp item an hour, so with a tent to pitch no other is named.
-  local camp = options.professions ~= false and not tentNow and not (xp and xp.resting) and buffWith(s, "Camp Benefits") == false
+  local camp = not tentNow and not (xp and xp.resting) and buffWith(s, "Camp Benefits") == false
     and campItem(s, j.professions, options)
   if camp then
     add("camp", "info", ("Camp: %s for an hour"):format(camp.gives),
@@ -468,15 +463,15 @@ function Engine.journey(profile, s, options)
       ICON.camp)
   end
 
-  if gear and j.durability and j.durability < 25 then
+  if j.durability and j.durability < 25 then
     add("gear", "do", ("Gear at %d%% durability"):format(math.floor(j.durability)), "Repair at any vendor with an anvil icon before it breaks.", ICON.repair)
   end
-  if gear and j.freeSlots and j.freeSlots <= 2 then
+  if j.freeSlots and j.freeSlots <= 2 then
     add("bags", "do", j.freeSlots == 0 and "Bags full" or ("Bags nearly full (%d free)"):format(j.freeSlots), "Sell grey items at a vendor.", ICON.bags)
   end
 
   -- Supplies: shout at a vendor, stay quiet elsewhere unless you are out.
-  local sup = options.supplies ~= false and j.supplies
+  local sup = j.supplies
   if sup and s.level >= 5 then
     -- what vendors usually sell for your level: { level, name }
     local function forLevel(list)
@@ -484,7 +479,6 @@ function Engine.journey(profile, s, options)
       for _, row in ipairs(list or {}) do if s.level >= row[1] then pick = row end end
       return pick
     end
-    local data = options.data or {}
     -- `make`: a spell of yours that conjures it (profile.conjure), so the line says "cast" instead of "buy"
     local function stock(count, what, icon, low, suggestion, make)
       if count == nil then return end
@@ -548,36 +542,31 @@ function Engine.journey(profile, s, options)
   end
 
   -- Professions: which to learn, a trainer visit at the skill cap, and what to do next in each.
-  if options.professions ~= false then
-    for _, line in ipairs(Engine.professionLines(j.professions, s.level, options)) do
-      line.icon = line.icon or ICON.trainer
-      lines[#lines + 1] = line
-    end
+  for _, line in ipairs(Engine.professionLines(j.professions, s.level, options)) do
+    line.icon = line.icon or ICON.trainer
+    lines[#lines + 1] = line
   end
 
   -- The roadmap: milestones due now and the next one coming. Your class's own come first.
-  local data = options.roadmap ~= false and options.data or {}
-  if options.roadmap ~= false then
-    local upcoming, nearest = {}, 61
-    local function consider(m)
-      if m.skip and m.skip[options.class] then return end
-      if s.level < m.level then
-        if m.level < nearest then upcoming, nearest = {}, m.level end
-        if m.level == nearest then upcoming[#upcoming + 1] = m end
-        return
-      end
-      local show = s.level - m.level <= 1
-      if m.done then
-        local fine, finished = pcall(m.done, s)
-        show = fine and not finished and s.level - m.level <= 10
-      end
-      if show then add(m.done and "milestone" or "soon", m.done and "do" or "info", text(m.text, s), text(m.hint, s), m.icon or ICON.quest) end
+  local upcoming, nearest = {}, 61
+  local function consider(m)
+    if m.skip and m.skip[options.class] then return end
+    if s.level < m.level then
+      if m.level < nearest then upcoming, nearest = {}, m.level end
+      if m.level == nearest then upcoming[#upcoming + 1] = m end
+      return
     end
-    for _, m in ipairs(profile.milestones or {}) do consider(m) end
-    for _, m in ipairs(data.milestones or {}) do consider(m) end
-    for _, m in ipairs(upcoming) do
-      add(m.level - s.level <= 3 and "soon" or "later", "info", ("At level %d: %s"):format(m.level, text(m.text, s)), text(m.hint, s), m.icon or ICON.quest)
+    local show = s.level - m.level <= 1
+    if m.done then
+      local fine, finished = pcall(m.done, s)
+      show = fine and not finished and s.level - m.level <= 10
     end
+    if show then add(m.done and "milestone" or "soon", m.done and "do" or "info", text(m.text, s), text(m.hint, s), m.icon or ICON.quest) end
+  end
+  for _, m in ipairs(profile.milestones or {}) do consider(m) end
+  for _, m in ipairs(data.milestones or {}) do consider(m) end
+  for _, m in ipairs(upcoming) do
+    add(m.level - s.level <= 3 and "soon" or "later", "info", ("At level %d: %s"):format(m.level, text(m.text, s)), text(m.hint, s), m.icon or ICON.quest)
   end
 
   -- Where to be: the zone on the list, the dungeon and the next spells in its tooltip.
@@ -588,7 +577,7 @@ function Engine.journey(profile, s, options)
   for _, row in ipairs(data.zones and data.zones[s.faction or ""] or {}) do
     if s.level >= row[1] and s.level <= row[2] then zone = row[3] end
   end
-  local nextLevel = train and Engine.nextTraining(profile, s.level)
+  local nextLevel = Engine.nextTraining(profile, s.level)
   local spells = nextLevel and profile.trainer[nextLevel]
   local where
   if zone then

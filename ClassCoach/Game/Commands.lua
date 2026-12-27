@@ -406,7 +406,7 @@ COMMANDS = {
   { "professions", "profession", "prof",
     run = function()
       local who = C.profile.class == "ANY" and (C.class or "character") or (C.profile.spec .. " " .. C.profile.class:sub(1, 1) .. C.profile.class:sub(2):lower())
-      local lines = Engine.professionReport(API.professions(), who, C.professionOptions())
+      local lines = Engine.professionReport(API.professions(), who, C.journeyOptions())
       say(lines[1])
       for i = 2, #lines do print(lines[i]) end
     end },

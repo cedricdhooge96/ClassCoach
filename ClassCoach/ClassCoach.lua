@@ -526,15 +526,11 @@ local function buildState(now)
   })
 end
 
--- What the engine needs to know to talk about professions: the data, your class, and your settings.
-function C.professionOptions()
-  return { professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks, class = C.class, faction = C.faction, goal = ClassCoachDB.professionGoal,
+-- What the engine needs to know for the journey list and the professions: the data, your class, and your settings.
+function C.journeyOptions()
+  return { data = ns.JourneyData, professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks, class = C.class, faction = C.faction, goal = ClassCoachDB.professionGoal,
     first = ClassCoachCharDB.professionA, second = ClassCoachCharDB.professionB, secondary = ClassCoachDB.remindSecondary,
     readable = API.professionsReadable }
-end
-function C.withOptions(options, more)
-  for k, v in pairs(more) do options[k] = v end
-  return options
 end
 
 -- After a /reload in a fight no event says that a fight is on: start it when the game has been
@@ -657,10 +653,9 @@ local function tick()
     -- The journey panel is a separate thing: if it ever fails, the coach panel still draws.
     -- Its list is only built when its data was read again (every two seconds, or at once after
     -- C.journey = nil): the same list, five times over, was a quarter of the garbage of a refresh.
-    -- (food = true: the engine leaves that line out unless it is asked for.)
     if s.journey ~= C.journeyDrawn then safely("journey panel", function()
       C.journeyDrawn = s.journey
-      local journey = Engine.journey(profile, s, C.withOptions({ data = ns.JourneyData, food = true }, C.professionOptions()))
+      local journey = Engine.journey(profile, s, C.journeyOptions())
       journey.title = ("Level %d"):format(s.level)
       for _, line in ipairs(journey.lines) do
         if type(line.icon) == "table" then   -- { spell = key }: that spell's own icon, learned or not

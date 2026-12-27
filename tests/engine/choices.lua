@@ -58,6 +58,39 @@ target(T.duel.enemy()); look(ns)
 check("with an enemy targeted the glow is for the fight", ns.BarGlow.slot ~= 3, tostring(ns.BarGlow.slot))
 target(nil)
 
+-- The page "What to use" shows the same family (level 44, Might is on), and follows you
+ns.C.profile.sources = { { site = "Icy Veins", url = "x", read = "2026-12-27", updated = "2026-12-20", for_ = "rotation" }, { site = "Wowhead", url = "y", read = "2026-12-27" } }
+SlashCmdList.CLASSCOACH("use")
+local page = ns.Window.frame.pages.use
+local function read(seconds) look(ns, seconds); page.scripts.OnUpdate(page, 0.6) end
+read()
+local shown = page.families[1]
+local r1, r2, r3 = shown.rows[1], shown.rows[2], shown.rows[3]
+check("the row for now is gold, says now and why", shown.head.text == "Blessing" and r2.name.text == "Blessing of Kings" and r2.pill.shown and r2.now.text == "now"
+  and r2.wash.shown and r2.ring.shown and r2.text.text == "10% more of everything you have.", r2.text.text)
+check("the others say when to use them", not r1.pill.shown and r1.now.text == "" and r1.text.text == "Alone, up to level 39: more damage with every hit." and r1.name.text == "Blessing of Might", r1.text.text)
+check("every row has its picture", r1.icon.texture ~= nil and r2.icon.texture ~= nil and r3.icon.texture ~= nil)
+check("what is on you now stands beside the name of the family", shown.status.text == "Blessing of Might is on", shown.status.text)
+check("a family that is only explained claims nothing", page.families[3].head.text == "Seal" and page.families[3].status.text == "")
+check("the note, and the pages it comes from with their dates", shown.note.text == "One Blessing from you on each player: a new one replaces it."
+  and page.sources.text == "Icy Veins (rotation): updated 20 December 2026, read 27 December 2026\nWowhead: read 27 December 2026", page.sources.text)
+M.P.buffs = with({ ["Blessing of Kings"] = { left = 300, lasts = 300 } }); M.fire("UNIT_AURA", "player"); read()
+check("the right one cast while you read: it says so at once", shown.status.text == "Blessing of Kings is on", shown.status.text)
+T.duel.pull(); read()
+check("in a fight: the ones you had before it", shown.status.text == "Blessing of Kings is on", shown.status.text)
+T.duel.leave()
+local all = ns.C.profile.choices
+ns.C.profile.choices = {}; read()
+check("a family that is gone leaves nothing behind", not shown.box.shown and shown.head.text == "" and shown.note.text == "")
+ns.C.profile.choices = all
+ns.Window.close()
+ns = login("Retribution", 18, with()); ns.Window.show("use")
+page = ns.Window.frame.pages.use
+look(ns); page.scripts.OnUpdate(page, 0.6)
+r2 = page.families[1].rows[2]
+check("one you do not have yet is grey and says when", r2.later.text == "at level 20" and rawget(r2.icon, "alpha") == 0.5, r2.later.text)
+ns.Window.close()
+
 -- `also`: just as good, so no word about it
 ns = login("Retribution", 18, { ["Devotion Aura"] = { spell = 465 }, ["Blessing of Might"] = { left = 200 } })
 check("equally right now: no nagging", missing(ns) == "" and family(ns, "aura").ok == true and family(ns, "aura").now == "Devotion Aura", missing(ns))

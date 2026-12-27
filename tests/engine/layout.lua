@@ -6,8 +6,9 @@ local M = dofile("tests/geometry.lua")(T.M)
 local check, tick, errors = T.check, T.tick, T.errors
 
 M.player({ class = "PALADIN", className = "Paladin", level = 24, mana = 300, maxMana = 300,
-  spells = { [635] = { name = "Holy Light", cost = 35 }, [21084] = { name = "Seal of Righteousness", cost = 20 }, [20271] = { name = "Judgement", cost = 20 } },
-  book = { 635, 21084, 20271 }, actions = { [2] = 20271 }, bindings = { ACTIONBUTTON2 = "2" } })
+  spells = { [635] = { name = "Holy Light", cost = 35 }, [21084] = { name = "Seal of Righteousness", cost = 20 }, [20271] = { name = "Judgement", cost = 20 },
+    [19740] = { name = "Blessing of Might", cost = 20 }, [20217] = { name = "Blessing of Kings", cost = 20 }, [19742] = { name = "Blessing of Wisdom", cost = 20 } },
+  book = { 635, 21084, 20271, 19740, 20217, 19742 }, actions = { [2] = 20271 }, bindings = { ACTIONBUTTON2 = "2" } })
 M.P.bars = { false, false }
 local ns = T.load()
 tick(ns); M.advance(7); tick(ns)
@@ -37,17 +38,18 @@ end
 ns.C.profile.sources = {
   { site = "Icy Veins", url = "x", read = "2026-12-27", updated = "2026-12-20", for_ = "leveling and rotation" },
   { site = "Warcraft Tavern", url = "y", read = "2026-12-27", for_ = "blessings, auras and what to do in a group of five" } }
-local rows = {}
-for i, name in ipairs({ "Blessing of Might", "Greater Blessing of Kings of the Whole Party", "Blessing of Wisdom" }) do
-  rows[i] = { key = name, name = name, icon = "x", known = i < 3, picked = i == 1, now = i == 2,
-    text = i == 3 and "Short." or "From level 40, as a tank, or when you are unsure which one is best for you: 10% more of every stat, for you and for the others." }
-end
-local real = ns.Engine.choices
-ns.Engine.choices = function()
-  return { { id = "a", name = "Blessing", kind = "buff", now = rows[2].key, pick = rows[1].key, why = "Alone as Retribution: more damage with every hit, and it costs you nothing in the fight itself.",
-      ok = false, rows = rows, note = "Blessing of Freedom and Blessing of Protection replace it: cast it again after the fight, before the next pull." },
-    { id = "b", name = "Aura", kind = "buff", now = rows[1].key, pick = rows[1].key, why = "Good.", ok = true, rows = { rows[1] } } }
-end
+-- longer than any profile should write: the page must still hold it
+local LONG = "From level 40, as a tank, or when you are unsure which one is best for you: 10% more of every stat, for you and for the others."
+ns.C.profile.choices = {
+  { id = "blessing", name = "Blessing", of = { "Blessing of Might", "Blessing of Kings", "Blessing of Wisdom", "Blessing of Protection" },
+    pick = function() return "Blessing of Kings", "Alone as Retribution: more damage with every hit, and it costs you nothing in the fight itself." end,
+    rows = { { "Blessing of Might", LONG }, { "Blessing of Kings", "Short." }, { "Blessing of Wisdom", "Short." }, { "Blessing of Protection", LONG } },
+    note = "Blessing of Freedom and Blessing of Protection replace it: cast it again after the fight, before the next pull." },
+  { id = "seal", name = "Seal", kind = "info", of = { "Seal of Righteousness" }, pick = function() return "Seal of Righteousness", "Good." end,
+    rows = { { "Seal of Righteousness", "Good." } } } }
+M.P.buffs = { ["Blessing of Might"] = true }
+M.fire("UNIT_AURA", "player"); M.advance(1); tick(ns)
+check("the page has its families", #ns.Engine.choices(ns.C.profile, ns.C.lastState) == 2)
 for _, info in ipairs(W.PAGES) do
   local page = W.show(info.id)
   tick(ns)
@@ -57,7 +59,6 @@ for _, info in ipairs(W.PAGES) do
   local _, floor = M.rect(W.frame.scroll)
   check(info.name .. ": the whole page can be scrolled into view", bottom >= floor - 1, bottom - floor)
 end
-ns.Engine.choices = real
 W.show("start")
 W.listen(true); fits("the setup page waiting for a key"); W.listen(false)
 
