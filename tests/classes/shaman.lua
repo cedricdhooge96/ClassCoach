@@ -280,14 +280,14 @@ check("journey in the upper half: held by its top edge, so it grows downward", C
 SlashCmdList.CLASSCOACH("reset")
 
 -- The main bar on another page looks like "my bars are gone"
-M.P.keyActions = { ["SHIFT-2"] = "ACTIONPAGE2", ["SHIFT-3"] = "ACTIONPAGE3" }
+SetBinding("SHIFT-2", "ACTIONPAGE2"); SetBinding("SHIFT-3", "ACTIONPAGE3")
 M.P.page = 2; M.advance(1); f = tick(ns)
 check("bar page: flagged before a pull", missing(ns):find("Main bar is on page 2") ~= nil, missing(ns))
 M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true; f = tick(ns)
 check("bar page: said in a fight too", f.status.text:find("page 2") ~= nil and f.status.text:find("Shift%+1") ~= nil, f.status.text)
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
 SlashCmdList.CLASSCOACH("pages")
-check("/coach pages: Shift+number freed and back on page 1", M.P.page == 1 and M.P.keyActions["SHIFT-2"] == nil and M.P.keyActions["SHIFT-3"] == nil)
+check("/coach pages: Shift+number freed and back on page 1", M.P.page == 1 and GetBindingAction("SHIFT-2") == "" and GetBindingAction("SHIFT-3") == "")
 -- the game blaming the addon is recorded
 M.fire("ADDON_ACTION_BLOCKED", "ClassCoach", "MultiBarBottomLeft:SetShown()")
 check("a blocked action blamed on us is kept for the report", ns.C.blocked[1] == "blocked: ClassCoach -> MultiBarBottomLeft:SetShown()", ns.C.blocked and ns.C.blocked[1])

@@ -453,8 +453,16 @@ C_ActionBar = {
 }
 Constants = { MacroConsts = { MAX_CHARACTER_MACROS = 30, MAX_ACCOUNT_MACROS = 120 } }
 function ClearCursor() M.cursor = nil end
-function GetBindingAction(key) return P.keyActions and P.keyActions[key] or "" end
-function SetBinding(key, action) P.keyActions = P.keyActions or {}; P.keyActions[key] = action end
+-- A key does one thing: what it did before has no key any more.
+function GetBindingAction(key)
+  for action, k in pairs(P.bindings) do if k == key then return action end end
+  return ""
+end
+function SetBinding(key, action)
+  for old, k in pairs(P.bindings) do if k == key then P.bindings[old] = nil end end
+  if action then P.bindings[action] = key end
+  return true
+end
 function PickupMacro(name) M.cursor = { macro = name } end
 function PickupAction(slot)
   assert(not P.combat, "the action bar cannot change in combat")
@@ -517,7 +525,7 @@ function RegisterStateDriver(frame, state, conditions)
   end
   M.drivers[state] = { frame = frame, conditions = conditions }
 end
-function SetBindingClick(key, button, click) P.bindings["CLICK " .. button .. ":" .. (click or "LeftButton")] = key end
+function SetBindingClick(key, button, click) return SetBinding(key, "CLICK " .. button .. ":" .. (click or "LeftButton")) end
 function SaveBindings() end
 -- The game's own helpers around bindings (Blizzard_SharedXML/BindingUtil.lua). M.held: the modifier keys held down, "SHIFT-".
 function GetBindingName(action) return _G["BINDING_NAME_" .. action] or action end

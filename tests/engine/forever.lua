@@ -106,7 +106,7 @@ check("weapon buffs are not hidden in a fight", ns.API.weaponBuff(0) == true and
 M.P.combat, M.P.equipped[17] = false, nil
 M.P.page = 3
 check("bar page from C_ActionBar", ns.API.barPage() == 3)
-M.P.keyActions = { ["SHIFT-2"] = "ACTIONPAGE2" }
+SetBinding("SHIFT-2", "ACTIONPAGE2")
 SlashCmdList.CLASSCOACH("pages")
 check("/coach pages goes back to page 1 through C_ActionBar", M.P.page == 1, M.P.page)
 M.printed = {}

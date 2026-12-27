@@ -105,7 +105,6 @@ press(button("Fill empty buttons")); M.advance(3); tick(ns); start.scripts.OnUpd
 check("setup: filled, and the step is done", start.steps[1].line.text == "Your fight spells are on your bars.", start.steps[1].line.text)
 
 -- the smart key is picked in the window: press the button, press the key
-M.P.keyActions = { ["SHIFT-2"] = "MULTIACTIONBAR1BUTTON2" }
 _G.BINDING_NAME_MULTIACTIONBAR1BUTTON2 = "Action Bar 2 Button 2"
 local passes = {}
 W.frame.SetPropagateKeyboardInput = function(_, on) passes[#passes + 1] = on end
@@ -123,7 +122,7 @@ M.advance(0)
 check("...from the next frame on", passes[#passes] == true)
 M.held = nil
 press(start.listen); key("G")
-check("another key: the smart key moves, the old key casts nothing any more", ns.Smart.key() == "G" and M.P.keyActions["SHIFT-2"] == nil, tostring(ns.Smart.key()))
+check("another key: the smart key moves, the old key casts nothing any more", ns.Smart.key() == "G" and GetBindingAction("SHIFT-2") == "", tostring(ns.Smart.key()))
 press(start.listen); key("ESCAPE")
 check("Esc stops the waiting, and the window stays", W.listening == nil and W.isOpen() and ns.Smart.key() == "G")
 local bind = SetBindingClick

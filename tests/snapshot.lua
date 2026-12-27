@@ -267,7 +267,7 @@ local function record(class, spec)
           SlashCmdList.CLASSCOACH(c); M.advance(1); look(ns)
           said("/coach " .. c)
           rec("bars", dump(M.P.actions))
-          rec("bindings", dump({ M.P.keyActions, M.P.bindings }))
+          rec("bindings", dump(M.P.bindings))
           recEach("macros", M.macros)
           for name, saved in pairs({ db = ClassCoachDB, char = ClassCoachCharDB }) do
             for _, k in ipairs(sorted(saved)) do if k ~= "log" and k ~= "report" then rec(name .. "." .. k, dump(saved[k])) end end
