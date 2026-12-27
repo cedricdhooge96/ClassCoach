@@ -483,8 +483,8 @@ function Engine.closer(step)
   return step
 end
 
--- Your enemy casts: what stops that goes before everything else. First without a change of form.
--- (`stop`: a plan after it would be a guess.)
+-- Your enemy casts: what stops that goes before everything else. A change of form costs a second
+-- the cast may not last, so a spell that needs none goes first.
 local function interrupt(profile, s, at)
   if s.targetCasting ~= true then return nil end
   local function find(change)

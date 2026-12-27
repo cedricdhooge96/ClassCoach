@@ -42,7 +42,14 @@ check("the game does not say which form: rage tells the bear", s().form == "bear
 M.shape(2); look(ns)
 check("...and energy the cat", s().form == "cat", tostring(s().form))
 M.readable.forms = nil
-leave(); noErrors("the Druid")
+leave()
+M.printed = {}; SlashCmdList.CLASSCOACH("bar")
+check("/coach bar as a cat: the cat's list, and how to get to the other bars", M.P.actions[73] == id["Claw"] and M.P.actions[74] == id["Rip"]
+  and table.concat(M.printed, " "):find("change to Dire Bear Form or Prowl or leave your form, and type it again for that bar.", 1, true) ~= nil, T.barRow(73) .. " " .. table.concat(M.printed, " | "))
+M.shape(nil); look(ns, 3)
+SlashCmdList.CLASSCOACH("bar")
+check("...without a form: your own main bar", M.P.actions[1] == id["Wrath"] and M.P.actions[2] == id["Moonfire"], T.barRow(1))
+noErrors("the Druid")
 
 druid("Restoration")
 local friend = { name = "F", player = true, hostile = false, class = "WARRIOR", level = 40, guid = "Player-9", buffs = {} }

@@ -39,8 +39,8 @@ local function untouched(had, placed)
 end
 
 -- In a stance or a form your main bar is another set of twelve buttons, and only the one you see can
--- be filled. The spells that bring the other ones with a list of their own, or nil.
-local function otherForms(s)
+-- be filled. How to get to the others, or nil.
+local function otherBars(s)
   local names = {}
   for form in pairs(C.profile.bars.forms or {}) do
     for _, key in ipairs(form ~= s.barForm and C.profile.forms[form] or {}) do
@@ -48,7 +48,9 @@ local function otherForms(s)
     end
   end
   table.sort(names)
-  return #names > 0 and table.concat(names, " or ") or nil
+  if #names > 0 then names = { "change to " .. table.concat(names, " or ") } end
+  if s.barForm and next(C.profile.bars.fight or {}) then names[#names + 1] = s.barForm == "stealth" and "leave stealth" or "leave your form" end
+  return #names > 0 and ("Your main bar is another one in each form or stance: %s, and type it again for that bar."):format(table.concat(names, " or ")) or nil
 end
 
 -- Lays out the profile's suggested bars: the fight on your main bar, reactions
@@ -226,8 +228,8 @@ function C.setupBar(mode, quiet)
     report("Switched off: " .. table.concat(off, "; ") .. ". Turn it on in Esc > Options > Action Bars, then run /coach bar again.")
     if quiet then noteOnce("automatic bar fill: switched off, so left out: " .. table.concat(off, "; ")) end
   end
-  local others = otherForms(s)
-  if others then report(("Your main bar changes with your form or stance. Change to %s and type it again for that bar."):format(others)) end
+  local others = otherBars(s)
+  if others then report(others) end
   if mode == "preview" then report("That is the plan. /coach bar fills empty buttons; /coach bar reset makes your bars exactly this.")
   elseif total == 0 and #off == 0 then report("Your bars already have everything.")
   elseif unsorted then report("Nothing you already use was moved, so the order is not the coach's. /coach bar reset sorts all three bars.") end
@@ -290,8 +292,8 @@ function C.resetBars()
     say(("%d button%s held something undo cannot put back (for example a mount): drag %s onto a bar again yourself."):format(lost,
       lost == 1 and "" or "s", lost == 1 and "it" or "those"))
   end
-  local others = otherForms(s)
-  if others then say(("Your main bar changes with your form or stance. Change to %s and type it again for that bar."):format(others)) end
+  local others = otherBars(s)
+  if others then say(others) end
   say("Your bars are now the coach's layout. Changed your mind? /coach bar undo puts your own buttons back.")
   C.rescanKeysSoon()
   return true

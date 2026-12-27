@@ -56,7 +56,7 @@ What the trainer teaches at each level, and whether to buy mana potions, the eng
 | `hot = 12` | a heal over time: `s:hotLeft(key)` |
 | `self = true` | on yourself, and no reason to pull. Implied by `buff` and `isForm` |
 | `isForm = "bear"` | brings that form. Names: `battle`, `defensive`, `berserker`, `bear`, `cat`, `travel`, `aquatic`, `moonkin`, `tree`, `shadow`, and `stealth` for Stealth and Prowl |
-| `form = "bear"` or a list | only works in that form. `"none"` in the list: also without a form, and casting it in another form takes you out of that one |
+| `form = "bear"` or a list | only works in that form. In another one the ring shows the first form of the list you can take, with "Then ...". `"none"`: also without a form; the game takes you out of another one by itself |
 | `stealth = true` | only from stealth |
 | `builds = 1`, `spends = true` | combo points |
 | `proc = true` | only sometimes possible (Overpower, Revenge, Execute): shown only when the game says so, never planned |

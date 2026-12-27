@@ -108,7 +108,7 @@ check("...is that one", ns.BarGlow.slot == 74 and ns.API.barButton(74) == _G.Act
 target(nil)
 SlashCmdList.CLASSCOACH("bar"); M.advance(3); tick(ns)
 check("/coach bar fills the bar you see", M.P.actions[73] == id["Rend"] and M.P.actions[74] == id["Charge"] and M.P.actions[75] == id["Overpower"] and M.P.actions[2] == nil and M.P.actions[86] == id["Rend"], T.barRow(73))
-check("...and says which bars are left", table.concat(M.printed, " "):find("Change to Berserker Stance or Defensive Stance and type it again for that bar.", 1, true) ~= nil, table.concat(M.printed, " | "))
+check("...and says which bars are left", table.concat(M.printed, " "):find("change to Berserker Stance or Defensive Stance, and type it again for that bar.", 1, true) ~= nil, table.concat(M.printed, " | "))
 pull(); M.shape(2); look(ns)
 check("a stance change in a fight: the keys of the other bar at once", ns.C.keys["Taunt"] == "1" and ns.C.keys["Rend"] == "2" and ns.C.keys["Charge"] == nil, tostring(ns.C.keys["Taunt"]))
 leave()
