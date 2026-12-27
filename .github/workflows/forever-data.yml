@@ -1,20 +1,39 @@
 # Every day: is Forever's spellbook still what ClassCoach/Data/Spells.lua says?
-# Reads the spellbooks of all nine classes from foreverchanges.pro. A difference
-# fails the run (GitHub emails the owner) and the log lists it, the spells a
-# profile uses first. After checking the profiles, accept a patch with:
-#   python3 tools/forever_spells.py --write
+# Reads the spellbooks of all nine classes from foreverchanges.pro. A change comes as ONE
+# pull request on the branch forever-data, with the new table in it: merging it is the whole
+# action. No change says nothing. Red means that the check itself is broken.
+#
+# A setting of the repository decides whether it may open pull requests (Settings, Actions,
+# General: "Allow GitHub Actions to create and approve pull requests"). Without it, the
+# same text comes in one issue.
+#
+# To try it: change a value in ClassCoach/Data/Spells.lua on a branch of your own, push it,
+# and run this workflow on that branch. The pull request goes to that branch, not to main.
+# Run it twice: there must be one. The logic is in tools/forever_pr.sh.
 name: forever data
 on:
   schedule:
     - cron: "23 6 * * *"
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write        # the branch forever-data
+  pull-requests: write
+  issues: write
+concurrency: forever-data   # two runs at once could open two
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 60   # on a change it plays every profile twice (tests/compare.sh)
     steps:
-      - uses: actions/checkout@v4
-      - name: Compare Forever's spellbooks with ClassCoach's table
-        run: python3 tools/forever_spells.py
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the branch forever-data, and where it left main
+      - name: Lua 5.1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+      - name: Bring Data/Spells.lua up to date with Forever
+        run: tools/forever_pr.sh "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

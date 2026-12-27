@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Lua 5.1 and luacheck
         run: |
           sudo apt-get update
@@ -15,3 +15,5 @@ jobs:
         run: tests/run.sh
       - name: Lint
         run: luacheck .
+      - name: Tests of the daily Forever check
+        run: python3 tools/test_forever.py

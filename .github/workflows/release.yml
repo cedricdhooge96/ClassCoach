@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # the changelog needs the history and the tags
       - name: The tag matches the .toc version
@@ -42,6 +42,9 @@ jobs:
         run: tests/run.sh
       - name: Lint
         run: luacheck .
+      # Only a warning: a wrong value on somebody else's site must not block an urgent repair.
+      - name: Is this Forever's spellbook of today?
+        run: python3 tools/forever_spells.py || echo "::warning::Data/Spells.lua is not what Forever's spellbooks say today, or they cannot be read. Look for the pull request on forever-data."
       - name: Package and upload
         uses: BigWigsMods/packager@v2
         env:
