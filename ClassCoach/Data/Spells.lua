@@ -4,7 +4,8 @@
 --   level     when you can learn the first rank; missing for a talent without a row of its own
 --   cooldown  in seconds, before talents
 --   talent    the first rank comes from a talent point
---   taughtBy  not sold by the trainer: "quest", "book", or "demon" (a spell of the Warlock's demon)
+--   taughtBy  not sold by the trainer: "quest", "book", "demon" (a spell of the Warlock's demon),
+--             or "unknown": no source says how you get it, so do not tell the player
 local _, ns = ...
 
 ns.SpellData = {
@@ -137,7 +138,7 @@ ns.SpellData = {
     ["Hunter's Mark"] = { ids = { 1130, 14323, 14324, 14325 }, level = 6 },
     ["Immolation Trap"] = { ids = { 13795, 14302, 14303, 14304, 14305 }, level = 16, cooldown = 30 },
     ["Intimidation"] = { ids = { 19577 }, cooldown = 60, talent = true },
-    ["Lacerate"] = { ids = { 24118, 24119, 24120, 1299332 }, level = 30, taughtBy = "quest" },
+    ["Lacerate"] = { ids = { 24118, 24119, 24120, 1299332 }, level = 30, taughtBy = "unknown" },
     ["Mend Pet"] = { ids = { 136, 3111, 3661, 3662, 13542, 13543, 13544 }, level = 12 },
     ["Mongoose Bite"] = { ids = { 1495, 14269, 14270, 14271 }, level = 16, cooldown = 5 },
     ["Multi-Shot"] = { ids = { 2643 }, level = 18, cooldown = 6 },
@@ -253,7 +254,7 @@ ns.SpellData = {
     ["Inner Focus"] = { ids = { 14751 }, cooldown = 180, talent = true },
     ["Lesser Heal"] = { ids = { 2050, 2052, 2053 }, level = 1 },
     ["Levitate"] = { ids = { 1706 }, level = 34 },
-    ["Lightwell"] = { ids = { 724, 27870, 27871 }, level = 40, cooldown = 600, taughtBy = "quest" },
+    ["Lightwell"] = { ids = { 724, 27870, 27871 }, level = 40, cooldown = 600, taughtBy = "unknown" },
     ["Mana Burn"] = { ids = { 8129, 8131, 10874, 10875, 10876 }, level = 24 },
     ["Mind Blast"] = { ids = { 8092, 8102, 8103, 8104, 8105, 8106, 10945, 10946, 10947 }, level = 10, cooldown = 8 },
     ["Mind Control"] = { ids = { 605, 10911, 10912 }, level = 30 },
@@ -356,7 +357,7 @@ ns.SpellData = {
     ["Blizzard"] = { ids = { 10, 6141, 8427, 10185, 10186, 10187 }, level = 20 },
     ["Cold Snap"] = { ids = { 12472 }, cooldown = 600, talent = true },
     ["Combustion"] = { ids = { 11129 }, cooldown = 180, talent = true },
-    ["Comprehend Scroll"] = { ids = { 1296017, 1309973, 1309965, 1310029, 1310030 }, level = 6, taughtBy = "quest" },
+    ["Comprehend Scroll"] = { ids = { 1296017, 1309973, 1309965, 1310029, 1310030 }, level = 6, taughtBy = "unknown" },
     ["Cone of Cold"] = { ids = { 120, 8492, 10159, 10160, 10161 }, level = 26, cooldown = 10 },
     ["Conjure Food"] = { ids = { 587, 597, 990, 6129, 10144, 10145, 28612 }, level = 6 },
     ["Conjure Mana Agate"] = { ids = { 759 }, level = 28 },
@@ -367,7 +368,7 @@ ns.SpellData = {
     ["Counterspell"] = { ids = { 2139 }, level = 24, cooldown = 30 },
     ["Dampen Magic"] = { ids = { 604, 8450, 8451, 10173, 10174 }, level = 12 },
     ["Evocation"] = { ids = { 12051 }, level = 20, cooldown = 480 },
-    ["Felfire"] = { ids = { 24530 }, level = 60, taughtBy = "quest" },
+    ["Felfire"] = { ids = { 24530 }, level = 60, taughtBy = "unknown" },
     ["Fire Blast"] = { ids = { 2136, 2137, 2138, 8412, 8413, 10197, 10199 }, level = 6, cooldown = 8 },
     ["Fire Ward"] = { ids = { 543, 8457, 8458, 10223, 10225 }, level = 20, cooldown = 30 },
     ["Fireball"] = { ids = { 133, 143, 145, 3140, 8400, 8401, 8402, 10148, 10149, 10150, 10151, 25306 }, level = 1 },
@@ -397,7 +398,7 @@ ns.SpellData = {
     ["Scorch"] = { ids = { 2948, 8444, 8445, 8446, 10205, 10206, 10207 }, level = 22 },
     ["Slow Fall"] = { ids = { 130 }, level = 12 },
     ["Study"] = { ids = { 1302508 }, level = 6, cooldown = 3600, taughtBy = "quest" },
-    ["Teleport: Dalaran"] = { ids = { 1297659 }, level = 50, taughtBy = "quest" },
+    ["Teleport: Dalaran"] = { ids = { 1297659 }, level = 50, taughtBy = "unknown" },
     ["Teleport: Darnassus"] = { ids = { 3565 }, level = 30 },
     ["Teleport: Ironforge"] = { ids = { 3562 }, level = 20 },
     ["Teleport: Orgrimmar"] = { ids = { 3567 }, level = 20 },
@@ -449,7 +450,7 @@ ns.SpellData = {
     ["Life Tap"] = { ids = { 1454, 1455, 1456, 11687, 11688, 11689 }, level = 6 },
     ["Paranoia"] = { ids = { 19480 }, level = 42, taughtBy = "demon" },
     ["Phase Shift"] = { ids = { 4511 }, level = 12, cooldown = 10, taughtBy = "demon" },
-    ["Portal of Summoning"] = { ids = { 437169 }, level = 60, cooldown = 3600, taughtBy = "quest" },
+    ["Portal of Summoning"] = { ids = { 437169 }, level = 60, cooldown = 3600, taughtBy = "unknown" },
     ["Rain of Fire"] = { ids = { 5740, 6219, 11677, 11678 }, level = 20 },
     ["Ritual of Doom"] = { ids = { 18540 }, level = 60, cooldown = 3600, taughtBy = "quest" },
     ["Ritual of Summoning"] = { ids = { 698 }, level = 20 },
