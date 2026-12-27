@@ -2,38 +2,10 @@
 -- air, nobody to hit, and a tank who pulls. Played with a class that does not exist (duelist.lua).
 local T = ...
 local M = T.M
-local check, tick, cast, target, nextText = T.check, T.tick, T.cast, T.target, T.nextText
+local check, tick, target, nextText = T.check, T.tick, T.target, T.nextText
 
-local n = 0
-local function enemy(more)
-  n = n + 1
-  local t = { name = "Boar", level = 20, hostile = true, guid = "Creature-" .. n }
-  for k, v in pairs(more or {}) do t[k] = v end
-  return t
-end
-local ID = { Cut = 9001, Gash = 9002, Jolt = 9003, Guard = 9004, Banner = 9005, Dart = 9006, Burn = 9007, Volley = 9008, Blast = 9009, Tonic = 9010, Mend = 9011, Shoot = 5019 }
-local function login(spec, more)
-  local spells, book = {}, {}
-  for name, id in pairs(ID) do
-    if name ~= "Shoot" or spec == "Archer" then spells[id] = { name = name, cost = (name == "Shoot" or name == "Tonic") and 0 or 30 }; book[#book + 1] = id end
-  end
-  M.player({ class = "DUELIST", className = "Duelist", level = 20, mana = 2000, maxMana = 2000, spells = spells, book = book,
-    equipped = spec == "Archer" and { [18] = 1 } or {} })
-  M.P.buffs = { Guard = true }
-  ClassCoachDB, ClassCoachCharDB = nil, { specChoice = spec }
-  local ns = T.frozen("tests/fixtures/duelist.lua")
-  M.advance(1); tick(ns)
-  return ns
-end
-local function pull() M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED") end
-local function leave() M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1); target(nil); M.advance(6) end
--- a spell goes off, and the game starts its cooldown
-local COOLDOWN = { Cut = 8, Jolt = 6, Volley = 20, Blast = 8, Tonic = 120, Mend = 10 }
-local function go(name) cast(ID[name]); M.P.cooldowns[ID[name]] = COOLDOWN[name] and M.now + COOLDOWN[name] or nil; M.P.cast = nil end
--- a spell with a cast time: starts now, goes off when it is done
-local function start(name, seconds) M.P.cast = { id = ID[name], from = M.now, ends = M.now + seconds }; M.fire("UNIT_SPELLCAST_START", "player", "g", ID[name]) end
-local function channel(name, seconds) go(name); M.P.channel = { id = ID[name], from = M.now, ends = M.now + seconds } end
-local function look(ns, seconds) M.advance(seconds or 0.1); return tick(ns) end
+local D = T.duel
+local ID, enemy, login, pull, leave, go, start, channel, look = D.ID, D.enemy, D.login, D.pull, D.leave, D.go, D.start, D.channel, D.look
 
 local ns = login("Archer")
 check("the made-up class is in use", ns.C.profile.spec == "Archer" and #ns.Profiles.problems == 0, table.concat(ns.Profiles.problems, " | "))

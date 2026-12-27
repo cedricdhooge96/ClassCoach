@@ -6,7 +6,7 @@ local Kit = ns.Kit
 local SPELLS = {
   ["Cut"]    = { ids = { 9001 }, melee = true, cd = true, cdTime = 8 },
   ["Gash"]   = { ids = { 9002 }, melee = true, debuff = 12 },
-  ["Jolt"]   = { ids = { 9003 }, harm = true, cd = true, cdTime = 6 },
+  ["Jolt"]   = { ids = { 9013, 9003 }, harm = true, cd = true, cdTime = 6 },
   ["Guard"]  = { ids = { 9004 }, self = true },
   ["Banner"] = { ids = { 9005 }, totem = "earth", lasts = 120 },
   ["Dart"]   = { ids = { 9006 }, harm = true, travel = true },

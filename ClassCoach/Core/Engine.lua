@@ -427,7 +427,7 @@ function Sim:usable(key, rank)
   local sp = self.spells[key]
   local cost = sp and (rank == 1 and sp.lowestCost or sp.cost) or 0
   if self.mana and sp and cost > self.mana then return false end
-  return self.base:usable(key)
+  return self.base:usable(key, rank)
 end
 function Sim:ready(key)
   local meta = self.profile.spells[key]
@@ -508,9 +508,14 @@ local function later(profile, s, sim)
   end
 end
 
+-- How often the plan casts the same spell in a row before it looks no further. A spell with no
+-- end of its own (Drain Life) would go on for ever, and the ring only has room for what is new.
+local IN_A_ROW, IN_A_ROW_SHOWN = 4, 2
+
 -- Up to `max` steps. Step 1 is what Engine.next shows; with nothing targeted
 -- out of combat it is the plan for your next pull. A step with `inSeconds`
--- is not due yet: it comes up again in that many seconds.
+-- is not due yet: it comes up again in that many seconds. A spell you cast twice in a row is
+-- one step for the ring, and two for the smart key, where every press counts.
 -- With `fight` (seconds) the chain plays a whole fight that long: after the
 -- filler, each spell that comes back as it runs out, then the filler again.
 -- Only when the filler repeats by itself (a wand: one press, it keeps firing).
@@ -550,13 +555,58 @@ function Engine.chain(profile, s, max, fight, known)
       opening = false
     end
     nextStep = nextStep or pick(profile.priority, sim) or filler(profile, sim)
-    -- would repeat: nothing new to show. An entry with `again` (Arcane Blast, cast a few times
-    -- in a row) may follow itself; its own `when` ends the run, and `max` bounds it.
-    if nextStep.key == current.key and not nextStep.again then break end
+    -- An entry with `again` (Arcane Blast, a few times in a row) is shown each time.
+    local times = 1
+    while nextStep.key == current.key and not nextStep.again do
+      if times >= (fight and IN_A_ROW or IN_A_ROW_SHOWN) then return steps end
+      times = times + 1
+      if fight and #steps < max then steps[#steps + 1] = nextStep end
+      sim:pressed(nextStep.key, nextStep.cost)
+      nextStep = pick(profile.priority, sim) or filler(profile, sim)
+    end
+    if times > 1 and not fight then nextStep.inSeconds = sim.now - s.now end
     current = nextStep
   end
   return steps
 end
+
+-- The moment before your next pull: nothing cast yet, every short cooldown back, no enemy. Your
+-- totems, buffs and long cooldowns are what they are. The last fight must not shape this plan: a
+-- quick pull locks it into the smart key for the whole next fight. The price: a short wait that
+-- really carries over (15 seconds between two Power Word: Shields) is not in it. The ring, once
+-- an enemy is targeted, goes by the real times.
+local LONG_COOLDOWN = 30
+local function nextFight(s)
+  local function long(key)
+    local seconds = s.meta and s.meta[key] and s.meta[key].cdTime
+    return not seconds or seconds > LONG_COOLDOWN
+  end
+  local lastCast = {}
+  for key, at in pairs(s.tracker.lastCast) do
+    if s.meta and s.meta[key] and s.meta[key].cdTime and long(key) then lastCast[key] = at end
+  end
+  return setmetatable({
+    -- false, not nil: these hide the real ones
+    tracker = setmetatable({ fight = false, lastMiss = false, lastCast = lastCast, pre = {}, dots = {}, immune = {} }, { __index = s.tracker }),
+    casting = false, inCombat = false, fightTime = 0, target = { exists = false, key = "plan" },
+    manaLevel = s.manaPct and s.manaLevel or "high", manaPct = s.manaPct or 100, manaPad = ns.Mana.FIGHT_PAD,
+    ready = function(_, key)
+      if s.spells[key] and not long(key) then return true end
+      return s:ready(key)
+    end,
+  }, { __index = s })
+end
+
+-- The plan for your next pull: the same steps the ring would walk through, ending with the
+-- filler, on the mana you have now (full when that is unknown): on low mana it reaches the
+-- wand or Life Tap sooner.
+function Engine.plan(profile, s, max) return Engine.chain(profile, nextFight(s), max or 8) end
+
+-- The plan for a whole fight, as the smart key walks it: the pull, the filler,
+-- each damage-over-time spell again when it runs out, the filler again, and so
+-- on for about a minute (or until your usual kill time says it is not worth it).
+Engine.FIGHT_SECONDS, Engine.FIGHT_STEPS = 60, 20
+function Engine.timeline(profile, s) return Engine.chain(profile, nextFight(s), Engine.FIGHT_STEPS, Engine.FIGHT_SECONDS) end
 
 ---------------------------------------------------------------------------
 -- Live advice line

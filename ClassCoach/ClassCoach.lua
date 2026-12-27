@@ -413,6 +413,16 @@ end
 
 local castKey   -- below, with the events of your casts
 
+-- The plan asks about the same spell in every step it looks ahead: the game is asked once a refresh.
+local function once(ask)
+  local answers = {}
+  return function(id)
+    local a = answers[id]
+    if not a then a = { ask(id) } answers[id] = a end
+    return a[1], a[2]
+  end
+end
+
 local function buildState(now)
   local casting = API.casting(now)
   if casting then casting.key = castKey(casting.id) or casting.name end
@@ -440,7 +450,7 @@ local function buildState(now)
     casting = casting, target = currentTarget(), hasWand = C.hasWand, swingSpeed = C.swingSpeed,
     inMelee = API.inMeleeRange(), buffs = C.buffs, buffsNow = not inCombat, mainHandBuff = C.mainHand, offHandBuff = C.offHand,
     keys = C.keys, spells = C.spells, bookReady = next(C.spells) ~= nil, tracker = C.tracker, fightTime = C.tracker:fightTime(now),
-    check = { ready = API.ready, usable = API.usable, repeating = API.repeating }, barPage = API.barPage(),
+    check = { ready = once(API.ready), usable = once(API.usable), repeating = API.repeating }, barPage = API.barPage(),
     itemCount = API.itemCount, equipped = API.equipped, faction = C.faction, journey = (not inCombat) and C.journeyData(now) or nil,
     talent = C.talentState,
   })
@@ -512,8 +522,8 @@ local function tick()
   end
   view.next = Engine.next(profile, s)
   local before, after = ns.Panel.steps(ClassCoachDB)
-  view.chain = Engine.chain(profile, s, 1 + after, nil, view.next)
   view.planning = view.next == nil
+  view.chain = view.planning and Engine.plan(profile, s, 1 + after) or Engine.chain(profile, s, 1 + after, nil, view.next)
   -- The smart key: while you use it, the coach shows the key's own steps
   -- (Engine.followKey), so the two never disagree; it only takes over, with
   -- another key, when the key's step cannot be right.

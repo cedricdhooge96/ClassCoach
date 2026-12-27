@@ -206,10 +206,13 @@ function Engine.smartSteps(profile, s, has)
     return sequence, table.concat(all, "\n")
   end
   local sequence, macrotext = build()
-  while #macrotext > Engine.SMART_LIMIT and #entries > 1 do
-    entries[#entries] = nil
-    sequence, macrotext = build()
-  end
+  -- Cut short, by the length of a macro or of the plan. Then not in the middle of a round: after
+  -- its last step the key starts over, on spells that are still ticking.
+  local function cut() entries[#entries] = nil; sequence, macrotext = build() end
+  while #macrotext > Engine.SMART_LIMIT and #entries > 1 do cut() end
+  local lasting = false   -- a step to end on: the wand, or a spell you can cast again and again
+  for _, e in ipairs(entries) do lasting = lasting or not (profile.spells[e.key] or {}).debuff end
+  while lasting and profile.spells[entries[#entries].key] and profile.spells[entries[#entries].key].debuff do cut() end
   if #entries == 0 then return { entries = {} } end
   return { entries = entries, sequence = sequence, macrotext = macrotext, waits = waits }
 end
@@ -286,8 +289,9 @@ function Engine.followKey(profile, s, chain, keySteps, at, fresh, max)
       -- the key's spell is due. The coach only overrides with a spell the key does not hold.
       if not now.filler and not onKey[now.key] then return chain, false end
       -- a spell that does not tick (a pull spell the sequence came back round to) that
-      -- the coach does not want now: don't press the key, keep on with the filler
-      if now.filler and not (kMeta and kMeta.debuff) then
+      -- the coach does not want now: don't press the key, keep on with the filler. The same for
+      -- a buff or totem that is up because you cast it with its own key: the key does not know.
+      if (now.filler or kMeta and (kMeta.self or kMeta.totem)) and not (kMeta and kMeta.debuff) then
         local wanted = false
         for _, st in ipairs(chain) do if st.key == K.key then wanted = true end end
         if not wanted then return chain, false end
@@ -315,27 +319,6 @@ end
 ---------------------------------------------------------------------------
 -- Macros a profile offers (built from the spells you know)
 ---------------------------------------------------------------------------
-
--- The coach's plan for your next pull: the same steps the ring would walk
--- through, ending with the filler. Macros and the smart key are written from
--- this, so they follow the coach (your level, spells, usual kill time) and the
--- mana you have now (full when that is unknown): each step spends its cost, so
--- on low mana the plan reaches the wand or Life Tap sooner.
-function Engine.plan(profile, s, max)
-  local fresh = setmetatable({ manaLevel = s.manaPct and s.manaLevel or "high", manaPct = s.manaPct or 100, inCombat = false, fightTime = 0,
-    target = { exists = false, key = "plan" } }, { __index = s })
-  return Engine.chain(profile, fresh, max or 8)
-end
-
--- The plan for a whole fight, as the smart key walks it: the pull, the filler,
--- each damage-over-time spell again when it runs out, the filler again, and so
--- on for about a minute (or until your usual kill time says it is not worth it).
-Engine.FIGHT_SECONDS, Engine.FIGHT_STEPS = 60, 20
-function Engine.timeline(profile, s)
-  local fresh = setmetatable({ manaLevel = s.manaPct and s.manaLevel or "high", manaPct = s.manaPct or 100, inCombat = false, fightTime = 0,
-    target = { exists = false, key = "plan" } }, { __index = s })
-  return Engine.chain(profile, fresh, Engine.FIGHT_STEPS, Engine.FIGHT_SECONDS)
-end
 
 -- The spells a macro surely casts when its key is pressed with no modifier held:
 -- a "/cast" clause without a [mod...] condition, and the #showtooltip spell.

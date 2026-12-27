@@ -163,11 +163,11 @@ local function planText()
   return table.concat(names, " > ")
 end
 local full = planText()
-check("at full mana the plan has room for Immolate", full:find("Immolate", 1, true) ~= nil, full)
+check("at full mana the plan starts with the damage over time", full:find("^Bane of Agony > Corruption > Immolate") ~= nil, full)
 for _ = 1, 4 do cast(688) end   -- summoning eats mana; the count follows your casts
 M.advance(1); f = tick(ns)
 local low = planText()
-check("after spending mana between fights the plan is shorter, from your own count", ns.C.lastState.manaPct < 30 and not low:find("Immolate", 1, true), low .. " @ " .. tostring(ns.C.lastState.manaPct))
+check("after spending mana between fights the plan taps first, from your own count", ns.C.lastState.manaPct < 30 and low:find("^Shadow Bolt > Life Tap > ") ~= nil, low .. " @ " .. tostring(ns.C.lastState.manaPct))
 check("and the coach asks you to drink before the pull", missing(ns):find("Mana", 1, true) ~= nil, missing(ns))
 M.P.buffs["Drink"] = true; M.fire("UNIT_AURA", "player")
 M.P.mana = 300   -- the game's own count, which only the probes see

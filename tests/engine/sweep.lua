@@ -125,10 +125,11 @@ local function smartKey(level, opts, spells)
     if last and #steps > 1 then
       local meta = profile.spells[last.key]
       check(tag .. ": it does not end on a damage-over-time spell", not (meta and meta.debuff), line)
-      if opts.wand then
-        -- a class that keeps casting at full mana (the Priest's Smite) ends on that spell
-        check(tag .. ": with a wand it ends on the wand, or on the spell the coach casts at full mana",
-          last.key == "Shoot" or not (meta and meta.debuff), line)
+      if opts.wand and not built.combat then
+        local run, longest = 1, 1
+        for i = 2, #steps do run = steps[i].key == steps[i - 1].key and run + 1 or 1; longest = math.max(longest, run) end
+        -- four in a row: a spell with no end of its own (Drain Life), which leaves no time for the wand
+        check(tag .. ": with a wand the key holds the wand", line:find("Shoot", 1, true) ~= nil or longest >= 4, line)
       end
     end
     if next(spells) and opts.wand then check(tag .. ": it has steps", #steps >= 1, line) end
