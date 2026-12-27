@@ -49,10 +49,13 @@ ns.RegisterProfile({
   },
   filler = { { label = "Melee", why = "Your swings bring rage." } },
   bars = {
-    fight = { { "Charge" }, { "Rend" }, { "Overpower" } },
     react = { { "Shield Bash" } },
     prep = { { "Battle Shout" } },
-    forms = { defensive = { { "Taunt" }, { "Revenge" } } },
+    forms = {
+      battle = { { "Charge" }, { "Rend" }, { "Overpower" } },
+      defensive = { { "Taunt" }, { "Revenge" } },
+      berserker = { { "Rend" }, { "Pummel" } },
+    },
   },
 })
 

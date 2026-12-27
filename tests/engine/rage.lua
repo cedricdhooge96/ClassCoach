@@ -95,6 +95,32 @@ check("...and it is over when the cast is", ring(ns) ~= "Shield Bash" and s().ta
 leave(); look(ns)
 check("the last fight is there to look back on", s().lastFight and s().lastFight.castCount["Rend"] == 1)
 
+-- The main bar of each stance: another twelve buttons under the same keys
+M.shape(1); M.P.itemClass = { [1] = { 2, 7 } }
+for i = 1, 12 do M.P.bindings["ACTIONBUTTON" .. i] = tostring(i) end
+M.P.bindings["SHAPESHIFTBUTTON2"] = "CTRL-F2"
+M.P.actions = { [1] = id["Heroic Strike"], [74] = id["Charge"], [85] = id["Taunt"], [86] = id["Rend"] }
+ns.C.rescanSoon(); M.advance(3); M.printed = {}; tick(ns)
+check("in Battle Stance the keys are of its own bar", ns.C.keys["Charge"] == "2" and ns.C.keys["Heroic Strike"] == nil and ns.C.keys["Taunt"] == nil, tostring(ns.C.keys["Charge"]))
+target(enemy({ distance = 20 })); rage(0); look(ns)
+check("...on the ring, and the button that lights up", T.keyOn(tick(ns)) == "2" or ns.C.lastView.next.keybind == "2")
+check("...is that one", ns.BarGlow.slot == 74 and ns.API.barButton(74) == _G.ActionButton2, tostring(ns.BarGlow.slot))
+target(nil)
+SlashCmdList.CLASSCOACH("bar"); M.advance(3); tick(ns)
+check("/coach bar fills the bar you see", M.P.actions[73] == id["Rend"] and M.P.actions[74] == id["Charge"] and M.P.actions[75] == id["Overpower"] and M.P.actions[2] == nil, T.barRow(73))
+check("...and says which bars are left", table.concat(M.printed, " "):find("Change to Berserker Stance or Defensive Stance and type it again for that bar.", 1, true) ~= nil, table.concat(M.printed, " | "))
+pull(); M.shape(2); look(ns)
+check("a stance change in a fight: the keys of the other bar at once", ns.C.keys["Taunt"] == "1" and ns.C.keys["Rend"] == "2" and ns.C.keys["Charge"] == nil, tostring(ns.C.keys["Taunt"]))
+leave()
+SlashCmdList.CLASSCOACH("bar"); M.advance(3); tick(ns)
+check("...with its own list", M.P.actions[85] == id["Taunt"] and M.P.actions[86] == id["Rend"] and M.P.actions[87] == id["Revenge"], T.barRow(85))
+M.shape(1); M.P.actions[74] = nil; ns.C.rescanSoon(); M.advance(3); look(ns)
+SlashCmdList.CLASSCOACH("bar reset"); M.advance(3); tick(ns)
+check("a reset of this stance leaves the other one alone", T.barRow(73) == table.concat({ id["Charge"], id["Rend"], id["Overpower"] }, " ") and M.P.actions[85] == id["Taunt"], T.barRow(73))
+check("a stance you only have on the game's stance bar has the key of that one", ns.C.keys["Defensive Stance"] ~= nil and ns.C.slots["Defensive Stance"] == "StanceButton2"
+  and ns.API.barButton("StanceButton2") == _G.StanceButton2, tostring(ns.C.keys["Defensive Stance"]))
+check("the smart key holds no stance", (ns.Engine.smartSteps(ns.C.profile, s(), {}).sequence or ""):find("Stance") == nil)
+
 -- Unknown stance: the bonus bar says it
 M.readable.forms = false
 M.shape(2); look(ns)

@@ -21,6 +21,8 @@ local Engine = ns.Engine
 -- in the profile's order. With fixed = true every entry keeps the button of
 -- its place in the list instead, so nothing ever moves and gaps fill in as
 -- you learn spells.
+-- profile.bars.forms = { bear = {...}, stealth = {...} }: the main bar of a stance or a form is
+-- another set of twelve buttons (s.barForm says which one shows now); its list stands in for `fight`.
 Engine.BAR_GROUPS = { "fight", "react", "prep" }
 
 -- Returns { fight = { { index, label, macro = name } | { index, label, spell = id } }, react = ..., prep = ... }.
@@ -32,7 +34,7 @@ function Engine.bars(profile, s, has, fixed)
   local out, seen = {}, {}
   for _, group in ipairs(Engine.BAR_GROUPS) do
     local list = {}
-    for place, candidates in ipairs(layout[group] or {}) do
+    for place, candidates in ipairs(group == "fight" and layout.forms and layout.forms[s.barForm] or layout[group] or {}) do
       for _, c in ipairs(type(candidates) == "table" and candidates or { candidates }) do
         local macro, book, item = c:match("^macro:(.+)$"), c:match("^book:(.+)$"), c:match("^item:(.+)$")
         local racial = c:match("^racial:(.+)$")
@@ -94,14 +96,16 @@ Engine.SMART_RESET = "reset=target/combat"
 -- shock or a strike from you before that takes the enemy off the tank.
 -- A spell with a cooldown (meta.cd) is never part of it: a /castsequence waits
 -- on a step that is not ready, and a cooldown spent before the pull is lost to the fight.
+-- Nor a change of form or stealth, here or on the smart key: in that form already the sequence would wait
+-- on it for ever, or take you out of it.
 local function pullPart(profile, plan, s)
   local part = {}
   for _, st in ipairs(plan) do
     if st.filler then break end
     local meta = profile.spells[st.key]
-    local onEnemy = not (meta and (meta.totem or meta.self))
+    local onEnemy = not Engine.quiet(profile, st.key)
     if onEnemy and s and not Engine.pullsHere(profile, s) then break end
-    if not (meta and meta.cd) then part[#part + 1] = st end
+    if not (meta and (meta.cd or meta.isForm)) then part[#part + 1] = st end
     if onEnemy then break end
   end
   return part
@@ -129,8 +133,8 @@ local function pullSmartSteps(profile, s, smart)
   -- In a group the sequence ends on the last buff or totem: a fight spell as its
   -- last step would be cast at the enemy before the tank has it.
   local alone = Engine.pullsHere(profile, s)
-  local tail = alone and (combat or (entries[#entries] and not (profile.spells[entries[#entries].key] or {}).totem
-    and not (profile.spells[entries[#entries].key] or {}).self and entries[#entries].key))
+  local tail = alone and (combat or (entries[#entries]
+    and not Engine.quiet(profile, entries[#entries].key) and entries[#entries].key))
   if tail and s.spells[tail] then
     local last = entries[#entries]
     local text = (not combat and last and last.key == tail) and last.text or s.spells[tail].name
@@ -171,8 +175,8 @@ function Engine.smartSteps(profile, s, has)
   for i, st in ipairs(Engine.timeline(profile, s)) do
     local meta = profile.spells[st.key]
     -- Life Tap and the like are for when the fight needs them: the coach says so, with their own key
-    local restores = i > 1 and meta and meta.restores
-    if not st.melee and s.spells[st.key] and not (smart.skip and smart.skip[st.key]) and not restores then
+    local own = meta and (meta.isForm or i > 1 and meta.restores)
+    if not st.melee and s.spells[st.key] and not (smart.skip and smart.skip[st.key]) and not own then
       local prev = entries[#entries]
       if not (prev and prev.key == st.key and st.filler) then entries[#entries + 1] = entry(st.key, st.label) end
       if st.filler then filler = st.key end
@@ -188,10 +192,7 @@ function Engine.smartSteps(profile, s, has)
   -- macro cannot see whether the tank already has the enemy. You start with the spell's own
   -- key, as the ring says; from then on this key walks the fight.
   local grouped, waits = not Engine.pullsHere(profile, s), false
-  for _, e in ipairs(grouped and entries or {}) do
-    local meta = profile.spells[e.key]
-    if not (meta and (meta.self or meta.totem)) then waits = true end
-  end
+  for _, e in ipairs(grouped and entries or {}) do waits = waits or not Engine.quiet(profile, e.key) end
   local gate = grouped and "combat," or ""
   local lines = {}
   if smart.pet then lines[#lines + 1] = "/petattack [" .. gate .. "pet,@target,harm,nodead]" end
@@ -240,7 +241,7 @@ function Engine.followKey(profile, s, chain, keySteps, at, fresh, max)
     at, fresh = at % #keySteps + 1, false
   end
   local K = keySteps and at and keySteps[at]
-  if not now or not K or not K.key or now.retry or now.stop or now.channel then return chain, false end
+  if not now or not K or not K.key or now.retry or now.stop or now.channel or now.interrupt then return chain, false end
   if fresh and at > 1 then return chain, false end      -- a new enemy: the coach says Restart
   local onKey = {}
   for _, st in ipairs(keySteps) do if st.key then onKey[st.key] = true end end
@@ -253,7 +254,7 @@ function Engine.followKey(profile, s, chain, keySteps, at, fresh, max)
   end
   local function leftOn(key)
     local meta = profile.spells[key]
-    if not (meta and meta.debuff) or not s.target or not s.target.exists then return 0 end
+    if not (meta and (meta.debuff or meta.mark)) or not s.target or not s.target.exists then return 0 end
     return s:debuffLeft(key) or 0
   end
   local function canCast(key)
@@ -292,7 +293,7 @@ function Engine.followKey(profile, s, chain, keySteps, at, fresh, max)
       -- a spell that does not tick (a pull spell the sequence came back round to) that
       -- the coach does not want now: don't press the key, keep on with the filler. The same for
       -- a buff or totem that is up because you cast it with its own key: the key does not know.
-      if (now.filler or kMeta and (kMeta.self or kMeta.totem)) and not (kMeta and kMeta.debuff) then
+      if (now.filler or Engine.quiet(profile, K.key)) and not (kMeta and kMeta.debuff) then
         local wanted = false
         for _, st in ipairs(chain) do if st.key == K.key then wanted = true end end
         if not wanted then return chain, false end

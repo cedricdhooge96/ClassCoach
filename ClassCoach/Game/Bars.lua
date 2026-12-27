@@ -38,6 +38,19 @@ local function untouched(had, placed)
   return sameAction(had, placed) or (had.spell and placed.spell and API.spellName(had.spell) == API.spellName(placed.spell)) or false
 end
 
+-- In a stance or a form your main bar is another set of twelve buttons, and only the one you see can
+-- be filled. The spells that bring the other ones with a list of their own, or nil.
+local function otherForms(s)
+  local names = {}
+  for form in pairs(C.profile.bars.forms or {}) do
+    for _, key in ipairs(form ~= s.barForm and C.profile.forms[form] or {}) do
+      if s.spells[key] then names[#names + 1] = s.spells[key].name break end
+    end
+  end
+  table.sort(names)
+  return #names > 0 and table.concat(names, " or ") or nil
+end
+
 -- Lays out the profile's suggested bars: the fight on your main bar, reactions
 -- on Action Bar 2, preparation on Action Bar 3. mode:
 --   nil        fill only empty buttons; a taken spot sends the entry to the
@@ -48,20 +61,27 @@ end
 --   "preview"  only say what would go where
 local BAR_OF = { fight = 1, react = 2, prep = 3 }
 local BAR_TITLE = { fight = "Fight", react = "React", prep = "Prepare" }
-local autoBarRuns, autoBarSince = 0, 0
+-- The automatic pass (quiet) may put something on a button so often a minute, then it stops for the
+-- session: something else empties them again and again. A pass that finds nothing to do is free: one
+-- runs after every loot and every change of stance.
+local AUTO_FILLS_PER_MINUTE = 6
+local autoFills, autoFillsSince = 0, 0
+local function mayFill()
+  if C.barPaused then return false end
+  local now = GetTime()
+  if now - autoFillsSince > 60 then autoFills, autoFillsSince = 0, now end
+  if autoFills < AUTO_FILLS_PER_MINUTE then return true end
+  C.barPaused = true
+  log("the action bars were being filled too often: automatic filling paused until /reload")
+  return false
+end
+-- The automatic pass says nothing in chat, but what it left out must be findable (/coach errors): once.
+local noted = {}
+local function noteOnce(line)
+  if not noted[line] then noted[line] = true; log("%s", line) end
+end
 function C.setupBar(mode, quiet)
-  if quiet then
-    -- the automatic pass: at most three a minute, then it stops for the session
-    local now = GetTime()
-    if C.barPaused then return 0 end
-    if now - autoBarSince > 60 then autoBarRuns, autoBarSince = 0, now end
-    autoBarRuns = autoBarRuns + 1
-    if autoBarRuns > 3 then
-      C.barPaused = true
-      log("the action bars were being filled too often: automatic filling paused until /reload")
-      return 0
-    end
-  end
+  if quiet and not mayFill() then return 0 end
   local s = C.lastState
   local report = quiet and function() end or say
   if not C.profile.bars then report("No bar layout for " .. C.profile.spec .. " yet.") return end
@@ -199,17 +219,19 @@ function C.setupBar(mode, quiet)
       if #r.full > 0 then parts[#parts + 1] = "no room for: " .. table.concat(r.full, ", ") end
       if mode ~= "preview" then total = total + #r.placed + #r.moved + spilled end
       if #parts > 0 then report(("%s, %s: %s."):format(BAR_TITLE[group], r.info.name, table.concat(parts, "; "))) end
-      -- the automatic fill is silent in chat, but what it left out must be findable (/coach errors)
-      if quiet and #r.full > 0 then log("automatic bar fill: %s, %s: no room for %s", BAR_TITLE[group], r.info.name, table.concat(r.full, ", ")) end
+      if quiet and #r.full > 0 then noteOnce(("automatic bar fill: %s, %s: no room for %s"):format(BAR_TITLE[group], r.info.name, table.concat(r.full, ", "))) end
     end
   end
   if #off > 0 then
     report("Switched off: " .. table.concat(off, "; ") .. ". Turn it on in Esc > Options > Action Bars, then run /coach bar again.")
-    if quiet then log("automatic bar fill: switched off, so left out: %s", table.concat(off, "; ")) end
+    if quiet then noteOnce("automatic bar fill: switched off, so left out: " .. table.concat(off, "; ")) end
   end
+  local others = otherForms(s)
+  if others then report(("Your main bar changes with your form or stance. Change to %s and type it again for that bar."):format(others)) end
   if mode == "preview" then report("That is the plan. /coach bar fills empty buttons; /coach bar reset makes your bars exactly this.")
   elseif total == 0 and #off == 0 then report("Your bars already have everything.")
   elseif unsorted then report("Nothing you already use was moved, so the order is not the coach's. /coach bar reset sorts all three bars.") end
+  if quiet and total > 0 then autoFills = autoFills + 1 end
   if mode ~= "preview" and total > 0 then C.rescanKeysSoon() end
   return total
 end
@@ -268,6 +290,8 @@ function C.resetBars()
     say(("%d button%s held something undo cannot put back (for example a mount): drag %s onto a bar again yourself."):format(lost,
       lost == 1 and "" or "s", lost == 1 and "it" or "those"))
   end
+  local others = otherForms(s)
+  if others then say(("Your main bar changes with your form or stance. Change to %s and type it again for that bar."):format(others)) end
   say("Your bars are now the coach's layout. Changed your mind? /coach bar undo puts your own buttons back.")
   C.rescanKeysSoon()
   return true

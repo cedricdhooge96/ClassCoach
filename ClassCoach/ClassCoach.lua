@@ -498,6 +498,9 @@ local function buildState(now)
   local power, maxPower, powerKind = API.power(profile.power)
   local weapons, imbues = C.weapons or {}, ClassCoachCharDB.imbues or {}
   local onMain, onOff = C.enchants[0], C.enchants[1]
+  local form, stealthed = API.form(formOf, profile.forms), API.stealthed()
+  local _, swapped = API.mainBar()
+  local lists = profile.bars and profile.bars.forms or {}
   return Engine.newState({
     meta = profile.spells, forms = profile.forms, role = profile.role, demon = demon,
     killTime = ClassCoachDB.smartDots ~= false and kill and kill.n >= KILL_SAMPLES and kill.avg or nil,
@@ -506,7 +509,7 @@ local function buildState(now)
     usesMana = C.usesMana and (profile.power == "mana" or not inCombat), manaPct = manaPct, manaExact = exact, manaLevel = C.manaLevel, manaMax = C.manaMax,
     manaPad = manaPad, manaRegen = C.regen and C.regen.idle,
     power = power, maxPower = maxPower, powerKind = powerKind, points = points,
-    form = API.form(formOf, profile.forms), stealthed = API.stealthed(),
+    form = form, stealthed = stealthed, barForm = swapped and (stealthed and lists.stealth and "stealth" or form) or nil,
     healthPct = (not inCombat) and API.healthPct() or nil, pet = API.pet(), hasPet = hasPet,
     casting = casting, target = target, targetCasting = targetCasting, tanking = tanking,
     fighting = inCombat and API.enemiesFighting() or 0, friend = currentFriend(target, inCombat), party = currentParty(now, inCombat),
@@ -1102,6 +1105,7 @@ local function mainBarChanged()
   C.slots = API.barSlots
   refreshIcons()
   C.lendMacroKeys()
+  C.barPending = true
   C.refreshNow()
 end
 handlers.UPDATE_BONUS_ACTIONBAR, handlers.ACTIONBAR_PAGE_CHANGED = mainBarChanged, mainBarChanged
