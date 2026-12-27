@@ -179,7 +179,7 @@ local NEEDS = {
   "C_Item.GetItemCount", "C_Item.GetItemInfo", "C_Item.GetItemInfoInstant", "C_Item.GetItemSpell", "C_Item.GetWeaponEnchantInfo",
   "C_Item.PickupItem", "C_Secrets.ShouldAurasBeSecret", "C_Secrets.HasSecretRestrictions", "C_Secrets.GetPowerTypeSecrecy",
   "C_Spell.GetSpellCooldown", "C_Spell.GetSpellDescription", "C_Spell.GetSpellInfo", "C_Spell.GetSpellName", "C_Spell.GetSpellIDForSpellIdentifier", "QueryCastSequence", "C_Spell.GetSpellPowerCost",
-  "C_Spell.GetSpellTexture", "C_Spell.IsAutoRepeatSpell", "C_Spell.IsSpellUsable", "C_Spell.PickupSpell",
+  "C_Spell.GetSpellTexture", "C_Spell.IsAutoRepeatSpell", "C_Spell.IsSpellInRange", "C_Spell.IsSpellUsable", "C_Spell.PickupSpell",
   "C_SpellBook.GetNumSpellBookSkillLines", "C_SpellBook.GetSpellBookItemInfo", "C_SpellBook.GetSpellBookItemTexture",
   "C_SpellBook.GetSpellBookSkillLineInfo", "C_SpellBook.IsSpellKnown", "C_SwingTimer.IsTargetWithinSwingRange", "C_Timer.After", "C_Timer.NewTicker", "debugprofilestop",
   "Settings.RegisterVerticalLayoutCategory", "Settings.RegisterAddOnSetting", "Settings.RegisterAddOnCategory",
@@ -600,6 +600,13 @@ function API.inMeleeRange()
   local v = plain(try(C_SwingTimer.IsTargetWithinSwingRange, hand))
   if type(v) ~= "boolean" then return nil end
   return v
+end
+
+-- Does this spell reach your target? true / false / nil (the game can't say: no target, or a
+-- spell without a range). Its documentation does not call the answer hidden.
+function API.inRange(id)
+  local v = plain(try(C_Spell.IsSpellInRange, id, "target"))
+  if type(v) == "boolean" then return v end
 end
 
 -- Is a temporary buff on a weapon (a Shaman imbue, a poison, a stone, an oil)?

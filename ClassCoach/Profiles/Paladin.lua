@@ -30,7 +30,7 @@ local PALADIN_SPELLS = {
   ["Seal of Wisdom"]        = { self = true, learn = 38 },
   -- off the global cooldown; Improved Judgement (15 and 16 in the build) takes 2 s off. The game's own reading wins out of a fight.
   ["Judgement"]       = { cd = true, cdTime = 10, harm = true, learn = 4 },
-  ["Holy Strike"]     = { cd = true, cdTime = 10, harm = true, core = true, learn = 6 },
+  ["Holy Strike"]     = { melee = true, cd = true, cdTime = 10, harm = true, core = true, learn = 6 },
   ["Consecration"]    = { cd = true, cdTime = 8, harm = true, learn = 20 },
   ["Exorcism"]        = { cd = true, cdTime = 15, harm = true, learn = 20 },
   ["Hammer of Wrath"] = { cd = true, cdTime = 6, harm = true, learn = 44 },

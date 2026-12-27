@@ -250,6 +250,11 @@ function UnitChannelInfo(u)
 end
 C_Spell = {
   GetSpellInfo = function(id) local s = P.spells[id]; return s and { name = s.name, spellID = id, castTime = (s.cast or 0) * 1000, minRange = 0, maxRange = s.range or 0 } end,
+  -- P.target.yards: how far away it is. nil: the game cannot say (as for a spell without a range).
+  IsSpellInRange = function(id)
+    local s = P.spells[id]
+    if P.target and P.target.yards and s and s.range then return P.target.yards <= s.range end
+  end,
   IsAutoRepeatSpell = function(id) return P.repeating == id end,
   PickupSpell = function(id) M.cursor = { spell = id } end,
   GetSpellDescription = function(id) return P.spells[id] and P.spells[id].text end,
@@ -384,8 +389,12 @@ function PlaceAction(slot)
 end
 function UnitClassification(u) if u == "target" and P.target then return P.target.elite and "elite" or "normal" end end
 function UnitCreatureType(u) if u == "target" and P.target then return identity(P.target, P.target.kind) end end
--- Forever's swing timer: in reach when the test says so (P.target.inMelee), nil without a target.
-C_SwingTimer = { IsTargetWithinSwingRange = function() if P.target then return P.target.inMelee == true end end }
+-- Forever's swing timer: nil without a target. In a fight the enemy stands in front of you, unless the test says otherwise.
+C_SwingTimer = { IsTargetWithinSwingRange = function()
+  if not P.target then return nil end
+  if P.target.inMelee == nil then return P.combat end
+  return P.target.inMelee
+end }
 function UnitAttackSpeed(u) if u == "player" then return P.swingSpeed or 3.6, nil end end
 -- The game's talent window: PlayerSpellsFrame.TalentsFrame, one button per talent of P.tree.
 function M.talentWindow(open)

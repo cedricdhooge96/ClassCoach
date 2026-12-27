@@ -258,6 +258,7 @@ function Engine.followKey(profile, s, chain, keySteps, at, fresh, max)
   end
   local function canCast(key)
     if not s.spells[key] or s:immune(key) then return false end
+    if key ~= now.key and s:inRange(key) == false then return false end   -- the coach has one that reaches
     local meta = profile.spells[key]
     if meta and meta.auto then return true end
     return s:ready(key) ~= false and s:usable(key) ~= false
@@ -298,7 +299,7 @@ function Engine.followKey(profile, s, chain, keySteps, at, fresh, max)
       end
       first = asStep(K)
       if not first then return chain, false end
-      if now.key == K.key then first.why = now.why else first.why = first.label .. ": next on your smart key." end
+      if now.key == K.key then first.why, first.tooFar = now.why, now.tooFar else first.why = first.label .. ": next on your smart key." end
       from = at + 1
     end
   end

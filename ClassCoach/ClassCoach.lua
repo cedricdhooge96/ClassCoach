@@ -461,7 +461,7 @@ local function buildState(now)
     casting = casting, target = currentTarget(), hasWand = C.hasWand, swingSpeed = C.swingSpeed,
     inMelee = API.inMeleeRange(), buffs = C.buffs, buffsNow = not inCombat, mainHandBuff = C.mainHand, offHandBuff = C.offHand,
     keys = C.keys, spells = C.spells, bookReady = next(C.spells) ~= nil, tracker = C.tracker, fightTime = C.tracker:fightTime(now),
-    check = { ready = once(API.ready), usable = once(API.usable), repeating = API.repeating }, barPage = API.barPage(),
+    check = { ready = once(API.ready), usable = once(API.usable), inRange = API.inRange, repeating = API.repeating }, barPage = API.barPage(),
     itemCount = API.itemCount, equipped = API.equipped, faction = C.faction, journey = (not inCombat) and C.journeyData(now) or nil,
     talent = C.talentState,
   })

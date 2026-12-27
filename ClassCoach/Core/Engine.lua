@@ -23,7 +23,8 @@ State.__index = State
 -- manaLevel, healthPct (nil when hidden), hasPet, target, hasWand, buffs (API.playerBuffs, or nil),
 -- buffsNow (they were read just now, not before the fight), mainHandBuff, offHandBuff, keys,
 -- casting (what you cast or channel at this moment: { key, name, icon, channel, left }, or nil),
--- spells (resolved by key), tracker, fightTime, check (ready/usable functions)
+-- inMelee (in reach of your swings: true / false / nil),
+-- spells (resolved by key), tracker, fightTime, check (ready, usable, inRange, repeating: functions of a spell id)
 function Engine.newState(fields)
   return setmetatable(fields, State)
 end
@@ -65,6 +66,16 @@ function State:usable(key, rank)
   local usable, short = self.check.usable(rank == 1 and sp.lowest or sp.id)
   if short == true then return false end
   return usable
+end
+
+-- Does this spell reach your target? true / false / nil when unknown. Only for the enemy in front
+-- of you, never for a later step of the plan: by then you may stand somewhere else.
+function State:inRange(key)
+  local sp, meta = self.spells[key], self.meta and self.meta[key]
+  local reaches
+  if sp then reaches = self.check.inRange(sp.id) end
+  if reaches == nil and meta and meta.melee then return self.inMelee end
+  return reaches
 end
 
 -- Seconds left on your damage-over-time spell on the current enemy (0 = gone).
@@ -310,6 +321,24 @@ local function nobody(profile, s)
     filler = true, melee = true, stop = true }
 end
 
+-- Too far away. The step stays: a caster who is told to do something else ends up hitting with his
+-- staff, and the smart key cannot skip a step either. Only a strike gives way to a spell that
+-- does reach, for somebody who has both. at: the state the step was chosen in.
+local function reach(profile, s, list, step, at)
+  if step.running or step.wait or onYou(profile, step.key) then return step end
+  if step.melee then
+    if s.inMelee == false and not healsHere(profile, s) then step.tooFar, step.why = true, "Walk to the enemy." end
+    return step
+  end
+  if s:inRange(step.key) ~= false then return step end
+  if profile.spells[step.key].melee then
+    local other = pick(list, at, function(entry) return s:inRange(entry.spell) == true end)
+    if other then return other end
+  end
+  step.tooFar, step.why = true, "Step closer: " .. step.label .. " does not reach."
+  return step
+end
+
 local simulate   -- below: the moment after what you are casting now
 
 -- The fight has begun for this enemy, though the game does not say so yet: your pull is on its
@@ -339,9 +368,9 @@ function Engine.next(profile, s)
       step.retry = true
       step.why = step.label .. " was resisted. Cast it again."
     end
-    return step
+    return reach(profile, s, profile.priority, step, at)
   end
-  return opening(profile, at)
+  return reach(profile, s, profile.opener, opening(profile, at), at)
 end
 
 ---------------------------------------------------------------------------

@@ -71,6 +71,7 @@ spells = {
 - `debuff = 18`: it leaves damage over time on the enemy for about that long. The real length is read from the spell's description when possible; this is the fallback. The coach then tracks it per enemy and stops suggesting it on enemies about to die (add `always = true` to a priority entry to opt out).
 - `harm = true`: it damages or hinders the enemy, so it can be resisted. (Spells with `debuff` count already.) Add `travel = true` when it flies to the enemy, so its result arrives later.
 - `auto = true`: it repeats by itself once started (a wand). It is never treated as "on cooldown".
+- `melee = true`: a strike that needs melee reach.
 - `channel = 5`: you channel it for that many seconds. The plan counts them; the game does not say how long before you start.
 - `cast = 2.5`: its cast time, only when the one the game gives is wrong for the plan.
 - `summons = "Voidwalker"`: casting it brings out that pet (`s.demon`).
@@ -103,6 +104,8 @@ What the engine does by itself, so no profile has to:
   pulls. Ask `Engine.pullsHere(profile, s)`, not `s.inGroup`, when you mean "somebody else pulls".
 - **Nobody to hit.** In a fight without a living enemy targeted only steps on yourself are shown (`self`, `totem`,
   `summons`, `restores`), else "Pick an enemy" or "It is dead". A healer in a group keeps his `filler`.
+- **Too far away.** A step that does not reach stays, with "Step closer: ...". Only a spell with `melee = true` (a
+  strike) gives way to the first entry of the list that does reach. Do not write range rules yourself.
 - **You are busy.** During a channel the ring keeps it ("let it finish"); during a cast it shows what follows. After
   the pull it goes on with `priority`, also while the spell is still in the air.
 
@@ -125,6 +128,7 @@ What the engine does by itself, so no profile has to:
 | `s:known(key)`, `s:ready(key)`, `s:usable(key)` | Spell checks (`nil` = unknown) |
 | `s:debuffUp(key)`, `s:totemUp(element)` | Own timers from your casts |
 | `s.casting` | What you cast or channel now: `{ key, name, icon, channel, left }`, or nil |
+| `s:inRange(key)`, `s.inMelee` | Does it reach your target; are your swings in reach. nil = the game can't say |
 | `s:sinceCast(key)`, `s:castsOnTarget(key)` | Seconds since last cast; casts on this enemy this fight |
 | `s:enemies()` | Living enemies you cast at in this fight. Not the ones seen dead, nor one you did not touch for 15 seconds with nothing of yours ticking on it |
 | `s:buff(keyOrName)`, `s:buffLeft(keyOrName)` | Is it up; seconds left (0 = not up, `math.huge` = no end). In a fight the game hides your buffs: then by the end time read just before it and your own recasts, `nil` when it was never seen. A dispelled buff is not noticed |

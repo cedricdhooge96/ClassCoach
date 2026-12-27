@@ -128,13 +128,14 @@ local duel = { ID = { Cut = 9001, Gash = 9002, Jolt = 9003, Guard = 9004, Banner
   Tonic = 9010, Mend = 9011, Shoot = 5019 } }
 local COOLDOWN = { Cut = 8, Jolt = 6, Volley = 20, Blast = 8, Tonic = 120, Mend = 10 }
 local FREE = { Shoot = true, Tonic = true }
+local RANGE = { Cut = 5, Gash = 5, Jolt = 20, Dart = 30, Burn = 30, Volley = 30, Blast = 30, Shoot = 30 }
 -- knows: the spells in your book (default all; the wand only for the Archer)
 function duel.login(spec, knows)
   local names = knows or {}
   if not knows then for name in pairs(duel.ID) do if name ~= "Shoot" or spec == "Archer" then names[#names + 1] = name end end end
   local spells, book = {}, {}
   for i, name in ipairs(names) do
-    spells[duel.ID[name]], book[i] = { name = name, cost = FREE[name] and 0 or 30 }, duel.ID[name]
+    spells[duel.ID[name]], book[i] = { name = name, cost = FREE[name] and 0 or 30, range = RANGE[name] }, duel.ID[name]
   end
   M.player({ class = "DUELIST", className = "Duelist", level = 20, mana = 2000, maxMana = 2000, spells = spells, book = book,
     equipped = spec == "Archer" and { [18] = 1 } or {} })

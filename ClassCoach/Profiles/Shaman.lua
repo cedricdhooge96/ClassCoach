@@ -201,7 +201,7 @@ ns.RegisterProfile({
   mana = { low = 25, medium = 55 },
   spells = Kit.spells(SHAMAN_SPELLS, {
     -- Forever: 8 second cooldown and 100% weapon damage since Blizzard's hotfix of 10 November 2026
-    ["Stormstrike"] = { core = true, cd = true, cdTime = 8 },
+    ["Stormstrike"] = { core = true, melee = true, cd = true, cdTime = 8 },
     -- optional Forever talent (not in the Icy Veins leveling build; both of its level-60 builds take it). Its cooldown is not in any
     -- source; cdTime only counts while the game says nothing (the global cooldown),
     -- a clear "ready" or "not ready" from the game always wins.
