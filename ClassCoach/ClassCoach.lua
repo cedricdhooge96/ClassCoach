@@ -415,7 +415,7 @@ function C.journeyData(now)
   local talents = C.talentState
   j = { at = now, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(),
     talentsSpent = talents and talents.have and talents.have.spent or nil, professions = API.professions(),
-    freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
+    race = API.race(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
     atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false }
   C.journey = j
   return j
@@ -528,7 +528,7 @@ end
 
 -- What the engine needs to know to talk about professions: the data, your class, and your settings.
 function C.professionOptions()
-  return { professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks, class = C.class, goal = ClassCoachDB.professionGoal,
+  return { professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks, class = C.class, faction = C.faction, goal = ClassCoachDB.professionGoal,
     first = ClassCoachCharDB.professionA, second = ClassCoachCharDB.professionB, secondary = ClassCoachDB.remindSecondary,
     readable = API.professionsReadable }
 end

@@ -1,6 +1,7 @@
 -- What the client hides, from Blizzard's own documentation. Written by tools/secrecy.lua; do not edit.
 -- "" = never hidden; false = not in the documentation, so unknown.
 return { build = "1.60.1.71619", flags = {
+  ["ACTIONBAR_PAGE_CHANGED"] = "",
   ["ACTIONBAR_SLOT_CHANGED"] = "",
   ["ACTIVE_TALENT_GROUP_CHANGED"] = "",
   ["ADDON_ACTION_BLOCKED"] = "",
@@ -79,6 +80,7 @@ return { build = "1.60.1.71619", flags = {
   ["CreateSettingsButtonInitializer"] = false,
   ["CreateSettingsListSectionHeaderInitializer"] = false,
   ["EditMacro"] = false,
+  ["GROUP_ROSTER_UPDATE"] = "",
   ["GetActionBarToggles"] = false,
   ["GetActionInfo"] = false,
   ["GetBindingAction"] = false,
@@ -144,7 +146,10 @@ return { build = "1.60.1.71619", flags = {
   ["UNIT_SPELLCAST_START"] = "SecretWhenUnitSpellCastRestricted",
   ["UNIT_SPELLCAST_SUCCEEDED"] = "SecretWhenUnitSpellCastRestricted",
   ["UPDATE_BINDINGS"] = "",
+  ["UPDATE_BONUS_ACTIONBAR"] = "",
   ["UPDATE_MACROS"] = "",
+  ["UPDATE_SHAPESHIFT_FORM"] = "",
+  ["UPDATE_STEALTH"] = "",
   ["UnitAffectingCombat"] = "",
   ["UnitAttackSpeed"] = "SecretWhenUnitStatsRestricted",
   ["UnitCanAttack"] = "",
@@ -171,6 +176,7 @@ return { build = "1.60.1.71619", flags = {
   ["UnitPowerMax"] = "SecretWhenUnitPowerMaxRestricted",
   ["UnitPowerPercent"] = "SecretWhenCurveSecret SecretWhenUnitPowerRestricted",
   ["UnitPowerType"] = "",
+  ["UnitRace"] = "SecretWhenUnitIdentityRestricted",
   ["UnitThreatSituation"] = "SecretWhenUnitThreatStateRestricted",
   ["UnitXP"] = "",
   ["UnitXPMax"] = "",

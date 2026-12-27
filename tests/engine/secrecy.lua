@@ -10,7 +10,7 @@ local flags = dofile(ROOT .. "/tests/fixtures/secrecy.lua").flags
 M.player({ class = "SHAMAN", className = "Shaman", level = 20, mana = 200, maxMana = 300, spells = { [403] = { name = "Lightning Bolt", cost = 15 } }, book = { 403 },
   pet = { family = "Wolf" } })
 local boar = { name = "Boar", kind = "Beast", level = 20, hostile = true, guid = "Creature-1" }
-M.P.combat, M.P.instance, M.P.target, M.P.plates, M.P.totems = true, true, boar, { nameplate1 = boar }, { true }
+M.P.combat, M.P.instance, M.P.target, M.P.plates, M.P.totems, M.P.race = true, true, boar, { nameplate1 = boar }, { true }, "Dwarf"
 M.P.power, M.P.party, boar.casts = { [1] = 20 }, { { class = "PRIEST", role = "HEALER" } }, "cast"
 M.P.cast, M.P.channel = { id = 403, from = M.now, ends = M.now + 2 }, { id = 403, from = M.now, ends = M.now + 2 }
 
@@ -24,7 +24,7 @@ local ASKED = {
   { "UnitCastingInfo", "hidden", "target" },
   { "GetPowerRegen", "hidden" }, { "UnitAttackSpeed", "hidden", "player" }, { "GetTotemInfo", "hidden", 1 },
   { "UnitName", "hidden", "target" }, { "UnitGUID", "hidden", "target" }, { "UnitCreatureType", "hidden", "target" },
-  { "UnitClass", "readable", "player" }, { "UnitCreatureFamily", "readable", "pet" }, { "UnitIsUnit", "readable", "target", "nameplate1" },
+  { "UnitClass", "readable", "player" }, { "UnitRace", "readable", "player" }, { "UnitCreatureFamily", "readable", "pet" }, { "UnitIsUnit", "readable", "target", "nameplate1" },
   { "UnitCastingInfo", "readable", "player" }, { "UnitChannelInfo", "readable", "player" },
   { "C_UnitAuras.GetAuraDataByIndex", "an error", "player", 1, "HELPFUL" },   -- RequiresUnitAuraAccess
 }

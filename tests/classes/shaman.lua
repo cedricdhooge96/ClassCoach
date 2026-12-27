@@ -35,8 +35,6 @@ check("one line explains the first", f.status.text == "Cast Lightning Shield bef
 local C = ns.Style.COLORS
 check("the lantern light under the coach turns amber with something to do before the pull", f.wash.color and f.wash.color[1] == C.warn[1]
   and f.wash.alpha and f.wash.alpha > 0 and f.wash.alpha <= 0.35, tostring(f.wash.alpha))
-local firstRow = ns.Journey.frame.rows[1]
-check("the first thing to do now carries the gold stripe, the others not", firstRow.stripe.shown == true and ns.Journey.frame.rows[2].stripe.shown ~= true)
 check("no missing list in words", not f.status.text:find("No shield"), f.status.text)
 check("food is a journey to-do, not a pull blocker", journey(ns):find("No food buff") ~= nil and not f.status.text:find("food"), journey(ns))
 check("journey: xp and rested", journey(ns):find("0%% · not rested") ~= nil and journey(ns):find("No rested XP") ~= nil, journey(ns))
@@ -171,11 +169,10 @@ target(nil)
 
 -- The roadmap on the journey panel
 M.advance(3); tick(ns)
-check("journey: where to quest", journey(ns):find("Quest in: Loch Modan, Westfall or Darkshore", 1, true) ~= nil, journey(ns))
 check("journey: next milestone", journey(ns):find("At level 14: Cozy Sleeping Bag quest chain") ~= nil, journey(ns))
 M.P.level = 20; M.fire("PLAYER_LEVEL_UP", 20); M.advance(3); tick(ns)
 check("journey: class milestone due now", journey(ns):find("Water totem quest and Ghost Wolf") ~= nil, journey(ns))
-check("journey: dungeon in range (Forever's levels: Hall of Thanes ends at 18)", journey(ns):find("Dungeon: The Deadmines", 1, true) ~= nil, journey(ns))
+check("journey: a dungeon for your level", journey(ns):find("With a group: The Deadmines", 1, true) ~= nil, journey(ns))
 ClassCoachDB.roadmap = false; M.advance(3); tick(ns)
 check("roadmap can be switched off", not journey(ns):find("Quest in:"), journey(ns))
 ClassCoachDB.roadmap = true

@@ -337,7 +337,7 @@ ns.C.journey = nil; M.advance(3); tick(ns)
 check("both slots taken: nothing more to learn there; the missing free one is still named", not journey(ns):find("Learn Tailoring", 1, true)
   and journey(ns):find("Also learn Fishing", 1, true) ~= nil, journey(ns))
 check("at most two what-next lines, your main professions first", journey(ns):find("Herbalism 20: pick", 1, true) ~= nil
-  and journey(ns):find("Mining 70 of 75: train the next rank", 1, true) ~= nil and journey(ns):find("Cooking 10: cook Charred Wolf Meat", 1, true) ~= nil
+  and journey(ns):find("Mining 70 of 75: train the next rank", 1, true) ~= nil and journey(ns):find("Cooking 10: cook Brilliant Smallfish", 1, true) ~= nil
   and not journey(ns):find("First Aid 30", 1, true), journey(ns))
 ClassCoachDB.remindSecondary = false; ns.C.journey = nil; M.advance(3); tick(ns)
 check("the free professions can be switched off", not journey(ns):find("Also learn", 1, true), journey(ns))

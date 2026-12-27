@@ -68,18 +68,20 @@ end
 local function journeyNow(ns)
   local f, parts = ns.Journey.frame, {}
   if not f.shown then return "" end
-  for _, r in ipairs(f.rows) do
-    if r.shown and r.label.text ~= "" and not r.label.text:find("^At level ") then parts[#parts + 1] = r.label.text end
-  end
+  local function add(text) if text ~= "" and not text:find("^At level ") then parts[#parts + 1] = text end end
+  for _, r in ipairs(f.rows) do if r.shown then add(r.label.text) end end
+  if f.more.shown then for text in f.more.hint:gmatch("[^\n]+") do add(text) end end
   parts[#parts + 1] = f.hint.text
   return table.concat(parts, " | ")
 end
--- Everything the journey panel is showing, as one string.
+-- Everything the journey panel is showing, as one string, with what is behind "+N more" and the tooltip of "where to be".
 local function journey(ns)
   local f, parts = ns.Journey.frame, {}
   if not f.shown then return "(hidden)" end
   parts[#parts + 1] = f.barText.text
   for _, r in ipairs(f.rows) do if r.shown and r.label.text ~= "" then parts[#parts + 1] = r.label.text end end
+  if f.rows[1].shown and f.rows[1].label.text:find("^Quest in: ") then parts[#parts + 1] = f.rows[1].hint end
+  if f.more.shown then parts[#parts + 1] = f.more.hint end
   parts[#parts + 1] = f.hint.text
   return table.concat(parts, " | ")
 end

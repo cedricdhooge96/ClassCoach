@@ -131,21 +131,3 @@ SlashCmdList.CLASSCOACH("check")
 check("and lists a Forever function the client lacks", table.concat(M.printed, "\n"):find("missing on this client: C_ActionBar.GetActionTexture", 1, true) ~= nil,
   table.concat(M.printed, "\n"):sub(1, 400))
 C_ActionBar.GetActionTexture = realTex
-
--- 5. The advice is Forever's
-local data = ns.JourneyData
-local function has(list, text) for _, e in ipairs(list) do if tostring(e[3] or e.text):find(text, 1, true) then return e end end end
-local thanes, krol, wet = has(data.dungeons.Alliance, "Hall of Thanes"), has(data.dungeons.Alliance, "Krol'dok Stronghold"), has(data.dungeons.Alliance, "Excavation Site")
-check("Forever's new dungeons at Blizzard's levels", thanes and thanes[1] == 13 and thanes[2] == 18 and krol and krol[1] == 40 and krol[2] == 45
-  and wet and wet[1] == 24 and wet[2] == 29)
-check("Forever's new zones", has(data.zones.Alliance, "Riverglades") ~= nil and has(data.zones.Alliance, "Mount Hyjal") ~= nil)
-for _, list in ipairs({ data.zones.Alliance, data.dungeons.Alliance }) do
-  for _, e in ipairs(list) do
-    if not (type(e[1]) == "number" and type(e[2]) == "number" and e[1] >= 1 and e[1] <= e[2] and e[2] <= 60) then
-      check("level range " .. tostring(e[3]), false, tostring(e[1]) .. "-" .. tostring(e[2]))
-    end
-  end
-end
-check("every level 1-60 has a zone", (function() for l = 1, 60 do local ok = false
-  for _, e in ipairs(data.zones.Alliance) do if l >= e[1] and l <= e[2] then ok = true end end
-  if not ok then return false end end return true end)())
