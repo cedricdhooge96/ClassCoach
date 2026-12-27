@@ -14,16 +14,9 @@
 # The game runs Lua 5.1, so the tests do too (PUC-Rio lua5.1; LuaJIT also works).
 cd "$(dirname "$0")/.." || exit 1
 
-# KNOWN FAULTS: sweeps that fail on the profile itself, and how many checks fail. They are
-# shown and do not fail the run; one failure more does. When you repair the profile, lower
-# the number or delete the line. Found when every spec, not only the default one, got a sweep:
-#   Restoration: its pull text names Chain Lightning from level 1 (learned at 32), and it asks for
-#     Rockbiter (10 to 29) or Windfury (from 30) on your weapon while its bars hold Flametongue.
-#   Discipline: the milestone "Penance talent" shows at 30; the build it links takes it at 36.
-export KNOWN_FAULTS="
-sweep:SHAMAN/Restoration=388
-sweep:PRIEST/Discipline=51
-"
+# KNOWN FAULTS: "sweep:CLASS/Spec=number", one a line: sweeps that fail on the profile itself, and
+# how many checks fail. They are shown and do not fail the run; one failure more does. Empty is right.
+export KNOWN_FAULTS=""
 export LUA="${LUA:-lua5.1}" LIMIT="${LIMIT:-300}" SWEEP_PRINT="" FAULTS=""
 if ! command -v "$LUA" >/dev/null 2>&1; then
   echo "No $LUA found: install Lua 5.1 (apt install lua5.1) or set LUA=..." >&2

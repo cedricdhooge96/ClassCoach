@@ -16,9 +16,6 @@ for path in io.popen("cd " .. ROOT .. " && find ClassCoach -name '*.lua'"):lines
   check(path .. " is on disk, and in the .toc", inToc[path] == true)
 end
 
--- Written before a profile had to name its sources: whoever rewrites one takes it off this list.
-local UNSOURCED = { ["SHAMAN/Enhancement"] = true, ["SHAMAN/Restoration"] = true, ["PRIEST/Discipline"] = true, ["WARLOCK/Affliction"] = true,
-  ["PALADIN/Retribution"] = true, ["MAGE/Arcane"] = true }
 M.player({ class = "TINKER", className = "Tinker", level = 1 })
 local ns = T.load()
 check("no profile is left out", #ns.Profiles.problems == 0, table.concat(ns.Profiles.problems, "; "))
@@ -41,7 +38,7 @@ for _, p in ipairs(ns.Profiles.list) do
   for _, src in ipairs(p.sources) do if src.url and src.read then sites[src.site] = true end end
   local first = next(sites)
   local who = p.class .. "/" .. p.spec
-  if p.class ~= "ANY" and not UNSOURCED[who] then
+  if p.class ~= "ANY" then
     check(who .. " names two different sites that were read, with the date", first ~= nil and next(sites, first) ~= nil)
   end
 end

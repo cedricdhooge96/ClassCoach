@@ -37,6 +37,10 @@ Profiles\Priest.lua
 Profiles\Warlock.lua
 Profiles\Paladin.lua
 Profiles\Mage.lua
+Profiles\Warrior.lua
+Profiles\Rogue.lua
+Profiles\Hunter.lua
+Profiles\Druid.lua
 
 UI\Style.lua
 UI\Panel.lua
