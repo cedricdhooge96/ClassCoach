@@ -39,17 +39,21 @@ function State:ready(key)
   if not sp then return false end
   local game = self.check.ready(sp.id)
   if game ~= nil then return game end
+  local left = self:cooldownLeft(key)
+  return left and left == 0
+end
+
+-- Seconds until a spell with `cdTime` is back, by your own casts (0 = ready, nil = unknown).
+function State:cooldownLeft(key)
   local meta = self.meta and self.meta[key]
-  if meta and meta.cdTime and self.tracker then
-    local since = self.tracker:sinceCast(key, self.now)
-    if type(meta.cd) == "string" then
-      for other, m in pairs(self.meta) do
-        if m.cd == meta.cd and other ~= key then since = math.min(since, self.tracker:sinceCast(other, self.now)) end
-      end
+  if not (meta and meta.cdTime and self.tracker) then return nil end
+  local since = self.tracker:sinceCast(key, self.now)
+  if type(meta.cd) == "string" then
+    for other, m in pairs(self.meta) do
+      if m.cd == meta.cd and other ~= key then since = math.min(since, self.tracker:sinceCast(other, self.now)) end
     end
-    return since >= meta.cdTime
   end
-  return nil
+  return math.max(0, meta.cdTime - since)
 end
 
 function State:usable(key, rank)
@@ -362,18 +366,6 @@ function Sim:usable(key, rank)
   if self.mana and sp and cost > self.mana then return false end
   return self.base:usable(key)
 end
--- Seconds until a spell with `cdTime` is back, counted from your own casts (0 = ready, nil = unknown).
-local function cooldownLeft(s, key, meta)
-  if not (meta and meta.cdTime and s.tracker) then return nil end
-  local since = s.tracker:sinceCast(key, s.now)
-  if type(meta.cd) == "string" then
-    for other, m in pairs(s.meta or {}) do
-      if m.cd == meta.cd and other ~= key then since = math.min(since, s.tracker:sinceCast(other, s.now)) end
-    end
-  end
-  return math.max(0, meta.cdTime - since)
-end
-
 function Sim:ready(key)
   local meta = self.profile.spells[key]
   local pressed = meta and meta.cd and self.virtualCd[meta.cd == true and key or meta.cd]
@@ -384,7 +376,7 @@ function Sim:ready(key)
   end
   -- not pressed in this plan: a cooldown counted from your own casts runs out as the plan goes on
   -- (unless the game says it is ready now: a reset)
-  local left = self.base:ready(key) ~= true and cooldownLeft(self.base, key, meta) or nil
+  local left = self.base:ready(key) ~= true and self.base:cooldownLeft(key) or nil
   if left and left > 0 then
     if left > self.now - self.base.now then return false end
     if not self.base:known(key) then return false end
@@ -427,7 +419,7 @@ local function later(profile, s, sim)
   end
   -- the moments a spell with a known cooldown is back (a shock, Stormstrike)
   for key, meta in pairs(profile.spells) do
-    local left = meta.cdTime and sim.base:known(key) and sim.base:ready(key) ~= true and cooldownLeft(sim.base, key, meta)
+    local left = meta.cdTime and sim.base:known(key) and sim.base:ready(key) ~= true and sim.base:cooldownLeft(key)
     if left and left > 0 then times[#times + 1] = s.now + left end
     local pressed = meta.cdTime and meta.cd and sim.virtualCd[meta.cd == true and key or meta.cd]
     if pressed and pressed + meta.cdTime > sim.now then times[#times + 1] = pressed + meta.cdTime end
