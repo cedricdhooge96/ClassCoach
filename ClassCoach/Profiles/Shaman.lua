@@ -153,7 +153,7 @@ local MILESTONES = {
 --          Stormstrike (25+), while mana is not low
 --   always Fire Nova only on two or more enemies at your Fire totem
 -- Each spell's cooldown is counted (cdTime), so the ring stays on one plan
--- press after press, and in a fight the mana estimate only goes down.
+-- press after press.
 ---------------------------------------------------------------------------
 local function shocksHere(s)
   return s:castsOnTarget("Earth Shock") + s:castsOnTarget("Flame Shock") + s:castsOnTarget("Frost Shock")
