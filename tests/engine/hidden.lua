@@ -73,4 +73,22 @@ M.plate("nameplate3", nil); M.advance(0.5); tick(ns)
 check("its nameplate goes: still the same enemy", ns.C.lastState:debuffLeft("Corruption") > 0)
 leave(); target(nil)
 
+-- /coach check asks the client what it hides
+M.P.instance = nil; M.plate("nameplate1", nil); M.plate("nameplate2", nil)
+M.secrecy.power = { [0] = 1, [1] = 0, [2] = 1, [3] = 2, [4] = 0 }
+local ids = ns.SpellData.WARLOCK
+M.secrecy.spell = { [ids["Corruption"].ids[#ids["Corruption"].ids]] = 0, [ids["Shadow Bolt"].ids[#ids["Shadow Bolt"].ids]] = 1 }
+ns.Trace.answer(true)
+target({ name = "Somebody", level = 12, hostile = false, player = true, guid = "Player-9" }); tick(ns)
+SlashCmdList.CLASSCOACH("check")
+local report = table.concat(ClassCoachDB.report, "\n")
+check("the power types", report:find("mana always, rage never, focus always, energy it depends, combo points never", 1, true) ~= nil, report:match("[^\n]*combo points[^\n]*"))
+check("only the spells that are never hidden", report:find("never hidden: Corruption (buff, cast, cooldown)\n", 1, true) ~= nil, report:match("never hidden[^\n]*"))
+check("what it reads of the target now, without the name of a player", report:find("your target's name readable, type nothing, id readable", 1, true) ~= nil
+  and not report:find("Somebody", 1, true), report:match("[^\n]*target's name[^\n]*"))
+local trace = table.concat(ns.Trace.session.events, "\n")
+check("the whole list goes to the trace, every class", trace:find("secrets WARLOCK: ", 1, true) ~= nil and trace:find("Shadow Bolt 111", 1, true) ~= nil and trace:find("Corruption 000", 1, true) ~= nil
+  and trace:find("secrets SHAMAN: ", 1, true) ~= nil and trace:find("Earth Shock 222", 1, true) ~= nil and not trace:find("secrets [^\n]*%.%.%.\n"), trace:match("[^\n]*secrets W[^\n]*"))
+target(nil)
+
 check("no errors logged", T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

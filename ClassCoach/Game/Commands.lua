@@ -7,6 +7,46 @@ local function describe(v)
   return tostring(v)
 end
 
+-- What the game hides, asked of the game: one answer for all nine classes. The chat gets the spells
+-- it never hides (a chance for a new feature); the trace gets every answer, as three figures per
+-- spell: its buff or debuff, its cast, its cooldown (0 never, 1 always, 2 it depends, ? no answer).
+local LEVEL = { [0] = "never", "always", "it depends" }
+local POWERS = { [0] = "mana", "rage", "focus", "energy", "combo points" }
+local PARTS = { "buff", "cast", "cooldown" }
+local function secrets(add, quiet)
+  local powers = {}
+  for kind = 0, #POWERS do powers[#powers + 1] = POWERS[kind] .. " " .. (LEVEL[API.powerSecrecy(kind)] or "unknown") end
+  add("the game hides values: %s; hidden: %s", tostring(API.hidesValues()), table.concat(powers, ", "))
+  local never, classes = {}, {}
+  for class in pairs(ns.SpellData) do if not quiet or class == C.class then classes[#classes + 1] = class end end
+  table.sort(classes)
+  for _, class in ipairs(classes) do
+    local all = {}
+    for name, data in pairs(ns.SpellData[class]) do
+      local answers, open = { API.spellSecrecy(data.ids[#data.ids]) }, {}
+      for i, part in ipairs(PARTS) do
+        if answers[i] == 0 then open[#open + 1] = part end
+        answers[i] = tostring(answers[i] or "?")
+      end
+      all[#all + 1] = name .. " " .. table.concat(answers, "", 1, #PARTS)
+      if open[1] then never[#never + 1] = ("%s (%s)"):format(name, table.concat(open, ", ")) end
+    end
+    table.sort(all)
+    for from = 1, #all, 10 do   -- a line of the trace is cut off at 300 letters
+      ns.Trace.add("check", "secrets %s: %s", class, table.concat(all, ", ", from, math.min(from + 9, #all)))
+    end
+  end
+  table.sort(never)
+  add("spells never hidden: %s", #never > 0 and table.concat(never, ", ") or "none")
+end
+
+-- Whether a value comes through, never the value: a target's name may be a player's.
+local function seen(fn, unit)
+  local v = API.try(fn, unit)
+  if v == nil then return "nothing" end
+  return API.plain(v) == nil and "hidden" or "readable"
+end
+
 -- quiet = true: only into the trace (no chat), for the snapshot after login
 local function check(quiet)
   local out = {}
@@ -28,8 +68,9 @@ local function check(quiet)
   for _, p in ipairs(API.professions() or {}) do profs[#profs + 1] = ("%s %s/%s"):format(p.name, tostring(p.skill), tostring(p.max)) end
   add("professions: %s", #profs > 0 and table.concat(profs, ", ") or "none read")
   add("mana now %s / %s (combat %s)", describe(API.try(UnitPower, "player", 0)), describe(API.try(UnitPowerMax, "player", 0)), tostring(API.inCombat()))
-  local restricted, secrecy = API.manaSecrecy()
-  add("the game hides values: %s; mana secrecy level %s", tostring(restricted), tostring(secrecy))
+  secrets(add, quiet)
+  add("right now: your health %s; your target's name %s, type %s, id %s, health %s", seen(UnitHealth, "player"), seen(UnitName, "target"),
+    seen(UnitCreatureType, "target"), seen(UnitGUID, "target"), seen(UnitHealth, "target"))
   local names = {}
   for key, sp in pairs(C.spells) do
     local usable, short = API.usable(sp.id)

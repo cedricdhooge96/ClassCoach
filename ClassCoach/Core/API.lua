@@ -178,6 +178,7 @@ local NEEDS = {
   "C_Container.GetContainerItemInfo", "C_Container.GetContainerNumFreeSlots", "C_Container.GetContainerNumSlots",
   "C_Item.GetItemCount", "C_Item.GetItemInfo", "C_Item.GetItemInfoInstant", "C_Item.GetItemSpell", "C_Item.GetWeaponEnchantInfo",
   "C_Item.PickupItem", "C_Secrets.ShouldAurasBeSecret", "C_Secrets.HasSecretRestrictions", "C_Secrets.GetPowerTypeSecrecy",
+  "C_Secrets.GetSpellAuraSecrecy", "C_Secrets.GetSpellCastSecrecy", "C_Secrets.GetSpellCooldownSecrecy",
   "C_Spell.GetSpellCooldown", "C_Spell.GetSpellDescription", "C_Spell.GetSpellInfo", "C_Spell.GetSpellName", "C_Spell.GetSpellIDForSpellIdentifier", "QueryCastSequence", "C_Spell.GetSpellPowerCost",
   "C_Spell.GetSpellTexture", "C_Spell.IsAutoRepeatSpell", "C_Spell.IsSpellInRange", "C_Spell.IsSpellUsable", "C_Spell.PickupSpell",
   "C_SpellBook.GetNumSpellBookSkillLines", "C_SpellBook.GetSpellBookItemInfo", "C_SpellBook.GetSpellBookItemTexture",
@@ -560,13 +561,14 @@ end
 -- Buffs, weapon buffs, totems, items (reliable out of combat only)
 ---------------------------------------------------------------------------
 
--- What the game says about hiding mana, for /coach check: whether this client
--- hides values at all, and its secrecy level for mana (a number from the game's
--- SecrecyLevel list). Diagnostics only: the ledger keeps going by what each read
--- returns (a hidden value reads as unknown), since these answers are documented
--- for Forever but not yet seen in game.
-function API.manaSecrecy()
-  return plain(try(C_Secrets.HasSecretRestrictions)), plain(try(C_Secrets.GetPowerTypeSecrecy, 0))
+-- What the game itself says about hiding things, for /coach check: 0 never, 1 always, 2 it depends
+-- (its SecrecyLevel list), or nil. The same for every character on this client. Diagnostics only:
+-- the coach goes by what each read returns, since a hidden value reads as unknown anyway.
+function API.hidesValues() return plain(try(C_Secrets.HasSecretRestrictions)) end
+function API.powerSecrecy(powerType) return plain(try(C_Secrets.GetPowerTypeSecrecy, powerType)) end
+-- as a buff or debuff, its cast, its cooldown
+function API.spellSecrecy(id)
+  return plain(try(C_Secrets.GetSpellAuraSecrecy, id)), plain(try(C_Secrets.GetSpellCastSecrecy, id)), plain(try(C_Secrets.GetSpellCooldownSecrecy, id))
 end
 
 function API.aurasReadable(inCombat)
