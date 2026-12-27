@@ -1,6 +1,7 @@
 -- The ring: fonts, the cue, the lit bar button, click to cast, the demo
 local T = ...
 local M = T.M
+M.readable.mana = "rest"   -- this test sets your mana and looks at the advice that follows
 local check, load, tick, cast, target, missing, errors = T.check, T.frozen, T.tick, T.cast, T.target, T.missing, T.errors
 
 local function warlock()

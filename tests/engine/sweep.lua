@@ -1,6 +1,7 @@
 -- Every level 1-60: only suggest what the character has at that level.
 local T = ...
 local M = T.M
+M.readable.mana = "rest"   -- this test sets your mana and looks at the advice that follows
 local check, load, tick, cast, target, missing, journeyNow, journey, errors, nextText = T.check, T.load, T.tick, T.cast, T.target, T.missing, T.journeyNow, T.journey, T.errors, T.nextText
 
 local CLASS, SPEC = T.sweep:match("^(.-)/(.+)$")

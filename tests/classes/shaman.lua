@@ -3,6 +3,7 @@
 -- journey list and saved settings.
 local T = ...
 local M = T.M
+M.readable.mana = "rest"   -- this test sets your mana and looks at the advice that follows
 local check, load, tick, cast, target, missing, journey, errors, nextText, keyOn, barRow = T.check, T.load, T.tick, T.cast, T.target, T.missing, T.journey, T.errors, T.nextText, T.keyOn, T.barRow
 
 M.player({
@@ -122,9 +123,9 @@ check("advice shown in combat", f.status.text ~= "" , f.status.text)
 M.P.mana = 20
 M.advance(2); f = tick(ns)
 check("low mana: probes pull the level down", ns.C.lastState.manaLevel == "low", ns.C.lastState.manaPct)
-M.percentReadable = true; M.P.mana = 240; M.advance(1); f = tick(ns)
+M.readable.mana = true; M.P.mana = 240; M.advance(1); f = tick(ns)
 check("readable percent wins over the guess", ns.C.lastState.manaExact == true and ns.C.lastState.manaPct == 80, ns.C.lastState.manaPct)
-M.percentReadable = false; M.P.mana = 20; M.advance(1); f = tick(ns)
+M.readable.mana = "rest"; M.P.mana = 20; M.advance(1); f = tick(ns)
 check("low mana advice", f.status.text:find("melee only") ~= nil, f.status.text)
 check("low mana: melee", f.name.text == "Melee", f.name.text)
 
@@ -494,10 +495,10 @@ M.P.cooldowns[17364] = M.now + 8; M.gcdUntil = nil; M.advance(1); f = tick(ns)
 check("25: two enemies and a Fire totem up, spare mana: Fire Nova can come up", ns.C.lastState:enemies() >= 2, ns.C.lastState:enemies())
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
 -- after the fight with half a bar: no 5-minute totems on the pull plan
-M.P.totems = {}; M.P.mana = 400; M.percentReadable = true; M.fire("UNIT_POWER_UPDATE", "player"); M.advance(3); f = tick(ns)
+M.P.totems = {}; M.P.mana = 400; M.readable.mana = true; M.fire("UNIT_POWER_UPDATE", "player"); M.advance(3); f = tick(ns)
 local plan = f.name.text .. " > " .. nextText(f)
 check("25: under half mana the pull plan drops no 5-minute totem", not plan:find("Strength of Earth"), plan)
-M.percentReadable = false; M.P.mana = 900; M.gcdUntil = nil
+M.readable.mana = "rest"; M.P.mana = 900; M.gcdUntil = nil
 target(nil); M.advance(1); tick(ns)
 ClassCoachCharDB.specChoice = "auto"
 check("25: no errors", errors() == 0 and ns.C.lastError == nil, (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. tostring(ns.C.lastError))

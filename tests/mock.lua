@@ -4,11 +4,12 @@
 -- What it hides follows Blizzard's own documentation of this client (build 1.60.1.71619,
 -- Blizzard_APIDocumentationGenerated); tests/fixtures/secrecy.lua holds the flags and the
 -- `secrecy` scenario compares. Comparing or adding a SECRET raises an error, as in the game.
---   always       your health
---   in combat    mana, regen, buffs (reading one raises an error), totems, cooldown times,
+--   always       your health and your mana
+--   in combat    regen, attack speed, buffs (reading one raises an error), totems, cooldown times,
 --                what UNIT_AURA says; an enemy's name and type
 --   in a dungeon (P.instance) an enemy's id, name and type, also out of combat
--- A test that needs a kinder client says so: M.readable = { health = true, identity = true, auras = true }.
+-- A test that needs a kinder client says so: M.readable = { health = true, identity = true, auras = true,
+-- mana = true, or "rest": readable out of combat only }.
 local M = { readable = {} }
 
 local SECRET = setmetatable({}, {
@@ -68,21 +69,14 @@ local function unitOf(u)
 end
 function UnitLevel(u) local who = unitOf(u); return who and who.level end
 function UnitPowerType() return P.powerType end
--- M.manaSecret: a client that hides your mana out of combat too (as Cedric's did).
-function UnitPower(_, kind)
-  if kind == 0 or kind == nil then
-    if M.manaSecret then return SECRET end
-    return hidden(P.powerType == 0 and P.mana or 0)
-  end
+-- Mana is hidden out of combat too (the documentation, and Cedric's client).
+local function mana(v)
+  if M.readable.mana == true or M.readable.mana == "rest" and not P.combat then return v end
+  return SECRET
 end
--- The percent is hidden in combat too, unless a test says this client shows it.
+function UnitPower(_, kind) if kind == 0 or kind == nil then return mana(P.powerType == 0 and P.mana or 0) end end
 CurveConstants = { ScaleTo100 = "ScaleTo100" }
-function UnitPowerPercent()
-  local pct = P.maxMana > 0 and P.mana / P.maxMana * 100 or 0
-  if M.percentReadable then return pct end
-  if M.manaSecret then return SECRET end
-  return hidden(pct)
-end
+function UnitPowerPercent() return mana(P.maxMana > 0 and P.mana / P.maxMana * 100 or 0) end
 function UnitPowerMax(_, kind) if kind == 0 or kind == nil then return P.powerType == 0 and P.maxMana or 0 end end   -- your own maximum is never hidden
 -- Mana per second back outside and inside the five-second rule (hidden in combat, like the rest).
 function GetPowerRegen() return hidden(P.regenIdle or 3), hidden(P.regenCasting or 0) end
@@ -95,7 +89,10 @@ end
 function InCombatLockdown() return P.combat end
 function IsInGroup() return P.group == true end
 function UnitExists(u) return unitOf(u) ~= nil end
-function UnitHealth(u) if u == "player" then return M.readable.health and P.health or SECRET end end
+function UnitHealth(u)
+  if u == "player" and M.readable.health then return P.health end
+  if unitOf(u) then return SECRET end
+end
 function UnitHealthMax(u) if u == "player" then return P.maxHealth end end
 function UnitCanAttack(_, u) local who = unitOf(u); return who ~= nil and who.hostile == true end
 function UnitIsDead(u) local who = unitOf(u); return who ~= nil and who.dead == true end
@@ -395,7 +392,7 @@ C_SwingTimer = { IsTargetWithinSwingRange = function()
   if P.target.inMelee == nil then return P.combat end
   return P.target.inMelee
 end }
-function UnitAttackSpeed(u) if u == "player" then return P.swingSpeed or 3.6, nil end end
+function UnitAttackSpeed(u) if u == "player" then return hidden(P.swingSpeed or 3.6), nil end end
 -- The game's talent window: PlayerSpellsFrame.TalentsFrame, one button per talent of P.tree.
 function M.talentWindow(open)
   if open == nil then PlayerSpellsFrame = nil return end
@@ -748,6 +745,10 @@ end
 
 function M.fire(event, ...)
   if event == "UNIT_AURA" and P.combat and not M.readable.auras then return M.send(event, SECRET, SECRET) end
+  if event == "UNIT_COMBAT" then
+    local unit, action, text, _, school = ...
+    return M.send(event, unit, action, text, SECRET, school)
+  end
   M.cooldownEvent = event == "SPELL_UPDATE_COOLDOWN" or nil
   M.send(event, ...)
   M.cooldownEvent = nil

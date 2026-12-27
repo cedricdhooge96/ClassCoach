@@ -2,6 +2,7 @@
 -- air, nobody to hit, and a tank who pulls. Played with a class that does not exist (duelist.lua).
 local T = ...
 local M = T.M
+M.readable.mana = "rest"   -- this test sets your mana and looks at the advice that follows
 local check, tick, target, nextText = T.check, T.tick, T.target, T.nextText
 
 local D = T.duel
@@ -63,9 +64,9 @@ target(b); b.dead = true; f = look(ns)
 check("the last one dies: no Tab, which would pull another", f.name.text == "It is dead" and f.why.text:find("Tab", 1, true) == nil, f.why.text)
 f = look(ns, 2.5)
 check("the fight goes on: somebody still hits you", f.why.text:find("Tab", 1, true) ~= nil, f.why.text)
-M.P.mana, M.percentReadable = 100, true; f = look(ns)
+M.P.mana, M.readable.mana = 100, true; f = look(ns)
 check("a step on yourself needs no enemy", f.name.text == "Tonic" and nextText(f) == "", f.name.text .. " / " .. nextText(f))
-M.P.mana, M.percentReadable = 2000, nil; leave()
+M.P.mana, M.readable.mana = 2000, "rest"; leave()
 
 -- 4. In a group the tank pulls
 M.P.group = true; target(enemy({ elite = true })); f = look(ns, 1)

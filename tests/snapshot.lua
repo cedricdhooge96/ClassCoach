@@ -17,6 +17,7 @@
 local ROOT, WANT = arg[1], arg[2]
 local HERE = arg[0]:match("^(.*)/tests/[^/]+$") or "."
 local M = dofile(HERE .. "/tests/mock.lua")
+M.readable.mana = "rest"   -- this test sets your mana and looks at the advice that follows
 date = function() return "00:00:00" end   -- the log's clock
 
 ---------------------------------------------------------------------------

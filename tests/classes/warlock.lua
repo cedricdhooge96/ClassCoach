@@ -2,6 +2,7 @@
 -- key's whole fight, and the ring that follows the key.
 local T = ...
 local M = T.M
+M.readable.mana = "rest"   -- this test sets your mana and looks at the advice that follows
 local check, load, tick, cast, target, missing, journey, errors, nextText, dotIcons, timers = T.check, T.load, T.tick, T.cast, T.target, T.missing, T.journey, T.errors, T.nextText, T.dotIcons, T.timers
 
 M.player({

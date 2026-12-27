@@ -2,6 +2,7 @@
 -- a plan that follows your mana on a client that hides it.
 local T = ...
 local M = T.M
+M.readable.mana = "rest"   -- this test sets your mana and looks at the advice that follows
 local check, load, tick, cast, target, missing, errors, nextText = T.check, T.frozen, T.tick, T.cast, T.target, T.missing, T.errors, T.nextText
 
 M.player({ class = "WARLOCK", className = "Warlock", level = 13, mana = 300, maxMana = 300,
@@ -153,7 +154,7 @@ check("ledger: what you can still afford sets a floor", L.mana == 25, L.mana)
 Mana.fence(L, 0, 20)
 check("ledger: and what you cannot, a ceiling", L.mana == 19, L.mana)
 
-M.manaSecret = true
+M.readable.mana = nil
 target(nil)
 M.advance(3); f = tick(ns)
 check("mana hidden out of combat too: the coach keeps its own count", ns.C.lastState.manaExact == false and ns.C.lastState.manaPct ~= nil, tostring(ns.C.lastState.manaPct))
@@ -174,7 +175,7 @@ M.P.mana = 300   -- the game's own count, which only the probes see
 for _ = 1, 10 do M.advance(3); f = tick(ns) end
 M.P.buffs["Drink"] = nil; M.fire("UNIT_AURA", "player"); M.advance(1); f = tick(ns)
 check("drinking: the count fills up and the full plan is back", ns.C.lastState.manaPct > 95 and planText() == full, tostring(ns.C.lastState.manaPct) .. " " .. planText())
-M.manaSecret = false
+M.readable.mana = "rest"
 
 -- 7. A wand reports every shot as a cast: the shots in a row count once
 M.P.mana = 300; ClassCoachDB.stepsBefore = 4

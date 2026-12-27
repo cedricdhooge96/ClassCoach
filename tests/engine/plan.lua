@@ -27,7 +27,6 @@ table.remove(ns.C.profile.priority, 1); D.leave()
 
 -- 2. The next fight does not carry the last one
 ns = D.login("Archer")
-M.P.power, M.manaSecret = nil, nil
 local before = key(ns)
 check("the plan of a full fight", before:find("^Dart Burn Blast ") ~= nil, before)
 target(D.enemy({ elite = true })); D.look(ns, 1); D.go("Dart"); D.pull(); D.look(ns, 1.5); D.go("Burn"); D.look(ns, 1.5)
@@ -39,11 +38,11 @@ check("and the ring shows its start", ns.C.lastView.planning and f.name.text == 
 target(D.enemy()); f = D.look(ns, 0.5); D.pull(); f = D.look(ns, 0.1)
 check("the ring in the fight still knows that Blast is on cooldown", f.name.text ~= "Blast" and nextText(f):find("Blast in ", 1, true) ~= nil, f.name.text .. " / " .. nextText(f))
 D.leave()
-M.P.mana, M.percentReadable = 300, true; D.look(ns, 30)
+M.P.mana, M.readable.mana = 300, true; D.look(ns, 30)
 check("a long cooldown that is ready is in the plan", key(ns):find("^Dart Tonic") ~= nil or ns.C.lastView.next == nil and ns.Engine.plan(ns.C.profile, ns.C.lastState)[2].key == "Tonic", key(ns))
 D.go("Tonic"); M.P.mana = 300; D.look(ns, 5)
 check("one that is not, is not", ns.Engine.plan(ns.C.profile, ns.C.lastState)[2].key ~= "Tonic", ns.Engine.plan(ns.C.profile, ns.C.lastState)[2].key)
-M.P.mana, M.percentReadable = 2000, nil
+M.P.mana, M.readable.mana = 2000, nil
 
 -- 3. A pull at rank 1 is asked for at rank 1, also further down the plan
 ns = D.login("Blade")

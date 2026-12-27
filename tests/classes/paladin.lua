@@ -4,6 +4,7 @@
 -- Wrath Seal switching by weapon speed.
 local T = ...
 local M = T.M
+M.readable.mana = "rest"   -- this test sets your mana and looks at the advice that follows
 local check, load, tick, cast, target, missing, errors, nextText = T.check, T.load, T.tick, T.cast, T.target, T.missing, T.errors, T.nextText
 
 local PAL = {

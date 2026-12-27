@@ -3,7 +3,6 @@ local T = ...
 local M = T.M
 local check, load, tick, cast, target, missing = T.check, T.frozen, T.tick, T.cast, T.target, T.missing
 
-M.manaSecret = true
 local n = 0
 local function login(more)
   local p = { class = "WARLOCK", className = "Warlock", level = 13, mana = 300, maxMana = 300,
