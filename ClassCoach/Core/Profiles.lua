@@ -49,6 +49,7 @@ local function known(p, what, t, where)
     if not FIELDS[what][name] then note(p, ("%s: there is no field \"%s\""):format(where, tostring(name))) end
   end
 end
+Profiles.fields = FIELDS   -- for the test that docs/EXTENDING.md names them all
 local LISTS = { priority = "entry", opener = "entry", filler = "entry", support = "entry", checklist = "check", choices = "choice", builds = "build",
   sources = "source", macros = "macro", supplies = "supply", milestones = "milestone" }
 local ONE_OF = { role = { damage = true, tank = true, heal = true }, power = { mana = true, rage = true, energy = true } }

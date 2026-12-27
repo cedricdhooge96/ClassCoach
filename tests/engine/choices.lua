@@ -143,6 +143,23 @@ target(nil); look(ns)
 check("nobody targeted: whom to heal", tick(ns).name.text == "Heal", tick(ns).name.text)
 T.duel.leave()
 
+-- The game hides buffs out of a fight too: nobody is said to lack one
+local askSecret = C_Secrets.ShouldAurasBeSecret
+C_Secrets.ShouldAurasBeSecret = function() return true end
+ns = login("Retribution", 24)
+M.P.party = { priest, warrior }; priest.buffs, warrior.buffs = {}, {}
+target(priest); look(ns, 3)
+check("buffs hidden: no word, for you or for a friend", missing(ns) == "" and family(ns, "blessing").ok == nil and ns.C.lastView.planning == true, missing(ns))
+target(nil); M.P.party = nil
+C_Secrets.ShouldAurasBeSecret = askSecret
+
+-- A number of the profile that follows your talents
+M.P.tree = { { name = "Improved Judgement", max = 2, rank = 2 } }
+M.fire("PLAYER_TALENT_UPDATE"); look(ns, 3)
+check("a talent shortens a cooldown", ns.C.lastState:talent("Improved Judgement") == 2 and ns.C.lastState:cooldown("Judgement") == 8, tostring(ns.C.lastState:cooldown("Judgement")))
+check("a talent nobody has heard of is unknown, not zero", ns.C.lastState:talent("Improved Nothing") == nil)
+M.P.tree = nil
+
 -- A Seal: one at a time, by your own casts
 ns = login("Retribution", 24, with({ ["Blessing of Might"] = { left = 200 } }))
 target(T.duel.enemy()); look(ns)

@@ -236,8 +236,7 @@ end
 -- Points you have in a talent: 0 to its last rank, or nil when unknown (also for a name your
 -- talent window does not have).
 function State:talent(name)
-  local have = self.talentState and self.talentState.have
-  local t = have and have.byName[ns.API.talentKey(name)]
+  local t = self.talents and self.talents.byName[ns.API.talentKey(name)]
   return t and t.rank
 end
 
@@ -247,7 +246,7 @@ function State:taken(key)
   local sp = self.spells[key]
   local b = self.buffs[sp and sp.name or self.meta and self.meta[key] and self.meta[key].name or key]
   if not b then return false end
-  return b.mine ~= nil and not b.mine or nil
+  if b.mine ~= nil then return not b.mine end
 end
 
 -- The names of the spells in `keys` you know, e.g. "Corruption and Immolate".

@@ -212,6 +212,7 @@ function C.refreshTalents()
   local profile = C.profile
   if not profile then return end
   local have = API.talents()
+  C.talents = have
   local build, how = Engine.pickBuild(buildsFor(profile), customBuild(), have, ClassCoachCharDB.build)
   if not build then C.talentState = nil return end
   local unspent = API.unspentTalents()
@@ -442,7 +443,7 @@ end
 -- The player of your side you target, and your group: for the buffs you give (Core/Choices.lua).
 local function currentFriend(target, inCombat)
   if not (target.exists and target.friend) or target.dead then return nil end
-  local who = API.person("target", not inCombat)
+  local who = API.person("target", not inCombat and API.aurasReadable(false))
   if who and not who.you then who.key = target.key return who end
 end
 local function currentParty(now, inCombat)
@@ -521,7 +522,7 @@ local function buildState(now)
     check = { ready = once(API.ready), usable = once(API.usable), inRange = API.inRange, repeating = API.repeating,
       queued = API.queued, lit = API.lit, texture = API.texture }, barPage = API.barPage(),
     itemCount = API.itemCount, equipped = API.equipped, faction = C.faction, journey = (not inCombat) and C.journeyData(now) or nil,
-    talentState = C.talentState,
+    talentState = C.talentState, talents = C.talents,
   })
 end
 

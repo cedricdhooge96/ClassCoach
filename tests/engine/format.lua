@@ -64,3 +64,37 @@ local function refused(what, fields, expected)
 end
 refused("an entry with a spell nobody defined", { support = { { spell = "Cutt" } } }, "support entry 1 uses unknown spell Cutt")
 refused("an entry without a spell", { opener = { { why = "?" } } }, "opener entry 1 needs spell")
+
+-- The documentation is what class authors work from: it names every field, its examples are Lua, and
+-- what it says `s` can answer exists
+local file = io.open(T.ROOT .. "/docs/EXTENDING.md")
+local doc = file:read("*a")
+file:close()
+for what, names in pairs(Profiles.fields) do
+  for name in pairs(names) do
+    check(("docs/EXTENDING.md names `%s` (%s)"):format(name, what), doc:find("%f[%w_]" .. name .. "%f[^%w_]") ~= nil)
+  end
+end
+local blocks = 0
+for block in doc:gmatch("```lua\n(.-)```") do
+  blocks = blocks + 1
+  local fine, why = loadstring("return {" .. block .. "}")
+  check("example " .. blocks .. " of docs/EXTENDING.md is Lua", fine ~= nil, why)
+  local example = fine and fine()
+  if example then
+    example.spells = example.spells or {}
+    local own = {}
+    for _, list in ipairs({ "priority", "opener", "support", "filler" }) do
+      for _, entry in ipairs(example[list] or {}) do if entry.spell and not example.spells[entry.spell] then own[entry.spell] = {} end end
+    end
+    for _, choice in ipairs(example.choices or {}) do for _, key in ipairs(choice.of) do own[key] = {} end end
+    for key, spell in pairs(own) do example.spells[key] = spell end
+    if example.bars then for form in pairs(example.bars.forms) do example.spells["To " .. form] = { isForm = form } end end
+    local got, said = register(example)
+    said = said:gsub("[^|]*has cd but no cdTime[^|]*|?", "")   -- there is no table of spells for a class that does not exist
+    check("...and a profile takes it without a word", got ~= nil and said:gsub("%s", "") == "", said)
+  end
+end
+check("the documentation has examples", blocks >= 10, blocks)
+local s = ns.C.lastState or (T.tick(ns) and ns.C.lastState)
+for name in doc:gmatch("s:([%a]+)%(") do check("s:" .. name .. "() exists", type(s[name]) == "function") end

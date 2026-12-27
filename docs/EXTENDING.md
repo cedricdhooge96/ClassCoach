@@ -1,304 +1,358 @@
 # Adding a class or spec to ClassCoach
 
-The engine has no class knowledge. Everything about a class lives in one file,
-`ClassCoach/Profiles/<Class>.lua`, which calls `ns.RegisterProfile({ ... })`
-once per spec. To add a class:
+The engine knows no class. Everything about a class is in one file, `ClassCoach/Profiles/<Class>.lua`,
+which calls `ns.RegisterProfile({ ... })` once per spec.
 
-1. Copy `docs/ProfileTemplate.lua` to `ClassCoach/Profiles/<Class>.lua`.
-2. Fill it in (fields below).
-3. Add the file to `ClassCoach.toc` under the other profiles.
-4. Run the tests (`tests/run.sh`, and `luacheck .`), then `/reload` in game and `/coach check`.
+1. Copy `docs/ProfileTemplate.lua` to `ClassCoach/Profiles/<Class>.lua` and add it to `ClassCoach/ClassCoach.toc`.
+   The template is a small Frost Mage that works at every level.
+2. Fill it in with this page. Use Forever's own data: Forever guides, `Data/Spells.lua`, never the original game.
+3. Add `tests/classes/<class>.lua` and run `tests/run.sh` and `luacheck .` (see "Testing" at the end).
+4. In game: `/reload`, `/coach check`, `/coach errors`.
 
-ClassCoach is for WoW Forever only. Use Forever's spell names, trainer levels and talents (a Forever
-guide or the in-game trainer, not the original game's), and if you add a call to the game in
-`Core/API.lua`, use a function the Forever client has and add its name to the `NEEDS` list there so
-`/coach check` can report it. `tests/run.sh forever` fails on a call Forever lacks, and `luacheck .` flags a game function that is not in `NEEDS`.
+A field name that does not exist is noted in `/coach errors` and in the tests; the profile is kept. All specs of a class
+go in one file. They share a local table of spells; each takes its own copy with `Kit.spells(SHARED, { its own })`.
+`Profiles/Kit.lua` holds the pieces that several classes use.
 
-Several specs of one class go in the same file, each with its own `RegisterProfile` call.
-Spells they share are a local table at the top of the file; each spec takes its own copy
-with `Kit.spells(SHARED, { its own })` (see `Shaman.lua`).
+A profile never calls the game: it reads `s` (below). Many values are hidden in a fight. They are `nil` then, which means
+"unknown" and never "no". Write `s.tanking == false`, not `not s.tanking`.
 
-`Profiles/Kit.lua` holds what several classes need: `count`, `tough`, `wandOrMelee`, `spells`,
-`wandFiller`, `wandTip` and `wandMacro`. Something new goes in when a second class needs it.
+## The profile
 
-## Profile fields
+| Field | Meaning |
+|---|---|
+| `class`, `spec` | `"WARRIOR"` and so on; the name on the panel and for `/coach spec <name>` |
+| `default` | `true` for the spec used until your talents say otherwise. Then it is the spec whose builds leave the fewest of your points outside |
+| `role` | `"damage"` (default), `"tank"` or `"heal"`. A tank pulls in a group, the others wait |
+| `power` | `"mana"` (default), `"rage"` or `"energy"`: what the class fights with. Without mana there are no drink or mana lines. A Druid with `"energy"` or `"rage"` keeps them between fights |
+| `spells`, `priority`, `opener`, `filler`, `support` | below |
+| `choices` | of which only one can be on: which one now, and why (below) |
+| `checklist` | what else must be there before a pull (below) |
+| `builds` | `{ name, link }` with an Icy Veins or Warcraft Tavern calculator link, or `{ name, points = { { 10, 14, "Talent" }, ... } }`. The first is the default |
+| `sources` | the pages you really read: `{ site, url, for_ = "rotation", read = "2026-12-27", updated = "2026-12-20" }`, from at least two sites |
+| `freeDamage` | what does damage for free, for the tips: `"your melee swings"`, `"your wand"` |
+| `mana` | `{ low = 25, medium = 55 }`: under this many % the level is low or medium |
+| `restHint`, `restFix` | the hint at low mana; the spell that gives mana back without a drink (`"Life Tap"`) |
+| `conjure` | `{ drink = "Conjure Water", food = "Conjure Food" }`: spells instead of a shop |
+| `advice`, `tips`, `macros`, `smart`, `bars`, `supplies`, `milestones` | below |
 
-| Field | Required | Meaning |
-|---|---|---|
-| `class` | yes | Class token: `WARRIOR`, `PALADIN`, `HUNTER`, `ROGUE`, `PRIEST`, `SHAMAN`, `MAGE`, `WARLOCK`, `DRUID` |
-| `spec` | yes | Name shown on the panel and used by `/coach spec <name>` |
-| `default` | no | `true` for the profile used before level 10, and while the game does not show your talents |
-| `builds` | no | `{ name, link = "..." }` or `{ name, points = { { 10, 14, "Talent" }, ... } }`. The class's profile whose builds leave the fewest of your talent points outside is the one in use; on a tie nothing changes |
-| `freeDamage` | no | What does damage for free, used in tips: `"your melee swings"`, `"your wand"` |
-| `restHint` | no | Hint shown when mana is low out of combat (default: "Drink before the next pull.") |
-| `conjure` | no | `{ drink = "Conjure Water", food = "Conjure Food" }`: spell keys that make water or food. When you run out, the journey list says "Cast X" instead of "buy some" |
-| `mana` | no | `{ low = 25, medium = 55 }`: mana % lines for the low / medium / high levels |
-| `spells` | yes | Every spell the profile mentions (see below) |
-| `role` | no | `"damage"` (default), `"tank"` or `"heal"`: who pulls in a group (see below) |
-| `priority` | no | In combat: what to press, in order |
-| `opener` | no | Out of combat with an enemy targeted: how to pull |
-| `filler` | no | What to do when nothing in `priority` fits (default: melee) |
-| `checklist` | no | What must be on before a pull |
-| `advice` | no | Live line in combat per mana level: `{ low = "...", medium = "..." }` (string or function) |
-| `tips` | no | After-fight coaching rules |
-| `trainer` | no | `[level] = "spells taught"` |
-| `talents` | no | `{ fromLevel, toLevel, "talent name" }` ranges |
+What the trainer teaches at each level, and whether to buy mana potions, the engine works out itself.
 
-### spells
+## Spells
+
+`spells["Flame Shock"] = { ... }`: the key is the English name, as in `Data/Spells.lua`. Every spell the profile names is in it.
+
+| Field | Meaning |
+|---|---|
+| `ids`, `learn`, `cdTime`, `taughtBy` | come from `Data/Spells.lua`. Write one only when it is wrong or missing there, and say why in a comment. `taughtBy = "quest"`, `"book"` or `"demon"`: not the trainer's, so nobody says "Not trained" |
+| `cdTime` | its cooldown in seconds, or `function(s)` for a talent: `return 10 - (s:talent("Improved Judgement") or 0)` |
+| `cd = "shock"` | spells with the same word share a cooldown |
+| `harm = true` | it hurts or hinders the enemy, and can be resisted. `travel = true`: it flies there first |
+| `debuff = 12` | damage over time, in seconds. Not cast on an enemy that is about to die |
+| `mark = 30` | another timed effect on the enemy: Sunder Armor, Hunter's Mark, a curse. Without `harm` it starts no fight, and may go before the tank |
+| `stacks = 5` | the effect stacks: `s:stacks(key)` |
+| `slot = "curse"` | one of the group per enemy: another one ends it |
+| `buff = 30` | a timed buff on you: `s:buffLeft(key)` |
+| `one = "seal"` | one of the group on you: another one ends it |
+| `hot = 12` | a heal over time: `s:hotLeft(key)` |
+| `self = true` | on yourself, and no reason to pull. Implied by `buff` and `isForm` |
+| `isForm = "bear"` | brings that form. Names: `battle`, `defensive`, `berserker`, `bear`, `cat`, `travel`, `aquatic`, `moonkin`, `tree`, `shadow`, and `stealth` for Stealth and Prowl |
+| `form = "bear"` or a list | only works in that form. `"none"` in the list: also without a form, and casting it in another form takes you out of that one |
+| `stealth = true` | only from stealth |
+| `builds = 1`, `spends = true` | combo points |
+| `proc = true` | only sometimes possible (Overpower, Revenge, Execute): shown only when the game says so, never planned |
+| `queued = true` | lands on your next swing (Heroic Strike, Maul): not asked for again while it waits |
+| `interrupt = true` | stops a cast. The engine offers it by itself, before everything else |
+| `melee = true` | a strike: needs melee reach, and can be dodged |
+| `channel = 5`, `cast = 2.5` | seconds; `cast` only when the game's own number is wrong for the plan |
+| `offGcd = true` | takes no time in the plan |
+| `auto = true` | repeats by itself once started (a wand, Auto Shot) |
+| `needsPet = true` | needs a living pet. `summons = "Imp"`: brings that one (`s.demon`) |
+| `totem = "fire"`, `lasts = 55` | a totem: `s:totemUp("fire")` |
+| `restores = 0.15` | gives back that part of your mana |
+| `core = true` | a main spell: no tip says you used it too much |
+| `worth = 0.25` | with `debuff`: cast it when this part of it still has time to tick (default 0.4) |
+
+`debuff`, `mark`, `buff` and `hot` may be a `function(s, points)`: `function(_, points) return 6 + 3 * points end`. The length is
+fixed at the moment of the cast, with the combo points you had. All timers are counted from your own casts.
+(`name` and `racial` are written by the engine.)
+
+## Lists: priority, opener, filler, support
+
+- `opener`: before the fight, with an enemy targeted.
+- `priority`: in the fight. The first entry that fits is on the ring.
+- `filler`: when nothing in `priority` fits. `{ label = "Melee", why = "..." }` is no spell but a word on the ring (`icon` is its picture).
+- `support`: with a friendly player targeted.
+
+| Entry field | Meaning |
+|---|---|
+| `spell`, `why` | the key; one short line for a beginner: what it does for him. Text or `function(s)` |
+| `when` | `function(s)`, true when it is right now |
+| `mana = "medium"` | at least that level: `"any"`, `"medium"`, `"high"` |
+| `points = 5`, `power = 30`, `enemies = 3` | at least so many combo points, so much rage or energy, so many enemies |
+| `stealth = true` / `false`, `form = "cat"` | only then. No step to change the form is shown, as the `form` of the spell does |
+| `minLevel`, `maxLevel` | levels |
+| `rank = 1` | cast rank 1: a pull only has to bring the enemy |
+| `again = true` | shown each time when it is cast a few times in a row |
+| `always = true` | a damage over time that is worth it on a dying enemy too |
+
+Known, ready and affordable are checked for you. So are these, so do not write them:
+
+- In a group the tank pulls: the others see "let the tank hit it first", and their smart key waits. Ask
+  `ns.Engine.pullsHere(profile, s)` when you mean "I start this fight", not `s.inGroup`.
+- Nobody targeted in a fight: only steps on yourself, else "Pick an enemy". A healer in a group keeps his `filler`.
+- Too far away: the step stays, with "Step closer". Only a strike gives way to an entry that does reach.
+- A channel stays on the ring until it is done; during a cast the ring shows what follows.
+- The enemy casts: a ready spell with `interrupt` comes first.
+
+## The state `s`
+
+| Read | Meaning |
+|---|---|
+| `s.level`, `s.role`, `s.inCombat`, `s.inGroup`, `s.fightTime` | |
+| `s:known(key)`, `s:ready(key)`, `s:usable(key)`, `s:inRange(key)` | your spells |
+| `s:cooldownLeft(key)`, `s:sinceCast(key)`, `s:castsOnTarget(key)` | by your own casts |
+| `s:queued(key)`, `s:lit(key)` | waits for your swing; the game lights up its button |
+| `s:have({ "A", "B" })` | "A and B": the names of the ones you know, or nil. For texts |
+| `s:talent("Name")` | your points in it, 0 to its last rank |
+| `s.manaLevel`, `s.manaPct`, `s.usesMana` | `"low"`, `"medium"`, `"high"`; the % is often unknown |
+| `s.power`, `s:powerAtLeast(30)` | rage or energy. The number is hidden in a fight; `powerAtLeast` then goes by what your spells cost |
+| `s:comboPoints()` | on your target, counted when hidden |
+| `s.form`, `s.stealthed` | the form's name or `"none"` |
+| `s.target` | `exists`, `hostile`, `dead`, `elite`, `level`, `kind` (`"Undead"`...). Never its health: that is always hidden |
+| `s.targetCasting`, `s.tanking`, `s.inMelee` | the target casts; it attacks you; you can reach it with your weapon |
+| `s:debuffLeft(key)`, `s:debuffUp(key)`, `s:stacks(key)` | your effects on the target (`stacks` also for a buff on you) |
+| `s:hotLeft(key)` | your heal over time on the friend you target, else on you |
+| `s:buffLeft(key)`, `s:buff(key)`, `s:taken(key)` | a buff on you: seconds (0 none, `math.huge` no end), yes or no; somebody else gave it |
+| `s:enemies()`, `s:timeOnTarget()`, `s.killTime` | living enemies in this fight; seconds on this one; how long you usually need |
+| `s:swingsSince(key)`, `s.swingSpeed`, `s:totemUp("fire")` | |
+| `s.casting` | `{ key, name, channel, left }` or nil |
+| `s.pet`, `s.hasPet`, `s.demon` | `{ out, dead, happy }` (`happy` 1 to 3); alive at your side; which one |
+| `s.mainHand`, `s.twoHand`, `s.offHand`, `s.ranged`, `s.hasWand` | `"dagger"`, `"sword"`, `"axe"`...; both hands; `"shield"` or `"weapon"`; `"bow"`, `"gun"`, `"wand"`... |
+| `s.mainHandBuff`, `s.offHandBuff` | a buff on that weapon |
+| `s.party` | out of a fight, your group: `{ unit, class, role, level, has = { [spell name] = "you" or "other" } }`. Never show who |
+| `s.lastFight` | the summary of the last fight (as in `tips`) |
+| `s.itemCount(id)` | how many you carry |
+
+## One example of each
+
+**Rage, stances and procs.** Charge needs Battle Stance. In another stance the ring shows "Battle Stance: Then Charge: ...".
 
 ```lua
 spells = {
-  ["Flame Shock"] = { debuff = 12 },
-  ["Searing Totem"] = { totem = "fire", lasts = 30 },
-  ["Stormstrike"] = { core = true },
-  ["Shoot"] = { ids = { 5019 }, auto = true },   -- not in Data/Spells.lua
-}
-```
-
-- **Key** = the spell's English name, as in `Data/Spells.lua`. All other fields refer to spells by this key.
-- `ids` come from `Data/Spells.lua`, which holds every spell of the nine classes and is generated
-  from the client's data (`tools/forever_spells.py`). Write them yourself only for a spell that table
-  lacks: every rank, lowest first. The addon uses the highest rank you know, and remembers rank 1
-  (`/coach check` shows both). Missing or changed ids fall back to the name.
-- `debuff = seconds`: a damage-over-time spell. The addon times it per enemy from your casts,
-  so `s:debuffUp("Flame Shock")` works in combat.
-- `totem = "fire" | "earth" | "water" | "air"`, `lasts = seconds`: for `s:totemUp("fire")`.
-- `core = true`: a main spell. The generic "most of your mana went on X" tip skips it.
-- `learn = 8`: the level the trainer sells it. From that level the checklist says "Not trained: X" until it is learned.
-- `cdTime = 6`: its cooldown in seconds. Taken from `Data/Spells.lua` when you leave it out; write it yourself only when that is wrong for your build (a talent), and say why. During the global cooldown the game reads every spell as busy, so the coach counts from your own last cast. What the game says clearly (ready, or really on cooldown) wins.
-- `cd = "shock"`: spells that share one cooldown use the same name. `cd = true` is implied by `cdTime`; a `cd` for which nobody knows the seconds is noted in `/coach errors`.
-- Opener entries that are totems or buffs on yourself (`totem`, `self`) don't start the fight: the plan carries on down the opener list, so a pull plan can be "shield, totems, then the pull spell".
-- `debuff = 18`: it leaves damage over time on the enemy for about that long. The real length is read from the spell's description when possible; this is the fallback. The coach then tracks it per enemy and stops suggesting it on enemies about to die (add `always = true` to a priority entry to opt out).
-- `harm = true`: it damages or hinders the enemy, so it can be resisted. (Spells with `debuff` count already.) Add `travel = true` when it flies to the enemy, so its result arrives later.
-- `auto = true`: it repeats by itself once started (a wand). It is never treated as "on cooldown".
-- `melee = true`: a strike that needs melee reach. When it is dodged, parried or missed (alone, without a pet) its timer and count are undone.
-- `channel = 5`: you channel it for that many seconds. The plan counts them; the game does not say how long before you start.
-- `cast = 2.5`: its cast time, only when the one the game gives is wrong for the plan.
-- `summons = "Voidwalker"`: casting it brings out that pet (`s.demon`).
-- `restores = 0.15`: it gives mana back (Life Tap): a rough share of maximum mana, for the mana level.
-
-### priority, opener, filler
-
-```lua
+  ["Battle Stance"] = { isForm = "battle" },
+  ["Berserker Stance"] = { isForm = "berserker" },
+  ["Charge"]        = { form = "battle", harm = true },
+  ["Execute"]       = { form = { "battle", "berserker" }, melee = true, harm = true, proc = true },
+  ["Heroic Strike"] = { melee = true, harm = true, queued = true },
+  ["Pummel"]        = { form = "berserker", melee = true, harm = true, interrupt = true },
+},
+opener = { { spell = "Charge", why = "You run at it and it is stunned for a moment." } },
 priority = {
-  { spell = "Stormstrike", why = "Your main attack." },
-  { spell = "Flame Shock", mana = "medium",
-    when = function(s) return not s:debuffUp("Flame Shock") end,
-    why = "Put Flame Shock on the enemy once." },
-},
-filler = {
-  { spell = "Shoot", when = function(s) return s.hasWand end, why = "Wand: free damage." },
-  { label = "Melee", why = "Your swings cost nothing." },
+  { spell = "Execute", why = "It is nearly dead: this hits hardest." },
+  { spell = "Heroic Strike", power = 30, why = "Rage to spare: it goes with your next swing." },
 },
 ```
 
-The first entry that passes all of these is shown:
-the spell is known → off cooldown → affordable → `mana` level allows it
-(`"any"`, `"medium"` = medium or high, `"high"`) → `minLevel` → `when(s)` returns true.
-Unknown values (the game hiding something) count as "fine", so advice never freezes.
-
-What the engine does by itself, so no profile has to:
-
-- **In a group the tank pulls.** Until the enemy is in a fight, an `opener` entry on the enemy is shown as "In a
-  group: let the tank hit it first. Then ...", and the smart key does nothing to it. A profile with `role = "tank"`
-  pulls. Ask `Engine.pullsHere(profile, s)`, not `s.inGroup`, when you mean "somebody else pulls".
-- **Nobody to hit.** In a fight without a living enemy targeted only steps on yourself are shown (`self`, `totem`,
-  `summons`, `restores`), else "Pick an enemy" or "It is dead". A healer in a group keeps his `filler`.
-- **Too far away.** A step that does not reach stays, with "Step closer: ...". Only a spell with `melee = true` (a
-  strike) gives way to the first entry of the list that does reach. Do not write range rules yourself.
-- **You are busy.** During a channel the ring keeps it ("let it finish"); during a cast it shows what follows. After
-  the pull it goes on with `priority`, also while the spell is still in the air.
-
-### The `s` object your functions receive
-
-| Field / method | Meaning |
-|---|---|
-| `s.level`, `s.inCombat`, `s.inGroup`, `s.fightTime` | Basics |
-| `s.manaPct`, `s.manaLevel` (`"high"`/`"medium"`/`"low"`), `s.manaExact`, `s.usesMana` | Mana. `s.manaPct` is `nil` while nobody can know it (after a login, until a rest, a drink or a spell you cannot pay for); the level is `"high"` then |
-| `s.target.exists`, `.hostile`, `.dead`, `.elite`, `.level` | Target (name may be hidden in combat) |
-| `s.target.kind` | The enemy's type (`"Undead"`, `"Demon"`, `"Beast"`...), kept from before the fight when the game hides it; nil when unknown |
-| `s.swingSpeed` | Seconds between your main-hand swings, read out of combat; nil when unknown |
-| `s:swingsSince(key)` | Main-hand swings since your last cast of that spell, from Forever's swing timer (`PLAYER_SWING`); nil when no swing was ever seen |
-| `s.inMelee` | Your target is within reach of your main-hand swing (Forever's swing timer); nil when the game can't say |
-| `s.hasWand` | Something in the ranged slot |
-| `s.demon` | Which pet is out, when known (`"Imp"`, `"Voidwalker"`, ...) |
-| `s:debuffLeft(key)`, `s:timeOnTarget()`, `s.killTime` | Seconds left on your spell on this enemy; seconds on this enemy; your usual kill time |
-| `s.hasPet` | Pet out (`nil` = unknown). In combat: what it was at the pull |
-| `s.healthPct` | Your health %. By the game's documentation always hidden, so probably always `nil`: never lean on it |
-| `s:known(key)`, `s:ready(key)`, `s:usable(key)` | Spell checks (`nil` = unknown) |
-| `s:debuffUp(key)`, `s:totemUp(element)` | Own timers from your casts |
-| `s.casting` | What you cast or channel now: `{ key, name, icon, channel, left }`, or nil |
-| `s:inRange(key)`, `s.inMelee` | Does it reach your target; are your swings in reach. nil = the game can't say |
-| `s:sinceCast(key)`, `s:castsOnTarget(key)` | Seconds since last cast; casts on this enemy this fight |
-| `s:enemies()` | Living enemies you cast at in this fight. Not the ones seen dead, nor one you did not touch for 15 seconds with nothing of yours ticking on it |
-| `s:buff(keyOrName)`, `s:buffLeft(keyOrName)` | Is it up; seconds left (0 = not up, `math.huge` = no end). In a fight the game hides your buffs: then by the end time read just before it and your own recasts, `nil` when it was never seen. A dispelled buff is not noticed |
-| `s.mainHandBuff`, `s.offHandBuff` | A temporary buff on that weapon: true / false / nil (unknown, or no weapon in the off hand) |
-
-Never read game functions inside a profile: use `s`. That keeps profiles safe
-from Forever's hidden values and lets the tests run them.
-
-`why`, `label` and `hint` may be a string or a `function(s)` returning one. Use a
-function whenever the text names a spell, a pet or a wand the character may not
-have yet: `s:have({ "A", "B" })` returns the names of the ones that are known
-("A and B", or `nil`). The level sweep (`tests/engine/sweep.lua`) plays every profile from
-level 1 to 60 and fails if any text names a spell before it is learned. It takes the levels
-from `Data/Spells.lua`, and a talent's from the profile's builds.
-
-Entries also take `minLevel` / `maxLevel`, and `again = true` for a spell cast a few times in a row
-(Arcane Blast): the chain normally stops when a step would follow itself; with `again` it goes on
-until the entry's own `when` says stop. A `filler` entry with a `spell` follows
-the same rules as a priority entry (known, ready, affordable, `mana`, `when`).
-
-The panel's chain strip is built from `priority`, `opener` and `filler`
-automatically (`Engine.chain`): it presses each step in a simulation and asks
-what comes next.
-
-### macros
+**Stealth, energy and combo points.** The plan knows that Stealth hides you, that a strike ends it, and when energy is back.
 
 ```lua
-macros = {
-  { name = "CC Pull", about = "Shown after /coach macros.",
-    body = function(s)                       -- return nil when the spells aren't known yet
-      if not s:known("Frostbolt") then return nil end
-      return "#showtooltip\n/cast " .. s.spells["Frostbolt"].name
-    end },
-}
+spells = {
+  ["Stealth"]         = { isForm = "stealth" },
+  ["Cheap Shot"]      = { stealth = true, melee = true, harm = true, builds = 2 },
+  ["Sinister Strike"] = { melee = true, harm = true, builds = 1 },
+  ["Slice and Dice"]  = { spends = true, buff = function(_, points) return 6 + 3 * points end },
+  ["Eviscerate"]      = { melee = true, harm = true, spends = true },
+},
+opener = {
+  { spell = "Stealth", why = "Hide first." },
+  { spell = "Cheap Shot", why = "It is stunned and you have two combo points." },
+},
+priority = {
+  { spell = "Slice and Dice", points = 1, when = function(s) return s:buffLeft("Slice and Dice") < 2 end, why = "You swing faster." },
+  { spell = "Eviscerate", points = 5, why = "Five combo points: finish it." },
+  { spell = "Sinister Strike", why = "Builds a combo point." },
+},
 ```
 
-Bodies are limited to 255 characters and use the spell names from `s.spells[key].name`.
-Write a macro from the spells you know, never from the pull plan: the plan follows mana,
-so the key would do a different thing from fight to fight. A change of plan between
-fights reloads only the smart key, never the macros.
-`ns.Engine.pullPart(profile, plan, s)` gives the pull part of a plan: the buffs and
-totems, then the first spell on the enemy. Where somebody else pulls it stops before
-that spell (the tank pulls), and it never holds a spell with `cd = true` (a cast
-sequence stalls on it, and the cooldown is lost before the fight).
-
-A macro that is no longer wanted gets `keepOnly = true`: it is never created, but a
-copy the player still has is rewritten with its `body`, so the button on the bar keeps
-working. Use it to turn an old modifier macro into one plain spell. Macros are never deleted.
-
-A macro on a bar lends its key to the spells a plain press casts (`Engine.macroCasts`):
-the spell of each `/cast` clause without a `[mod...]` condition, and the
-`#showtooltip` spell. A `/castsequence` step or a `[mod:shift]` clause gets no key.
-Avoid modifier conditions: `/coach pages` frees Shift+number, so a macro bound to
-Shift+1 always casts its `[mod:shift]` clause.
-After-fight tips also get `f.demon`, `f.precast` (you cast before combat started),
-`f.targets` and `f.elite`.
-
-### smart
+**Forms with mana.** Wrath works without a form and as a Moonkin; from a bear it takes you out of the form by itself.
 
 ```lua
-smart = {
-  pet = true,                      -- every press also sends the pet in
-  attack = true,                   -- every press also starts your auto attack
-  skip = { ["Power Word: Shield"] = true },   -- steps with their own key
+spells = {
+  ["Moonkin Form"] = { isForm = "moonkin" },
+  ["Bear Form"]    = { isForm = "bear" },
+  ["Wrath"]        = { form = { "none", "moonkin" }, harm = true, travel = true },
+  ["Maul"]         = { form = "bear", melee = true, harm = true, queued = true },
 },
--- A spec whose fight has more choices than one fixed list (mana, number of enemies):
-smart = { attack = true, pull = true, combat = "Stormstrike" },
---   out of a fight the key walks the pull plan (a shield, totems, the pull spell);
---   in a fight it only casts `combat`, so it can never stall on a spell that cannot
---   be cast or drop a totem on an add. The coach shows the other spells, each on its own key.
 ```
 
-The smart key's steps come from the pull plan (`Engine.smartSteps`, through
-`Engine.pullPart` for `pull = true`; in a group the key casts nothing on the enemy
-before the fight, also without `pull`: then the whole key waits for the fight).
-
-### bar, supplies, milestones
+**A tank.** `role = "tank"` pulls, also in a group.
 
 ```lua
-bars = {                                  -- three bars by purpose, up to 12 buttons each
-  fight = {                               -- main bar: entries in bar order, best candidate first;
-                                          -- one you cannot use yet takes no button, so the bar has no gaps
-    { "macro:CC Pull", "Frostbolt" },     -- a CC macro, else a spell key
-  },
-  react = { { "book:Blink" }, { "racial:react", "book:Counterspell" } },   -- Action Bar 2; "book:" = not in `spells`
-  prep  = { { "book:Arcane Intellect" }, { "book:Conjure Water" } },   -- Action Bar 3
-},
-supplies = { { item = 17020, name = "Arcane Powder", needs = "Arcane Brilliance", low = 5 } },
-milestones = {
-  { level = 20, text = "Blink", hint = "Your escape: put it on an easy key." },
-  { level = 5, text = "Get a wand", done = function(s) return s.hasWand end },
+spells = { ["Taunt"] = { harm = true }, ["Sunder Armor"] = { melee = true, harm = true, mark = 30, stacks = 5 } },
+priority = {
+  { spell = "Taunt", when = function(s) return s.tanking == false end, why = "It hits somebody else: bring it back." },
+  { spell = "Sunder Armor", when = function(s) return s:stacks("Sunder Armor") < 5 or s:debuffLeft("Sunder Armor") < 5 end,
+    why = function(s) return ("Sunder Armor: %d of 5."):format(math.min(5, s:stacks("Sunder Armor") + 1)) end },
 },
 ```
 
-A bar has 12 buttons: an entry past the twelfth gets no button of its own. When
-an entry finds no free button on its own bar, `/coach bar` and the automatic fill put
-it on the first free button of another shown coach bar (fight, react, prep order) and
-say so; only then is it "no room". Nothing already on a bar is moved. The automatic
-fill writes what it left out to the log (`/coach errors`), not to chat. An entry with
-several candidates takes the first one you can use, so a later candidate never shows
-while an earlier one is usable: give a spell its own entry when it must be on a bar.
+**A curse, a mark, a pet, a shared cooldown.**
 
-`"racial:fight"` (or `react`, `prep`) is your race's racial for that bar, from `Data/Racials.lua`: the
-first one your spellbook has. Put the profile's own entry after it, so other races keep that button.
+```lua
+spells = {
+  ["Curse of Weakness"] = { harm = true, mark = 120, slot = "curse" },
+  ["Curse of Tongues"]  = { harm = true, mark = 30, slot = "curse" },     -- ends the other one
+  ["Hunter's Mark"]     = { mark = 120 },                                 -- no harm: it starts no fight
+  ["Mend Pet"]          = { self = true, channel = 5, needsPet = true },
+  ["Freezing Trap"]     = { self = true, cd = "trap" },
+  ["Frost Trap"]        = { self = true, cd = "trap" },
+},
+```
 
-You do not add the fight racials (Berserking, Blood Fury, Eureka!, Elune's Light) to a profile's
-`priority`: `ns.RegisterProfile` adds them to every profile, first on tough fights (an elite or a group),
-with `racial = true` in `spells` and left off the smart key.
+**A healer.** Nobody's health can be read. Say whom to look at; `support` says what to cast on the player he targets.
 
-A milestone with `done` stays on the journey panel until it is done; without it,
-it shows for that level and the next. Milestones for every class, and the zones
-and dungeons per level, are in `Data/Journey.lua`.
+```lua
+spells = { ["Rejuvenation"] = { hot = 12 }, ["Healing Touch"] = {} },
+support = {
+  { spell = "Rejuvenation", when = function(s) return s:hotLeft("Rejuvenation") < 2 end, why = "It heals them for 12 seconds." },
+  { spell = "Healing Touch", why = "Your big heal, for somebody who is badly hurt." },
+},
+filler = { { label = "Heal", when = function(s) return s.inGroup end, why = "Click the player who gets hurt." } },
+```
 
-### checklist
+## Choices: which one now
+
+For families of which only one can be on: Blessings, Auras, armors, aspects, stances, shields, weapon buffs, demons, curses. The
+coach says "No Blessing" with the one to use, or "Better: Blessing of Kings" when another one is on, lights its button before a
+pull, and explains the family on the page "What to use" (`/coach use`).
+
+```lua
+choices = {
+  { id = "blessing", name = "Blessing",
+    of = { "Blessing of Might", "Blessing of Kings", "Blessing of Wisdom" },
+    pick = function(s)
+      if s.role == "tank" and not s:taken("Blessing of Kings") then return "Blessing of Kings", "10% more of everything you have." end
+      return "Blessing of Might", "More damage with every hit."
+    end,
+    also = { "Blessing of Kings" },
+    rows = {
+      { "Blessing of Might", "Alone: more damage with every hit." },
+      { "Blessing of Kings", "When you tank, or when you are unsure: 10% more of everything." },
+      { "Blessing of Wisdom", "When you heal: mana back every 5 seconds." },
+    },
+    friend = function(s, who)
+      if who.role == "heal" and not who.taken["Blessing of Wisdom"] then return "Blessing of Wisdom", "A healer needs mana." end
+      return "Blessing of Might", "More damage with every hit."
+    end,
+    note = "One Blessing from you on each player: a new one replaces it." },
+},
+```
+
+- `pick` gives a key and why. It must always give one. While you do not know that spell yet, the first of `rows` that you know is taken.
+- `also`: just as good now, so nothing is said. A key, a list or `function(s)`.
+- `rows`: every member, in the order of the page, with when to use it. Here you may name spells the player learns later.
+- `friend`: what to give a friendly player he targets out of a fight, and how many of his group lack one. `who` is `{ class, role, level, taken }`;
+  `role` is often unknown. Return nil for nothing.
+- `kind`: how the coach sees which one is on.
+  `"buff"` (default); `"weapon"` and `"offhand"` (a buff on that weapon: known after you cast it once); `"form"` (`isForm`); `"pet"` (`summons`);
+  `"info"`: only explained, never asked for. Use `"info"` for totems, curses, and buffs that cost rage: before a pull nobody has rage.
+
+## Checklist
+
+For what is no choice. An entry is missing when its first field is:
 
 ```lua
 checklist = {
-  { buff = { "Lightning Shield", "Water Shield" }, label = "No shield", hint = "Cast it before the pull." },
-  { weapon = { "Windfury Weapon", "Rockbiter Weapon" }, label = "No weapon buff", hint = "..." },
-  { item = 17030, needs = "Reincarnation", label = "No Ankh", hint = "..." },
-  { slot = 18, needs = "Shoot", label = "No wand", hint = "..." },
-  { pet = true, needs = { "Summon Imp", "Summon Voidwalker" }, label = "No demon", hint = "..." },
-  { check = function(s) return s.level >= 20 and not s:buff("Some Buff") end, label = "...", hint = "..." },
-}
+  { buff = { "Power Word: Fortitude", "Prayer of Fortitude" }, label = "No Fortitude", hint = "Cast it: more health for an hour." },
+  { weapon = { "Rockbiter Weapon" }, label = "No weapon buff", hint = "Cast it before you pull." },
+  { item = 17030, min = 1, needs = "Reincarnation", label = "No Ankh", hint = "Buy one from a reagent vendor." },
+  { slot = 18, needs = "Shoot", minLevel = 5, tip = true, label = "No wand", hint = "Get one.", icon = "Interface\\Icons\\INV_Wand_01" },
+  { pet = true, needs = { "Summon Imp" }, label = "No demon", hint = "Summon your Imp.", fix = "Summon Imp" },
+  { check = function(s) return s.level >= 20 and s:buff("Ghost Wolf") == true end, label = "Still a wolf", hint = "Leave the form first." },
+},
 ```
 
-Buff and weapon checks only nag when you know at least one of the spells.
-`needs` = a spell key (or list) the character must know; `minLevel` also works.
-Give a `tip` entry an `icon = "Interface\\Icons\\..."` for its row on the journey panel.
-A missing entry is shown as the icon of the spell that fixes it: by default the
-first spell of its `buff` / `weapon` / `needs` list that you know. Set
-`fix = "Spell"` or `fix = function(s) return "Spell" end` to choose another, or
-`icon = "Interface\\Icons\\..."` for something that is not a spell. A profile's
-`restFix = "Life Tap"` is the icon for low mana.
-Add `tip = true` to an entry that is advice rather than something to fix before
-every pull (a missing wand, a class quest, a reagent): it then shows on the
-journey panel instead. Health and mana checks, and the journey panel's XP,
-rested XP, food, talent, trainer, repair and bag lines, are added for every class
-automatically (`Engine.journey`).
-After a fight, tips get `f.hadPet` (was a pet out at the pull).
+`needs`: a spell (or one of a list) you must know. `fix`: the spell whose icon and key are shown, a key or `function(s)`. `tip = true`: advice for the
+journey list, not for every pull. Health, mana, food, bags and the trainer are checked for every class.
 
-### tips
+## Advice, tips
+
+`advice = { low = "...", medium = function(s) ... end }`: the line under the ring at that mana level in a fight.
+
+`tips` are functions of the fight that ended. The first that returns a sentence is the goal for the next fight. `f` has `duration`, `castCount[key]`, `spent`,
+`spentBy[key]`, `startPct`, `endPct`, `swings`, `targets`, `elite`, `hadPet`, `demon`, `precast`, `killed`, `missed`, `missedBy[key]`.
 
 ```lua
 tips = {
   function(f, s)
-    if (f.castCount["Earth Shock"] or 0) >= 2 and (f.endPct or 100) < 45 then
-      return "Keep Earth Shock for interrupts; melee is free."
-    end
+    if (f.castCount["Earth Shock"] or 0) >= 2 and (f.endPct or 100) < 45 then return "Keep Earth Shock for casters: your swings are free." end
   end,
 },
 ```
 
-`f` is the fight summary: `duration`, `castCount[key]`, `spentBy[key]`, `spent`,
-`startPct`, `endPct`, `spentPct`, `swings`, `casts` (list sorted by mana).
-Return a sentence or `nil`. At most two tips show, profile tips first.
+## Bars
 
-## What happens when a profile is wrong
+```lua
+bars = {
+  fight = { { "macro:CC Pull", "Frostbolt" }, { "Fire Blast" }, { "racial:fight" } },   -- the main bar
+  react = { { "book:Counterspell" }, { "item:healingpotion" }, { "racial:react" } },    -- Action Bar 2: emergencies
+  prep  = { { "Mage Armor", "Frost Armor" }, { "book:Portal: Stormwind" }, { "item:hearth" } },   -- Action Bar 3: between fights
+  forms = {                                                                             -- the main bar of a form
+    bear = { { "Maul" } },
+    stealth = { { "Cheap Shot" } },
+  },
+},
+```
 
-A profile that is not a table, has no class, or lists a spell it never defined is skipped with a note
-instead of stopping the addon: `/coach errors` shows which one and why. Your `when`, `why`, `advice`
-and `tips` functions are called inside a guard too, so an error in one costs that line, not the panel.
-Counts you read from the game should go through `ns.API.upTo(n, most)` before you loop over them.
+At most twelve entries a bar. An entry is a list: the first one you can use gets the button, so give a spell its own entry when it must be on a bar.
+`book:` is a spell that is not in `spells`, `item:` the best `healingpotion`, `manapotion`, `healthstone`, `bandage`, `food`, `drink` or `hearth` you carry, `racial:` your race's ability.
 
-## Testing a new profile
+In a stance, a form and stealth the game shows another main bar. Name every one that has its own (`battle`, `defensive`, `berserker`, `bear`, `cat`, `stealth`) in `forms`, also
+when two hold the same: each has to be filled. `/coach bar` fills the one you see and says which are left. A Moonkin keeps the normal bar. Every spell the ring can name needs a button; a
+stance or form has one on the game's own stance bar, Stealth and Prowl need an entry.
 
-Add `tests/classes/<class>.lua` (copy `priest.lua`, the shortest): give the fake player the spells,
-cast them, and check what the panel shows. `tests/run.sh` finds the file by itself. The fake client
-returns hidden values in combat where Forever does.
+## Macros and the smart key
 
-`tests/compare.sh main` plays every profile at every level and prints what the coach shows
-differently since `main`: a change of one profile may only change that profile. Tests of the engine
-use a frozen Warlock (`tests/fixtures/warlock.lua`), so a guide update never breaks them.
+```lua
+macros = {
+  { name = "CC Pull", about = "Starts the fight from far away.",
+    body = function(s) return s:known("Frostbolt") and "#showtooltip\n/cast " .. s.spells["Frostbolt"].name or nil end },
+},
+smart = { attack = true, pull = true, combat = "Stormstrike", skip = { ["Frost Nova"] = true } },
+```
+
+A macro holds 255 letters, does the same on every press and in every fight, and has no Shift or Ctrl variants. `keepOnly = true`: a macro that
+went away; a copy the player still has is rewritten, none is made.
+
+The smart key is one key for a whole fight: a list of casts, made from the plan. The game walks it one by one and stands still on a spell that cannot be cast. So:
+
+- `skip` holds spells with their own key: what is right only sometimes, and what works only outside a fight (`Charge`).
+- `pull = true, combat = "Sinister Strike"`: before the fight the key walks the pull, in the fight it casts that one spell. The right form for melee classes.
+- `pet = true` sends the pet with every press, `attack = true` starts your swings.
+
+Forms, stealth and strikes from stealth are left out by the engine.
+
+## Supplies, milestones
+
+```lua
+supplies = { { item = 17020, name = "Arcane Powder", needs = "Arcane Brilliance", low = 5 } },
+milestones = {
+  { level = 20, text = "Blink", hint = "Your escape: put it on an easy key.", icon = "Interface\\Icons\\Spell_Arcane_Blink" },
+  { level = 5, text = "Get a wand", hint = "Your free damage.", done = function(s) return s.hasWand end },
+},
+```
+
+A milestone with `done` stays until it is done, the others for two levels. The fight racials (Blood Fury, Berserking...) are put in `priority` for every profile.
+
+## Testing
+
+`tests/run.sh sweep:<CLASS>` plays every spec at every level with every mix of wand, pet, mana, form and power. It fails when a text names a spell that is not learned yet, a
+spell on the ring has no button, a function of the profile stops with an error, or a macro is too long. `SWEEP_PRINT=yes` (`tests/run.sh --print sweep:<CLASS>`) shows what it plays: read it, it is the
+quickest way to see a wrong order.
+
+`tests/classes/<class>.lua` is for what your guide says: give the fake player spells, cast them, look at the ring. `T.hero` makes one from `Data/Spells.lua`; `tests/engine/rage.lua`, `energy.lua`,
+`effects.lua` and `choices.lua` do this with small profiles in `tests/fixtures/`, one for each mechanism above. `M.forms`, `M.shape`, `M.stealth`, `M.P.power`, `M.P.party` play the rest.
+
+`tests/compare.sh main` prints what every profile shows differently since `main`. A change of one profile may only change that profile.
+
+A new call to the game goes in `Core/API.lua`, through `try` and `plain`, with its name in `NEEDS`; then run `tools/secrecy.lua` and add its question to `tests/engine/secrecy.lua`.

@@ -301,8 +301,8 @@ end
 
 -- Somebody of your side: { class = "PRIEST", role = "tank" / "heal" / "damage" or nil, level,
 -- isPlayer, you }, or nil for a creature, or one who is away or dead. Never a name.
--- look: also his buffs, as has = { [spell name] = "you" / "other" }: who gave it. Out of combat only,
--- the game hides them in a fight. In doubt it is yours: then nothing is asked.
+-- look: also his buffs, as has = { [spell name] = "you" / "other" }: who gave it. Only where the game
+-- shows buffs (API.aurasReadable), so not in a fight. In doubt it is yours: then nothing is asked.
 local ROLE = { TANK = "tank", HEALER = "heal", DAMAGER = "damage" }
 function API.person(unit, look)
   if plain(try(UnitIsPlayer, unit)) ~= true or plain(try(UnitIsConnected, unit)) == false or plain(try(UnitIsDead, unit)) == true
@@ -315,9 +315,9 @@ function API.person(unit, look)
 end
 -- The people in your group (in a raid: in your part of it), each with their `unit`.
 function API.party()
-  local list = {}
+  local list, look = {}, API.aurasReadable(false)
   for i = 1, 4 do
-    local who = API.person("party" .. i, true)
+    local who = API.person("party" .. i, look)
     if who then who.unit = "party" .. i; list[#list + 1] = who end
   end
   return list
