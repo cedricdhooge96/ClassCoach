@@ -103,8 +103,8 @@ end
 function API.mana()
   local cur = plain(try(UnitPower, "player", 0))
   local max = plain(try(UnitPowerMax, "player", 0))
-  if type(cur) ~= "number" or type(max) ~= "number" or max <= 0 then return nil, max end
-  return cur, max
+  if type(max) ~= "number" or max <= 0 then return nil end
+  return type(cur) == "number" and cur or nil, max
 end
 
 -- Exact mana percent, when this client lets addons read it. In combat the
@@ -363,7 +363,10 @@ local function isKnownId(id)
   return plain(try(C_SpellBook.IsSpellKnown, id)) == true
 end
 
-function API.spellName(id) return plain(try(C_Spell.GetSpellName, id)) end
+function API.spellName(id)
+  local name = plain(try(C_Spell.GetSpellName, id))
+  return type(name) == "string" and name or nil
+end
 
 function API.texture(id)
   if not id then return nil end
@@ -502,7 +505,7 @@ end
 -- wand off, but a sequence only follows it when the game reads "!Shoot" as the
 -- wand spell; otherwise plain "Shoot".
 function API.shootText()
-  local name = plain(try(C_Spell.GetSpellName, 5019)) or "Shoot"
+  local name = API.spellName(5019) or "Shoot"
   local id = plain(try(C_Spell.GetSpellIDForSpellIdentifier, "!" .. name))
   local plainId = plain(try(C_Spell.GetSpellIDForSpellIdentifier, name))
   if id and plainId and id == plainId then return "!" .. name end

@@ -366,7 +366,7 @@ function Engine.next(profile, s)
     local missed = s:justMissed()
     if missed and not missed.immune and step.key == missed.name then
       step.retry = true
-      step.why = step.label .. " was resisted. Cast it again."
+      step.why = ("%s %s. Cast it again."):format(step.label, missed.how)
     end
     return reach(profile, s, profile.priority, step, at)
   end

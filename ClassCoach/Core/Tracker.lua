@@ -119,13 +119,17 @@ end
 -- waiting for its result, and undo it: its damage over time is not running,
 -- and it does not count as cast on that enemy. `immune` also remembers that
 -- this enemy cannot be affected by it. targetKey: the enemy the game reported
--- it on (your target): a cast on another enemy is never undone. Returns the cast, or nil.
-function Tracker:castMissed(now, immune, targetKey)
+-- it on (your target): a cast on another enemy is never undone. strike: "was dodged" and the like,
+-- which only happens to a melee strike. That is no resist: the fight report draws conclusions
+-- about the enemy's level from those. Returns the cast, or nil.
+function Tracker:castMissed(now, immune, targetKey, strike)
   for i = #self.recentCasts, 1, -1 do
     local c = self.recentCasts[i]
     local window = c.meta.travel and FLIGHT_WINDOW or RESULT_WINDOW
     if now - c.at > FLIGHT_WINDOW then break end
-    if not c.missed and (c.meta.debuff or c.meta.harm) and now - c.at <= window
+    local could = c.meta.debuff or c.meta.harm
+    if strike then could = c.meta.melee end
+    if not c.missed and could and now >= c.at and now - c.at <= window
       and (targetKey == nil or c.target == targetKey) then
       c.missed = immune and "immune" or "resist"
       if c.dotKey then self.dots[c.dotKey] = c.before end
@@ -134,11 +138,13 @@ function Tracker:castMissed(now, immune, targetKey)
       if f then
         local e = f.enemies[c.target]
         if e and (e.casts[c.name] or 0) > 0 then e.casts[c.name] = e.casts[c.name] - 1 end
-        f.missed = (f.missed or 0) + 1
-        f.missedBy = f.missedBy or {}
-        f.missedBy[c.name] = (f.missedBy[c.name] or 0) + 1
+        if not strike then
+          f.missed = (f.missed or 0) + 1
+          f.missedBy = f.missedBy or {}
+          f.missedBy[c.name] = (f.missedBy[c.name] or 0) + 1
+        end
       end
-      self.lastMiss = { name = c.name, target = c.target, at = now, immune = immune == true }
+      self.lastMiss = { name = c.name, target = c.target, at = now, immune = immune == true, how = strike or "was resisted" }
       return c
     end
   end
@@ -272,6 +278,17 @@ end
 function Tracker:totemUp(element, now)
   local t = self.totems[element]
   return t ~= nil and now < t.expires
+end
+
+-- The game says that something happened to the totem of this element, not what. You planted one
+-- just now, or it is gone. A spell the profile does not name may be a totem as well.
+function Tracker:totemChanged(element, now)
+  for i = #self.recentCasts, 1, -1 do
+    local c = self.recentCasts[i]
+    if now - c.at > 1 then break end
+    if c.meta.totem == element or next(c.meta) == nil then return end
+  end
+  self.totems[element] = nil
 end
 
 -- Totem state read from the game out of combat beats our own timer.

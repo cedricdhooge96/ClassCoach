@@ -161,10 +161,12 @@ for _, tn in ipairs(tables) do
   table.sort(keys)
   for _, k in ipairs(keys) do wreck(_G[tn], k) end
 end
-local EVENTS = { "SPELLS_CHANGED", "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS", "UPDATE_MACROS", "BAG_UPDATE_DELAYED", "MERCHANT_SHOW",
-  "MERCHANT_CLOSED", "PLAYER_TARGET_CHANGED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_SWING", "UNIT_AURA",
-  "WEAPON_ENCHANT_CHANGED", "UNIT_COMBAT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
-  "PLAYER_TALENT_UPDATE", "PLAYER_EQUIPMENT_CHANGED", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "PLAYER_ENTERING_WORLD" }
+local EVENTS, listed = { "NAME_PLATE_UNIT_REMOVED" }, {}   -- and every event the addon listens to
+for _, frame in ipairs(M.frames) do
+  for e in pairs(frame.events or {}) do if not listed[e] and e ~= "ADDON_LOADED" then listed[e] = true; EVENTS[#EVENTS + 1] = e end end
+end
+table.sort(EVENTS)
+check("the storm knows the addon's events", listed.SPELL_UPDATE_COOLDOWN and listed.PLAYER_TOTEM_UPDATE and listed.PLAYER_LOGOUT and #EVENTS > 25, #EVENTS)
 local ARGS = { nil, SECRET, "player", "target", "RESIST", "IMMUNE", 980, 172, 5019, -1, 0 / 0, {}, true, "ClassCoach", 13, 60, 999 }
 local COMMANDS = { "macros", "bar", "bar replace", "bar preview", "smart", "smart next 1", "pages", "reset", "check", "errors", "last",
   "set compact", "set scale 1.3", "spec auto", "hide", "show" }
@@ -182,7 +184,11 @@ for i = 1, 6000 do
     guarded("timers", M.advance, rnd(30) / 10)
   else
     M.P.combat = rnd(2) == 0
-    M.P.target = rnd(3) > 0 and { name = "Thing", level = rnd(70) - 2, hostile = rnd(4) > 0, elite = rnd(5) == 0, guid = "Creature-" .. rnd(6) } or nil
+    M.P.target = rnd(3) > 0 and { name = "Thing", level = rnd(70) - 2, hostile = rnd(4) > 0, elite = rnd(5) == 0, guid = "Creature-" .. rnd(6),
+      dead = rnd(5) == 0, yards = rnd(3) == 0 and rnd(50) or nil, fighting = rnd(2) == 0 } or nil
+    M.P.group = rnd(3) == 0 or nil
+    M.P.cast = rnd(4) == 0 and { id = 172, from = M.now, ends = M.now + rnd(4) } or nil
+    M.P.channel = rnd(4) == 0 and { id = 746, name = "First Aid", from = M.now, ends = M.now + rnd(9) } or nil
     M.P.mana = rnd(400); M.P.level = rnd(62) + 1; M.P.pet = rnd(2) == 0 and { family = ({ "Imp", "Voidwalker", "Cat" })[rnd(3) + 1] } or nil
     -- the panels' own handlers
     local pf, jf = ns.Panel.frame, ns.Journey.frame

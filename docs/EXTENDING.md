@@ -71,7 +71,7 @@ spells = {
 - `debuff = 18`: it leaves damage over time on the enemy for about that long. The real length is read from the spell's description when possible; this is the fallback. The coach then tracks it per enemy and stops suggesting it on enemies about to die (add `always = true` to a priority entry to opt out).
 - `harm = true`: it damages or hinders the enemy, so it can be resisted. (Spells with `debuff` count already.) Add `travel = true` when it flies to the enemy, so its result arrives later.
 - `auto = true`: it repeats by itself once started (a wand). It is never treated as "on cooldown".
-- `melee = true`: a strike that needs melee reach.
+- `melee = true`: a strike that needs melee reach. When it is dodged, parried or missed (alone, without a pet) its timer and count are undone.
 - `channel = 5`: you channel it for that many seconds. The plan counts them; the game does not say how long before you start.
 - `cast = 2.5`: its cast time, only when the one the game gives is wrong for the plan.
 - `summons = "Voidwalker"`: casting it brings out that pet (`s.demon`).

@@ -778,14 +778,36 @@ end
 -- what. Right after one of your harmful casts it is that cast: undo it, so the
 -- coach asks for it again (or skips it on an immune enemy).
 local SPELL_FAILS = { RESIST = "resist", IMMUNE = "immune", EVADE = "resist", REFLECT = "resist", DEFLECT = "resist" }
+-- A swing misses as well, and the game does not say whose attack it was, or which. So only alone,
+-- without a pet, and when no swing of yours came with it. In doubt the timer stays: it is right
+-- far more often.
+local STRIKE_FAILS = { MISS = "missed", DODGE = "was dodged", PARRY = "was parried" }
+local function strikeMissed(how)
+  if API.inGroup() or API.hasPet() ~= false then return end
+  local at, key = GetTime(), currentTarget().key
+  C_Timer.After(0.1, function()   -- the swing may be told after the miss
+    if C.swungAt and math.abs(C.swungAt - at) <= 0.1 then return end
+    local ok, c = safely("a missed strike", C.tracker.castMissed, C.tracker, at, false, key, how)
+    if ok and c then ns.Trace.add("miss", "%s %s", c.name, how) end
+  end)
+end
 function handlers.UNIT_COMBAT(unit, action)
   if API.plain(unit) ~= "target" then return end
-  local kind = SPELL_FAILS[API.plain(action) or ""]
+  action = API.plain(action) or ""
+  if STRIKE_FAILS[action] then return strikeMissed(STRIKE_FAILS[action]) end
+  local kind = SPELL_FAILS[action]
   if not kind then return end
   local c = C.tracker:castMissed(GetTime(), kind == "immune", currentTarget().key)
   ns.Trace.add("miss", "%s: %s", kind, c and c.name or "no cast of yours matched")
   C.stats = C.stats or { resists = 0, unmatched = 0 }
   if c then C.stats.resists = C.stats.resists + 1 else C.stats.unmatched = C.stats.unmatched + 1 end
+end
+
+function handlers.PLAYER_TOTEM_UPDATE(slot)
+  slot = API.plain(slot)
+  for element, its in pairs(API.TOTEM_SLOT) do
+    if its == slot then C.tracker:totemChanged(element, GetTime()) end
+  end
 end
 
 function handlers.PLAYER_TARGET_CHANGED()
@@ -810,6 +832,7 @@ end
 -- Forever's swing timer: (seconds to the next swing, which hand). Only main-hand
 -- melee swings are timed (an unreadable hand is not); every swing counts for the fight report.
 function handlers.PLAYER_SWING(duration, swingType)
+  C.swungAt = GetTime()
   local hand = API.plain(swingType)
   local main = Enum and Enum.PlayerSwingType and Enum.PlayerSwingType.MainHand or 0
   if hand == main then
