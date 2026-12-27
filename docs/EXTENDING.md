@@ -34,6 +34,7 @@ with `Kit.spells(SHARED, { its own })` (see `Shaman.lua`).
 | `conjure` | no | `{ drink = "Conjure Water", food = "Conjure Food" }`: spell keys that make water or food. When you run out, the journey list says "Cast X" instead of "buy some" |
 | `mana` | no | `{ low = 25, medium = 55 }`: mana % lines for the low / medium / high levels |
 | `spells` | yes | Every spell the profile mentions (see below) |
+| `role` | no | `"damage"` (default), `"tank"` or `"heal"`: who pulls in a group (see below) |
 | `priority` | no | In combat: what to press, in order |
 | `opener` | no | Out of combat with an enemy targeted: how to pull |
 | `filler` | no | What to do when nothing in `priority` fits (default: melee) |
@@ -70,6 +71,8 @@ spells = {
 - `debuff = 18`: it leaves damage over time on the enemy for about that long. The real length is read from the spell's description when possible; this is the fallback. The coach then tracks it per enemy and stops suggesting it on enemies about to die (add `always = true` to a priority entry to opt out).
 - `harm = true`: it damages or hinders the enemy, so it can be resisted. (Spells with `debuff` count already.) Add `travel = true` when it flies to the enemy, so its result arrives later.
 - `auto = true`: it repeats by itself once started (a wand). It is never treated as "on cooldown".
+- `channel = 5`: you channel it for that many seconds. The plan counts them; the game does not say how long before you start.
+- `cast = 2.5`: its cast time, only when the one the game gives is wrong for the plan.
 - `summons = "Voidwalker"`: casting it brings out that pet (`s.demon`).
 - `restores = 0.15`: it gives mana back (Life Tap): a rough share of maximum mana, for the mana level.
 
@@ -93,6 +96,16 @@ the spell is known → off cooldown → affordable → `mana` level allows it
 (`"any"`, `"medium"` = medium or high, `"high"`) → `minLevel` → `when(s)` returns true.
 Unknown values (the game hiding something) count as "fine", so advice never freezes.
 
+What the engine does by itself, so no profile has to:
+
+- **In a group the tank pulls.** Until the enemy is in a fight, an `opener` entry on the enemy is shown as "In a
+  group: let the tank hit it first. Then ...", and the smart key does nothing to it. A profile with `role = "tank"`
+  pulls. Ask `Engine.pullsHere(profile, s)`, not `s.inGroup`, when you mean "somebody else pulls".
+- **Nobody to hit.** In a fight without a living enemy targeted only steps on yourself are shown (`self`, `totem`,
+  `summons`, `restores`), else "Pick an enemy" or "It is dead". A healer in a group keeps his `filler`.
+- **You are busy.** During a channel the ring keeps it ("let it finish"); during a cast it shows what follows. After
+  the pull it goes on with `priority`, also while the spell is still in the air.
+
 ### The `s` object your functions receive
 
 | Field / method | Meaning |
@@ -111,6 +124,7 @@ Unknown values (the game hiding something) count as "fine", so advice never free
 | `s.healthPct` | Your health %. By the game's documentation always hidden, so probably always `nil`: never lean on it |
 | `s:known(key)`, `s:ready(key)`, `s:usable(key)` | Spell checks (`nil` = unknown) |
 | `s:debuffUp(key)`, `s:totemUp(element)` | Own timers from your casts |
+| `s.casting` | What you cast or channel now: `{ key, name, icon, channel, left }`, or nil |
 | `s:sinceCast(key)`, `s:castsOnTarget(key)` | Seconds since last cast; casts on this enemy this fight |
 | `s:enemies()` | Living enemies you cast at in this fight. Not the ones seen dead, nor one you did not touch for 15 seconds with nothing of yours ticking on it |
 | `s:buff(keyOrName)`, `s:buffLeft(keyOrName)` | Is it up; seconds left (0 = not up, `math.huge` = no end). In a fight the game hides your buffs: then by the end time read just before it and your own recasts, `nil` when it was never seen. A dispelled buff is not noticed |
@@ -152,7 +166,7 @@ Write a macro from the spells you know, never from the pull plan: the plan follo
 so the key would do a different thing from fight to fight. A change of plan between
 fights reloads only the smart key, never the macros.
 `ns.Engine.pullPart(profile, plan, s)` gives the pull part of a plan: the buffs and
-totems, then the first spell on the enemy. In a group (`s.inGroup`) it stops before
+totems, then the first spell on the enemy. Where somebody else pulls it stops before
 that spell (the tank pulls), and it never holds a spell with `cd = true` (a cast
 sequence stalls on it, and the cooldown is lost before the fight).
 
@@ -185,7 +199,7 @@ smart = { attack = true, pull = true, combat = "Stormstrike" },
 
 The smart key's steps come from the pull plan (`Engine.smartSteps`, through
 `Engine.pullPart` for `pull = true`; in a group the key casts nothing on the enemy
-before the fight).
+before the fight, also without `pull`: then the whole key waits for the fight).
 
 ### bar, supplies, milestones
 

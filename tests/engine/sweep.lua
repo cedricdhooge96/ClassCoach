@@ -113,7 +113,7 @@ local function smartKey(level, opts, spells)
     if built.macrotext then
       check(tag .. ": it fits one macro", #built.macrotext <= 255, #built.macrotext .. " " .. built.macrotext)
       check(tag .. ": the coach reads the same sequence the key runs", built.macrotext:find("/castsequence " .. built.sequence, 1, true) ~= nil
-        or built.macrotext:find("/castsequence [nocombat] " .. built.sequence, 1, true) ~= nil, built.macrotext)
+        or built.macrotext:find("/castsequence [" .. (built.waits and "combat" or "nocombat") .. "] " .. built.sequence, 1, true) ~= nil, built.macrotext)
       if built.combat then
         -- a key that only walks the pull out of a fight: in a fight one spell, never a totem or a buff
         local meta = profile.spells[built.combat.key]
@@ -196,9 +196,12 @@ local function macroRules(level, opts, variant)
   -- on every press, so that needs a design decision, not a filter.
   if s.inGroup and built.macrotext then
     for line in built.macrotext:gmatch("[^\n]+") do
-      if line:find("^/startattack") then
-        check(tag .. ": in a group the smart key starts no auto attack before the fight", line:find("[combat,", 1, true) ~= nil, line)
+      local harmless = line:find("^/castsequence") ~= nil
+      for _, e in ipairs(built.entries) do
+        local meta = profile.spells[e.key]
+        if not (meta and (meta.self or meta.totem)) then harmless = false end
       end
+      check(tag .. ": in a group the smart key does nothing to the enemy before the fight", harmless or line:find("[combat", 1, true) ~= nil, line)
     end
   end
   local walksPull = (profile.smart or {}).pull

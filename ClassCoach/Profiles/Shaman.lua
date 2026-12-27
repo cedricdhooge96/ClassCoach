@@ -445,7 +445,7 @@ ns.RegisterProfile({
 local HEAL_ORDER = "Riptide on the most hurt, Chain Heal on several hurt (start on the Riptide target), Healing Wave on one."
 
 ns.RegisterProfile({
-  class = "SHAMAN", spec = "Restoration", tab = 3,
+  class = "SHAMAN", spec = "Restoration", tab = 3, role = "heal",
   freeDamage = "your melee swings",
   mana = { low = 30, medium = 60 },
   spells = Kit.spells(SHAMAN_SPELLS),

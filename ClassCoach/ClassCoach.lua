@@ -272,7 +272,7 @@ end
 
 -- The fight plan as one line ("Bane of Agony>Corruption>Shoot>..."), to notice when it changes.
 local function planLine(s)
-  local names = {}
+  local names = { Engine.pullsHere(C.profile, s) and "alone" or "group" }   -- the key waits for the fight in a group
   for _, st in ipairs(Engine.timeline(C.profile, s)) do names[#names + 1] = st.key end
   return table.concat(names, ">")
 end
@@ -328,7 +328,10 @@ function C.syncSmart()
   -- The secure button is only made once you use it: a key bound to it, or /coach smart.
   if not ns.Smart.button and not C.smartWanted and not ns.Smart.status().keys.next then return false end
   if not ns.Smart.create() then return false end
-  return ns.Smart.load(Engine.smartSteps(C.profile, s, { shoot = API.shootText() }))
+  local built = Engine.smartSteps(C.profile, s, { shoot = API.shootText() })
+  if not ns.Smart.load(built) then return false end
+  C.smartWaits = built.waits
+  return true
 end
 
 ---------------------------------------------------------------------------
@@ -408,7 +411,11 @@ function C.journeyData(now)
   return j
 end
 
+local castKey   -- below, with the events of your casts
+
 local function buildState(now)
+  local casting = API.casting(now)
+  if casting then casting.key = castKey(casting.id) or casting.name end
   local inCombat = API.inCombat() or C.tracker.fight ~= nil
   if not inCombat and (not C.buffsAt or now - C.buffsAt > 1 or C.aurasDirty) then
     C.buffsAt, C.aurasDirty = now, false
@@ -430,7 +437,7 @@ local function buildState(now)
     usesMana = C.usesMana, manaPct = manaPct, manaExact = exact, manaLevel = C.manaLevel, manaMax = C.manaMax,
     manaPad = manaPad, manaRegen = C.regen and C.regen.idle,
     healthPct = (not inCombat) and API.healthPct() or nil, hasPet = hasPet,
-    target = currentTarget(), hasWand = C.hasWand, swingSpeed = C.swingSpeed,
+    casting = casting, target = currentTarget(), hasWand = C.hasWand, swingSpeed = C.swingSpeed,
     inMelee = API.inMeleeRange(), buffs = C.buffs, buffsNow = not inCombat, mainHandBuff = C.mainHand, offHandBuff = C.offHand,
     keys = C.keys, spells = C.spells, bookReady = next(C.spells) ~= nil, tracker = C.tracker, fightTime = C.tracker:fightTime(now),
     check = { ready = API.ready, usable = API.usable, repeating = API.repeating }, barPage = API.barPage(),
@@ -511,6 +518,7 @@ local function tick()
   -- (Engine.followKey), so the two never disagree; it only takes over, with
   -- another key, when the key's step cannot be right.
   local smart = ClassCoachDB.smartKey ~= false and view.chain[1] and ns.Smart.status() or nil
+  if C.smartWaits and not s.inCombat then smart = nil end   -- it does nothing yet: show each spell's own key
   local tkey = s.target and s.target.exists and s.target.key
   local fresh = not tkey or (#C.tracker:dotsOn(tkey, now) == 0 and #C.tracker:recent(tkey, 1, now, 60) == 0)
   if smart and smart.ready and smart.keys.next and smart.step then
@@ -615,9 +623,9 @@ local function tick()
     ns.Panel.render(view)
     -- Before a fight the icons can be clicked; the buttons for that are only touched out of combat.
     safely("click to cast", ns.Click.update, ns.Panel.frame, shown and ns.Panel.clicks or {}, ClassCoachDB)
-    -- The button to press now, lit up on your action bars. Not while it is only a plan, and not
-    -- for a wand that is already firing: there is nothing to press then.
-    safely("bar highlight", ns.BarGlow.update, slot and shown and not view.planning and not now1.running and slot or nil, ClassCoachDB)
+    -- The button to press now, lit up on your action bars. Not while it is only a plan, for a wand
+    -- or a channel that is running, or while the tank has yet to pull: there is nothing to press then.
+    safely("bar highlight", ns.BarGlow.update, slot and shown and not view.planning and not now1.running and not now1.wait and slot or nil, ClassCoachDB)
   end
   -- The game's talent window: while it is open, keep the mark on the next talent of your build.
   safely("talent marks", function()
@@ -687,7 +695,7 @@ end
 -- Events
 ---------------------------------------------------------------------------
 
-local function castKey(id)
+function castKey(id)
   local key = C.idToKey[id]
   if key then return key end
   local name = API.spellName(id)

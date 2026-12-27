@@ -250,7 +250,20 @@ C_SpellBook = {
     return id and { spellID = id, name = P.spells[id].name, isPassive = false, iconID = P.bookIcons and P.bookIcons[id] } or nil
   end,
 }
+-- Your own cast is never hidden. P.cast, P.channel = { id, from, ends, name } (times as GetTime gives them)
+local function underWay(c) return c and M.now >= c.from and M.now < c.ends and (c.name or P.spells[c.id].name) end
+function UnitCastingInfo(u)
+  local c = u == "player" and P.cast
+  local name = underWay(c)
+  if name then return name, name, 136000 + c.id % 1000, c.from * 1000, c.ends * 1000, false, "cast-guid", false, c.id, 7, 0 end
+end
+function UnitChannelInfo(u)
+  local c = u == "player" and P.channel
+  local name = underWay(c)
+  if name then return name, name, 136000 + c.id % 1000, c.from * 1000, c.ends * 1000, false, false, c.id, false, 0, 7 end
+end
 C_Spell = {
+  GetSpellInfo = function(id) local s = P.spells[id]; return s and { name = s.name, spellID = id, castTime = (s.cast or 0) * 1000, minRange = 0, maxRange = s.range or 0 } end,
   IsAutoRepeatSpell = function(id) return P.repeating == id end,
   PickupSpell = function(id) M.cursor = { spell = id } end,
   GetSpellDescription = function(id) return P.spells[id] and P.spells[id].text end,

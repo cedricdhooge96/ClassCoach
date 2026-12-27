@@ -166,7 +166,7 @@ local NEEDS = {
   "GetInventoryItemID", "GetInventoryItemDurability", "CanMerchantRepair", "GetActionInfo", "GetActionBarToggles", "PlaceAction", "PickupAction",
   "PickupMacro", "ClearCursor", "CreateMacro", "EditMacro", "GetMacroBody", "GetMacroIndexByName", "GetMacroInfo", "GetNumMacros",
   "GetBindingKey", "GetBindingAction", "SetBinding", "SetBindingClick", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
-  "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
+  "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
   "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
   "C_UI.Reload", "C_AddOns.GetAddOnMetadata",
   "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetPowerRegen",
@@ -178,7 +178,7 @@ local NEEDS = {
   "C_Container.GetContainerItemInfo", "C_Container.GetContainerNumFreeSlots", "C_Container.GetContainerNumSlots",
   "C_Item.GetItemCount", "C_Item.GetItemInfo", "C_Item.GetItemInfoInstant", "C_Item.GetItemSpell", "C_Item.GetWeaponEnchantInfo",
   "C_Item.PickupItem", "C_Secrets.ShouldAurasBeSecret", "C_Secrets.HasSecretRestrictions", "C_Secrets.GetPowerTypeSecrecy",
-  "C_Spell.GetSpellCooldown", "C_Spell.GetSpellDescription", "C_Spell.GetSpellName", "C_Spell.GetSpellIDForSpellIdentifier", "QueryCastSequence", "C_Spell.GetSpellPowerCost",
+  "C_Spell.GetSpellCooldown", "C_Spell.GetSpellDescription", "C_Spell.GetSpellInfo", "C_Spell.GetSpellName", "C_Spell.GetSpellIDForSpellIdentifier", "QueryCastSequence", "C_Spell.GetSpellPowerCost",
   "C_Spell.GetSpellTexture", "C_Spell.IsAutoRepeatSpell", "C_Spell.IsSpellUsable", "C_Spell.PickupSpell",
   "C_SpellBook.GetNumSpellBookSkillLines", "C_SpellBook.GetSpellBookItemInfo", "C_SpellBook.GetSpellBookItemTexture",
   "C_SpellBook.GetSpellBookSkillLineInfo", "C_SpellBook.IsSpellKnown", "C_SwingTimer.IsTargetWithinSwingRange", "C_Timer.After", "C_Timer.NewTicker", "debugprofilestop",
@@ -232,6 +232,7 @@ function API.target()
   local can = plain(try(UnitCanAttack, "player", "target"))
   t.hostile, t.friend = can == true, can == false
   t.dead = plain(try(UnitIsDead, "target")) == true
+  t.fighting = plain(try(UnitAffectingCombat, "target"))   -- somebody has it in a fight; nil when unknown
   t.name = plain(try(UnitName, "target"))
   t.level = plain(try(UnitLevel, "target"))
   local class = plain(try(UnitClassification, "target"))
@@ -451,7 +452,15 @@ function API.resolveSpell(spec, book)
     cost = API.cost(id),
     lowestCost = API.cost(known[1]),
     icon = API.texture(id),
+    cast = API.castTime(id),
   }
+end
+
+-- How long a spell takes to cast, in seconds; nil for an instant one or when the game won't say.
+-- A channel has no cast time: the profile gives its length.
+function API.castTime(id)
+  local ms = field(try(C_Spell.GetSpellInfo, id), "castTime")
+  return type(ms) == "number" and ms > 0 and ms <= 20000 and ms / 1000 or nil
 end
 
 -- Is this auto-repeating spell (wand, auto shot) firing right now? true / false / nil
@@ -473,6 +482,20 @@ local GCD_SPELL = 61304
 -- Whether the game reports the global cooldown at all (for /coach check).
 function API.gcdReadable()
   return type(try(C_Spell.GetSpellCooldown, GCD_SPELL)) == "table"
+end
+
+-- What you are casting or channelling right now: { id, name, icon, channel, left = seconds }, or nil.
+-- The game hides casts, but never your own.
+function API.casting(now)
+  local function read(fn, idAt)
+    local r = { pcall(fn, "player") }   -- not `try`: the spell's id comes after the eighth answer
+    local name, id, ends = plain(r[2]), plain(r[idAt + 1]), plain(r[6])
+    if not (r[1] and type(name) == "string" and type(id) == "number") then return nil end
+    return { id = id, name = name, icon = plain(r[4]), left = type(ends) == "number" and math.max(0, ends / 1000 - now) or nil }
+  end
+  local c = read(UnitChannelInfo, 8)
+  if c then c.channel = true return c end
+  return read(UnitCastingInfo, 9)
 end
 
 -- How the wand is written in a /castsequence. "!Shoot" never switches a firing

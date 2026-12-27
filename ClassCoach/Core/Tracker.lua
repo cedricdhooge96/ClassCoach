@@ -282,16 +282,34 @@ function Tracker:setTotem(element, up, now)
   end
 end
 
+-- Your pull is on its way to this enemy: cast, but the fight has not started yet. For three
+-- seconds: a pull that never lands makes no fight, and is asked for again.
+function Tracker:pulled(targetKey, now)
+  for _, c in ipairs(self.pre) do
+    if c.target == targetKey and (c.meta.harm or c.meta.debuff) and not c.missed and now - c.at <= PRECAST_WINDOW then return true end
+  end
+  return false
+end
+
+-- Seconds since an enemy of this fight was seen dead.
+function Tracker:sinceDeath(now)
+  local at = self.fight and self.fight.lastDeath
+  return at and now - at or math.huge
+end
+
 function Tracker:sinceCast(name, now)
   local at = self.lastCast[name]
   if not at then return math.huge end
   return now - at
 end
 
-function Tracker:castsOnTarget(targetKey, name)
-  local f = self.fight
-  if not f then return 0 end
-  local e = f.enemies[targetKey or "target"]
+function Tracker:castsOnTarget(targetKey, name, now)
+  if not self.fight then   -- the pull that is still on its way counts
+    local n = 0
+    for _, c in ipairs(self.pre) do if c.target == targetKey and c.name == name and now and now - c.at <= PRECAST_WINDOW then n = n + 1 end end
+    return n
+  end
+  local e = self.fight.enemies[targetKey or "target"]
   return e and e.casts[name] or 0
 end
 

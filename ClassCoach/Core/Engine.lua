@@ -22,6 +22,7 @@ State.__index = State
 -- manaPad (how far past a line the mana level has to be before it rises again),
 -- manaLevel, healthPct (nil when hidden), hasPet, target, hasWand, buffs (API.playerBuffs, or nil),
 -- buffsNow (they were read just now, not before the fight), mainHandBuff, offHandBuff, keys,
+-- casting (what you cast or channel at this moment: { key, name, icon, channel, left }, or nil),
 -- spells (resolved by key), tracker, fightTime, check (ready/usable functions)
 function Engine.newState(fields)
   return setmetatable(fields, State)
@@ -124,7 +125,7 @@ function State:sinceCast(key)
 end
 
 function State:castsOnTarget(key)
-  return self.tracker:castsOnTarget(self.target and self.target.key, key)
+  return self.tracker:castsOnTarget(self.target and self.target.key, key, self.now)
 end
 
 -- Main-hand swings since your last cast of a spell, counted from the game's swing
@@ -228,12 +229,29 @@ local function step(entry, sp, s)
   return out
 end
 
-local function pick(list, s)
+-- only: function(entry), to look at part of the list
+local function pick(list, s, only)
   for _, entry in ipairs(list) do
-    local sp = allowed(entry, s)
+    local sp = (not only or only(entry)) and allowed(entry, s)
     if sp then return step(entry, sp, s) end
   end
 end
+
+-- A living enemy is targeted.
+local function foe(s)
+  local t = s.target
+  return t ~= nil and t.exists and t.hostile and not t.dead
+end
+
+-- On yourself (a buff, a heal, a totem, a demon, mana back): it needs no enemy.
+local function onYou(profile, key)
+  local m = profile.spells[key]
+  return m ~= nil and (m.self or m.totem or m.summons or m.restores) and true or false
+end
+
+-- Are you the one who starts the fight? Alone always; in a group only as the tank.
+function Engine.pullsHere(profile, s) return not s.inGroup or profile.role == "tank" end
+local function healsHere(profile, s) return s.inGroup and profile.role == "heal" end
 
 local function filler(profile, s)
   for _, f in ipairs(profile.filler or {}) do
@@ -256,21 +274,65 @@ local function filler(profile, s)
   return { key = "attack", label = "Melee", icon = ATTACK_ICON, why = "Auto attack costs no mana.", filler = true, melee = true }
 end
 
+-- wait: in a group, until the tank has the enemy. A rule of the engine, so that no profile can forget it.
 local function opening(profile, s)
   local open = pick(profile.opener, s)
   if open then
     open.why = open.why or "Pull with this."
+    if not Engine.pullsHere(profile, s) and not onYou(profile, open.key) then
+      open.wait = true
+      open.why = "In a group: let the tank hit it first. Then " .. open.label .. "."
+    end
     return open
   end
   local f = filler(profile, s)
-  if f.melee then f.why = s.inGroup and "Let the tank pull, then run in and attack." or "Walk in and attack." end
+  if f.melee and not healsHere(profile, s) then
+    f.why = Engine.pullsHere(profile, s) and "Walk in and attack." or "Let the tank pull, then run in and attack."
+  end
   return f
+end
+
+-- In a fight without a living enemy targeted: a step on yourself, else a word about the target.
+-- `stop` ends the plan here: what follows depends on the enemy you pick.
+local function nobody(profile, s)
+  local own = pick(profile.priority, s, function(entry) return onYou(profile, entry.spell) end)
+    or healsHere(profile, s) and filler(profile, s)
+  if own then own.stop = true return own end
+  local dead = s.target and s.target.exists and s.target.dead
+  local others = s:enemies() > 0
+  -- The fight goes on for a moment after the last enemy died. "Press Tab" would then make a
+  -- beginner pull the next one.
+  local over = not others and s.tracker:sinceDeath(s.now) < 2
+  local why = "Press Tab to target the enemy that hits you."
+  if over then why = "Wait a moment: the fight is ending."
+  elseif dead then why = others and "Press Tab for the next enemy." or "Still being hit? Press Tab to target the enemy." end
+  return { key = "target", label = (dead or over) and "It is dead" or "Pick an enemy", icon = ATTACK_ICON, why = why,
+    filler = true, melee = true, stop = true }
+end
+
+local simulate   -- below: the moment after what you are casting now
+
+-- The fight has begun for this enemy, though the game does not say so yet: your pull is on its
+-- way, or the tank has it.
+local function begun(profile, s)
+  local c, t = s.casting, s.target
+  local meta = c and profile.spells[c.key]
+  return s.tracker:pulled(t.key, s.now) or (meta and (meta.harm or meta.debuff)) or (s.inGroup and t.fighting == true)
 end
 
 -- In combat: the priority list. Out of combat with an enemy targeted: the opener.
 function Engine.next(profile, s)
-  if s.inCombat then
-    local step = pick(profile.priority, s) or filler(profile, s)
+  local enemy, c = foe(s), s.casting
+  if not (s.inCombat or enemy) then return nil end
+  if c and c.channel then
+    return { key = c.key, label = c.name, icon = c.icon, running = true, channel = true,
+      why = "Channelling: let it finish. Another spell now cuts it off." }
+  end
+  if not enemy then return nobody(profile, s) end
+  local at = c and simulate(profile, s) or s
+  if s.inCombat or begun(profile, s) then
+    local step = pick(profile.priority, at) or filler(profile, at)
+    s.skippedDot = at.skippedDot
     -- The cast before this one was resisted and the coach wants it again: say so.
     local missed = s:justMissed()
     if missed and not missed.immune and step.key == missed.name then
@@ -279,20 +341,18 @@ function Engine.next(profile, s)
     end
     return step
   end
-  if s.target and s.target.exists and s.target.hostile and not s.target.dead then
-    return opening(profile, s)
-  end
-  return nil
+  return opening(profile, at)
 end
 
 ---------------------------------------------------------------------------
 -- The chain: what follows, assuming you press each step
 ---------------------------------------------------------------------------
 
-local STEP = 1.5   -- seconds one press takes (the global cooldown)
+local STEP = 1.5   -- seconds one press takes at least (the global cooldown)
 
 local Sim = {}
-function Sim:pressed(key, cost)
+-- left: seconds until it goes off, for the cast you are in the middle of
+function Sim:pressed(key, cost, left)
   local meta = self.profile.spells[key]
   -- The plan spends mana as it goes: a step it cannot afford any more drops out.
   if self.mana then
@@ -301,11 +361,13 @@ function Sim:pressed(key, cost)
     if self.mana > self.manaMax then self.mana = self.manaMax end
     self:newMana()
   end
+  local sp = self.spells[key]
+  local goesOff = left or meta and meta.cast or sp and sp.cast or 0
   self.virtual[key] = (self.virtual[key] or 0) + 1
-  self.virtualAt[key] = self.now
+  self.virtualAt[key] = self.now + goesOff
   if meta and meta.totem then self.virtualTotems[meta.totem] = true end
-  if meta and meta.cd then self.virtualCd[meta.cd == true and key or meta.cd] = self.now end
-  self:advance(STEP)
+  if meta and meta.cd then self.virtualCd[meta.cd == true and key or meta.cd] = self.now + goesOff end
+  self:advance(left or math.max(STEP, goesOff, meta and meta.channel or 0))
 end
 -- The same width of line as the ring uses, or the plan promises a spell the ring does not give yet.
 function Sim:newMana()
@@ -397,14 +459,19 @@ local SIM_META = { __index = function(sim, k)
   return rawget(sim, "base")[k]
 end }
 
-local function simulate(profile, s)
+function simulate(profile, s)
   local sim = { base = s, profile = profile, virtual = {}, virtualAt = {}, virtualTotems = {}, virtualCd = {},
     now = s.now, inCombat = true, fightTime = s.inCombat and (s.fightTime or 0) or 0, manaLevel = s.manaLevel, manaPct = s.manaPct }
   if s.usesMana and s.manaPct and s.manaMax and s.manaMax > 0 then
     sim.manaMax = s.manaMax
     sim.mana = s.manaPct / 100 * s.manaMax
   end
-  return setmetatable(sim, SIM_META)
+  setmetatable(sim, SIM_META)
+  -- a channel was counted when it began; a cast counts when it goes off
+  local c = s.casting
+  if c and c.channel then sim:advance(c.left or 0)
+  elseif c then sim:pressed(c.key, nil, c.left or 0) end
+  return sim
 end
 
 -- When the filler is all that is left: the next moment something better
@@ -455,9 +522,10 @@ function Engine.chain(profile, s, max, fight, known)
   local first = known or Engine.next(profile, s) or opening(profile, s)
   local sim = simulate(profile, s)
   local current = first
-  local opening = not s.inCombat
+  local opening = not s.inCombat and not (foe(s) and begun(profile, s))
   while current and #steps < max do
     steps[#steps + 1] = current
+    if current.stop then break end
     if current.filler then
       if #steps >= max or not (s.inCombat or fight) then break end
       local again = later(profile, s, sim)
@@ -471,7 +539,7 @@ function Engine.chain(profile, s, max, fight, known)
       steps[#steps + 1] = again
       current = again   -- pressed below like any other step
     end
-    sim:pressed(current.key, current.cost)
+    if not current.channel then sim:pressed(current.key, current.cost) end
     -- Before the pull, a totem or a buff on yourself does not start the fight:
     -- the plan goes on with the pull list (the next totem, then the pull spell).
     local nextStep
