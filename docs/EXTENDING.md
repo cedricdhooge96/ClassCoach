@@ -115,7 +115,7 @@ from Forever's hidden values and lets the tests run them.
 `why`, `label` and `hint` may be a string or a `function(s)` returning one. Use a
 function whenever the text names a spell, a pet or a wand the character may not
 have yet: `s:have({ "A", "B" })` returns the names of the ones that are known
-("A and B", or `nil`). The level sweep in `tests/run.lua` fails if any text
+("A and B", or `nil`). The level sweep (`tests/engine/sweep.lua`) fails if any text
 names a spell before it is learned.
 
 Entries also take `minLevel` / `maxLevel`, and `again = true` for a spell cast a few times in a row
@@ -269,6 +269,10 @@ Counts you read from the game should go through `ns.API.upTo(n, most)` before yo
 
 ## Testing a new profile
 
-Add a scenario to `tests/run.lua` (copy the Shaman one): give the fake player the spells,
-cast them, and check what the panel shows. The fake client returns hidden values
-in combat exactly where Forever does, so a profile that passes there won't break in game.
+Add `tests/classes/<class>.lua` (copy `priest.lua`, the shortest): give the fake player the spells,
+cast them, and check what the panel shows. `tests/run.sh` finds the file by itself. The fake client
+returns hidden values in combat where Forever does.
+
+`tests/compare.sh main` plays every profile at every level and prints what the coach shows
+differently since `main`: a change of one profile may only change that profile. Tests of the engine
+use a frozen Warlock (`tests/fixtures/warlock.lua`), so a guide update never breaks them.

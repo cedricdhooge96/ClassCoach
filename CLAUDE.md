@@ -36,7 +36,9 @@ tools/gen_logo.py      draws the project logo into docs/logo/ (python3, Pillow)
 tools/talentlinks.lua  rebuilds Data/TalentLinks.lua from Zbuilds' data
 tools/forever_spells.py  checks the profiles against Forever's spellbooks (foreverchanges.pro); daily in .github/workflows/forever-data.yml, baseline tools/forever-spells.json, profile spells listed by tools/profile_spells.lua
 tools/install.sh       installs into the game and checks the copy
-tests/                 offline tests against a fake Forever client
+tests/                 offline tests against a fake Forever client (mock.lua): classes/ one file per class, engine/ the rest,
+                       fixtures/ a frozen Warlock for the engine's tests; run.sh finds the files itself
+                       snapshot.lua and compare.sh: what the coach shows differently since a commit (a move of code: nothing)
 .pkgmeta               CurseForge packaging: ship only the ClassCoach folder
 .github/workflows/     test.yml (tests and lint on every push), release.yml (a v* tag: tests, then CurseForge and GitHub release)
 ```

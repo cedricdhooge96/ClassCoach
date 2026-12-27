@@ -6,7 +6,7 @@ local function n(f, key) return f.castCount[key] or 0 end
 
 ns.RegisterProfile({
   class = "MAGE",            -- class token
-  spec = "Frost",            -- shown on the panel; /coach spec Frost
+  spec = "My Spec",          -- shown on the panel; /coach spec My Spec
   tab = 3,                   -- talent tree number for automatic picking
   default = true,            -- used before level 10
   freeDamage = "your wand",
