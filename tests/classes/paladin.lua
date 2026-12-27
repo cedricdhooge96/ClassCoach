@@ -4,6 +4,7 @@
 -- Wrath Seal switching by weapon speed.
 local T = ...
 local M = T.M
+M.readable.mana = "rest"   -- this test sets your mana and looks at the advice that follows
 local check, load, tick, cast, target, missing, errors, nextText = T.check, T.load, T.tick, T.cast, T.target, T.missing, T.errors, T.nextText
 
 local PAL = {
@@ -21,8 +22,7 @@ local function book(extra)
   return spells, list
 end
 local spells, list = book()
-M.player({ class = "PALADIN", className = "Paladin", level = 34, mana = 1000, maxMana = 1000, spells = spells, book = list,
-  talents = { 0, 0, 24 } })
+M.player({ class = "PALADIN", className = "Paladin", level = 34, mana = 1000, maxMana = 1000, spells = spells, book = list })
 M.P.swingSpeed = 3.6
 local ns = load()
 check("paladin profile chosen", ns.C.profile.spec == "Retribution", ns.C.profile.spec)
@@ -94,12 +94,11 @@ target(nil)
 
 -- level 44: Unsealed Wrath (switch Seals by weapon speed), Hammer of Wrath, Seal of Wisdom
 spells, list = book({ [24275] = { name = "Hammer of Wrath", cost = 300 }, [20166] = { name = "Seal of Wisdom", cost = 120 } })
-M.player({ class = "PALADIN", className = "Paladin", level = 44, mana = 2000, maxMana = 2000, spells = spells, book = list,
-  talents = { 0, 0, 34 } })
+M.player({ class = "PALADIN", className = "Paladin", level = 44, mana = 2000, maxMana = 2000, spells = spells, book = list })
 M.P.swingSpeed = 3.6
 M.P.unusable = { [24275] = true }   -- the enemy is above 20% health
 M.P.buffs = { ["Blessing of Kings"] = true, ["Devotion Aura"] = true, ["Well Fed"] = true }
-M.fire("PLAYER_LEVEL_UP", 44); M.fire("SPELLS_CHANGED"); M.advance(31)
+M.fire("PLAYER_LEVEL_UP", 44); M.fire("SPELLS_CHANGED"); M.advance(31); tick(ns)
 target({ name = "Ogre", level = 43, hostile = true, guid = "Creature-44", kind = "Giant" })
 M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true
 for _, id in ipairs({ 20305, 20271 }) do cast(id); M.advance(1.5) end
@@ -142,17 +141,6 @@ M.fire("PLAYER_SWING", 3.6, 0); M.advance(0.1); f = tick(ns)
 check("the third swing: switch to Righteousness", f.name.text == "Seal of Righteousness", f.name.text)
 M.fire("PLAYER_SWING", 2.0, 2); M.advance(0.1)
 check("a ranged swing does not count as a melee one", ns.C.tracker:swingsSince("Seal of Command", M.now) == 3)
--- the game reports the Seal removed (an aura update in the fight): cast it again
-cast(20289); M.advance(1); f = tick(ns)
-M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
-M.P.buffs = { ["Blessing of Kings"] = true, ["Devotion Aura"] = true, ["Seal of Righteousness"] = true }
-M.fire("UNIT_AURA", "player"); M.advance(1.5); tick(ns)
-M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true; M.advance(0.5); f = tick(ns)
-check("Seal of Righteousness up: not cast again yet", f.name.text ~= "Seal of Righteousness" or f.why.text:find("Switch", 1, true) ~= nil, f.name.text)
-M.fire("UNIT_AURA", "player", { removedAuraInstanceIDs = { M.auraId("Seal of Righteousness") } }); M.advance(0.1); f = tick(ns)
-check("the game says it fell off: a Seal again", f.name.text:find("^Seal of") ~= nil and f.why.text:find("Switch", 1, true) == nil,
-  f.name.text .. " / " .. f.why.text)
-check("/coach check counts the buff seen falling off", ns.C.dropsSeen == 1, tostring(ns.C.dropsSeen))
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
 target(nil)
 
@@ -173,8 +161,7 @@ check("after the fight: one goal, the first tip", ns.C.lastReport and ns.C.lastR
 -- your race's damage cooldown on the ring (an Orc would have Blood Fury): first on an elite, never on the smart key
 spells, list = book({ [24275] = { name = "Hammer of Wrath", cost = 300 }, [20166] = { name = "Seal of Wisdom", cost = 120 },
   [20572] = { name = "Blood Fury", cost = 0 } })
-M.player({ class = "PALADIN", className = "Paladin", level = 44, mana = 2000, maxMana = 2000, spells = spells, book = list,
-  talents = { 0, 0, 34 } })
+M.player({ class = "PALADIN", className = "Paladin", level = 44, mana = 2000, maxMana = 2000, spells = spells, book = list })
 M.P.unusable = { [24275] = true }
 M.P.buffs = { ["Blessing of Kings"] = true, ["Devotion Aura"] = true, ["Well Fed"] = true }
 M.fire("SPELLS_CHANGED"); M.advance(31); tick(ns)

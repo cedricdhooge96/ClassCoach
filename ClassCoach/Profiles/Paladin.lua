@@ -14,7 +14,7 @@
 -- What the coach CANNOT see: Forever hides your buffs in a fight, so your
 -- active Seal, the Echo stacks of Unsealed Wrath and the enemy's health are
 -- invisible to the addon. The Seal is counted from your own casts (the last one
--- you cast, for 30 seconds), and dropped early when the game reports it removed.
+-- you cast, for 30 seconds): one that is dispelled or replaced early is not noticed.
 -- The Echo stacks are counted from Forever's swing timer (three swings, then
 -- switch), or from your weapon speed when no swing was seen. Hammer of Wrath
 -- shows only when the game says it is usable (the enemy is below 20% health).
@@ -26,73 +26,42 @@ local PALADIN_SPELLS = {
   -- the Seals: a buff on you (30 s). Only one at a time; the last one you cast is the one that is up.
   ["Seal of Righteousness"] = { self = true, core = true },
   ["Seal of Command"]       = { self = true, core = true },          -- talent, 22 in the build
-  ["Seal of the Crusader"]  = { self = true, learn = 6 },
-  ["Seal of Wisdom"]        = { self = true, learn = 38 },
+  ["Seal of the Crusader"]  = { self = true },
+  ["Seal of Wisdom"]        = { self = true },
   -- off the global cooldown; Improved Judgement (15 and 16 in the build) takes 2 s off. The game's own reading wins out of a fight.
-  ["Judgement"]       = { cd = true, cdTime = 10, harm = true, learn = 4 },
-  ["Holy Strike"]     = { cd = true, cdTime = 10, harm = true, core = true, learn = 6 },
-  ["Consecration"]    = { cd = true, cdTime = 8, harm = true, learn = 20 },
-  ["Exorcism"]        = { cd = true, cdTime = 15, harm = true, learn = 20 },
-  ["Hammer of Wrath"] = { cd = true, cdTime = 6, harm = true, learn = 44 },
-  ["Holy Wrath"]      = { cd = true, cdTime = 60, harm = true, learn = 50 },
-  ["Holy Shock"]      = { cd = true, cdTime = 10, harm = true },             -- talent (the Shockadin build)
-  ["Hammer of Justice"] = { cd = true, cdTime = 60, harm = true, learn = 8 },
-  ["Repentance"]      = { cd = true, cdTime = 60, harm = true },                                   -- talent, 33 in the build
+  ["Judgement"]       = { harm = true },
+  ["Holy Strike"]     = { melee = true, harm = true, core = true },
+  ["Consecration"]    = { harm = true },
+  ["Exorcism"]        = { harm = true },
+  ["Hammer of Wrath"] = { harm = true },
+  ["Holy Wrath"]      = { harm = true },
+  ["Holy Shock"]      = { harm = true },             -- talent (the Shockadin build)
+  ["Hammer of Justice"] = { harm = true },
+  ["Repentance"]      = { harm = true },                                   -- talent, 33 in the build
   -- saving yourself
-  ["Divine Protection"] = { self = true, cd = true, cdTime = 300, learn = 6 },
-  ["Divine Shield"]     = { self = true, cd = true, cdTime = 300, learn = 34 },
-  ["Lay on Hands"]      = { self = true, cd = true, cdTime = 1200, learn = 10 },
-  ["Blessing of Protection"] = { self = true, cd = true, cdTime = 300, learn = 10 },
-  ["Blessing of Freedom"]    = { self = true, cd = true, cdTime = 20, learn = 18 },
+  ["Divine Protection"] = { self = true },
+  ["Divine Shield"]     = { self = true },
+  ["Lay on Hands"]      = { self = true },
+  ["Blessing of Protection"] = { self = true },
+  ["Blessing of Freedom"]    = { self = true },
   ["Holy Light"]        = { self = true },
   ["Flash of Light"]    = { self = true },
   -- before a pull
-  ["Blessing of Might"]  = { self = true, learn = 4 },
-  ["Blessing of Wisdom"] = { self = true, learn = 14 },
-  ["Blessing of Kings"]  = { self = true, learn = 20 },
+  ["Blessing of Might"]  = { self = true },
+  ["Blessing of Wisdom"] = { self = true },
+  ["Blessing of Kings"]  = { self = true },
   ["Devotion Aura"]      = { self = true },
-  ["Retribution Aura"]   = { self = true, learn = 16 },
+  ["Retribution Aura"]   = { self = true },
 }
 
 local SEALS = { "Seal of Righteousness", "Seal of Command", "Seal of the Crusader", "Seal of Wisdom" }
 local CRUSADER = "Seal of the Crusader"
-
--- What Forever's trainer teaches at each level (Icy Veins' database; talents and quest rewards in brackets).
-local TRAINER = {
-  [4] = "Judgement, Blessing of Might",
-  [6] = "Seal of the Crusader, Holy Strike, Divine Protection",
-  [8] = "Hammer of Justice, Purify",
-  [10] = "Lay on Hands, Blessing of Protection, Righteous Fury, Seal of Fury",
-  [14] = "Blessing of Wisdom",
-  [16] = "Retribution Aura",
-  [18] = "Blessing of Freedom",
-  [20] = "Consecration, Exorcism, Flash of Light, Blessing of Kings",
-  [22] = "Seal of Justice, Concentration Aura",
-  [24] = "Turn Undead",
-  [30] = "Seal of Light, Divine Intervention",
-  [34] = "Divine Shield",
-  [38] = "Seal of Wisdom",
-  [42] = "Cleanse",
-  [44] = "Hammer of Wrath",
-  [46] = "Blessing of Sacrifice",
-  [50] = "Holy Wrath",
-  [52] = "Greater Blessing of Might",
-  [54] = "Greater Blessing of Wisdom",
-  [60] = "Greater Blessing of Kings",
-}
 
 -- Exorcism and Holy Wrath only work on these. nil: the game won't say.
 local function undeadOrDemon(s)
   local kind = s.target and s.target.kind
   if kind == nil then return nil end
   return kind == "Undead" or kind == "Demon"
-end
-
--- A talent you took: true / false, nil when the game won't list your talents.
-local function talented(s, name)
-  local have = s.talent and s.talent.have
-  if not (have and have.byName and (have.spent or 0) > 0) then return nil end
-  return (have.byName[name] or 0) > 0
 end
 
 -- The Seal that is up and for how long it has been: the last one you cast in
@@ -103,10 +72,8 @@ local function sealNow(s)
     local t = s:sinceCast(key)
     if t < age then best, age = key, t end
   end
-  -- the game reported it gone (a fight's aura update): no Seal, whatever the clock says
-  if best and s:buffDropped(best) then return nil end
   if best then return best, age end
-  if s.buffs then
+  if s.buffsNow then
     for _, key in ipairs(SEALS) do
       if s:known(key) and s:buff(key) then return key, nil end
     end
@@ -121,8 +88,9 @@ local function slowWeapon(s) return speed(s) >= 3.0 end
 -- Unsealed Wrath (level 40 in the build): switch Seals to set off the stored ones.
 local function twisting(s)
   if not (s:known("Seal of Command") and s:known("Seal of Righteousness")) then return false end
-  local took = talented(s, "Unsealed Wrath")
-  if took == nil then took = s.level >= 40 and not s:known("Holy Shock") end
+  local rank = s:talent("Unsealed Wrath")
+  local took = rank and rank > 0
+  if rank == nil then took = s.level >= 40 and not s:known("Holy Shock") end
   return took and s:manaAtLeast("medium")
 end
 
@@ -197,7 +165,7 @@ end
 --   50+    Holy Wrath against several Undead or Demons
 ---------------------------------------------------------------------------
 ns.RegisterProfile({
-  class = "PALADIN", spec = "Retribution", tab = 3, default = true,
+  class = "PALADIN", spec = "Retribution", default = true,
   freeDamage = "your melee swings",
   mana = { low = 25, medium = 50 },
   restHint = function(s)
@@ -361,14 +329,11 @@ ns.RegisterProfile({
       end },
   },
 
-  trainer = TRAINER,
-
   -- The smart key is one fixed /castsequence: a spell that fails stops it. Hammer of Wrath
   -- (below 20% only), Exorcism and Holy Wrath (Undead and Demons only) keep their own keys.
   -- Every press also starts your auto attack: your Seal works through your swings.
   smart = { attack = true, skip = { ["Hammer of Wrath"] = true, ["Exorcism"] = true, ["Holy Wrath"] = true } },
 
-  manaPotion = false,   -- no button for one on the react bar: Seal of Wisdom and Judgement give mana back
   bars = {
     fight = {
       { "Seal of Command" },
@@ -457,27 +422,16 @@ ns.RegisterProfile({
 
   -- Builds you can follow (/coach build). The first is the default; with points
   -- already spent, the one that fits them best is followed.
-  talentsName = "Icy Veins: Retribution leveling (18/0/33)",
   builds = {
     -- the leveling page's calculator link (its level slider shows the same first point). Its text calls
     -- Benediction and Sanctified Judgement the default and Deflection, Improved Judgement and Conviction the
     -- option against more damage taken; the link takes the option. Followed as the link says.
-    { name = "Icy Veins: Retribution leveling (18/0/33)", first = true,
+    { name = "Icy Veins: Retribution leveling (18/0/33)",
       link = "https://www.icy-veins.com/wow-forever/paladin-talent-calculator#tc-xxxxxzzBBBFFEDDHIIIDJJJKCLLLLLNOOOOO77444AA4488ccCC~70755-d1899b7d" },
     -- the level 60 builds: Unsealed Wrath (physical, slow weapon) and Shockadin (Holy Shock, Spell Power)
     { name = "Icy Veins: Unsealed Wrath (12/8/31)",
       link = "https://www.icy-veins.com/wow-forever/paladin-talent-calculator#tc-yyyyyzzBBBDDDEFFIIIH5JJJKLLLLLN11111jjjOOOOO44444AA~70755-d1899b7d" },
     { name = "Icy Veins: Shockadin (21/0/30)",
       link = "https://www.icy-veins.com/wow-forever/paladin-talent-calculator#tc-yyyyyzzBBBDDDEFFIIIH5JJJKLLLLLOOOOO44444AA877bcc86d~70755-d1899b7d" },
-  },
-  -- The leveling build as level ranges, for the level-up line when the game won't list your talents.
-  talents = {
-    { 10, 14, "Deflection" }, { 15, 16, "Improved Judgement" }, { 17, 19, "Conviction" },
-    { 20, 21, "Pursuit of Justice" }, { 22, 22, "Seal of Command" }, { 23, 24, "Sanctified Judgement" },
-    { 25, 25, "Sacred Arbiter" }, { 26, 28, "Two-Handed Weapon Specialization" }, { 29, 29, "Sanctified Judgement" },
-    { 30, 32, "Vengeance" }, { 33, 33, "Repentance" }, { 34, 34, "Vindication" }, { 35, 39, "Champion of the Light" },
-    { 40, 40, "Unsealed Wrath" }, { 41, 45, "Divine Strength (Holy)" }, { 46, 47, "Reverence (Holy)" },
-    { 48, 50, "Improved Seals (Holy)" }, { 51, 52, "Holy Conduit (Holy)" }, { 53, 54, "Improved Seals (Holy)" },
-    { 55, 56, "Purifying Power (Holy)" }, { 57, 58, "Divine Precision (Holy)" }, { 59, 60, "Vindication" },
   },
 })

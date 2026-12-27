@@ -1,15 +1,37 @@
 -- Every level 1-60: only suggest what the character has at that level.
 local T = ...
 local M = T.M
+M.readable.mana = "rest"   -- this test sets your mana and looks at the advice that follows
 local check, load, tick, cast, target, missing, journeyNow, journey, errors, nextText = T.check, T.load, T.tick, T.cast, T.target, T.missing, T.journeyNow, T.journey, T.errors, T.nextText
 
-local CLASS, SPEC = T.sweep:match("^(.-)/(.+)$")
+-- "CLASS/Spec", or "CLASS/Spec@file" for a profile the addon does not ship
+local CLASS, SPEC, FILE = T.sweep:match("^(.-)/([^@]+)@?(.*)$")
 local className = CLASS:sub(1, 1) .. CLASS:sub(2):lower()
 ClassCoachDB, ClassCoachCharDB = nil, { specChoice = SPEC }
 M.player({ class = CLASS, className = className, level = 1, spells = {}, book = {} })
-local ns = load()
+local ns = load(FILE ~= "" and FILE or nil)
 local profile = ns.C.profile
+local world = assert(loadfile("tests/world.lua"))(M).new(profile)
 check("this profile is the one in use", profile.class == CLASS and profile.spec == SPEC, profile.class .. "/" .. profile.spec)
+
+-- The engine survives a mistake in a function of the profile, and says nothing: here it is named.
+local function watch(t, field, where)
+  local real = t[field]
+  if type(real) ~= "function" then return end
+  t[field] = function(...)
+    local ok, a, b = pcall(real, ...)
+    if ok then return a, b end
+    check(where .. "." .. field .. " works", false, a)
+    error(a, 0)
+  end
+end
+for _, list in ipairs({ "priority", "opener", "filler", "support", "checklist" }) do
+  for i, entry in ipairs(profile[list]) do
+    for _, field in ipairs({ "when", "why", "check", "hint", "fix", "label" }) do watch(entry, field, ("%s %d (%s)"):format(list, i, tostring(entry.spell or "-"))) end
+  end
+end
+for _, choice in ipairs(profile.choices) do for _, field in ipairs({ "pick", "also", "friend", "note" }) do watch(choice, field, "choice " .. choice.id) end end
+for key, spell in pairs(profile.spells) do for _, field in ipairs({ "cdTime", "debuff", "mark", "buff", "hot" }) do watch(spell, field, key) end end
 
 local hasWand, hasPet = profile.spells["Shoot"] ~= nil, false
 for _, spell in pairs(profile.spells) do if spell.summons then hasPet = true end end
@@ -44,6 +66,7 @@ local learn
 
 local idOf = {}
 for key, spell in pairs(profile.spells) do idOf[key] = (spell.ids or {})[1] end
+local function idFor(key) return idOf[key] end
 
 local samples = {}
 local ringNamed   -- what look() saw the ring name, for the bar coverage check
@@ -51,12 +74,16 @@ local function setup(level, opts)
   local spells, book = {}, {}
   for key, at in pairs(learn) do
     if level >= at then
-      spells[idOf[key]] = { name = key, cost = (key == "Shoot" or key == "Life Tap") and 0 or 20 }
+      local spell = world:needs(key)
+      spell.name, spell.cost = key, (key == "Shoot" or key == "Life Tap" or spell.rage or spell.energy) and 0 or 20
+      spells[idOf[key]] = spell
       book[#book + 1] = idOf[key]
     end
   end
-  M.player({ class = CLASS, className = className, level = level, mana = opts.mana, maxMana = 300, spells = spells, book = book,
-    equipped = opts.wand and { [18] = 5240 } or {}, pet = opts.pet and {} or nil })
+  M.player(world:player({ class = CLASS, className = className, level = level, mana = opts.mana, maxMana = 300, spells = spells, book = book,
+    equipped = opts.wand and { [18] = 5240 } or {}, pet = opts.pet and {} or nil }))
+  world:enter(function(key) return spells[idOf[key]] ~= nil end, idFor)
+  world:bind(spells, idFor)
   M.P.buffs = { ["Well Fed"] = true }
   M.fire("PLAYER_LEVEL_UP", level); M.fire("SPELLS_CHANGED"); M.fire("PLAYER_EQUIPMENT_CHANGED"); M.advance(1)
   ns.Panel.msgUntil = nil
@@ -113,11 +140,10 @@ local function smartKey(level, opts, spells)
     if built.macrotext then
       check(tag .. ": it fits one macro", #built.macrotext <= 255, #built.macrotext .. " " .. built.macrotext)
       check(tag .. ": the coach reads the same sequence the key runs", built.macrotext:find("/castsequence " .. built.sequence, 1, true) ~= nil
-        or built.macrotext:find("/castsequence [nocombat] " .. built.sequence, 1, true) ~= nil, built.macrotext)
+        or built.macrotext:find("/castsequence [" .. (built.waits and "combat" or "nocombat") .. "] " .. built.sequence, 1, true) ~= nil, built.macrotext)
       if built.combat then
         -- a key that only walks the pull out of a fight: in a fight one spell, never a totem or a buff
-        local meta = profile.spells[built.combat.key]
-        check(tag .. ": in a fight the key casts one spell that is not a totem or a buff", not (meta and (meta.totem or meta.self))
+        check(tag .. ": in a fight the key casts one spell that is not a totem or a buff", not ns.Engine.quiet(profile, built.combat.key)
           and built.macrotext:find("/cast [combat] " .. built.combat.text, 1, true) ~= nil, built.macrotext)
       end
     end
@@ -125,10 +151,11 @@ local function smartKey(level, opts, spells)
     if last and #steps > 1 then
       local meta = profile.spells[last.key]
       check(tag .. ": it does not end on a damage-over-time spell", not (meta and meta.debuff), line)
-      if opts.wand then
-        -- a class that keeps casting at full mana (the Priest's Smite) ends on that spell
-        check(tag .. ": with a wand it ends on the wand, or on the spell the coach casts at full mana",
-          last.key == "Shoot" or not (meta and meta.debuff), line)
+      if opts.wand and not built.combat then
+        local run, longest = 1, 1
+        for i = 2, #steps do run = steps[i].key == steps[i - 1].key and run + 1 or 1; longest = math.max(longest, run) end
+        -- four in a row: a spell with no end of its own (Drain Life), which leaves no time for the wand
+        check(tag .. ": with a wand the key holds the wand", line:find("Shoot", 1, true) ~= nil or longest >= 4, line)
       end
     end
     if next(spells) and opts.wand then check(tag .. ": it has steps", #steps >= 1, line) end
@@ -141,6 +168,10 @@ end
 local function barLayout(level, spells)
   local s = ns.C.lastState
   local has = { macro = function() return true end, book = function() return nil end, item = function() return nil end }
+  for form in pairs(profile.bars and profile.bars.forms or {}) do
+    local bar = ns.Engine.bars(profile, setmetatable({ barForm = form }, { __index = s }), has).fight
+    for _, e in ipairs(bar) do check(("%s L%d the bar of %s: only spells you know"):format(SPEC, level, form), not e.spell or spells[e.spell] ~= nil, e.label) end
+  end
   local packed, fixed = ns.Engine.bars(profile, s, has), ns.Engine.bars(profile, s, has, true)
   for _, group in ipairs(ns.Engine.BAR_GROUPS) do
     local tag = ("%s L%d %s bar"):format(SPEC, level, group)
@@ -184,7 +215,7 @@ local function macroRules(level, opts, variant)
   for _, st in ipairs(ns.Engine.pullPart(profile, ns.Engine.plan(profile, s), s)) do
     local meta = profile.spells[st.key]
     check(tag .. ": the pull part holds no cooldown spell", not (meta and meta.cd), st.key)
-    if s.inGroup then check(tag .. ": in a group the pull part holds no step on the enemy", meta ~= nil and (meta.totem or meta.self), st.key) end
+    if s.inGroup and not ns.Engine.pullsHere(profile, s) then check(tag .. ": in a group the pull part holds no step on the enemy", ns.Engine.quiet(profile, st.key), st.key) end
   end
   -- the smart key's /castsequence: a cooldown spell would stall it until ready
   local built = ns.Engine.smartSteps(profile, s, { shoot = "!Shoot" })
@@ -194,11 +225,14 @@ local function macroRules(level, opts, variant)
   -- The fight-long key (the other profiles) still holds Mind Blast, Judgement,
   -- Fire Blast and the like: dropping them left the Paladin's key swapping Seals
   -- on every press, so that needs a design decision, not a filter.
-  if s.inGroup and built.macrotext then
+  local waits = not ns.Engine.pullsHere(profile, s)
+  if waits and built.macrotext then
     for line in built.macrotext:gmatch("[^\n]+") do
-      if line:find("^/startattack") then
-        check(tag .. ": in a group the smart key starts no auto attack before the fight", line:find("[combat,", 1, true) ~= nil, line)
+      local harmless = line:find("^/castsequence") ~= nil
+      for _, e in ipairs(built.entries) do
+        if not ns.Engine.quiet(profile, e.key) then harmless = false end
       end
+      check(tag .. ": in a group the smart key does nothing to the enemy before the fight", harmless or line:find("[combat", 1, true) ~= nil, line)
     end
   end
   local walksPull = (profile.smart or {}).pull
@@ -206,8 +240,8 @@ local function macroRules(level, opts, variant)
     local meta = profile.spells[e.key]
     local parks = i == #built.entries and built.combat and e.key == built.combat.key
     check(tag .. ": the pull key's sequence holds no cooldown spell", parks or not (meta and meta.cd), e.key .. " in " .. tostring(built.sequence))
-    if s.inGroup and (profile.smart or {}).pull then
-      check(tag .. ": in a group the smart key casts nothing on the enemy before the fight", meta ~= nil and (meta.totem or meta.self), e.key)
+    if waits then
+      check(tag .. ": in a group the smart key casts nothing on the enemy before the fight", ns.Engine.quiet(profile, e.key), e.key)
     end
   end
 end
@@ -229,17 +263,44 @@ local function ringOnBars(level, opts, noMacros)
   local has = { macro = function(name) return bodies[name] ~= nil end, item = function() return nil end,
     book = function(name) return byName[name] end }
   local covered = {}
-  for _, group in ipairs(ns.Engine.BAR_GROUPS) do
-    for _, e in ipairs(ns.Engine.bars(profile, s, has)[group]) do
-      if e.index then
-        if e.spell then covered[e.label] = true end
-        if e.macro then for name in pairs(ns.Engine.macroCasts(bodies[e.macro])) do covered[name] = true end end
+  local function cover(state)
+    for _, list in pairs(ns.Engine.bars(profile, state, has)) do
+      for _, e in ipairs(list) do
+        if e.index then
+          if e.spell then covered[e.label] = true end
+          if e.macro then for name in pairs(ns.Engine.macroCasts(bodies[e.macro])) do covered[name] = true end end
+        end
       end
     end
+  end
+  cover(s)
+  for form in pairs(profile.bars and profile.bars.forms or {}) do cover(setmetatable({ barForm = form }, { __index = s })) end
+  for form, keys in pairs(profile.forms) do   -- these sit on the game's own stance bar
+    for _, key in ipairs(form ~= "stealth" and keys or {}) do if s.spells[key] then covered[s.spells[key].name] = true end end
   end
   for name in pairs(ringNamed) do
     if name ~= "" and not RING_ALLOW[name] and byName[name] then
       check(tag .. ": the ring names " .. name .. ", and it has a button on the coach's bars", covered[name] == true, name)
+    end
+  end
+end
+
+-- The choices at this level: something you know, and an answer for every friend there is.
+local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+local function choicesHold(level)
+  local s = ns.C.lastState
+  for _, family in ipairs(ns.Engine.choices(profile, s)) do
+    local tag = ("%s L%d choice %s"):format(SPEC, level, family.id)
+    check(tag .. ": picks a spell you know, and says why", s:known(family.pick) and type(family.why) == "string" and family.why ~= "", tostring(family.pick))
+  end
+  for _, choice in ipairs(profile.choices) do
+    local of = {}
+    for _, key in ipairs(choice.of) do of[key] = true end
+    for _, class in ipairs(choice.friend and CLASSES or {}) do
+      for _, role in ipairs({ "tank", "heal", "damage", false }) do
+        local key, why = choice.friend(s, { class = class, role = role or nil, level = level, isPlayer = true, taken = {} })
+        check(("%s L%d choice %s: for a %s (%s)"):format(SPEC, level, choice.id, class, tostring(role)), key == nil or of[key] and type(why) == "string", tostring(key))
+      end
     end
   end
 end
@@ -253,7 +314,7 @@ local function play(level)
         local spells = setup(level, opts)
         ringNamed = {}
         local f = look(level, opts, spells, "idle")
-        if mana == 300 then smartKey(level, opts, spells); barLayout(level, spells) end
+        if mana == 300 then smartKey(level, opts, spells); barLayout(level, spells); choicesHold(level) end
         macroRules(level, opts, "solo")
         if mana == 300 then
           M.P.group = true; tick(ns)
@@ -273,13 +334,14 @@ local function play(level)
         for _ = 1, 5 do
           local id
           for key in pairs(profile.spells) do if key == f.name.text then id = idOf[key] end end
-          if id then cast(id) end
-          M.advance(1.5)
+          if id then cast(id); world:pressed(f.name.text) end
+          M.advance(1.5); world:wait(1.5, true)
           f = look(level, opts, spells, "fight")
           line[#line + 1] = f.name.text
           if f.name.text == "Melee" or f.name.text == "Shoot" then reachedFiller = true break end
           if not id then break end
         end
+        M.P.target.dead = true   -- a kill, so the coach learns how long yours take
         M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
         target(nil)
         ringOnBars(level, opts)
@@ -291,8 +353,7 @@ local function play(level)
   end
 end
 
-local builds, leveling = profile.builds or { {} }, 1
-for i, build in ipairs(builds) do if build.first then leveling = i end end
+local builds, leveling = profile.builds[1] and profile.builds or { {} }, 1
 for i, build in ipairs(builds) do
   learn, pullBody = levelsOf(build), {}
   -- every level of the build players follow while leveling; of the others only the end matters

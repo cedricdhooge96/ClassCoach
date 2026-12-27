@@ -1,7 +1,7 @@
 -- The coach's decisions in a fight: what to press next and what follows, live
--- mana advice, and the after-fight report. Core/Keys.lua (bars, smart key,
--- macros), Core/Prepare.lua (checklist, journey) and Core/Builds.lua (talents)
--- add their part to the same table.
+-- mana advice, and the after-fight report. Core/Choices.lua (which Blessing now),
+-- Core/Keys.lua (bars, smart key, macros), Core/Prepare.lua (checklist, journey)
+-- and Core/Builds.lua (talents) add their part to the same table.
 --
 -- The engine only reads a "state" table (see Engine.newState) and a profile.
 -- It never calls the game itself, so it can be tested outside the game.
@@ -17,15 +17,33 @@ ns.Engine = Engine
 local State = {}
 State.__index = State
 
--- fields: meta (the profile's spell table), killTime (average seconds per kill, or nil), demon,
--- level, now, inCombat, inGroup, usesMana, manaPct, manaExact,
--- manaLevel, healthPct (nil in combat), hasPet, target, hasWand, buffs (set or nil), mainHandBuff, keys,
--- spells (resolved by key), tracker, fightTime, check (ready/usable functions)
+-- What a profile may read is in docs/EXTENDING.md. Besides that: meta (the profile's spell table), forms
+-- (its spells per form), killTime (average seconds per kill, or nil), manaExact, manaRegen (a second, or nil),
+-- manaPad (how far past a line the mana level has to be before it rises again), powerKind ("rage", "energy"),
+-- points (combo points as the game shows them, or nil), fighting (enemies on screen in a fight with you),
+-- buffs (API.buffs, or nil), buffsAt (when they were read), buffsNow (just now, not before the fight), friend
+-- (the player of your side you target, see Core/Choices.lua), keys, spells (resolved by key), tracker, check
+-- (ready, usable, inRange, repeating, queued, lit: functions of a spell id)
 function Engine.newState(fields)
   return setmetatable(fields, State)
 end
 
 function State:known(key) return self.spells[key] ~= nil end
+
+-- A number of the profile may also be a function of the state.
+local function number(v, ...)
+  if type(v) == "function" then
+    local fine, result = pcall(v, ...)
+    v = fine and result or nil
+  end
+  return type(v) == "number" and v or nil
+end
+
+-- The whole cooldown of a spell in seconds, or nil.
+function State:cooldown(key)
+  local meta = self.meta and self.meta[key]
+  return meta and number(meta.cdTime, self)
+end
 
 -- true / false / nil (unknown). Unknown is treated as "probably fine".
 -- When the game cannot say (in a fight Forever hides cooldown times, and during
@@ -44,16 +62,15 @@ function State:ready(key)
 end
 
 -- Seconds until a spell with `cdTime` is back, by your own casts (0 = ready, nil = unknown).
+-- In a shared group the cast one brings its own length.
 function State:cooldownLeft(key)
-  local meta = self.meta and self.meta[key]
-  if not (meta and meta.cdTime and self.tracker) then return nil end
-  local since = self.tracker:sinceCast(key, self.now)
-  if type(meta.cd) == "string" then
-    for other, m in pairs(self.meta) do
-      if m.cd == meta.cd and other ~= key then since = math.min(since, self.tracker:sinceCast(other, self.now)) end
-    end
+  local own = self:cooldown(key)
+  if not (own and self.tracker) then return nil end
+  local left, shared = own - self.tracker:sinceCast(key, self.now), self.meta[key].cd
+  for other, m in pairs(type(shared) == "string" and self.meta or {}) do
+    if m.cd == shared then left = math.max(left, (self:cooldown(other) or own) - self.tracker:sinceCast(other, self.now)) end
   end
-  return math.max(0, meta.cdTime - since)
+  return math.max(0, left)
 end
 
 function State:usable(key, rank)
@@ -64,9 +81,35 @@ function State:usable(key, rank)
   return usable
 end
 
--- Seconds left on your damage-over-time spell on the current enemy (0 = gone).
+-- Does this spell reach your target? true / false / nil when unknown. Only for the enemy in front
+-- of you, never for a later step of the plan: by then you may stand somewhere else.
+function State:inRange(key)
+  local sp, meta = self.spells[key], self.meta and self.meta[key]
+  local reaches
+  if sp then reaches = self.check.inRange(sp.id) end
+  if reaches == nil and meta and meta.melee then return self.inMelee end
+  return reaches
+end
+
+-- Seconds left on your damage over time or mark on the current enemy (0 = gone).
 function State:debuffLeft(key)
-  return self.tracker:debuffLeft(self.target and self.target.key, key, self.now)
+  return (self.tracker:debuffLeft(self.target and self.target.key, key, self.now))
+end
+
+-- Seconds left on your heal over time: on the friend you target, else on yourself.
+function State:hotLeft(key)
+  return (self.tracker:debuffLeft(self.friend and self.friend.key or "self", key, self.now))
+end
+
+-- How often you stacked an effect that is still there (on the enemy, or a buff on you), by your own casts.
+function State:stacks(key)
+  local meta = self.meta and self.meta[key] or {}
+  if meta.buff or meta.one then
+    local own = self.tracker.buffs[key]
+    return own and self:buff(key) and own.stacks or 0
+  end
+  local _, stacks = self.tracker:debuffLeft(self.target and self.target.key, key, self.now)
+  return stacks
 end
 
 function State:debuffUp(key)
@@ -89,9 +132,13 @@ function State:timeOnTarget()
   return self.tracker:timeOnTarget(self.target and self.target.key, self.now)
 end
 
+-- How long the effect of a spell lasts if you cast it now, or nil. What the client's text says goes
+-- before a plain number of the profile (a rank or a talent may change it), not before its function.
 function State:duration(key)
-  local sp, meta = self.spells[key], self.meta and self.meta[key]
-  return (sp and sp.duration) or (meta and meta.debuff) or nil
+  local sp, meta = self.spells[key], self.meta and self.meta[key] or {}
+  local lasts = meta.debuff or meta.mark or meta.buff or meta.hot
+  if type(lasts) == "function" then return number(lasts, self, self:comboPoints()) end
+  return sp and sp.duration or number(lasts)
 end
 
 -- Is a new damage-over-time spell still worth its mana on this enemy?
@@ -111,19 +158,48 @@ function State:totemUp(element)
   return self.tracker:totemUp(element, self.now)
 end
 
--- Enemies you have cast at in this fight (0 outside a fight). Counted from your
--- own casts: an enemy you only swing at is not counted.
+-- Living enemies in this fight: those you cast at, or those on screen in a fight with you when that is more.
 function State:enemies()
-  local fight = self.tracker and self.tracker.fight
-  return fight and fight.targets or 0
+  return math.max(self.tracker:enemies(self.now, self.target and self.target.key), self.fighting or 0)
 end
+
+-- Combo points on your target: what the game shows, else counted from your own casts.
+function State:comboPoints()
+  return self.points or self.tracker.points[self.target and self.target.key or "target"] or 0
+end
+
+-- Do you have so much rage or energy? true / false / nil. The game hides the number in a fight, but
+-- it says of each spell whether you can pay for it.
+function State:powerAtLeast(n)
+  if self.power then return self.power >= n end
+  local range = rawget(self, "powerRange")
+  if not range then
+    range = { atLeast = -math.huge, below = math.huge }
+    for _, sp in pairs(self.spells) do
+      if sp.power and sp.powerKind == self.powerKind then
+        local usable, short = self.check.usable(sp.id)
+        if usable == true then range.atLeast = math.max(range.atLeast, sp.power)
+        elseif short == true then range.below = math.min(range.below, sp.power) end
+      end
+    end
+    self.powerRange = range
+  end
+  if range.atLeast >= n then return true end
+  if range.below <= n then return false end
+end
+
+-- Does the game light up this spell's button (a proc)? true / false / nil
+function State:lit(key) return self.spells[key] and self.check.lit(self.spells[key].id) end
+
+-- Is this attack already waiting for your next swing? true / false / nil
+function State:queued(key) return self.spells[key] and self.check.queued(self.spells[key].id) end
 
 function State:sinceCast(key)
   return self.tracker:sinceCast(key, self.now)
 end
 
 function State:castsOnTarget(key)
-  return self.tracker:castsOnTarget(self.target and self.target.key, key)
+  return self.tracker:castsOnTarget(self.target and self.target.key, key, self.now)
 end
 
 -- Main-hand swings since your last cast of a spell, counted from the game's swing
@@ -133,23 +209,44 @@ function State:swingsSince(key)
   return self.tracker:swingsSince(key, self.now)
 end
 
--- The game saw this buff of yours (a profile spell key) fall off since you last
--- cast it. Forever hides your buffs in a fight, but may still report a buff being
--- removed (UNIT_AURA's removed aura ids). true / nil (not seen).
-function State:buffDropped(key)
-  local sp = self.spells[key]
-  local name = sp and sp.name or key
-  local at = self.dropped and self.dropped[name]
-  if not at then return nil end
-  return at > (self.tracker and self.tracker.lastCast[key] or -math.huge) or nil
+-- Seconds left on a buff of yours, by profile spell key or plain name: 0 = not up, math.huge =
+-- no end, nil = unknown. In a fight the game hides your buffs: then it goes by the end time read
+-- just before it, and by your own casts since. A buff dispelled or used up in the fight is not noticed.
+function State:buffLeft(keyOrName)
+  local sp, meta = self.spells[keyOrName], self.meta and self.meta[keyOrName] or {}
+  local read = self.buffs and (self.buffs[sp and sp.name or keyOrName] or self.buffs[keyOrName])
+  if not (self.buffs and self.buffsNow) then
+    local own, last = self.tracker.buffs[keyOrName], meta.one and self.tracker.one[meta.one]
+    local readAt = (self.buffsAt or -math.huge) - 0.5   -- a buff cast this shortly before may not have been there yet
+    if last and last.name ~= keyOrName and last.at > readAt then return 0 end
+    if own and own.at > readAt then return math.max(0, own.ends - self.now) end
+  end
+  if read then return math.max(0, read.ends - self.now) end
+  if self.buffs and (self.buffsNow or meta.buff or meta.one) then return 0 end
+  return nil
 end
 
--- Buff check by profile spell key or plain name. nil when buffs can't be read.
+-- Is it up? true / false / nil when unknown.
 function State:buff(keyOrName)
+  local left = self:buffLeft(keyOrName)
+  if left == nil then return nil end
+  return left > 0
+end
+
+-- Points you have in a talent: 0 to its last rank, or nil when unknown (also for a name your
+-- talent window does not have).
+function State:talent(name)
+  local t = self.talents and self.talents.byName[ns.API.talentKey(name)]
+  return t and t.rank
+end
+
+-- Somebody else gave you this buff. true / false / nil when unknown.
+function State:taken(key)
   if not self.buffs then return nil end
-  local sp = self.spells[keyOrName]
-  local name = sp and sp.name or keyOrName
-  return self.buffs[name] == true or self.buffs[keyOrName] == true
+  local sp = self.spells[key]
+  local b = self.buffs[sp and sp.name or self.meta and self.meta[key] and self.meta[key].name or key]
+  if not b then return false end
+  if b.mine ~= nil then return not b.mine end
 end
 
 -- The names of the spells in `keys` you know, e.g. "Corruption and Immolate".
@@ -187,31 +284,82 @@ local function text(v, s)
 end
 Engine.text = text
 
--- The spell behind an entry when it is known, ready, affordable and allowed.
-local function allowed(entry, s)
-  local sp = s.spells[entry.spell]
-  if not sp then return nil end
-  if entry.minLevel and s.level < entry.minLevel then return nil end
-  if entry.maxLevel and s.level > entry.maxLevel then return nil end
-  if not s:manaAtLeast(entry.mana) then return nil end
-  if s:immune(entry.spell) then return nil end
-  -- A spell that repeats by itself (your wand) reads as "on cooldown" while it
-  -- is firing. That is it working, not a reason to stop suggesting it.
-  local repeats = s.meta and s.meta[entry.spell] and s.meta[entry.spell].auto
-  if not repeats and (s:ready(entry.spell) == false or s:usable(entry.spell, entry.rank) == false) then return nil end
+-- Is this one of the wanted forms (a name or a list)? An unknown form is as good as right.
+local function inForm(wanted, form)
+  if wanted == nil or not form or wanted == form then return true end
+  for _, name in ipairs(type(wanted) == "table" and wanted or {}) do if name == form then return true end end
+  return false
+end
+
+-- The spell that brings you into one of these forms: the first you know and can cast now. Second
+-- answer: none is needed, since casting out of a form is allowed and the game leaves it for you.
+local function wayTo(wanted, s)
+  for _, name in ipairs(type(wanted) == "table" and wanted or { wanted }) do
+    if name == "none" then return nil, true end
+    for _, key in ipairs(s.forms and s.forms[name] or {}) do
+      if s:known(key) and s:ready(key) ~= false and s:usable(key) ~= false then return key end
+    end
+  end
+end
+
+-- What an entry asks for besides its spell.
+local function fits(entry, s)
+  if entry.minLevel and s.level < entry.minLevel or entry.maxLevel and s.level > entry.maxLevel then return false end
+  if not s:manaAtLeast(entry.mana) or not inForm(entry.form, s.form) then return false end
+  if entry.stealth ~= nil and s.stealthed ~= nil and entry.stealth ~= s.stealthed then return false end
+  if entry.points and s:comboPoints() < entry.points then return false end
+  if entry.enemies and s:enemies() < entry.enemies then return false end
+  if entry.power then
+    local enough = s:powerAtLeast(entry.power)
+    if enough == nil then enough = entry.spell ~= nil and s:usable(entry.spell) == true end
+    if not enough then return false end
+  end
   if entry.when then
     local fine, result = pcall(entry.when, s)
-    if not (fine and result) then return nil end
+    return fine and result and true or false
   end
-  local meta = s.meta and s.meta[entry.spell]
-  if meta and meta.debuff and not entry.always and not s:worthDot(entry.spell) then
+  return true
+end
+
+-- The spell behind an entry when it is known, ready, affordable and allowed. Second answer: the key
+-- of the spell that brings the form it needs, when you are in another one.
+local function allowed(entry, s)
+  local key = entry.spell
+  local sp, meta = s.spells[key], s.meta and s.meta[key] or {}
+  if not sp or s:immune(key) then return nil end
+  if meta.isForm and (meta.isForm == s.form or meta.isForm == "stealth" and s.stealthed) then return nil end   -- a second press leaves it
+  if meta.stealth and s.stealthed == false then return nil end
+  if meta.queued and s:queued(key) then return nil end
+  if meta.needsPet and s.pet and (s.pet.out == false or s.pet.dead) then return nil end
+  -- a proc cannot be planned, and the game says when it is there (`base`: the moment now, for a simulation)
+  if meta.proc and (s.planned or (s.base or s):usable(key) ~= true) then return nil end
+  local change, leaves
+  if not inForm(meta.form, s.form) then
+    change, leaves = wayTo(meta.form, s)
+    if not (change or leaves) then return nil end
+  end
+  -- A spell that repeats by itself (your wand) reads as "on cooldown" while it
+  -- is firing. That is it working, not a reason to stop suggesting it.
+  if not meta.auto and s:ready(key) == false then return nil end
+  -- "Not usable" in the wrong form is only that. Mana is another matter: that is short in every form.
+  if leaves then
+    local _, short = s.check.usable(sp.id)
+    if short == true then return nil end
+  elseif not (meta.auto or change) and s:usable(key, entry.rank) == false then return nil end
+  if not fits(entry, s) then return nil end
+  if meta.debuff and not entry.always and not s:worthDot(key) then
     s.skippedDot = true
     return nil
   end
-  return sp
+  return sp, change
 end
 
-local function step(entry, sp, s)
+local function step(entry, sp, s, change)
+  if change then
+    local form, why = s.spells[change], text(entry.why, s)
+    return { key = change, label = form.name, icon = form.icon, keybind = s.keys and s.keys[form.name],
+      why = "Then " .. sp.name .. (why and ": " .. why or ".") }
+  end
   local out = { key = entry.spell, label = sp.name, icon = sp.icon, keybind = s.keys and s.keys[sp.name],
     why = text(entry.why, s), again = entry.again }
   -- `rank = 1`: cast at rank 1 (a pull only has to bring the enemy to you). Macros and the
@@ -227,26 +375,49 @@ local function step(entry, sp, s)
   return out
 end
 
-local function pick(list, s)
+-- only: function(entry), to look at part of the list
+local function pick(list, s, only)
   for _, entry in ipairs(list) do
-    local sp = allowed(entry, s)
-    if sp then return step(entry, sp, s) end
+    local sp, change
+    if not only or only(entry) then sp, change = allowed(entry, s) end
+    if sp then return step(entry, sp, s, change) end
   end
 end
+
+Engine.pick = pick
+
+-- A living enemy is targeted.
+local function foe(s)
+  local t = s.target
+  return t ~= nil and t.exists and t.hostile and not t.dead
+end
+
+-- On yourself (a buff, a heal, a totem, a demon, mana back): it needs no enemy.
+local function onYou(profile, key)
+  local m = profile.spells[key]
+  return m ~= nil and (m.self or m.totem or m.summons or m.restores or m.hot) and true or false
+end
+-- Starts no fight: also a mark that an enemy does not mind (Hunter's Mark).
+function Engine.quiet(profile, key)
+  local m = profile.spells[key]
+  return onYou(profile, key) or m ~= nil and m.mark ~= nil and not m.harm
+end
+
+-- Are you the one who starts the fight? Alone always; in a group only as the tank.
+function Engine.pullsHere(profile, s) return not s.inGroup or profile.role == "tank" end
+local function healsHere(profile, s) return s.inGroup and profile.role == "heal" end
 
 local function filler(profile, s)
   for _, f in ipairs(profile.filler or {}) do
     if f.spell then
-      local sp = allowed(f, s)
+      local sp, change = allowed(f, s)
       if sp then
-        local out = step(f, sp, s)
+        local out = step(f, sp, s, change)
         out.filler = true
         return out
       end
     else
-      local fine, ok = true, true
-      if f.when then fine, ok = pcall(f.when, s) end
-      if fine and ok then
+      if fits(f, s) then
         return { key = "attack", label = f.label or "Melee", icon = f.icon or ATTACK_ICON, why = text(f.why, s),
           filler = true, melee = true }
       end
@@ -255,86 +426,215 @@ local function filler(profile, s)
   return { key = "attack", label = "Melee", icon = ATTACK_ICON, why = "Auto attack costs no mana.", filler = true, melee = true }
 end
 
+-- wait: in a group, until the tank has the enemy. A rule of the engine, so that no profile can forget it.
 local function opening(profile, s)
   local open = pick(profile.opener, s)
   if open then
     open.why = open.why or "Pull with this."
+    if not Engine.pullsHere(profile, s) and not Engine.quiet(profile, open.key) then
+      open.wait = true
+      open.why = "In a group: let the tank hit it first. Then " .. open.label .. "."
+    end
     return open
   end
   local f = filler(profile, s)
-  if f.melee then f.why = s.inGroup and "Let the tank pull, then run in and attack." or "Walk in and attack." end
+  if f.melee and not healsHere(profile, s) then
+    f.why = Engine.pullsHere(profile, s) and "Walk in and attack." or "Let the tank pull, then run in and attack."
+  end
   return f
 end
 
--- In combat: the priority list. Out of combat with an enemy targeted: the opener.
+-- In a fight without a living enemy targeted: a step on yourself, else a word about the target.
+-- `stop` ends the plan here: what follows depends on the enemy you pick.
+local function nobody(profile, s)
+  local own = pick(profile.priority, s, function(entry) return onYou(profile, entry.spell) end)
+    or healsHere(profile, s) and filler(profile, s)
+  if own then own.stop = true return own end
+  local dead = s.target and s.target.exists and s.target.dead
+  local others = s:enemies() > 0
+  -- The fight goes on for a moment after the last enemy died. "Press Tab" would then make a
+  -- beginner pull the next one.
+  local over = not others and s.tracker:sinceDeath(s.now) < 2
+  local why = "Press Tab to target the enemy that hits you."
+  if over then why = "Wait a moment: the fight is ending."
+  elseif dead then why = others and "Press Tab for the next enemy." or "Still being hit? Press Tab to target the enemy." end
+  return { key = "target", label = (dead or over) and "It is dead" or "Pick an enemy", icon = ATTACK_ICON, why = why,
+    filler = true, melee = true, stop = true }
+end
+
+-- Too far away. The step stays: a caster who is told to do something else ends up hitting with his
+-- staff, and the smart key cannot skip a step either. Only a strike gives way to a spell that
+-- does reach, for somebody who has both. at: the state the step was chosen in.
+local function reach(profile, s, list, step, at)
+  if step.running or step.wait or onYou(profile, step.key) then return step end
+  if step.melee then
+    if s.inMelee == false and not healsHere(profile, s) then step.tooFar, step.why = true, "Walk to the enemy." end
+    return step
+  end
+  if s:inRange(step.key) ~= false then return step end
+  if profile.spells[step.key].melee then
+    local other = pick(list, at, function(entry) return s:inRange(entry.spell) == true end)
+    if other then return other end
+  end
+  return Engine.closer(step)
+end
+function Engine.closer(step)
+  step.tooFar, step.why = true, "Step closer: " .. step.label .. " does not reach."
+  return step
+end
+
+-- Your enemy casts: what stops that goes before everything else. A change of form costs a second
+-- the cast may not last, so a spell that needs none goes first.
+local function interrupt(profile, s, at)
+  if s.targetCasting ~= true then return nil end
+  local function find(change)
+    for _, key in ipairs(profile.interrupts) do
+      local sp, way = allowed({ spell = key }, at)
+      if sp and (way ~= nil) == change and s:inRange(key) ~= false then
+        local out = step({ spell = key, why = "The enemy is casting: this stops it." }, sp, at, way)
+        out.interrupt = true
+        return out
+      end
+    end
+  end
+  return find(false) or find(true)
+end
+
+local simulate   -- below: the moment after what you are casting now
+
+-- The fight has begun for this enemy, though the game does not say so yet: your pull is on its
+-- way, or the tank has it.
+local function begun(profile, s)
+  local c, t = s.casting, s.target
+  local meta = c and profile.spells[c.key]
+  return s.tracker:pulled(t.key, s.now) or (meta and (meta.harm or meta.debuff)) or (s.inGroup and t.fighting == true)
+end
+
+-- In combat: the priority list. Out of combat with an enemy targeted: the opener. A friend
+-- targeted: what you can do for him.
 function Engine.next(profile, s)
-  if s.inCombat then
-    local step = pick(profile.priority, s) or filler(profile, s)
+  local enemy, c = foe(s), s.casting
+  if not (s.inCombat or enemy or s.friend) then return nil end
+  if c and c.channel then
+    return { key = c.key, label = c.name, icon = c.icon, running = true, channel = true,
+      why = "Channelling: let it finish. Another spell now cuts it off." }
+  end
+  local at = c and simulate(profile, s) or s
+  if s.friend then
+    local step = Engine.friendStep(profile, at) or pick(profile.support, at)
+    if step then
+      step.stop, step.friend = true, true
+      return s:inRange(step.key) == false and Engine.closer(step) or step
+    end
+    if not s.inCombat then return nil end
+  end
+  if not enemy then return nobody(profile, s) end
+  if s.inCombat or begun(profile, s) then
+    local step = interrupt(profile, s, at)
+    if step then return step end
+    step = pick(profile.priority, at) or filler(profile, at)
+    s.skippedDot = at.skippedDot
     -- The cast before this one was resisted and the coach wants it again: say so.
     local missed = s:justMissed()
     if missed and not missed.immune and step.key == missed.name then
       step.retry = true
-      step.why = step.label .. " was resisted. Cast it again."
+      step.why = ("%s %s. Cast it again."):format(step.label, missed.how)
     end
-    return step
+    return reach(profile, s, profile.priority, step, at)
   end
-  if s.target and s.target.exists and s.target.hostile and not s.target.dead then
-    return opening(profile, s)
-  end
-  return nil
+  return reach(profile, s, profile.opener, opening(profile, at), at)
 end
 
 ---------------------------------------------------------------------------
 -- The chain: what follows, assuming you press each step
 ---------------------------------------------------------------------------
 
-local STEP = 1.5   -- seconds one press takes (the global cooldown)
+local STEP, FAST_STEP = 1.5, 1   -- seconds one press takes at least (the global cooldown); of a spell paid with energy
+local ENERGY = 10                -- energy that comes back a second. Rage comes from hits: nobody can plan it
+local SWING = 3.5                -- seconds between swings while the weapon's speed is unknown
 
 local Sim = {}
-function Sim:pressed(key, cost)
+-- left: seconds until it goes off, for the cast you are in the middle of
+function Sim:pressed(key, cost, left)
   local meta = self.profile.spells[key]
   -- The plan spends mana as it goes: a step it cannot afford any more drops out.
   if self.mana then
     local sp = self.spells[key]
     self.mana = math.max(0, self.mana - (cost or sp and sp.cost or 0)) + (meta and meta.restores or 0) * self.manaMax
     if self.mana > self.manaMax then self.mana = self.manaMax end
-    self.manaPct = self.mana / self.manaMax * 100
-    self.manaLevel = ns.Mana.level(self.manaPct, self.profile.mana or {}, self.manaLevel)
+    self:newMana()
   end
+  local sp = self.spells[key] or {}
+  meta = meta or {}
+  local goesOff = left or meta.cast or sp.cast or 0
+  local at = self.now + goesOff
   self.virtual[key] = (self.virtual[key] or 0) + 1
-  self.virtualAt[key] = self.now
-  if meta and meta.totem then self.virtualTotems[meta.totem] = true end
-  if meta and meta.cd then self.virtualCd[meta.cd == true and key or meta.cd] = self.now end
-  self:advance(STEP)
+  self.virtualAt[key] = at
+  if meta.totem then self.virtualTotems[meta.totem] = true end
+  if meta.cd then self.virtualCd[meta.cd == true and key or meta.cd] = at + (self:cooldown(key) or math.huge) end
+  self:affect(key, meta, at)
+  local step = (meta.offGcd or meta.queued) and 0 or sp.powerKind == "energy" and FAST_STEP or STEP
+  self:advance(left or math.max(step, goesOff, meta.channel or 0))
+end
+-- What a cast at that moment changes: the timers it starts and ends, your form, points and power.
+function Sim:affect(key, meta, at)
+  local lasts = self:duration(key)   -- before the points it depends on are gone
+  if lasts then self.virtualEnds[key] = at + lasts end
+  for other, m in pairs((meta.slot or meta.one) and self.profile.spells or {}) do
+    if other ~= key and (meta.slot and m.slot == meta.slot or meta.one and m.one == meta.one) then self.virtualEnds[other] = 0 end
+  end
+  if meta.builds then self.points = math.min(5, self.points + meta.builds) elseif meta.spends then self.points = 0 end
+  local sp = self.spells[key]
+  if self.power and sp and sp.power then self.power = math.max(0, self.power - sp.power) end
+  if meta.isForm == "stealth" then self.stealthed = true
+  elseif meta.isForm then self.form, self.power = meta.isForm, false
+  elseif not inForm(meta.form, self.form) then self.form = "none" end
+  if not Engine.quiet(self.profile, key) or meta.builds or meta.spends then self.stealthed = false end
+end
+-- The same width of line as the ring uses, or the plan promises a spell the ring does not give yet.
+function Sim:newMana()
+  self.manaPct = self.mana / self.manaMax * 100
+  self.manaLevel = ns.Mana.level(self.manaPct, self.profile.mana or {}, self.manaLevel, self.manaPad)
 end
 function Sim:advance(seconds)
   self.now = self.now + seconds
   self.fightTime = self.fightTime + seconds
+  if self.power then self.power = math.min(self.maxPower or 100, self.power + ENERGY * seconds) end
 end
 -- Time passes with nothing cast (the wand, a melee swing): mana comes back
--- once five seconds have passed since the last spell, at the rate Core/Mana.lua
--- uses when the game gives none.
+-- once five seconds have passed since the last spell, at the rate the count uses.
 function Sim:wait(seconds)
   if self.mana and seconds > 5 then
-    self.mana = math.min(self.manaMax, self.mana + (seconds - 5) * ns.Mana.FALLBACK_REGEN * self.manaMax)
-    self.manaPct = self.mana / self.manaMax * 100
-    self.manaLevel = ns.Mana.level(self.manaPct, self.profile.mana or {}, self.manaLevel)
+    self.mana = math.min(self.manaMax, self.mana + (seconds - 5) * (self.manaRegen or ns.Mana.FALLBACK_REGEN * self.manaMax))
+    self:newMana()
   end
   self:advance(seconds)
 end
 function Sim:debuffLeft(key)
-  local at, lasts = self.virtualAt[key], self:duration(key)
-  if at and lasts then return math.max(0, at + lasts - self.now) end
-  return State.debuffLeft(self, key)
+  local ends = self.virtualEnds[key]
+  return ends and math.max(0, ends - self.now) or State.debuffLeft(self, key)
+end
+function Sim:hotLeft(key)
+  local ends = self.virtualEnds[key]
+  return ends and math.max(0, ends - self.now) or State.hotLeft(self, key)
+end
+function Sim:stacks(key)
+  local ends, meta = self.virtualEnds[key], self.profile.spells[key]
+  if not ends then return State.stacks(self, key) end
+  return ends > self.now and math.min(meta.stacks or 1, self.base:stacks(key) + (self.virtual[key] or 0)) or 0
 end
 function Sim:timeOnTarget()
   local real = self.base:timeOnTarget()
   return real + (self.now - self.base.now)
 end
--- A buff on yourself pressed earlier in this plan is up from then on.
-function Sim:buff(keyOrName)
-  if (self.virtual[keyOrName] or 0) > 0 then return true end
-  return State.buff(self, keyOrName)
+-- A buff on yourself pressed earlier in this plan is up from then on, for as long as it lasted before the fight.
+function Sim:buffLeft(keyOrName)
+  local at, ends = self.virtualAt[keyOrName], self.virtualEnds[keyOrName]
+  if ends then return math.max(0, ends - self.now) end
+  if not at then return State.buffLeft(self, keyOrName) end
+  local sp = self.spells[keyOrName]
+  local b = self.buffs and self.buffs[sp and sp.name or keyOrName]
+  return b and b.lasts and math.max(0, at + b.lasts - self.now) or math.huge
 end
 function Sim:totemUp(element)
   if self.virtualTotems[element] then return true end
@@ -351,29 +651,34 @@ end
 function Sim:swingsSince(key)
   local base = self.base:swingsSince(key)
   if base == nil then return nil end
-  local every = self.swingSpeed or 3.5
+  local every = self.swingSpeed or SWING
   if self.virtualAt[key] then return math.floor((self.now - self.virtualAt[key]) / every) end
   return base + math.floor((self.now - self.base.now) / every)
 end
--- A spell pressed in this plan is up again.
-function Sim:buffDropped(key)
-  if self.virtualAt[key] then return nil end
-  return self.base:buffDropped(key)
+-- Rage that comes in is unknown, so in a plan it is always enough.
+function Sim:powerAtLeast(n) return not self.power or self.power >= n end
+function Sim:queued(key)
+  local at, every = self.virtualAt[key], self.swingSpeed or SWING
+  if at then return self.now - at < every end
+  return self.base:queued(key) == true and self.now - self.base.now < every
+end
+function Sim:lit(key)
+  if self.virtualAt[key] then return false end
+  return self.base:lit(key)
 end
 function Sim:usable(key, rank)
-  local sp = self.spells[key]
-  local cost = sp and (rank == 1 and sp.lowestCost or sp.cost) or 0
-  if self.mana and sp and cost > self.mana then return false end
-  return self.base:usable(key)
+  local sp, meta = self.spells[key], self.profile.spells[key]
+  if not sp then return false end
+  if self.mana and (rank == 1 and sp.lowestCost or sp.cost or 0) > self.mana then return false end
+  if sp.power and not self:powerAtLeast(sp.power) then return false end
+  -- "No" now can be the rage, the form or the stealth of this moment: the plan keeps count of those itself.
+  if sp.power or meta and (meta.form or meta.stealth) then return nil end
+  return self.base:usable(key, rank)
 end
 function Sim:ready(key)
   local meta = self.profile.spells[key]
-  local pressed = meta and meta.cd and self.virtualCd[meta.cd == true and key or meta.cd]
-  if pressed then
-    -- pressed in this plan: back after its cooldown, when the profile knows it
-    if not (meta.cdTime and self.now - pressed >= meta.cdTime) then return false end
-    return true
-  end
+  local back = meta and meta.cd and self.virtualCd[meta.cd == true and key or meta.cd]
+  if back then return self.now >= back end   -- pressed in this plan
   -- not pressed in this plan: a cooldown counted from your own casts runs out as the plan goes on
   -- (unless the game says it is ready now: a reset)
   local left = self.base:ready(key) ~= true and self.base:cooldownLeft(key) or nil
@@ -396,14 +701,20 @@ local SIM_META = { __index = function(sim, k)
   return rawget(sim, "base")[k]
 end }
 
-local function simulate(profile, s)
-  local sim = { base = s, profile = profile, virtual = {}, virtualAt = {}, virtualTotems = {}, virtualCd = {},
-    now = s.now, inCombat = true, fightTime = s.inCombat and (s.fightTime or 0) or 0, manaLevel = s.manaLevel, manaPct = s.manaPct }
+function simulate(profile, s)
+  local sim = { base = s, profile = profile, virtual = {}, virtualAt = {}, virtualEnds = {}, virtualTotems = {}, virtualCd = {},
+    now = s.now, inCombat = true, fightTime = s.inCombat and (s.fightTime or 0) or 0, manaLevel = s.manaLevel, manaPct = s.manaPct,
+    points = s:comboPoints(), power = s.powerKind == "energy" and s.power or false, targetCasting = false }
   if s.usesMana and s.manaPct and s.manaMax and s.manaMax > 0 then
     sim.manaMax = s.manaMax
     sim.mana = s.manaPct / 100 * s.manaMax
   end
-  return setmetatable(sim, SIM_META)
+  setmetatable(sim, SIM_META)
+  -- a channel was counted when it began; a cast counts when it goes off
+  local c = s.casting
+  if c and c.channel then sim:advance(c.left or 0)
+  elseif c then sim:pressed(c.key, nil, c.left or 0) end
+  return sim
 end
 
 -- When the filler is all that is left: the next moment something better
@@ -413,16 +724,23 @@ local function later(profile, s, sim)
   for _, d in ipairs(s.tracker:dotsOn(s.target and s.target.key, sim.now)) do
     if not sim.virtualAt[d.name] then times[#times + 1] = sim.now + d.left end
   end
-  for key, at in pairs(sim.virtualAt) do
-    local lasts = sim:duration(key)
-    if lasts and at + lasts > sim.now then times[#times + 1] = at + lasts end
+  for _, ends in pairs(sim.virtualEnds) do
+    if ends > sim.now then times[#times + 1] = ends end
   end
-  -- the moments a spell with a known cooldown is back (a shock, Stormstrike)
+  for _, back in pairs(sim.virtualCd) do
+    if back > sim.now and back < math.huge then times[#times + 1] = back end
+  end
   for key, meta in pairs(profile.spells) do
-    local left = meta.cdTime and sim.base:known(key) and sim.base:ready(key) ~= true and sim.base:cooldownLeft(key)
+    local sp = sim.spells[key]
+    -- the moments a spell with a known cooldown is back (a shock, Stormstrike)
+    local left = meta.cdTime and sp and sim.base:ready(key) ~= true and sim.base:cooldownLeft(key)
     if left and left > 0 then times[#times + 1] = s.now + left end
-    local pressed = meta.cdTime and meta.cd and sim.virtualCd[meta.cd == true and key or meta.cd]
-    if pressed and pressed + meta.cdTime > sim.now then times[#times + 1] = pressed + meta.cdTime end
+    -- a buff of before this plan runs out
+    left = meta.buff and sp and not sim.virtualEnds[key] and sim:buffLeft(key)
+    if left and left > 0 and left < math.huge then times[#times + 1] = sim.now + left end
+    -- there is energy enough again
+    local short = sim.power and sp and sp.power and sp.power - sim.power or 0
+    if short > 0 then times[#times + 1] = sim.now + short / ENERGY end
   end
   -- the moment this enemy outlasts your usual kill: what was skipped as "nearly dead" comes back
   if s.killTime then
@@ -440,9 +758,14 @@ local function later(profile, s, sim)
   end
 end
 
+-- How often the plan casts the same spell in a row before it looks no further. A spell with no
+-- end of its own (Drain Life) would go on for ever, and the ring only has room for what is new.
+local IN_A_ROW, IN_A_ROW_SHOWN = 4, 2
+
 -- Up to `max` steps. Step 1 is what Engine.next shows; with nothing targeted
 -- out of combat it is the plan for your next pull. A step with `inSeconds`
--- is not due yet: it comes up again in that many seconds.
+-- is not due yet: it comes up again in that many seconds. A spell you cast twice in a row is
+-- one step for the ring, and two for the smart key, where every press counts.
 -- With `fight` (seconds) the chain plays a whole fight that long: after the
 -- filler, each spell that comes back as it runs out, then the filler again.
 -- Only when the filler repeats by itself (a wand: one press, it keeps firing).
@@ -453,10 +776,13 @@ function Engine.chain(profile, s, max, fight, known)
   local steps = {}
   local first = known or Engine.next(profile, s) or opening(profile, s)
   local sim = simulate(profile, s)
+  sim.planned = true
+  if fight then sim.power = false end   -- a sequence of the game waits by itself until you can pay
   local current = first
-  local opening = not s.inCombat
+  local opening = not s.inCombat and not (foe(s) and begun(profile, s))
   while current and #steps < max do
     steps[#steps + 1] = current
+    if current.stop then break end
     if current.filler then
       if #steps >= max or not (s.inCombat or fight) then break end
       local again = later(profile, s, sim)
@@ -470,24 +796,71 @@ function Engine.chain(profile, s, max, fight, known)
       steps[#steps + 1] = again
       current = again   -- pressed below like any other step
     end
-    sim:pressed(current.key, current.cost)
+    if not current.channel then sim:pressed(current.key, current.cost) end
     -- Before the pull, a totem or a buff on yourself does not start the fight:
     -- the plan goes on with the pull list (the next totem, then the pull spell).
     local nextStep
     local meta = profile.spells[current.key]
-    if opening and meta and (meta.totem or meta.self) then
-      nextStep = pick(profile.opener or {}, sim)
+    if opening and meta and Engine.quiet(profile, current.key) then
+      nextStep = pick(profile.opener, sim)
     else
       opening = false
     end
     nextStep = nextStep or pick(profile.priority, sim) or filler(profile, sim)
-    -- would repeat: nothing new to show. An entry with `again` (Arcane Blast, cast a few times
-    -- in a row) may follow itself; its own `when` ends the run, and `max` bounds it.
-    if nextStep.key == current.key and not nextStep.again then break end
+    -- An entry with `again` (Arcane Blast, a few times in a row) is shown each time.
+    local times = 1
+    while nextStep.key == current.key and not nextStep.again do
+      if times >= (fight and IN_A_ROW or IN_A_ROW_SHOWN) then return steps end
+      times = times + 1
+      if fight and #steps < max then steps[#steps + 1] = nextStep end
+      sim:pressed(nextStep.key, nextStep.cost)
+      nextStep = pick(profile.priority, sim) or filler(profile, sim)
+    end
+    if times > 1 and not fight then nextStep.inSeconds = sim.now - s.now end
     current = nextStep
   end
   return steps
 end
+
+-- The moment before your next pull: nothing cast yet, every short cooldown back, no enemy. Your
+-- totems, buffs and long cooldowns are what they are. The last fight must not shape this plan: a
+-- quick pull locks it into the smart key for the whole next fight. The price: a short wait that
+-- really carries over (15 seconds between two Power Word: Shields) is not in it. The ring, once
+-- an enemy is targeted, goes by the real times.
+local LONG_COOLDOWN = 30
+local function nextFight(s)
+  local function long(key)
+    local seconds = s:cooldown(key)
+    return not seconds or seconds > LONG_COOLDOWN
+  end
+  local lastCast = {}
+  for key, at in pairs(s.tracker.lastCast) do
+    if s:cooldown(key) and long(key) then lastCast[key] = at end
+  end
+  return setmetatable({
+    -- false, not nil: these hide the real ones
+    tracker = setmetatable({ fight = false, lastMiss = false, lastCast = lastCast, pre = {}, dots = {}, immune = {}, points = {} }, { __index = s.tracker }),
+    casting = false, inCombat = false, fightTime = 0, target = { exists = false, key = "plan" }, friend = false, planned = true,
+    points = 0, fighting = 0, targetCasting = false, tanking = not s.inGroup or s.role == "tank",
+    power = s.powerKind == "energy" and (s.maxPower or 100) or false,
+    manaLevel = s.manaPct and s.manaLevel or "high", manaPct = s.manaPct or 100, manaPad = ns.Mana.FIGHT_PAD,
+    ready = function(_, key)
+      if s.spells[key] and not long(key) then return true end
+      return s:ready(key)
+    end,
+  }, { __index = s })
+end
+
+-- The plan for your next pull: the same steps the ring would walk through, ending with the
+-- filler, on the mana you have now (full when that is unknown): on low mana it reaches the
+-- wand or Life Tap sooner.
+function Engine.plan(profile, s, max) return Engine.chain(profile, nextFight(s), max or 8) end
+
+-- The plan for a whole fight, as the smart key walks it: the pull, the filler,
+-- each damage-over-time spell again when it runs out, the filler again, and so
+-- on for about a minute (or until your usual kill time says it is not worth it).
+Engine.FIGHT_SECONDS, Engine.FIGHT_STEPS = 60, 20
+function Engine.timeline(profile, s) return Engine.chain(profile, nextFight(s), Engine.FIGHT_STEPS, Engine.FIGHT_SECONDS) end
 
 ---------------------------------------------------------------------------
 -- Live advice line
@@ -572,7 +945,7 @@ function Engine.report(profile, summary, s)
   -- Generic coaching every class gets.
   if s.usesMana then
     local top = summary.casts[1]
-    if top and summary.spent > 0 and top.mana >= summary.spent * 0.5 and summary.endPct and summary.endPct < 40 then
+    if profile.power == "mana" and top and summary.spent > 0 and top.mana >= summary.spent * 0.5 and summary.endPct and summary.endPct < 40 then
       local meta = profile.spells[top.name]
       if not (meta and meta.core) then
         add(("Most of your mana went on %s. Use it less and let %s do the work."):format(label(top.name), profile.freeDamage or "your attacks"))

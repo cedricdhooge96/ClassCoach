@@ -16,7 +16,7 @@ local RESULT_WINDOW, FLIGHT_WINDOW = 0.35, 1.6
 
 function Tracker.new()
   return setmetatable({ lastCast = {}, dots = {}, totems = {}, pre = {}, recentCasts = {}, immune = {}, fight = nil, last = nil,
-    swingTimes = {} }, Tracker)
+    swingTimes = {}, buffs = {}, one = {}, points = {} }, Tracker)
 end
 
 -- A wand (and a hunter's Auto Shot) reports every shot as a new cast. Shots
@@ -38,16 +38,17 @@ local function record(f, c)
   end
   -- a buff, a heal or a totem ("self") is not an enemy: it never counts as one
   if c.target == Tracker.SELF then return end
-  local on = f.onTarget[c.target]
-  if not on then
-    on = {}
-    f.onTarget[c.target] = on
+  local e = f.enemies[c.target]
+  if not e then
+    e = { casts = {} }
+    f.enemies[c.target] = e
     f.targets = f.targets + 1
   end
   -- How long you have been on an enemy counts from your first real spell on it:
   -- a few wand shots first must not make the coach think it is nearly dead.
-  if not f.engaged[c.target] and not REPEATS[c.name] then f.engaged[c.target] = c.at end
-  on[c.name] = (on[c.name] or 0) + 1
+  if not e.since and not REPEATS[c.name] then e.since = c.at end
+  e.casts[c.name] = (e.casts[c.name] or 0) + 1
+  e.last = c.at
 end
 
 -- info: target, targetLevel, elite, manaStart, manaMax, hasPet, demon
@@ -56,7 +57,9 @@ function Tracker:startFight(now, info)
   local f = {
     start = now, target = info.target, targetLevel = info.targetLevel, elite = info.elite,
     manaStart = info.manaStart, manaMax = info.manaMax, hadPet = info.hasPet, demon = info.demon,
-    casts = {}, spent = 0, spentBy = {}, swings = 0, onTarget = {}, engaged = {}, targets = 0,
+    casts = {}, spent = 0, spentBy = {}, swings = 0,
+    enemies = {},   -- key -> { casts = { [spell] = n }, since = your first real spell, last = your last cast, dead = when seen dead }
+    targets = 0,    -- how many you cast at, also the ones that died since
   }
   self.fight = f
   -- The spell you pulled with landed just before combat started: count it.
@@ -70,35 +73,68 @@ function Tracker:startFight(now, info)
   self.pre = {}
 end
 
--- meta: the profile's data for this spell (debuff, totem, lasts, optional...)
--- duration: how long its damage over time lasts, when known better than meta.debuff
+local MOST_POINTS = 5
 
-function Tracker:cast(now, name, cost, meta, targetKey, duration)
+-- The timer of an effect that a cast leaves on somebody:
+--   { target, name, expires, duration, stacks, slot, kind = "mark", "hot" or nil (damage over time) }
+-- Returns the timers it ended: of a group with one `slot` per enemy only the last one stays.
+function Tracker:start(now, name, meta, on, lasts, before)
+  self.dots[on .. "|" .. name] = { target = on, name = name, expires = now + lasts, duration = lasts, slot = meta.slot,
+    kind = meta.hot and "hot" or not meta.debuff and "mark" or nil, stacks = math.min(meta.stacks or 1, (before and before.stacks or 0) + 1) }
+  local ended = {}
+  for key, d in pairs(meta.slot and self.dots or {}) do
+    if d.slot == meta.slot and d.target == on and d.name ~= name then ended[key] = d end
+  end
+  for key in pairs(ended) do self.dots[key] = nil end
+  return ended
+end
+
+-- meta: the profile's data for this spell. o, all optional:
+--   lasts   how long its effect lasts (State:duration)
+--   friend  the key of the friend it went to, for a heal over time
+--   given   it went to a friend: it is not on you
+--   enemy   the key of the enemy in front of you, whose combo points it builds or spends
+function Tracker:cast(now, name, cost, meta, targetKey, o)
   self.lastCast[name] = now
-  meta = meta or {}
+  meta, o = meta or {}, o or {}
   targetKey = targetKey or "target"
   local list = self.recentCasts
   local last = list[#list]
   if REPEATS[name] and last and last.name == name and last.target == targetKey then
     last.at, last.shots = now, (last.shots or 1) + 1
+    local e = self.fight and self.fight.enemies[targetKey]
+    if e then e.last = now end
     return
   end
-  local lasts = meta.debuff and (duration or meta.debuff)
-  local dotKey = targetKey .. "|" .. name
-  local before = self.dots[dotKey]            -- kept so a resisted recast can be undone
+  local timed = meta.debuff or meta.mark or meta.hot
+  local lasts = o.lasts or type(timed) == "number" and timed or nil
+  local on = meta.hot and (o.friend or Tracker.SELF) or targetKey
+  local dotKey = on .. "|" .. name
+  local before, ended = self.dots[dotKey], nil   -- kept so a resisted cast can be undone
   if before and now >= before.expires then before = nil end
-  if lasts then
-    self.dots[dotKey] = { target = targetKey, name = name, expires = now + lasts, duration = lasts }
+  if timed and lasts then
+    ended = self:start(now, name, meta, on, lasts, before)
     -- outside a fight nothing clears old timers: drop the ones that ran out
     self.dotCount = (self.dotCount or 0) + 1
     if self.dotCount > 40 then
       self.dotCount = 0
       for key, d in pairs(self.dots) do if now >= d.expires then self.dots[key] = nil end end
-      for key in pairs(self.immune) do self.immune[key] = nil end
+      if not self.fight then self.immune = {} end
     end
   end
+  if (meta.buff or meta.one) and not o.given then
+    local was = self.buffs[name]
+    self.buffs[name] = { at = now, ends = now + (meta.buff and o.lasts or math.huge),
+      stacks = math.min(meta.stacks or 1, (was and was.ends > now and was.stacks or 0) + 1) }
+    if meta.one then self.one[meta.one] = { name = name, at = now } end
+  end
+  local enemy = o.enemy or targetKey
+  local points = self.points
+  if meta.builds then self.points = { [enemy] = math.min(MOST_POINTS, (points[enemy] or 0) + meta.builds) }   -- on one enemy at a time
+  elseif meta.spends then self.points = {} end
   if meta.totem then self.totems[meta.totem] = { name = name, expires = now + (meta.lasts or 60) } end
-  local c = { name = name, cost = cost, meta = meta, target = targetKey, at = now, dotKey = lasts and dotKey or nil, before = before }
+  local c = { name = name, cost = cost, meta = meta, target = targetKey, at = now, dotKey = timed and lasts and dotKey or nil, before = before,
+    ended = ended, points = points }
   list[#list + 1] = c
   if #list > 12 then table.remove(list, 1) end
   if self.fight then
@@ -114,26 +150,34 @@ end
 -- waiting for its result, and undo it: its damage over time is not running,
 -- and it does not count as cast on that enemy. `immune` also remembers that
 -- this enemy cannot be affected by it. targetKey: the enemy the game reported
--- it on (your target): a cast on another enemy is never undone. Returns the cast, or nil.
-function Tracker:castMissed(now, immune, targetKey)
+-- it on (your target): a cast on another enemy is never undone. strike: "was dodged" and the like,
+-- which only happens to a melee strike. That is no resist: the fight report draws conclusions
+-- about the enemy's level from those. Returns the cast, or nil.
+function Tracker:castMissed(now, immune, targetKey, strike)
   for i = #self.recentCasts, 1, -1 do
     local c = self.recentCasts[i]
     local window = c.meta.travel and FLIGHT_WINDOW or RESULT_WINDOW
     if now - c.at > FLIGHT_WINDOW then break end
-    if not c.missed and (c.meta.debuff or c.meta.harm) and now - c.at <= window
+    local could = c.meta.debuff or c.meta.harm
+    if strike then could = c.meta.melee end
+    if not c.missed and could and now >= c.at and now - c.at <= window
       and (targetKey == nil or c.target == targetKey) then
       c.missed = immune and "immune" or "resist"
       if c.dotKey then self.dots[c.dotKey] = c.before end
+      for key, d in pairs(c.ended or {}) do self.dots[key] = d end
+      if c.meta.builds or c.meta.spends then self.points = c.points end
       if immune then self.immune[c.target .. "|" .. c.name] = true end
       local f = self.fight
       if f then
-        local on = f.onTarget[c.target]
-        if on and on[c.name] and on[c.name] > 0 then on[c.name] = on[c.name] - 1 end
-        f.missed = (f.missed or 0) + 1
-        f.missedBy = f.missedBy or {}
-        f.missedBy[c.name] = (f.missedBy[c.name] or 0) + 1
+        local e = f.enemies[c.target]
+        if e and (e.casts[c.name] or 0) > 0 then e.casts[c.name] = e.casts[c.name] - 1 end
+        if not strike then
+          f.missed = (f.missed or 0) + 1
+          f.missedBy = f.missedBy or {}
+          f.missedBy[c.name] = (f.missedBy[c.name] or 0) + 1
+        end
       end
-      self.lastMiss = { name = c.name, target = c.target, at = now, immune = immune == true }
+      self.lastMiss = { name = c.name, target = c.target, at = now, immune = immune == true, how = strike or "was resisted" }
       return c
     end
   end
@@ -141,6 +185,49 @@ end
 
 function Tracker:isImmune(targetKey, name)
   return self.immune[(targetKey or "target") .. "|" .. name] == true
+end
+
+-- The same enemy under a better key (its nameplate appeared): what you did to it moves along.
+function Tracker:rename(from, to)
+  for _, list in ipairs({ self.dots, self.immune }) do
+    local moved = {}
+    for key, v in pairs(list) do if key:sub(1, #from + 1) == from .. "|" then moved[key] = v end end
+    for key, v in pairs(moved) do list[key], list[to .. key:sub(#from + 1)] = nil, v end
+  end
+  for _, d in pairs(self.dots) do if d.target == from then d.target = to end end
+  for _, list in ipairs({ self.recentCasts, self.pre }) do
+    for _, c in ipairs(list) do
+      if c.target == from then c.target, c.dotKey = to, c.dotKey and to .. "|" .. c.name end
+    end
+  end
+  if self.lastMiss and self.lastMiss.target == from then self.lastMiss.target = to end
+  self.points[to], self.points[from] = self.points[from], nil
+  local enemies = self.fight and self.fight.enemies or {}
+  enemies[to], enemies[from] = enemies[from], nil
+end
+
+-- Your target is seen dead: nothing ticks on it any more and it no longer counts.
+function Tracker:enemyDied(key, now)
+  for dotKey, d in pairs(self.dots) do if d.target == key then self.dots[dotKey] = nil end end
+  self.points[key] = nil
+  local f = self.fight
+  if not f then return end
+  if f.targets == 0 and not f.enemies[key] then f.enemies[key] = { casts = {} } end   -- one you only swung at
+  local e = f.enemies[key]   -- nil: some corpse you clicked
+  if e and not e.dead then e.dead, f.lastDeath = now, now end
+end
+
+-- Living enemies you cast at in this fight. One that died to your damage over time while you
+-- were on another is never seen dead: after a while without a spell on it, it stops counting.
+local LOST = 15
+function Tracker:enemies(now, currentKey)
+  local ticking = {}
+  for _, d in pairs(self.dots) do if not d.kind and now < d.expires then ticking[d.target] = true end end
+  local n = 0
+  for key, e in pairs(self.fight and self.fight.enemies or {}) do
+    if not e.dead and (key == currentKey or now - e.last <= LOST or ticking[key]) then n = n + 1 end
+  end
+  return n
 end
 
 -- A main-hand melee swing (the game's PLAYER_SWING, which Forever does not hide).
@@ -174,18 +261,18 @@ end
 function Tracker:timeOnTarget(targetKey, now)
   local f = self.fight
   if not f then return 0 end
-  local at = f.engaged[targetKey or "target"]
-  return at and (now - at) or 0
+  local e = f.enemies[targetKey or "target"]
+  return e and e.since and (now - e.since) or 0
 end
 
--- Seconds left on your damage-over-time spell on that enemy (0 when gone).
+-- Seconds left on your timed effect on somebody (0 when gone), and how often you stacked it.
 function Tracker:debuffLeft(targetKey, name, now)
   local d = self.dots[(targetKey or "target") .. "|" .. name]
-  if not d or now >= d.expires then return 0 end
-  return d.expires - now
+  if not d or now >= d.expires then return 0, 0 end
+  return d.expires - now, d.stacks
 end
 
--- Your running damage-over-time spells on one enemy, soonest to expire first.
+-- Your running effects on somebody, soonest to expire first.
 function Tracker:dotsOn(targetKey, now)
   targetKey = targetKey or "target"
   local list = {}
@@ -203,7 +290,7 @@ function Tracker:otherDotted(targetKey, now)
   targetKey = targetKey or "target"
   local seen, count = {}, 0
   for _, d in pairs(self.dots) do
-    if d.target ~= targetKey and now < d.expires and not seen[d.target] then
+    if d.target ~= targetKey and not d.kind and now < d.expires and not seen[d.target] then
       seen[d.target] = true
       count = count + 1
     end
@@ -230,6 +317,17 @@ function Tracker:totemUp(element, now)
   return t ~= nil and now < t.expires
 end
 
+-- The game says that something happened to the totem of this element, not what. You planted one
+-- just now, or it is gone. A spell the profile does not name may be a totem as well.
+function Tracker:totemChanged(element, now)
+  for i = #self.recentCasts, 1, -1 do
+    local c = self.recentCasts[i]
+    if now - c.at > 1 then break end
+    if c.meta.totem == element or next(c.meta) == nil then return end
+  end
+  self.totems[element] = nil
+end
+
 -- Totem state read from the game out of combat beats our own timer.
 function Tracker:setTotem(element, up, now)
   if up == false then self.totems[element] = nil
@@ -238,17 +336,35 @@ function Tracker:setTotem(element, up, now)
   end
 end
 
+-- Your pull is on its way to this enemy: cast, but the fight has not started yet. For three
+-- seconds: a pull that never lands makes no fight, and is asked for again.
+function Tracker:pulled(targetKey, now)
+  for _, c in ipairs(self.pre) do
+    if c.target == targetKey and (c.meta.harm or c.meta.debuff) and not c.missed and now - c.at <= PRECAST_WINDOW then return true end
+  end
+  return false
+end
+
+-- Seconds since an enemy of this fight was seen dead.
+function Tracker:sinceDeath(now)
+  local at = self.fight and self.fight.lastDeath
+  return at and now - at or math.huge
+end
+
 function Tracker:sinceCast(name, now)
   local at = self.lastCast[name]
   if not at then return math.huge end
   return now - at
 end
 
-function Tracker:castsOnTarget(targetKey, name)
-  local f = self.fight
-  if not f then return 0 end
-  local on = f.onTarget[targetKey or "target"]
-  return on and on[name] or 0
+function Tracker:castsOnTarget(targetKey, name, now)
+  if not self.fight then   -- the pull that is still on its way counts
+    local n = 0
+    for _, c in ipairs(self.pre) do if c.target == targetKey and c.name == name and now and now - c.at <= PRECAST_WINDOW then n = n + 1 end end
+    return n
+  end
+  local e = self.fight.enemies[targetKey or "target"]
+  return e and e.casts[name] or 0
 end
 
 -- Ends the fight and returns its summary.
@@ -270,7 +386,7 @@ function Tracker:endFight(now, manaEnd, manaMax)
     casts = list, castCount = f.casts, spent = f.spent, spentBy = f.spentBy, swings = f.swings,
     manaStart = f.manaStart, manaEnd = manaEnd, manaMax = max, hadPet = f.hadPet, demon = f.demon,
     targets = math.max(1, f.targets), precast = f.precast == true,
-    missed = f.missed or 0, missedBy = f.missedBy or {},
+    missed = f.missed or 0, missedBy = f.missedBy or {}, killed = f.lastDeath ~= nil,
   }
   if max and max > 0 then
     if f.manaStart then summary.startPct = f.manaStart / max * 100 end
@@ -278,8 +394,9 @@ function Tracker:endFight(now, manaEnd, manaMax)
     summary.spentPct = f.spent / max * 100
   end
   self.last = summary
-  -- Combat is over: every enemy you were fighting is dead or has reset.
-  self.dots = {}
+  -- Combat is over: every enemy you were fighting is dead or has reset. A heal on a friend goes on.
+  for key, d in pairs(self.dots) do if d.kind ~= "hot" then self.dots[key] = nil end end
+  self.points = {}
   self.recentCasts = {}
   self.immune = {}
   self.lastMiss = nil

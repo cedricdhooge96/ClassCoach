@@ -34,8 +34,9 @@ local function group(name)
   return type(t) == "table" and t or {}
 end
 local C_Spell, C_SpellBook, C_Item, C_Container = group("C_Spell"), group("C_SpellBook"), group("C_Item"), group("C_Container")
-local C_ActionBar, C_UnitAuras, C_Secrets, C_NamePlate = group("C_ActionBar"), group("C_UnitAuras"), group("C_Secrets"), group("C_NamePlate")
+local C_ActionBar, C_UnitAuras, C_Secrets = group("C_ActionBar"), group("C_UnitAuras"), group("C_Secrets")
 local C_ClassTalents, C_Traits, C_CVar = group("C_ClassTalents"), group("C_Traits"), group("C_CVar")
+local C_PetInfo, C_SpellActivationOverlay = group("C_PetInfo"), group("C_SpellActivationOverlay")
 
 local issecret = issecretvalue or function() return true end   -- never on Forever; elsewhere the addon is off
 
@@ -99,12 +100,36 @@ function API.usesMana()
   return true
 end
 
+-- The resources a class fights with, by the game's own numbers.
+local POWER = { [1] = "rage", [3] = "energy" }
+API.POWER = POWER
+
+-- Rage or energy: how much you have, the most you can have (both nil when hidden), and which of
+-- the two. A Druid's changes with his form, so it is what the game says now, else `usual`.
+function API.power(usual)
+  local kind = plain(try(UnitPowerType, "player"))
+  if not POWER[kind] then
+    kind = nil
+    for number, name in pairs(POWER) do if name == usual then kind = number end end
+    if not kind then return nil end
+  end
+  local cur, max = plain(try(UnitPower, "player", kind)), plain(try(UnitPowerMax, "player", kind))
+  return type(cur) == "number" and cur or nil, type(max) == "number" and max > 0 and max or nil, POWER[kind]
+end
+
+-- Combo points on your target, or nil while the game hides them. Not UnitPower: that one keeps the
+-- points of the last target after a switch.
+function API.comboPoints()
+  local n = plain(try(GetComboPoints, "player", "target"))
+  return type(n) == "number" and n or nil
+end
+
 -- Exact mana when the game lets us read it (usually only out of combat).
 function API.mana()
   local cur = plain(try(UnitPower, "player", 0))
   local max = plain(try(UnitPowerMax, "player", 0))
-  if type(cur) ~= "number" or type(max) ~= "number" or max <= 0 then return nil, max end
-  return cur, max
+  if type(max) ~= "number" or max <= 0 then return nil end
+  return type(cur) == "number" and cur or nil, max
 end
 
 -- Exact mana percent, when this client lets addons read it. In combat the
@@ -153,30 +178,35 @@ end
 -- and end of a fight, and with a pet fighting, and touching protected things
 -- in that moment is what makes the game block an addon.
 function API.inCombat()
-  if plain(try(InCombatLockdown)) == true then return true end
-  return plain(try(UnitAffectingCombat, "player")) == true
+  return API.locked() or plain(try(UnitAffectingCombat, "player")) == true
 end
+
+-- Only the lock on protected things: it goes on and off with the events that start and end a fight.
+function API.locked() return plain(try(InCombatLockdown)) == true end
 
 -- Every Forever function ClassCoach calls. /coach check lists the ones this
 -- client does not have, so a change in a Forever patch shows up by name.
 local NEEDS = {
-  "issecretvalue", "GetTime", "GetBuildInfo", "PlaySound", "GetProfessions", "GetProfessionInfo", "InCombatLockdown", "IsInGroup", "IsResting", "GetXPExhaustion", "GetTotemInfo",
+  "issecretvalue", "GetTime", "time", "GetBuildInfo", "PlaySound", "GetProfessions", "GetProfessionInfo", "InCombatLockdown", "IsInGroup", "IsResting", "GetXPExhaustion", "GetTotemInfo",
   "GetInventoryItemID", "GetInventoryItemDurability", "CanMerchantRepair", "GetActionInfo", "GetActionBarToggles", "PlaceAction", "PickupAction",
   "PickupMacro", "ClearCursor", "CreateMacro", "EditMacro", "GetMacroBody", "GetMacroIndexByName", "GetMacroInfo", "GetNumMacros",
   "GetBindingKey", "GetBindingAction", "SetBinding", "SetBindingClick", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
-  "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
+  "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
   "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
   "C_UI.Reload", "C_AddOns.GetAddOnMetadata",
-  "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetPowerRegen",
-  "C_ActionBar.GetActionBarPage", "C_ActionBar.SetActionBarPage", "C_ActionBar.GetActionText", "C_ActionBar.GetActionTexture",
+  "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetPowerRegen", "GetComboPoints", "IsStealthed", "GetNumShapeshiftForms", "GetShapeshiftFormInfo",
+  "UnitThreatSituation", "UnitGroupRolesAssigned", "UnitIsConnected", "UnitIsVisible", "C_PetInfo.GetPetHappiness", "C_SpellActivationOverlay.IsSpellOverlayed",
+  "C_ActionBar.GetActionBarPage", "C_ActionBar.SetActionBarPage", "C_ActionBar.HasOverrideActionBar", "C_ActionBar.HasVehicleActionBar",
+  "C_ActionBar.HasTempShapeshiftActionBar", "C_ActionBar.HasBonusActionBar", "C_ActionBar.GetBonusBarIndex", "C_ActionBar.GetBonusBarOffset", "C_ActionBar.GetActionText", "C_ActionBar.GetActionTexture",
   "C_CVar.GetCVar", "C_CVar.SetCVar", "C_ClassTalents.GetActiveConfigID", "C_ClassTalents.HasUnspentTalentPoints",
   "C_ClassTalents.CommitConfig", "C_ClassTalents.GetLastSelectedSavedConfigID", "C_Traits.PurchaseRank", "C_Traits.CanPurchaseRank",
   "C_Traits.ConfigHasStagedChanges", "C_Traits.RollbackConfig",
   "C_Container.GetContainerItemInfo", "C_Container.GetContainerNumFreeSlots", "C_Container.GetContainerNumSlots",
   "C_Item.GetItemCount", "C_Item.GetItemInfo", "C_Item.GetItemInfoInstant", "C_Item.GetItemSpell", "C_Item.GetWeaponEnchantInfo",
-  "C_Item.PickupItem", "C_NamePlate.GetNamePlates", "C_Secrets.ShouldAurasBeSecret", "C_Secrets.HasSecretRestrictions", "C_Secrets.GetPowerTypeSecrecy",
-  "C_Spell.GetSpellCooldown", "C_Spell.GetSpellDescription", "C_Spell.GetSpellName", "C_Spell.GetSpellIDForSpellIdentifier", "QueryCastSequence", "C_Spell.GetSpellPowerCost",
-  "C_Spell.GetSpellTexture", "C_Spell.IsAutoRepeatSpell", "C_Spell.IsSpellUsable", "C_Spell.PickupSpell",
+  "C_Item.PickupItem", "C_Secrets.ShouldAurasBeSecret", "C_Secrets.HasSecretRestrictions", "C_Secrets.GetPowerTypeSecrecy",
+  "C_Secrets.GetSpellAuraSecrecy", "C_Secrets.GetSpellCastSecrecy", "C_Secrets.GetSpellCooldownSecrecy",
+  "C_Spell.GetSpellCooldown", "C_Spell.GetSpellDescription", "C_Spell.GetSpellInfo", "C_Spell.GetSpellName", "C_Spell.GetSpellIDForSpellIdentifier", "QueryCastSequence", "C_Spell.GetSpellPowerCost",
+  "C_Spell.GetSpellTexture", "C_Spell.IsAutoRepeatSpell", "C_Spell.IsCurrentSpell", "C_Spell.IsSpellInRange", "C_Spell.IsSpellUsable", "C_Spell.PickupSpell",
   "C_SpellBook.GetNumSpellBookSkillLines", "C_SpellBook.GetSpellBookItemInfo", "C_SpellBook.GetSpellBookItemTexture",
   "C_SpellBook.GetSpellBookSkillLineInfo", "C_SpellBook.IsSpellKnown", "C_SwingTimer.IsTargetWithinSwingRange", "C_Timer.After", "C_Timer.NewTicker", "debugprofilestop",
   "Settings.RegisterVerticalLayoutCategory", "Settings.RegisterAddOnSetting", "Settings.RegisterAddOnCategory",
@@ -208,12 +238,21 @@ end
 
 function API.inGroup() return plain(try(IsInGroup)) == true end
 
--- true / false / nil (unknown). Reliable out of combat.
+-- Your pet: { out, dead, happy = 1 unhappy, 2 content, 3 happy }; a part the game will not say is
+-- nil. Not hidden in a fight, so a pet that dies there is seen.
+function API.pet()
+  local pet = { out = plain(try(UnitExists, "pet")) }
+  if pet.out then
+    pet.dead = plain(try(UnitIsDead, "pet"))
+    pet.happy = plain((try(C_PetInfo.GetPetHappiness)))
+  end
+  return pet
+end
+-- Is a living pet at your side? true / false / nil (unknown)
 function API.hasPet()
-  local exists = plain(try(UnitExists, "pet"))
-  if exists == nil then return nil end
-  if exists and plain(try(UnitIsDead, "pet")) == true then return false end
-  return exists == true
+  local pet = API.pet()
+  if pet.out and pet.dead then return false end
+  return pet.out
 end
 
 -- Health in percent when readable (usually only out of combat).
@@ -226,8 +265,10 @@ end
 function API.target()
   local t = { exists = plain(try(UnitExists, "target")) == true }
   if not t.exists then return t end
-  t.hostile = plain(try(UnitCanAttack, "player", "target")) == true
+  local can = plain(try(UnitCanAttack, "player", "target"))
+  t.hostile, t.friend = can == true, can == false
   t.dead = plain(try(UnitIsDead, "target")) == true
+  t.fighting = plain(try(UnitAffectingCombat, "target"))   -- somebody has it in a fight; nil when unknown
   t.name = plain(try(UnitName, "target"))
   t.level = plain(try(UnitLevel, "target"))
   local class = plain(try(UnitClassification, "target"))
@@ -235,6 +276,51 @@ function API.target()
   -- "Undead", "Demon", "Beast"... (the client's language); nil when hidden
   t.kind = plain(try(UnitCreatureType, "target"))
   return t
+end
+
+-- Is your target casting? Only that: which spell, and whether it can be stopped, is hidden. The
+-- number of its cast bar is not.
+function API.targetCasting()
+  local function casts(fn, barAt)
+    local r = { pcall(fn, "target") }   -- not `try`: the number comes after the eighth answer
+    if not r[1] then return nil end
+    if plain(r[barAt + 1]) ~= nil then return true end
+    if issecret(r[2]) then return nil end
+    return r[2] ~= nil
+  end
+  local cast, channel = casts(UnitCastingInfo, 10), casts(UnitChannelInfo, 11)
+  if cast or channel then return true end
+  if cast == false and channel == false then return false end
+end
+
+-- Does your target attack you? true / false, nil when it has nothing against you yet, or unknown.
+function API.tanking()
+  local threat = plain(try(UnitThreatSituation, "player", "target"))
+  if type(threat) == "number" then return threat >= 2 end
+end
+
+-- Somebody of your side: { class = "PRIEST", role = "tank" / "heal" / "damage" or nil, level,
+-- isPlayer, you }, or nil for a creature, or one who is away or dead. Never a name.
+-- look: also his buffs, as has = { [spell name] = "you" / "other" }: who gave it. Only where the game
+-- shows buffs (API.aurasReadable), so not in a fight. In doubt it is yours: then nothing is asked.
+local ROLE = { TANK = "tank", HEALER = "heal", DAMAGER = "damage" }
+function API.person(unit, look)
+  if plain(try(UnitIsPlayer, unit)) ~= true or plain(try(UnitIsConnected, unit)) == false or plain(try(UnitIsDead, unit)) == true
+    or plain(try(UnitIsVisible, unit)) == false then return nil end
+  local _, class = try(UnitClass, unit)
+  local who = { class = plain(class), role = ROLE[plain(try(UnitGroupRolesAssigned, unit))], level = plain(try(UnitLevel, unit)),
+    you = plain(try(UnitIsUnit, unit, "player")) == true, isPlayer = true, has = look and {} or nil }
+  for name, buff in pairs(look and API.buffs(unit) or {}) do who.has[name] = buff.mine == false and "other" or "you" end
+  return who
+end
+-- The people in your group (in a raid: in your part of it), each with their `unit`.
+function API.party()
+  local list, look = {}, API.aurasReadable(false)
+  for i = 1, 4 do
+    local who = API.person("party" .. i, look)
+    if who then who.unit = "party" .. i; list[#list + 1] = who end
+  end
+  return list
 end
 
 -- Seconds between your main-hand swings as the game says now (haste included, so
@@ -250,23 +336,32 @@ end
 --   "guid"      the game gave us the enemy's id
 --   "nameplate" we matched your target to one of the visible nameplates
 --   "count"     neither is readable: every target change counts as a new enemy
+-- The nameplates are known from the game's own event, so no field of a frame of the game is
+-- needed (the field read before 0.26 did not exist in this client, and this never worked).
 local plateGen, targetSeq = {}, 0
+-- Enemies with a nameplate on screen that are in a fight with you. In a group: with anybody, since
+-- the tank holds them. Alone only the ones that have something against you, or a stranger's fight
+-- nearby would count.
+function API.enemiesFighting()
+  local n, group = 0, API.inGroup()
+  for token in pairs(plateGen) do
+    if plain(try(UnitExists, token)) and plain(try(UnitCanAttack, "player", token)) == true and plain(try(UnitIsDead, token)) ~= true then
+      local fighting = group and plain(try(UnitAffectingCombat, token)) == true
+      if fighting or plain(try(UnitThreatSituation, "player", token)) ~= nil then n = n + 1 end
+    end
+  end
+  return n
+end
 function API.targetChanged() targetSeq = targetSeq + 1 end
 function API.plateAdded(token)
   token = plain(token)
-  if token then plateGen[token] = (plateGen[token] or 0) + 1 end
+  if type(token) == "string" then plateGen[token] = (plateGen[token] or 0) + 1 end
 end
 function API.targetKey()
   local guid = plain(try(UnitGUID, "target"))
   if type(guid) == "string" then return "g:" .. guid, "guid" end
-  local plates = try(C_NamePlate.GetNamePlates)
-  if type(plates) == "table" then
-    for _, plate in ipairs(plates) do
-      local token = field(plate, "namePlateUnitToken")
-      if type(token) == "string" and plain(try(UnitIsUnit, "target", token)) == true then
-        return "np:" .. token .. ":" .. (plateGen[token] or 0), "nameplate"
-      end
-    end
+  for token, seen in pairs(plateGen) do
+    if plain(try(UnitIsUnit, "target", token)) == true then return "np:" .. token .. ":" .. seen, "nameplate" end
   end
   return "t:" .. targetSeq, "count"
 end
@@ -296,6 +391,15 @@ function API.dotDuration(id)
   return nil
 end
 
+-- Mana per second a drink gives, from its buff's text ("Restores 151 mana over 18 sec"). nil when the text says no such thing.
+function API.drinkRate(id)
+  local text = plain(try(C_Spell.GetSpellDescription, id))
+  if type(text) ~= "string" then return nil end
+  local mana, seconds = text:match("([%d,]+) mana over (%d+) sec")
+  mana, seconds = tonumber(mana and (mana:gsub(",", ""))), tonumber(seconds)
+  return mana and seconds and seconds > 0 and mana / seconds or nil
+end
+
 ---------------------------------------------------------------------------
 -- Macros (the game only lets addons create or change them out of combat)
 ---------------------------------------------------------------------------
@@ -320,7 +424,8 @@ function API.saveMacro(name, body, onlyExisting)
   if onlyExisting then return nil end
   local _, perChar = try(GetNumMacros)
   perChar = plain(perChar)
-  if type(perChar) == "number" and perChar >= (MAX_CHARACTER_MACROS or 18) then return "full" end
+  local most = field(Constants and Constants.MacroConsts, "MAX_CHARACTER_MACROS")
+  if type(perChar) == "number" and most and perChar >= most then return "full" end
   local done = try(CreateMacro, name, "INV_MISC_QUESTIONMARK", body, true)
   if done then written[name] = body end
   return done and "created" or nil
@@ -352,7 +457,10 @@ local function isKnownId(id)
   return plain(try(C_SpellBook.IsSpellKnown, id)) == true
 end
 
-function API.spellName(id) return plain(try(C_Spell.GetSpellName, id)) end
+function API.spellName(id)
+  local name = plain(try(C_Spell.GetSpellName, id))
+  return type(name) == "string" and name or nil
+end
 
 function API.texture(id)
   if not id then return nil end
@@ -371,17 +479,21 @@ function API.iconFor(name, id)
   return (name and (API.barIcons[name] or API.bookIcons[name])) or API.texture(id)
 end
 
+-- What a spell costs: its mana, then its rage or energy and which of the two. nil for none.
 function API.cost(id)
   local costs = try(C_Spell.GetSpellPowerCost, id)
   if type(costs) ~= "table" then return nil end
-  local found
+  local mana, power, name
   pcall(function()
     for _, c in ipairs(costs) do
       local kind, cost = field(c, "type"), field(c, "cost")
-      if kind == 0 and cost and cost > 0 then found = cost break end
+      if type(cost) == "number" and cost > 0 then
+        if kind == 0 then mana = mana or cost
+        elseif POWER[kind] then power, name = cost, POWER[kind] end
+      end
     end
   end)
-  return found
+  return mana, power, name
 end
 
 -- Every spell in the spellbook by (localized) name: { id, ids = {all ranks} }.
@@ -434,14 +546,24 @@ function API.resolveSpell(spec, book)
   end
   if #known == 0 then return nil end
   local id = known[#known]
+  local mana, power, powerKind = API.cost(id)
   return {
     id = id,                     -- highest known rank
     lowest = known[1],           -- rank 1, cheap for interrupts
     name = API.spellName(id) or display or spec.name,
-    cost = API.cost(id),
-    lowestCost = API.cost(known[1]),
+    cost = mana,
+    power = power, powerKind = powerKind,   -- rage or energy, and which
+    lowestCost = (API.cost(known[1])),
     icon = API.texture(id),
+    cast = API.castTime(id),
   }
+end
+
+-- How long a spell takes to cast, in seconds; nil for an instant one or when the game won't say.
+-- A channel has no cast time: the profile gives its length.
+function API.castTime(id)
+  local ms = field(try(C_Spell.GetSpellInfo, id), "castTime")
+  return type(ms) == "number" and ms > 0 and ms <= 20000 and ms / 1000 or nil
 end
 
 -- Is this auto-repeating spell (wand, auto shot) firing right now? true / false / nil
@@ -451,7 +573,13 @@ function API.repeating(id)
   return on
 end
 
--- usable: true/false/nil, short: true when "not enough mana"
+-- Is this attack waiting for your next swing (Heroic Strike, Maul)? true / false / nil
+function API.queued(id) return plain(try(C_Spell.IsCurrentSpell, id)) end
+
+-- Does the game light up this spell's button (a proc)? true / false / nil
+function API.lit(id) return plain(try(C_SpellActivationOverlay.IsSpellOverlayed, id)) end
+
+-- usable: true/false/nil, short: true when "not enough mana" (or rage, or energy)
 function API.usable(id)
   local usable, short = try(C_Spell.IsSpellUsable, id)
   return plain(usable), plain(short)
@@ -465,11 +593,25 @@ function API.gcdReadable()
   return type(try(C_Spell.GetSpellCooldown, GCD_SPELL)) == "table"
 end
 
+-- What you are casting or channelling right now: { id, name, icon, channel, left = seconds }, or nil.
+-- The game hides casts, but never your own.
+function API.casting(now)
+  local function read(fn, idAt)
+    local r = { pcall(fn, "player") }   -- not `try`: the spell's id comes after the eighth answer
+    local name, id, ends = plain(r[2]), plain(r[idAt + 1]), plain(r[6])
+    if not (r[1] and type(name) == "string" and type(id) == "number") then return nil end
+    return { id = id, name = name, icon = plain(r[4]), left = type(ends) == "number" and math.max(0, ends / 1000 - now) or nil }
+  end
+  local c = read(UnitChannelInfo, 8)
+  if c then c.channel = true return c end
+  return read(UnitCastingInfo, 9)
+end
+
 -- How the wand is written in a /castsequence. "!Shoot" never switches a firing
 -- wand off, but a sequence only follows it when the game reads "!Shoot" as the
 -- wand spell; otherwise plain "Shoot".
 function API.shootText()
-  local name = plain(try(C_Spell.GetSpellName, 5019)) or "Shoot"
+  local name = API.spellName(5019) or "Shoot"
   local id = plain(try(C_Spell.GetSpellIDForSpellIdentifier, "!" .. name))
   local plainId = plain(try(C_Spell.GetSpellIDForSpellIdentifier, name))
   if id and plainId and id == plainId then return "!" .. name end
@@ -485,13 +627,25 @@ end
 local lastCastAt = -100
 function API.noteCast(now) lastCastAt = now end
 
+-- The spells whose own cooldown runs, as the game last said. To be called in SPELL_UPDATE_COOLDOWN
+-- only: Blizzard's documentation says isOnGCD means nothing outside it. The event may name no
+-- spell, so all are read. isOnGCD nil (unknown) is not noted.
+local ownCooldown = {}
+function API.noteCooldowns(ids)
+  for _, id in ipairs(ids) do
+    local info = try(C_Spell.GetSpellCooldown, id)
+    ownCooldown[id] = field(info, "isActive") == true and field(info, "isOnGCD") == false or nil
+  end
+end
+
 function API.ready(id)
   local info = try(C_Spell.GetSpellCooldown, id)
   if type(info) == "table" then
     local active = field(info, "isActive")
     local duration = tonumber(field(info, "duration"))
     if active ~= nil then
-      if not active or field(info, "isOnGCD") == true then return true end
+      if not active then return true end
+      if ownCooldown[id] then return false end
       if duration then return duration <= 1.5 end
       local gcd = try(C_Spell.GetSpellCooldown, GCD_SPELL)
       if type(gcd) == "table" then
@@ -512,13 +666,14 @@ end
 -- Buffs, weapon buffs, totems, items (reliable out of combat only)
 ---------------------------------------------------------------------------
 
--- What the game says about hiding mana, for /coach check: whether this client
--- hides values at all, and its secrecy level for mana (a number from the game's
--- SecrecyLevel list). Diagnostics only: the ledger keeps going by what each read
--- returns (a hidden value reads as unknown), since these answers are documented
--- for Forever but not yet seen in game.
-function API.manaSecrecy()
-  return plain(try(C_Secrets.HasSecretRestrictions)), plain(try(C_Secrets.GetPowerTypeSecrecy, 0))
+-- What the game itself says about hiding things, for /coach check: 0 never, 1 always, 2 it depends
+-- (its SecrecyLevel list), or nil. The same for every character on this client. Diagnostics only:
+-- the coach goes by what each read returns, since a hidden value reads as unknown anyway.
+function API.hidesValues() return plain(try(C_Secrets.HasSecretRestrictions)) end
+function API.powerSecrecy(powerType) return plain(try(C_Secrets.GetPowerTypeSecrecy, powerType)) end
+-- as a buff or debuff, its cast, its cooldown
+function API.spellSecrecy(id)
+  return plain(try(C_Secrets.GetSpellAuraSecrecy, id)), plain(try(C_Secrets.GetSpellCastSecrecy, id)), plain(try(C_Secrets.GetSpellCooldownSecrecy, id))
 end
 
 function API.aurasReadable(inCombat)
@@ -527,40 +682,67 @@ function API.aurasReadable(inCombat)
   return plain(secret) ~= true
 end
 
--- Set of buff names on the player, or nil when the game hides them.
--- Your buffs by name, and their aura ids (id -> name): the ids let a buff that
--- falls off in a fight be recognised (API.removedAuras).
-function API.playerBuffs()
-  local names, ids = {}, {}
+-- Is this buff yours? nil when the game hides who cast it. Without a caster it is not: he is out of
+-- sight, and you never are.
+local function castByYou(aura)
+  local fine, source = pcall(index, aura, "sourceUnit")
+  if not fine or issecret(source) then return nil end
+  return source ~= nil and plain(try(UnitIsUnit, source, "player")) == true
+end
+
+-- The buffs on somebody, by name: { ends = when it runs out (math.huge: never), lasts = its whole
+-- length or nil, id = its spell id, mine = API's castByYou }. The end times of your own are what the
+-- coach goes on with in a fight, when buffs are hidden.
+function API.buffs(unit)
+  local buffs = {}
   pcall(function()
     for i = 1, 40 do
-      local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+      local aura = C_UnitAuras.GetAuraDataByIndex(unit, i, "HELPFUL")
       if not aura then break end
       local name = field(aura, "name")
       if name then
-        names[name] = true
-        local id = field(aura, "auraInstanceID")
-        if type(id) == "number" then ids[id] = name end
+        local ends, lasts = field(aura, "expirationTime"), field(aura, "duration")
+        local timed = type(ends) == "number" and ends > 0
+        buffs[name] = { ends = timed and ends or math.huge, lasts = timed and type(lasts) == "number" and lasts > 0 and lasts or nil,
+          id = field(aura, "spellId"), mine = castByYou(aura) }
       end
     end
   end)
-  return names, ids
+  return buffs
 end
 
--- The aura ids a UNIT_AURA update says were removed: a list of numbers (the
--- hidden ones left out), or nil when the update says nothing readable.
-function API.removedAuras(info)
-  if type(plain(info)) ~= "table" then return nil end
-  local list = field(info, "removedAuraInstanceIDs")
-  if type(list) ~= "table" then return nil end
-  local out = {}
-  pcall(function()
-    for i = 1, upTo(#list, 40) do
-      local id = plain(list[i])
-      if type(id) == "number" then out[#out + 1] = id end
+---------------------------------------------------------------------------
+-- Stances, forms and stealth
+---------------------------------------------------------------------------
+
+function API.stealthed() return plain(try(IsStealthed)) end
+
+-- The two other signs the client gives of a form: the bar that stands in the main bar's place, and
+-- the resource you fight with. (The numbers are the client's own, SpellShapeshiftForm.)
+local SIGNS = { battle = { bar = 1 }, defensive = { bar = 2 }, berserker = { bar = 3 }, cat = { bar = 1, power = 3 }, bear = { bar = 3, power = 1 } }
+
+-- Your form or stance by the profile's name for it, "none", or nil when the game does not say.
+--   nameOf  function(spell id) -> the form that spell brings, or nil
+--   forms   the forms of this profile: { [name] = anything }
+function API.form(nameOf, forms)
+  local count = plain(try(GetNumShapeshiftForms))
+  local sure = type(count) == "number"
+  for i = 1, upTo(count, 10) do
+    local _, active, _, id = try(GetShapeshiftFormInfo, i)
+    if issecret(active) then sure = false
+    elseif active then
+      local name = plain(id) and nameOf(id)
+      if name then return name end
     end
-  end)
-  return out
+  end
+  if sure then return "none" end
+  local bar, power = plain(try(C_ActionBar.GetBonusBarOffset)), plain(try(UnitPowerType, "player"))
+  for name, sign in pairs(SIGNS) do
+    if forms[name] then
+      if sign.power then if sign.power == power then return name end
+      elseif sign.bar == bar then return name end
+    end
+  end
 end
 
 -- Is your target within reach of your main-hand swing? true / false / nil (the
@@ -573,21 +755,36 @@ function API.inMeleeRange()
   return v
 end
 
--- Is a temporary buff on your main-hand weapon (a Shaman imbue, a stone, an oil)?
--- true / false / nil (unknown). Forever answers with a list, one entry per enchant
--- layer: { hasEnchant, enchantType (1 = the permanent enchant, which does not count) }.
-function API.mainHandBuff()
-  local list = plain(try(C_Item.GetWeaponEnchantInfo, 0))   -- 0 = main hand
+-- Does this spell reach your target? true / false / nil (the game can't say: no target, or a
+-- spell without a range). Its documentation does not call the answer hidden.
+function API.inRange(id)
+  local v = plain(try(C_Spell.IsSpellInRange, id, "target"))
+  if type(v) == "boolean" then return v end
+end
+
+-- Is a temporary buff on a weapon (a Shaman imbue, a poison, a stone, an oil)?
+-- hand: 0 = main hand, 1 = off hand. true / false / nil (unknown, or no weapon in the off
+-- hand: a shield cannot be missing one). Forever answers with a list, one entry per enchant
+-- layer: { hasEnchant, enchantType (1 = the permanent enchant, which does not count), enchantID, timeLeft }.
+-- The game's documentation does not call it hidden, also not in a fight.
+-- Further answers, when there is one: the enchant's number and its seconds left.
+function API.weaponBuff(hand)
+  if hand == 1 then
+    local item = plain(try(GetInventoryItemID, "player", 17))
+    local _, _, _, _, _, class = try(C_Item.GetItemInfoInstant, item or 0)
+    if plain(class) ~= 2 then return nil end   -- 2 = a weapon
+  end
+  local list = plain(try(C_Item.GetWeaponEnchantInfo, hand))
   if type(list) ~= "table" then return nil end
-  local found, readable = false, true
+  local found, readable, id, left = false, true, nil, nil
   pcall(function()
     for i = 1, upTo(#list, 8) do
       local has, kind = field(list[i], "hasEnchant"), field(list[i], "enchantType")
       if has == nil then readable = false
-      elseif has == true and kind ~= 1 then found = true end
+      elseif has == true and kind ~= 1 then found, id, left = true, field(list[i], "enchantID"), field(list[i], "timeLeft") end
     end
   end)
-  if found then return true end
+  if found then return true, id, left end
   if not readable then return nil end
   return false
 end
@@ -618,8 +815,7 @@ function API.xp()
   return { cur = cur, max = max, rested = type(rested) == "number" and rested or 0, resting = plain(try(IsResting)) == true }
 end
 
--- Calls fn(config, treeID) for each of your talent trees. Forever keeps
--- talents in the game's "traits" system.
+-- Calls fn(config, treeID) for your talent tree: on Forever one per class, with all three specs.
 local function eachTalentTree(fn)
   pcall(function()
     local config = plain(C_ClassTalents.GetActiveConfigID())
@@ -628,7 +824,7 @@ local function eachTalentTree(fn)
     if type(trees) ~= "table" then return end
     for i = 1, upTo(#trees, 6) do
       local tree = plain(trees[i])
-      if type(tree) == "number" then fn(config, tree, i) end
+      if type(tree) == "number" then fn(config, tree) end
     end
   end)
 end
@@ -827,11 +1023,23 @@ end
 
 -- Action slots of each bar, and the frame that shows it.
 local BARS = {
-  [1] = { first = 1, name = "your main bar" },
+  [1] = { name = "your main bar" },
   [2] = { first = 61, name = "Action Bar 2", frame = "MultiBarBottomLeft" },
   [3] = { first = 49, name = "Action Bar 3", frame = "MultiBarBottomRight" },
 }
-function API.barInfo(bar) return BARS[bar] end
+-- The first slot of the main bar. In a stance or a form, and in stealth, the game puts another set
+-- of twelve in its place; this is its own rule (ActionBarController_UpdateAll). Second answer: it did.
+function API.mainBar()
+  if plain(try(C_ActionBar.HasBonusActionBar)) == true and (API.barPage() or 1) == 1 then
+    local page = plain(try(C_ActionBar.GetBonusBarIndex))
+    if type(page) == "number" and page >= 1 and page <= 15 then return (page - 1) * 12 + 1, true end
+  end
+  return 1, false
+end
+function API.barInfo(bar)
+  if bar == 1 then BARS[1].first = API.mainBar() end
+  return BARS[bar]
+end
 
 -- Is that bar switched on? true / false, nil when the game won't say.
 function API.barShown(bar)
@@ -939,28 +1147,23 @@ function API.equipped(slot)
   return id ~= nil
 end
 
----------------------------------------------------------------------------
--- Talents: which tree has the most points (for picking a spec profile)
----------------------------------------------------------------------------
-
--- Points spent in each of your three talent trees, in the game's order, or nil
--- when the game does not list three trees.
-function API.talentPoints()
-  local points = {}
-  eachTalentTree(function(config, tree, index)
-    local spent = 0
-    local nodes = C_Traits.GetTreeNodes(tree)
-    if type(nodes) == "table" then
-      for n = 1, upTo(#nodes, 400) do
-        local ranks = field(C_Traits.GetNodeInfo(config, nodes[n]), "ranksPurchased")
-        if type(ranks) == "number" and ranks > 0 and ranks <= 10 then spent = spent + ranks end
-      end
-    end
-    points[index] = spent
-  end)
-  if #points ~= 3 then return nil end
-  return points
+-- What kind of weapon a slot holds (16 main hand, 17 off hand, 18 ranged): "dagger", "sword",
+-- "shield"..., and whether it takes both hands. nil: nothing, something else, or unknown.
+local WEAPONS = { [0] = "axe", [1] = "axe", [2] = "bow", [3] = "gun", [4] = "mace", [5] = "mace", [6] = "polearm", [7] = "sword", [8] = "sword",
+  [10] = "staff", [13] = "fist", [15] = "dagger", [16] = "thrown", [18] = "crossbow", [19] = "wand", [20] = "fishing pole" }
+local BOTH_HANDS = { [1] = true, [5] = true, [6] = true, [8] = true, [10] = true, [20] = true }
+function API.weapon(slot)
+  local item = plain(try(GetInventoryItemID, "player", slot))
+  if not item then return nil end
+  local _, _, _, _, _, class, sub = try(C_Item.GetItemInfoInstant, item)
+  class, sub = plain(class), plain(sub)
+  if class == 4 and sub == 6 then return "shield", false end
+  if class == 2 and WEAPONS[sub] then return WEAPONS[sub], BOTH_HANDS[sub] == true end
 end
+
+---------------------------------------------------------------------------
+-- Talents
+---------------------------------------------------------------------------
 
 -- A talent name reduced to letters and digits, so "Improved Life Tap" from a
 -- guide and from the game compare equal whatever the spacing or punctuation.
@@ -1020,9 +1223,10 @@ end
 -- Keybinds: which key each spell sits on
 ---------------------------------------------------------------------------
 
-local function bindingForSlot(slot)
+-- main: the first slot of the main bar now. The other sets of that bar are not on screen: no key.
+local function bindingForSlot(slot, main)
   local i = (slot - 1) % 12 + 1
-  if slot <= 12 then return "ACTIONBUTTON" .. i end
+  if slot >= main and slot < main + 12 then return "ACTIONBUTTON" .. i end
   if slot >= 25 and slot <= 36 then return "MULTIACTIONBAR3BUTTON" .. i end
   if slot >= 37 and slot <= 48 then return "MULTIACTIONBAR4BUTTON" .. i end
   if slot >= 49 and slot <= 60 then return "MULTIACTIONBAR2BUTTON" .. i end
@@ -1041,60 +1245,76 @@ local function shortKey(key)
 end
 API.shortKey = shortKey
 
--- name -> key text, for every spell placed on a bound action button
+-- What every button holds, all the sets of the main bar included: { [slot] = { name, icon } }, with
+-- "item:<id>" and "macro:<name>" (so its key can stand in for the spells inside it) as names.
+-- Read out of a fight. A change of stance in a fight then only looks at another part of it.
+local held = {}
 function API.scanKeys()
-  local keys, icons, slots = {}, {}, {}
-  API.barIcons, API.barSlots = icons, slots
+  held = {}
   for slot = 1, 180 do
-    local binding = bindingForSlot(slot)
-    if binding then
-      local kind, id = try(GetActionInfo, slot)
-      kind, id = plain(kind), plain(id)
-      if kind == "spell" and id then
-        local name = API.spellName(id)
-        if name and keys[name] == nil then
-          keys[name] = shortKey(plain(try(GetBindingKey, binding))) or false
-          icons[name] = picture(try(C_ActionBar.GetActionTexture, slot))
-          slots[name] = slot
-        end
-      elseif kind == "item" and id then
-        if keys["item:" .. id] == nil then keys["item:" .. id] = shortKey(plain(try(GetBindingKey, binding))) or false end
-      elseif kind == "macro" then
-        -- remembered as "macro:<name>" so the key can stand in for the spells inside it
-        local name = plain(try(C_ActionBar.GetActionText, slot))
-        if not name and id then name = plain(try(GetMacroInfo, id)) end
-        if name and keys["macro:" .. name] == nil then
-          keys["macro:" .. name] = shortKey(plain(try(GetBindingKey, binding))) or false
-          slots["macro:" .. name] = slot
-        end
-      end
+    local kind, id = try(GetActionInfo, slot)
+    kind, id = plain(kind), plain(id)
+    local name
+    if kind == "spell" and id then name = API.spellName(id)
+    elseif kind == "item" and id then name = "item:" .. id
+    elseif kind == "macro" then
+      name = plain(try(C_ActionBar.GetActionText, slot)) or id and plain(try(GetMacroInfo, id))
+      name = name and "macro:" .. name
     end
+    if name then held[slot] = { name = name, icon = kind == "spell" and picture(try(C_ActionBar.GetActionTexture, slot)) or nil } end
+  end
+  return API.keysNow()
+end
+
+-- name -> key text, for what is on a bound button of the bars you see now. Also fills
+-- API.barIcons and API.barSlots (name -> slot, or the name of a button of the stance bar).
+function API.keysNow()
+  local keys, icons, slots, main = {}, {}, {}, API.mainBar()
+  API.barIcons, API.barSlots = icons, slots
+  local function add(name, binding, where, icon)
+    if keys[name] ~= nil then return end
+    keys[name], icons[name] = shortKey(plain(try(GetBindingKey, binding))) or false, icon
+    if not name:find("^item:") then slots[name] = where end
+  end
+  local function take(slot)
+    local binding = held[slot] and bindingForSlot(slot, main)
+    if binding then add(held[slot].name, binding, slot, held[slot].icon) end
+  end
+  for slot = main, main + 11 do take(slot) end   -- first: a key of the main bar wins over the same spell elsewhere
+  for slot = 1, 180 do take(slot) end
+  -- a stance or a form also sits on the game's own stance bar
+  for i = 1, upTo(try(GetNumShapeshiftForms), 10) do
+    local _, _, _, id = try(GetShapeshiftFormInfo, i)
+    local name, button = plain(id) and API.spellName(plain(id)), "StanceButton" .. i
+    if name and API.onScreen(_G[button]) then add(name, "SHAPESHIFTBUTTON" .. i, button) end
   end
   return keys
 end
 
+function API.onScreen(frame) return type(frame) == "table" and plain(try(frame.IsVisible, frame)) == true end
+
 -- The game's own button for an action slot, when it is on screen right now.
 -- Only the game's standard bars are known; another bar addon's buttons are not.
 local BAR_BUTTONS = {
-  { 1, 12, "ActionButton" }, { 61, 72, "MultiBarBottomLeftButton" }, { 49, 60, "MultiBarBottomRightButton" },
+  { 61, 72, "MultiBarBottomLeftButton" }, { 49, 60, "MultiBarBottomRightButton" },
   { 25, 36, "MultiBarRightButton" }, { 37, 48, "MultiBarLeftButton" },
   { 145, 156, "MultiBar5Button" }, { 157, 168, "MultiBar6Button" }, { 169, 180, "MultiBar7Button" },
 }
 function API.barButton(slot)
+  if type(slot) == "string" then return API.onScreen(_G[slot]) and _G[slot] or nil end   -- of the stance bar
   if type(slot) ~= "number" then return nil end
+  local main = API.mainBar()
+  local name = slot >= main and slot < main + 12 and "ActionButton" .. (slot - main + 1)
   for _, bar in ipairs(BAR_BUTTONS) do
-    if slot >= bar[1] and slot <= bar[2] then
-      local button = _G[bar[3] .. (slot - bar[1] + 1)]
-      if type(button) ~= "table" then return nil end
-      -- the main bar shows another page's buttons while it is switched away from page 1
-      if bar[1] == 1 and (API.barPage() or 1) ~= 1 then return nil end
-      if plain(try(button.IsVisible, button)) ~= true then return nil end
-      -- In a stance or form the main bar's buttons hold other slots: only light a button that really shows this one.
-      local showing = plain(button.action)
-      if type(showing) == "number" and showing ~= slot then return nil end
-      return button
-    end
+    if slot >= bar[1] and slot <= bar[2] then name = bar[3] .. (slot - bar[1] + 1) end
   end
+  local button = name and _G[name]
+  -- the main bar shows another page's buttons while it is switched away from page 1
+  if not API.onScreen(button) or slot <= 12 and (API.barPage() or 1) ~= 1 then return nil end
+  -- a last look at the button itself: only light one that really shows this slot
+  local showing = plain(button.action)
+  if type(showing) == "number" and showing ~= slot then return nil end
+  return button
 end
 
 -- A short sound for the coach's cue. Returns false when the game would not play it.
@@ -1150,8 +1370,7 @@ function API.barState()
   for i, w in ipairs(WATCHED) do bars[i] = lookAt(w[1], w[2]) end
   local flags = {}
   for _, name in ipairs({ "HasOverrideActionBar", "HasVehicleActionBar", "HasTempShapeshiftActionBar", "HasBonusActionBar" }) do
-    local fn = _G[name]
-    if type(fn) == "function" and plain(try(fn)) == true then flags[#flags + 1] = name end
+    if plain(try(C_ActionBar[name])) == true then flags[#flags + 1] = name end
   end
   return { bars = bars, flags = flags, page = API.barPage(), combat = API.inCombat() }
 end

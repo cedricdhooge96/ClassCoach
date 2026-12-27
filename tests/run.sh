@@ -45,6 +45,9 @@ for file in tests/classes/*.lua tests/engine/*.lua; do
   if [ "$name" = sweep ]; then
     "$LUA" tests/snapshot.lua . --list >"$OUT/profiles" || echo "sweep (the addon does not load)" >>"$OUT/failed"
     sort "$OUT/profiles" | while read -r profile; do echo "sweep:$profile|$file|$profile"; done
+    # and the profiles the addon does not ship: the file a class author copies, and the small ones for rage, energy and forms
+    for what in "MAGE/My Spec@docs/ProfileTemplate.lua" WARRIOR/Arms@tests/fixtures/warrior.lua WARRIOR/Protection@tests/fixtures/warrior.lua \
+      ROGUE/Combat@tests/fixtures/rogue.lua DRUID/Feral@tests/fixtures/druid.lua; do echo "sweep:$what|$file|$what"; done
   else
     echo "$name|$file|"
   fi

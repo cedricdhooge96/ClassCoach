@@ -3,6 +3,7 @@
 -- journey list and saved settings.
 local T = ...
 local M = T.M
+M.readable.mana = "rest"   -- this test sets your mana and looks at the advice that follows
 local check, load, tick, cast, target, missing, journey, errors, nextText, keyOn, barRow = T.check, T.load, T.tick, T.cast, T.target, T.missing, T.journey, T.errors, T.nextText, T.keyOn, T.barRow
 
 M.player({
@@ -17,7 +18,6 @@ M.player({
   book = { 403, 529, 8042, 8044, 8050, 324, 8017, 3599, 8075, 331 },
   actions = { [1] = 529, [2] = 8044, [3] = 8050 },
   bindings = { ACTIONBUTTON1 = "1", ACTIONBUTTON2 = "2", ACTIONBUTTON3 = "SHIFT-3" },
-  talents = { 0, 3, 0 },
 })
 local ns = load()
 check("shaman profile chosen", ns.C.profile.spec == "Enhancement", ns.C.profile.spec)
@@ -123,9 +123,9 @@ check("advice shown in combat", f.status.text ~= "" , f.status.text)
 M.P.mana = 20
 M.advance(2); f = tick(ns)
 check("low mana: probes pull the level down", ns.C.lastState.manaLevel == "low", ns.C.lastState.manaPct)
-M.percentReadable = true; M.P.mana = 240; M.advance(1); f = tick(ns)
+M.readable.mana = true; M.P.mana = 240; M.advance(1); f = tick(ns)
 check("readable percent wins over the guess", ns.C.lastState.manaExact == true and ns.C.lastState.manaPct == 80, ns.C.lastState.manaPct)
-M.percentReadable = false; M.P.mana = 20; M.advance(1); f = tick(ns)
+M.readable.mana = "rest"; M.P.mana = 20; M.advance(1); f = tick(ns)
 check("low mana advice", f.status.text:find("melee only") ~= nil, f.status.text)
 check("low mana: melee", f.name.text == "Melee", f.name.text)
 
@@ -357,7 +357,7 @@ target(nil)
 
 M.printed = {}
 SlashCmdList.CLASSCOACH("check")
-check("/coach check says what the game says about hiding mana", table.concat(M.printed, " "):find("the game hides values: true; mana secrecy level 1", 1, true) ~= nil)
+check("/coach check says what the game says about hiding mana", table.concat(M.printed, " "):find("the game hides values: true; hidden: mana always", 1, true) ~= nil)
 SlashCmdList.CLASSCOACH("spec")
 SlashCmdList.CLASSCOACH("last")
 check("no errors logged", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
@@ -372,7 +372,7 @@ cast(324); cast(8075); M.advance(0.5); local fs = tick(ns)
 local shown = {}
 for _, d in ipairs(ns.C.lastView.done or {}) do shown[#shown + 1] = d.label end
 check("a buff and a totem cast with an enemy targeted are not 'already cast' on it", #shown == 0, table.concat(shown, ", "))
-check("...nor counted as an enemy of the fight", ns.C.tracker.fight and not ns.C.tracker.fight.onTarget[ns.Tracker.SELF] and ns.C.tracker.fight.targets == 0)
+check("...nor counted as an enemy of the fight", ns.C.tracker.fight and not ns.C.tracker.fight.enemies[ns.Tracker.SELF] and ns.C.tracker.fight.targets == 0)
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
 
 -- No shield before a pull: the plan, the pull macro and the smart key start with it
@@ -418,8 +418,8 @@ M.P.group = nil; M.advance(1); tick(ns)
 ClassCoachCharDB.specChoice = "Restoration"; M.advance(1); f = tick(ns)
 check("Restoration profile picked", ns.C.profile.spec == "Restoration", ns.C.profile.spec)
 check("Restoration alone: pull with Lightning Bolt", f.name.text == "Lightning Bolt", f.name.text)
-check("Restoration talents: Icy Veins' order", (ns.Engine.talentFor(ns.C.profile, 12) or ""):find("Tidal Focus") ~= nil,
-  tostring(ns.Engine.talentFor(ns.C.profile, 12)))
+check("Restoration talents: Icy Veins' order", ns.Engine.talentFor(ns.C.talentState.plan, 12) == "Tidal Focus",
+  tostring(ns.Engine.talentFor(ns.C.talentState.plan, 12)))
 ClassCoachCharDB.specChoice = "auto"; M.advance(1); tick(ns)
 target(nil)
 check("no errors after the shield and Restoration checks", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
@@ -441,7 +441,6 @@ M.player({
   book = { 403, 915, 8046, 8052, 8056, 905, 8019, 6363, 8160, 408342, 17364, 939, 8004 },
   actions = { [1] = 17364, [2] = 8046 },
   bindings = { ACTIONBUTTON1 = "1", ACTIONBUTTON2 = "2" },
-  talents = { 0, 21, 0 },
 })
 M.P.buffs = { ["Lightning Shield"] = true, ["Well Fed"] = true }; M.P.mainHand = true; M.P.mainHandBuff = true
 M.fire("PLAYER_LEVEL_UP", 25); M.fire("SPELLS_CHANGED"); M.fire("UNIT_AURA", "player"); M.advance(3)
@@ -496,10 +495,10 @@ M.P.cooldowns[17364] = M.now + 8; M.gcdUntil = nil; M.advance(1); f = tick(ns)
 check("25: two enemies and a Fire totem up, spare mana: Fire Nova can come up", ns.C.lastState:enemies() >= 2, ns.C.lastState:enemies())
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
 -- after the fight with half a bar: no 5-minute totems on the pull plan
-M.P.totems = {}; M.P.mana = 400; M.percentReadable = true; M.fire("UNIT_POWER_UPDATE", "player"); M.advance(3); f = tick(ns)
+M.P.totems = {}; M.P.mana = 400; M.readable.mana = true; M.fire("UNIT_POWER_UPDATE", "player"); M.advance(3); f = tick(ns)
 local plan = f.name.text .. " > " .. nextText(f)
 check("25: under half mana the pull plan drops no 5-minute totem", not plan:find("Strength of Earth"), plan)
-M.percentReadable = false; M.P.mana = 900; M.gcdUntil = nil
+M.readable.mana = "rest"; M.P.mana = 900; M.gcdUntil = nil
 target(nil); M.advance(1); tick(ns)
 ClassCoachCharDB.specChoice = "auto"
 check("25: no errors", errors() == 0 and ns.C.lastError == nil, (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. tostring(ns.C.lastError))
@@ -521,7 +520,6 @@ M.player({
   book = { 403, 6041, 10412, 10447, 10472, 8134, 10399, 10437, 8161, 17364, 425336, 10395, 10466 },
   actions = { [1] = 17364, [2] = 10412 },
   bindings = { ACTIONBUTTON1 = "1", ACTIONBUTTON2 = "2" },
-  talents = { 0, 31, 0 },
 })
 M.P.buffs = { ["Well Fed"] = true }; M.P.mainHand = true; M.P.mainHandBuff = true; M.P.totems = {}
 M.fire("PLAYER_LEVEL_UP", 40); M.fire("SPELLS_CHANGED"); M.fire("UNIT_AURA", "player"); M.advance(3)

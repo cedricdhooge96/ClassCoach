@@ -21,6 +21,8 @@ local Engine = ns.Engine
 -- in the profile's order. With fixed = true every entry keeps the button of
 -- its place in the list instead, so nothing ever moves and gaps fill in as
 -- you learn spells.
+-- profile.bars.forms = { bear = {...}, stealth = {...} }: the main bar of a stance or a form is
+-- another set of twelve buttons (s.barForm says which one shows now); its list stands in for `fight`.
 Engine.BAR_GROUPS = { "fight", "react", "prep" }
 
 -- Returns { fight = { { index, label, macro = name } | { index, label, spell = id } }, react = ..., prep = ... }.
@@ -32,7 +34,7 @@ function Engine.bars(profile, s, has, fixed)
   local out, seen = {}, {}
   for _, group in ipairs(Engine.BAR_GROUPS) do
     local list = {}
-    for place, candidates in ipairs(layout[group] or {}) do
+    for place, candidates in ipairs(group == "fight" and layout.forms and layout.forms[s.barForm] or layout[group] or {}) do
       for _, c in ipairs(type(candidates) == "table" and candidates or { candidates }) do
         local macro, book, item = c:match("^macro:(.+)$"), c:match("^book:(.+)$"), c:match("^item:(.+)$")
         local racial = c:match("^racial:(.+)$")
@@ -86,22 +88,24 @@ end
 --   skip   = { ["Power Word: Shield"] = true }   spells that keep their own key
 -- has.shoot is how the wand is written in a sequence ("!Shoot" keeps it firing
 -- when the game accepts that).
--- Returns { entries = { { key, label, text } }, sequence, macrotext }.
+-- Returns { entries = { { key, label, text } }, sequence, macrotext, waits = does nothing before the fight }.
 Engine.SMART_LIMIT = 255     -- what one macro may hold
 Engine.SMART_RESET = "reset=target/combat"
 -- The pull part of a plan: its buffs and totems, up to and with the first step on the enemy.
--- In a group (s.inGroup) there is no step on the enemy: the tank pulls, and a
+-- Where somebody else pulls (Engine.pullsHere) there is no step on the enemy: a
 -- shock or a strike from you before that takes the enemy off the tank.
 -- A spell with a cooldown (meta.cd) is never part of it: a /castsequence waits
 -- on a step that is not ready, and a cooldown spent before the pull is lost to the fight.
+-- Nor a change of form or stealth, here or on the smart key: in that form already the sequence would wait
+-- on it for ever, or take you out of it.
 local function pullPart(profile, plan, s)
   local part = {}
   for _, st in ipairs(plan) do
     if st.filler then break end
     local meta = profile.spells[st.key]
-    local onEnemy = not (meta and (meta.totem or meta.self))
-    if onEnemy and s and s.inGroup then break end
-    if not (meta and meta.cd) then part[#part + 1] = st end
+    local onEnemy = not Engine.quiet(profile, st.key)
+    if onEnemy and s and not Engine.pullsHere(profile, s) then break end
+    if not (meta and (meta.cd or meta.isForm)) then part[#part + 1] = st end
     if onEnemy then break end
   end
   return part
@@ -128,8 +132,9 @@ local function pullSmartSteps(profile, s, smart)
   local combat = smart.combat and s.spells[smart.combat] and smart.combat
   -- In a group the sequence ends on the last buff or totem: a fight spell as its
   -- last step would be cast at the enemy before the tank has it.
-  local tail = not s.inGroup and (combat or (entries[#entries] and not (profile.spells[entries[#entries].key] or {}).totem
-    and not (profile.spells[entries[#entries].key] or {}).self and entries[#entries].key))
+  local alone = Engine.pullsHere(profile, s)
+  local tail = alone and (combat or (entries[#entries]
+    and not Engine.quiet(profile, entries[#entries].key) and entries[#entries].key))
   if tail and s.spells[tail] then
     local last = entries[#entries]
     local text = (not combat and last and last.key == tail) and last.text or s.spells[tail].name
@@ -138,7 +143,7 @@ local function pullSmartSteps(profile, s, smart)
   if #entries == 0 and not combat then return { entries = {} } end
   local lines = {}
   -- out of a fight in a group, a swing would pull as surely as a spell
-  if smart.attack then lines[#lines + 1] = s.inGroup and "/startattack [combat,@target,harm,nodead]" or "/startattack [@target,harm,nodead]" end
+  if smart.attack then lines[#lines + 1] = ("/startattack [%s@target,harm,nodead]"):format(alone and "" or "combat,") end
   local sequence
   if #entries > 0 then
     local texts = {}
@@ -170,8 +175,9 @@ function Engine.smartSteps(profile, s, has)
   for i, st in ipairs(Engine.timeline(profile, s)) do
     local meta = profile.spells[st.key]
     -- Life Tap and the like are for when the fight needs them: the coach says so, with their own key
-    local restores = i > 1 and meta and meta.restores
-    if not st.melee and s.spells[st.key] and not (smart.skip and smart.skip[st.key]) and not restores then
+    -- A form, or a strike from stealth: the list starts over in the fight, and would stand still on it.
+    local own = meta and (meta.isForm or meta.stealth or i > 1 and meta.restores)
+    if not st.melee and s.spells[st.key] and not (smart.skip and smart.skip[st.key]) and not own then
       local prev = entries[#entries]
       if not (prev and prev.key == st.key and st.filler) then entries[#entries + 1] = entry(st.key, st.label) end
       if st.filler then filler = st.key end
@@ -183,26 +189,34 @@ function Engine.smartSteps(profile, s, has)
     if entries[#entries] and entries[#entries].key == finish then entries[#entries] = nil end
     for _ = 1, 4 do entries[#entries + 1] = entry(finish, s.spells[finish].name) end
   end
+  -- In a group a key that attacks does nothing before you are in the fight: it would pull, and a
+  -- macro cannot see whether the tank already has the enemy. You start with the spell's own
+  -- key, as the ring says; from then on this key walks the fight.
+  local grouped, waits = not Engine.pullsHere(profile, s), false
+  for _, e in ipairs(grouped and entries or {}) do waits = waits or not Engine.quiet(profile, e.key) end
+  local gate = grouped and "combat," or ""
   local lines = {}
-  if smart.pet then lines[#lines + 1] = "/petattack [pet,@target,harm,nodead]" end
-  -- the same gate as the pull key: out of a fight in a group, a swing pulls before the tank
-  if smart.attack then lines[#lines + 1] = s.inGroup and "/startattack [combat,@target,harm,nodead]" or "/startattack [@target,harm,nodead]" end
+  if smart.pet then lines[#lines + 1] = "/petattack [" .. gate .. "pet,@target,harm,nodead]" end
+  if smart.attack then lines[#lines + 1] = "/startattack [" .. gate .. "@target,harm,nodead]" end
   local function build()
     local texts = {}
     for i, e in ipairs(entries) do texts[i] = e.text end
     local sequence = Engine.SMART_RESET .. " " .. table.concat(texts, ", ")
     local all = {}
     for _, l in ipairs(lines) do all[#all + 1] = l end
-    all[#all + 1] = "/castsequence " .. sequence
+    all[#all + 1] = "/castsequence " .. (waits and "[combat] " or "") .. sequence
     return sequence, table.concat(all, "\n")
   end
   local sequence, macrotext = build()
-  while #macrotext > Engine.SMART_LIMIT and #entries > 1 do
-    entries[#entries] = nil
-    sequence, macrotext = build()
-  end
+  -- Cut short, by the length of a macro or of the plan. Then not in the middle of a round: after
+  -- its last step the key starts over, on spells that are still ticking.
+  local function cut() entries[#entries] = nil; sequence, macrotext = build() end
+  while #macrotext > Engine.SMART_LIMIT and #entries > 1 do cut() end
+  local lasting = false   -- a step to end on: the wand, or a spell you can cast again and again
+  for _, e in ipairs(entries) do lasting = lasting or not (profile.spells[e.key] or {}).debuff end
+  while lasting and profile.spells[entries[#entries].key] and profile.spells[entries[#entries].key].debuff do cut() end
   if #entries == 0 then return { entries = {} } end
-  return { entries = entries, sequence = sequence, macrotext = macrotext }
+  return { entries = entries, sequence = sequence, macrotext = macrotext, waits = waits }
 end
 
 ---------------------------------------------------------------------------
@@ -222,8 +236,13 @@ end
 -- Returns the chain to show (the coach's own when it takes over) and whether it follows the key.
 function Engine.followKey(profile, s, chain, keySteps, at, fresh, max)
   local now = chain[1]
+  -- What you are casting now is done with: the key moves on when it goes off.
+  local c = s.casting
+  if keySteps and at and c and not c.channel and keySteps[at] and keySteps[at].key == c.key then
+    at, fresh = at % #keySteps + 1, false
+  end
   local K = keySteps and at and keySteps[at]
-  if not now or not K or not K.key or now.retry then return chain, false end
+  if not now or not K or not K.key or now.retry or now.stop or now.channel or now.interrupt then return chain, false end
   if fresh and at > 1 then return chain, false end      -- a new enemy: the coach says Restart
   local onKey = {}
   for _, st in ipairs(keySteps) do if st.key then onKey[st.key] = true end end
@@ -236,11 +255,12 @@ function Engine.followKey(profile, s, chain, keySteps, at, fresh, max)
   end
   local function leftOn(key)
     local meta = profile.spells[key]
-    if not (meta and meta.debuff) or not s.target or not s.target.exists then return 0 end
+    if not (meta and (meta.debuff or meta.mark)) or not s.target or not s.target.exists then return 0 end
     return s:debuffLeft(key) or 0
   end
   local function canCast(key)
     if not s.spells[key] or s:immune(key) then return false end
+    if key ~= now.key and s:inRange(key) == false then return false end   -- the coach has one that reaches
     local meta = profile.spells[key]
     if meta and meta.auto then return true end
     return s:ready(key) ~= false and s:usable(key) ~= false
@@ -272,15 +292,16 @@ function Engine.followKey(profile, s, chain, keySteps, at, fresh, max)
       -- the key's spell is due. The coach only overrides with a spell the key does not hold.
       if not now.filler and not onKey[now.key] then return chain, false end
       -- a spell that does not tick (a pull spell the sequence came back round to) that
-      -- the coach does not want now: don't press the key, keep on with the filler
-      if now.filler and not (kMeta and kMeta.debuff) then
+      -- the coach does not want now: don't press the key, keep on with the filler. The same for
+      -- a buff or totem that is up because you cast it with its own key: the key does not know.
+      if (now.filler or Engine.quiet(profile, K.key)) and not (kMeta and kMeta.debuff) then
         local wanted = false
         for _, st in ipairs(chain) do if st.key == K.key then wanted = true end end
         if not wanted then return chain, false end
       end
       first = asStep(K)
       if not first then return chain, false end
-      if now.key == K.key then first.why = now.why else first.why = first.label .. ": next on your smart key." end
+      if now.key == K.key then first.why, first.tooFar = now.why, now.tooFar else first.why = first.label .. ": next on your smart key." end
       from = at + 1
     end
   end
@@ -301,27 +322,6 @@ end
 ---------------------------------------------------------------------------
 -- Macros a profile offers (built from the spells you know)
 ---------------------------------------------------------------------------
-
--- The coach's plan for your next pull: the same steps the ring would walk
--- through, ending with the filler. Macros and the smart key are written from
--- this, so they follow the coach (your level, spells, usual kill time) and the
--- mana you have now (full when that is unknown): each step spends its cost, so
--- on low mana the plan reaches the wand or Life Tap sooner.
-function Engine.plan(profile, s, max)
-  local fresh = setmetatable({ manaLevel = s.manaPct and s.manaLevel or "high", manaPct = s.manaPct or 100, inCombat = false, fightTime = 0,
-    target = { exists = false, key = "plan" } }, { __index = s })
-  return Engine.chain(profile, fresh, max or 8)
-end
-
--- The plan for a whole fight, as the smart key walks it: the pull, the filler,
--- each damage-over-time spell again when it runs out, the filler again, and so
--- on for about a minute (or until your usual kill time says it is not worth it).
-Engine.FIGHT_SECONDS, Engine.FIGHT_STEPS = 60, 20
-function Engine.timeline(profile, s)
-  local fresh = setmetatable({ manaLevel = s.manaPct and s.manaLevel or "high", manaPct = s.manaPct or 100, inCombat = false, fightTime = 0,
-    target = { exists = false, key = "plan" } }, { __index = s })
-  return Engine.chain(profile, fresh, Engine.FIGHT_STEPS, Engine.FIGHT_SECONDS)
-end
 
 -- The spells a macro surely casts when its key is pressed with no modifier held:
 -- a "/cast" clause without a [mod...] condition, and the #showtooltip spell.

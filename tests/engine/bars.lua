@@ -12,7 +12,7 @@ local function warlock()
       [980] = { name = "Bane of Agony", cost = 25 }, [1454] = { name = "Life Tap", cost = 0 }, [5782] = { name = "Fear", cost = 30 },
       [687] = { name = "Demon Skin", cost = 50 }, [688] = { name = "Summon Imp", cost = 60 }, [5019] = { name = "Shoot", cost = 0 },
     },
-    book = { 686, 348, 172, 980, 1454, 5782, 687, 688, 5019 }, equipped = { [18] = 11287 }, talents = { 3, 0, 0 },
+    book = { 686, 348, 172, 980, 1454, 5782, 687, 688, 5019 }, equipped = { [18] = 11287 },
     pet = { family = "Imp" },
     -- a player's own mix: a spell on the wrong button, a duplicate, a macro of their own, a mount, leftovers on bar 2 and 3
     actions = { [1] = 980, [3] = 172, [5] = 172, [9] = { macro = "MyOwn" }, [12] = { mount = 4 }, [61] = 687, [66] = 348, [50] = 5782, [25] = 686 },
@@ -91,13 +91,35 @@ SlashCmdList.CLASSCOACH("bar reset")
 check("a second reset changes nothing and keeps the layout", barRow(1) == "CC Pull CC Wand 686 980 1454 172 348" and A[61] == 5782, barRow(1))
 
 -- 3. Undo
-ClassCoachCharDB.barBackup = backup   -- the first reset's memory, as if you undo right away
 SlashCmdList.CLASSCOACH("bar undo")
-check("undo puts spells and macros back where they were and empties what was empty", A[1] == 980 and A[3] == 172 and A[5] == 172 and on(9) == "MyOwn"
+check("undo after two resets puts spells and macros back where they were and empties what was empty", A[1] == 980 and A[3] == 172 and A[5] == 172 and on(9) == "MyOwn"
   and A[2] == nil and A[4] == nil and A[61] == 687 and A[66] == 348 and A[50] == 5782, tostring(A[1]) .. "/" .. tostring(on(9)) .. "/" .. tostring(A[2]))
 check("the mount could not be put back, and the addon says so honestly", A[12] == nil and ClassCoachCharDB.barBackup == nil)
 SlashCmdList.CLASSCOACH("bar undo")
 check("nothing to undo twice", A[1] == 980)
+
+-- Between two resets you learn a spell, the coach fills it in, and you drag something yourself
+local function mine() return table.concat({ tostring(A[1]), tostring(A[3]), tostring(A[5]), tostring(on(9)), tostring(A[61]), tostring(A[66]), tostring(A[50]), tostring(A[8]) }, " ") end
+local own = mine()
+SlashCmdList.CLASSCOACH("bar reset")
+M.P.spells[689], M.P.knownIds[689] = { name = "Drain Life", cost = 40 }, true; table.insert(M.P.book, 689)
+M.P.spells[707], M.P.knownIds[707] = { name = "Immolate", cost = 45 }, true; table.insert(M.P.book, 707)
+for slot, a in pairs(A) do if a == 348 and slot <= 12 then A[slot] = 707 end end   -- the game itself puts a new rank on the button
+M.fire("SPELLS_CHANGED"); M.advance(3); tick(ns); SlashCmdList.CLASSCOACH("bar"); M.advance(3); tick(ns)
+check("the coach filled in the new spell", barRow(1):find("689", 1, true) ~= nil, barRow(1))
+A[11] = 5782
+SlashCmdList.CLASSCOACH("bar reset")
+check("sorted again", A[11] == nil, barRow(1))
+SlashCmdList.CLASSCOACH("bar undo")
+check("undo gives your own buttons back, not the coach's first layout", mine() == own, mine() .. " not " .. own)
+check("and what you dragged there in between", A[11] == 5782, tostring(A[11]))
+A[11] = nil
+-- a memory from an older version does not say what the coach put where
+SlashCmdList.CLASSCOACH("bar reset"); ClassCoachCharDB.barBackup.placed = nil
+SlashCmdList.CLASSCOACH("bar reset"); SlashCmdList.CLASSCOACH("bar undo")
+check("also with a memory of an older version", mine() == own, mine() .. " not " .. own)
+for _, id in ipairs({ 689, 707 }) do M.P.spells[id], M.P.knownIds[id] = nil, nil; table.remove(M.P.book) end
+M.fire("SPELLS_CHANGED"); M.advance(3); tick(ns)
 
 -- 4. Not in a fight, and never by accident
 M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED")
@@ -229,10 +251,10 @@ M.gameFrames.ActionButton1.shown = false
 M.advance(1.5); tick(ns)
 check("a button hidden on its own is told apart from a bar that lost its place", ns.C.barsLost == 2 and ns.C.barsGone.bars[1].why == "ActionButton1 is hidden", ns.C.barsGone and ns.C.barsGone.bars[1].why)
 M.gameFrames.ActionButton1.shown = true; M.gameFrames.MainActionBar.points = 1; M.advance(1.5); tick(ns)
-HasVehicleActionBar = function() return true end
+M.P.specialBar = "HasVehicleActionBar"
 M.gameFrames.MainActionBar.shown = false; M.advance(1.5); tick(ns)
 check("a vehicle bar in their place is the game's doing: no alarm", ns.C.barsLost == 2)
-HasVehicleActionBar = nil
+M.P.specialBar = nil
 M.gameFrames.MainActionBar.shown = true; M.advance(1.5); tick(ns)
 UIParent.shown = false; M.gameFrames.MainActionBar.shown = false; M.advance(1.5); tick(ns)
 check("hiding the whole interface yourself (Alt+Z): no alarm", ns.C.barsLost == 2)

@@ -7,7 +7,7 @@ local Engine = ns.Engine
 -- Talent builds: an ordered list of points, followed from what you have
 ---------------------------------------------------------------------------
 
-local function talentKey(name) return (tostring(name):lower():gsub("[^%a%d]", "")) end
+local talentKey = ns.API.talentKey
 
 -- A profile's talent list ({ fromLevel, toLevel, "Name (Tree): note" }) as one
 -- entry per point: { name = "Name", label = the text as written }.
@@ -186,6 +186,13 @@ function Engine.outsideBuild(plan, have)
   return out
 end
 
+-- How many of your points no build of a profile asks for, in the build that holds the most.
+function Engine.pointsOutside(builds, have)
+  local fewest = have.spent
+  for _, b in ipairs(builds) do fewest = math.min(fewest or math.huge, Engine.talentPlan(b.order, have).extra) end
+  return fewest or 0
+end
+
 -- Which build to follow. builds = { { name, order } }, choice = "auto", a number,
 -- or "custom" (then `custom` is used). On "auto" it is the build that fits the
 -- points you already spent best: the fewest points outside it or ahead of its
@@ -203,13 +210,13 @@ function Engine.pickBuild(builds, custom, have, choice)
   return best, "auto"
 end
 
-function Engine.talentFor(profile, level)
-  for _, t in ipairs(profile.talents) do
-    if level >= t[1] and level <= t[2] then return t[3] end
-  end
+-- The point a build gives at a level, for while the game does not say which talents you have.
+function Engine.talentFor(plan, level)
+  local step = plan and plan.steps[level - Engine.FIRST_TALENT_LEVEL + 1]
+  return step and step.label
 end
 
--- pick: the next talent of the build you follow, when the game told us your talents
+-- pick: the talent to take now (Engine.nextTalent, or Engine.talentFor)
 function Engine.levelUp(profile, level, pick)
   local lines = { ("Level %d!"):format(level) }
   local new = profile.trainer[level]
@@ -219,8 +226,7 @@ function Engine.levelUp(profile, level, pick)
     lines[#lines + 1] = "Visit your trainer for new spell ranks."
   end
   if level >= 10 then
-    local t = pick or Engine.talentFor(profile, level)
-    lines[#lines + 1] = t and ("Talent point: " .. t .. ".") or "Spend your new talent point."
+    lines[#lines + 1] = pick and ("Talent point: " .. pick .. ".") or "Spend your new talent point."
   end
   return lines
 end

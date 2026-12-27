@@ -123,6 +123,73 @@ local function barRow(first)
   return (table.concat(out, " "):gsub("[ %-]+$", ""))
 end
 
-return { M = M, ROOT = ROOT, count = count, check = check, tocFiles = tocFiles, load = load, frozen = frozen, tick = tick, cast = cast, target = target,
+-- Playing the class that does not exist (tests/fixtures/duelist.lua): for the engine's own rules.
+local duel = { ID = { Cut = 9001, Gash = 9002, Jolt = 9003, Guard = 9004, Banner = 9005, Dart = 9006, Burn = 9007, Volley = 9008, Blast = 9009,
+  Tonic = 9010, Mend = 9011, Shoot = 5019 } }
+local COOLDOWN = { Cut = 8, Jolt = 6, Volley = 20, Blast = 8, Tonic = 120, Mend = 10 }
+local FREE = { Shoot = true, Tonic = true }
+local RANGE = { Cut = 5, Gash = 5, Jolt = 20, Dart = 30, Burn = 30, Volley = 30, Blast = 30, Shoot = 30 }
+-- knows: the spells in your book (default all; the wand only for the Archer)
+function duel.login(spec, knows)
+  local names = knows or {}
+  if not knows then for name in pairs(duel.ID) do if name ~= "Shoot" or spec == "Archer" then names[#names + 1] = name end end end
+  local spells, book = {}, {}
+  for i, name in ipairs(names) do
+    spells[duel.ID[name]], book[i] = { name = name, cost = FREE[name] and 0 or 30, range = RANGE[name] }, duel.ID[name]
+  end
+  M.player({ class = "DUELIST", className = "Duelist", level = 20, mana = 2000, maxMana = 2000, spells = spells, book = book,
+    equipped = spec == "Archer" and { [18] = 1 } or {} })
+  M.P.buffs = { Guard = true }
+  ClassCoachDB, ClassCoachCharDB = nil, { specChoice = spec }
+  local ns = frozen("tests/fixtures/duelist.lua")
+  M.advance(1); tick(ns)
+  return ns
+end
+local enemies = 0
+function duel.enemy(more)
+  enemies = enemies + 1
+  local t = { name = "Boar", level = 20, hostile = true, guid = "Creature-" .. enemies }
+  for k, v in pairs(more or {}) do t[k] = v end
+  return t
+end
+function duel.pull() M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED") end
+function duel.over() M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED") end
+function duel.leave() duel.over(); M.advance(1); target(nil); M.advance(6) end
+-- a spell goes off, and the game starts its cooldown
+function duel.go(name)
+  local id = duel.ID[name]
+  cast(id)
+  M.P.cooldowns[id], M.P.cast = COOLDOWN[name] and M.now + COOLDOWN[name] or nil, nil
+end
+-- a spell with a cast time: starts now, goes off when it is done
+function duel.start(name, seconds)
+  M.P.cast = { id = duel.ID[name], from = M.now, ends = M.now + seconds }
+  M.fire("UNIT_SPELLCAST_START", "player", "g", duel.ID[name])
+end
+function duel.channel(name, seconds) duel.go(name); M.P.channel = { id = duel.ID[name], from = M.now, ends = M.now + seconds } end
+function duel.look(ns, seconds) M.advance(seconds or 0.1); return tick(ns) end
+
+-- A character of a real class for a small profile in tests/fixtures (its class in small letters).
+--   spells  { [name] = what M.player says of a spell }, each known by its first id in Data/Spells.lua
+--   more    more fields for M.player
+-- Returns the addon's table and id, a table of the ids by name.
+local DATA = {}
+assert(loadfile(ROOT .. "/ClassCoach/Data/Spells.lua"))("ClassCoach", DATA)
+local function hero(class, spec, level, spells, more)
+  local id, byId, book = {}, {}, {}
+  for name, spell in pairs(spells) do
+    id[name] = DATA.SpellData[class][name].ids[1]
+    spell.name = name
+    byId[id[name]], book[#book + 1] = spell, id[name]
+  end
+  table.sort(book)
+  local player = { class = class, className = class:sub(1, 1) .. class:sub(2):lower(), level = level, spells = byId, book = book }
+  for k, v in pairs(more or {}) do player[k] = v end
+  M.player(player)
+  ClassCoachDB, ClassCoachCharDB = nil, { specChoice = spec }
+  return frozen("tests/fixtures/" .. class:lower() .. ".lua"), id
+end
+
+return { M = M, ROOT = ROOT, duel = duel, hero = hero, count = count, check = check, tocFiles = tocFiles, load = load, frozen = frozen, tick = tick, cast = cast, target = target,
   missing = missing, journeyNow = journeyNow, journey = journey, errors = errors, nextText = nextText, dotIcons = dotIcons, timers = timers,
   keyOn = keyOn, barRow = barRow }

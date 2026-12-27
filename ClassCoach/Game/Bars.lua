@@ -16,6 +16,43 @@ local function sameAction(a, b)
   return a ~= nil and b ~= nil and ((a.spell ~= nil and a.spell == b.spell) or (a.macro ~= nil and a.macro == b.macro) or (a.item ~= nil and a.item == b.item))
 end
 
+-- Your own buttons, for /coach bar undo: ClassCoachCharDB.barBackup = {
+--   slots  = { [slot] = what was there before the coach, or false for an empty button },
+--   placed = { [slot] = what the coach left there, or false } }
+-- Kept per button until you undo. A reset over an earlier reset would otherwise remember the
+-- coach's own layout as yours, and the only copy of your buttons was gone.
+local function memory()
+  local m = ClassCoachCharDB.barBackup
+  if type(m) ~= "table" or type(m.slots) ~= "table" then return nil end
+  if type(m.placed) ~= "table" then m.placed = {} end
+  return m
+end
+local function notePlaced(slot)
+  local m = memory()
+  if m then m.placed[slot] = API.slotContent(slot) or false end
+end
+-- Does the button still hold what the coach left there? The game puts a new rank on the button
+-- by itself, so a spell counts by its name.
+local function untouched(had, placed)
+  if not had or not placed then return not had and not placed end
+  return sameAction(had, placed) or (had.spell and placed.spell and API.spellName(had.spell) == API.spellName(placed.spell)) or false
+end
+
+-- In a stance or a form your main bar is another set of twelve buttons, and only the one you see can
+-- be filled. How to get to the others, or nil.
+local function otherBars(s)
+  local names = {}
+  for form in pairs(C.profile.bars.forms or {}) do
+    for _, key in ipairs(form ~= s.barForm and C.profile.forms[form] or {}) do
+      if s.spells[key] then names[#names + 1] = s.spells[key].name break end
+    end
+  end
+  table.sort(names)
+  if #names > 0 then names = { "change to " .. table.concat(names, " or ") } end
+  if s.barForm and next(C.profile.bars.fight or {}) then names[#names + 1] = s.barForm == "stealth" and "leave stealth" or "leave your form" end
+  return #names > 0 and ("Your main bar is another one in each form or stance: %s, and type it again for that bar."):format(table.concat(names, " or ")) or nil
+end
+
 -- Lays out the profile's suggested bars: the fight on your main bar, reactions
 -- on Action Bar 2, preparation on Action Bar 3. mode:
 --   nil        fill only empty buttons; a taken spot sends the entry to the
@@ -26,20 +63,27 @@ end
 --   "preview"  only say what would go where
 local BAR_OF = { fight = 1, react = 2, prep = 3 }
 local BAR_TITLE = { fight = "Fight", react = "React", prep = "Prepare" }
-local autoBarRuns, autoBarSince = 0, 0
+-- The automatic pass (quiet) may put something on a button so often a minute, then it stops for the
+-- session: something else empties them again and again. A pass that finds nothing to do is free: one
+-- runs after every loot and every change of stance.
+local AUTO_FILLS_PER_MINUTE = 6
+local autoFills, autoFillsSince = 0, 0
+local function mayFill()
+  if C.barPaused then return false end
+  local now = GetTime()
+  if now - autoFillsSince > 60 then autoFills, autoFillsSince = 0, now end
+  if autoFills < AUTO_FILLS_PER_MINUTE then return true end
+  C.barPaused = true
+  log("the action bars were being filled too often: automatic filling paused until /reload")
+  return false
+end
+-- The automatic pass says nothing in chat, but what it left out must be findable (/coach errors): once.
+local noted = {}
+local function noteOnce(line)
+  if not noted[line] then noted[line] = true; log("%s", line) end
+end
 function C.setupBar(mode, quiet)
-  if quiet then
-    -- the automatic pass: at most three a minute, then it stops for the session
-    local now = GetTime()
-    if C.barPaused then return 0 end
-    if now - autoBarSince > 60 then autoBarRuns, autoBarSince = 0, now end
-    autoBarRuns = autoBarRuns + 1
-    if autoBarRuns > 3 then
-      C.barPaused = true
-      log("the action bars were being filled too often: automatic filling paused until /reload")
-      return 0
-    end
-  end
+  if quiet and not mayFill() then return 0 end
   local s = C.lastState
   local report = quiet and function() end or say
   if not C.profile.bars then report("No bar layout for " .. C.profile.spec .. " yet.") return end
@@ -71,6 +115,7 @@ function C.setupBar(mode, quiet)
   local shown, results, homeless, filled = {}, {}, {}, {}
   local function put(info, e, button, list)
     if not API.placeAction(info.first + button - 1, e) then return false end
+    notePlaced(info.first + button - 1)
     filled[info.first + button - 1] = true
     list[#list + 1] = ("%d %s"):format(button, e.label)
     unsorted = unsorted or button ~= e.index
@@ -146,6 +191,7 @@ function C.setupBar(mode, quiet)
           -- would take one more button
           local free = other ~= group and shown[other] and (weaker(info, e) or firstFree(info))
           if free and API.placeAction(info.first + free - 1, e) then
+            notePlaced(info.first + free - 1)
             r.spilled[info.name] = r.spilled[info.name] or {}
             table.insert(r.spilled[info.name], e.label)
             unsorted, done = true, true
@@ -175,17 +221,19 @@ function C.setupBar(mode, quiet)
       if #r.full > 0 then parts[#parts + 1] = "no room for: " .. table.concat(r.full, ", ") end
       if mode ~= "preview" then total = total + #r.placed + #r.moved + spilled end
       if #parts > 0 then report(("%s, %s: %s."):format(BAR_TITLE[group], r.info.name, table.concat(parts, "; "))) end
-      -- the automatic fill is silent in chat, but what it left out must be findable (/coach errors)
-      if quiet and #r.full > 0 then log("automatic bar fill: %s, %s: no room for %s", BAR_TITLE[group], r.info.name, table.concat(r.full, ", ")) end
+      if quiet and #r.full > 0 then noteOnce(("automatic bar fill: %s, %s: no room for %s"):format(BAR_TITLE[group], r.info.name, table.concat(r.full, ", "))) end
     end
   end
   if #off > 0 then
     report("Switched off: " .. table.concat(off, "; ") .. ". Turn it on in Esc > Options > Action Bars, then run /coach bar again.")
-    if quiet then log("automatic bar fill: switched off, so left out: %s", table.concat(off, "; ")) end
+    if quiet then noteOnce("automatic bar fill: switched off, so left out: " .. table.concat(off, "; ")) end
   end
+  local others = otherBars(s)
+  if others then report(others) end
   if mode == "preview" then report("That is the plan. /coach bar fills empty buttons; /coach bar reset makes your bars exactly this.")
   elseif total == 0 and #off == 0 then report("Your bars already have everything.")
   elseif unsorted then report("Nothing you already use was moved, so the order is not the coach's. /coach bar reset sorts all three bars.") end
+  if quiet and total > 0 then autoFills = autoFills + 1 end
   if mode ~= "preview" and total > 0 then C.rescanKeysSoon() end
   return total
 end
@@ -203,7 +251,7 @@ function C.resetBars()
   if API.inCombat() then say("The action bars can only be changed out of combat.") return false end
   C.syncMacros(false)   -- the layout uses the CC macros
   local plan = C.barPlan(s)
-  local backup = { slots = {} }
+  local backup = memory() or { slots = {}, placed = {} }
   local off, lost, failed = {}, 0, {}
   for _, group in ipairs(Engine.BAR_GROUPS) do
     local entries, bar = plan[group], BAR_OF[group]
@@ -219,8 +267,10 @@ function C.resetBars()
       for i = 1, 12 do
         local slot = info.first + i - 1
         local had = API.slotContent(slot)
-        backup.slots[slot] = had or false
         local e = wanted[i]
+        local placed = backup.placed[slot]
+        if placed == nil then placed = e or false end   -- a memory of an older version: what the coach would put there
+        if backup.slots[slot] == nil or not untouched(had, placed) then backup.slots[slot] = had or false end
         if e and sameAction(had, e) then
           kept = kept + 1
         elseif e then
@@ -230,6 +280,7 @@ function C.resetBars()
           if had.other then lost = lost + 1 end
           if API.clearAction(slot) then cleared = cleared + 1 end
         end
+        backup.placed[slot] = API.slotContent(slot) or false
       end
       say(("%s, %s: %d set, %d already right, %d emptied."):format(BAR_TITLE[group], info.name, set, kept, cleared))
     end
@@ -241,14 +292,16 @@ function C.resetBars()
     say(("%d button%s held something undo cannot put back (for example a mount): drag %s onto a bar again yourself."):format(lost,
       lost == 1 and "" or "s", lost == 1 and "it" or "those"))
   end
-  say("Your bars are now the coach's layout. Changed your mind? /coach bar undo puts back what was there.")
+  local others = otherBars(s)
+  if others then say(others) end
+  say("Your bars are now the coach's layout. Changed your mind? /coach bar undo puts your own buttons back.")
   C.rescanKeysSoon()
   return true
 end
 
 function C.undoBars()
-  local backup = ClassCoachCharDB.barBackup
-  if type(backup) ~= "table" or type(backup.slots) ~= "table" or not next(backup.slots) then say("There is no bar reset to undo.") return false end
+  local backup = memory()
+  if not backup or not next(backup.slots) then say("There is no bar reset to undo.") return false end
   if API.inCombat() then say("The action bars can only be changed out of combat.") return false end
   local restored, failed = 0, 0
   for slot, had in pairs(backup.slots) do

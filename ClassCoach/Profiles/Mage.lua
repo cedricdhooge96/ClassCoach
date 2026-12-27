@@ -21,30 +21,30 @@ local n, tough, wandOrMelee = Kit.count, Kit.tough, Kit.wandOrMelee
 
 local MAGE_SPELLS = {
   ["Fireball"]         = { harm = true, travel = true },
-  ["Frostbolt"]        = { harm = true, travel = true, learn = 4 },
-  ["Fire Blast"]       = { cd = true, cdTime = 8, harm = true, learn = 6 },
-  ["Arcane Missiles"]  = { harm = true, learn = 8 },
-  ["Frost Nova"]       = { cd = true, cdTime = 25, harm = true, learn = 10 },
+  ["Frostbolt"]        = { harm = true, travel = true },
+  ["Fire Blast"]       = { harm = true },
+  ["Arcane Missiles"]  = { harm = true },
+  ["Frost Nova"]       = { harm = true },
   -- Forever talents (Arcane): Arcane Blast at 20, Arcane Wrath (3.5 s cast, 6 s cooldown) at 27 in the build
   ["Arcane Blast"]     = { core = true, harm = true },
-  ["Arcane Wrath"]     = { cd = true, cdTime = 6, harm = true, travel = true },
-  ["Arcane Power"]     = { self = true, cd = true, cdTime = 180 },       -- talent, 42 in the build
+  ["Arcane Wrath"]     = { harm = true, travel = true },
+  ["Arcane Power"]     = { self = true },       -- talent, 42 in the build
   -- talent, 57 in the build. Not `debuff`: its 12 seconds of burning are a small part of it
   ["Pyroblast"]        = { harm = true, travel = true },
   -- Mana back. Evocation speeds your regen 1500% for 8 s ("most of your mana", the guide): the share is a guess.
-  ["Evocation"]        = { cd = true, cdTime = 480, restores = 0.5, learn = 20 },
+  ["Evocation"]        = { restores = 0.5 },
   -- Forever's one spell for every mana gem you carry (2 minute cooldown). Agate gives about a third of your mana at 28.
   -- No `learn`: no source says the trainer teaches it or that it sits in your spellbook.
   ["Mana Gems"]        = { ids = { 1318827 }, cd = true, cdTime = 120, restores = 0.25 },
-  ["Conjure Mana Agate"]   = { learn = 28 },
-  ["Conjure Mana Jade"]    = { learn = 38 },
-  ["Conjure Mana Citrine"] = { learn = 48 },
-  ["Conjure Mana Ruby"]    = { learn = 58 },
-  ["Conjure Water"]    = { learn = 4 },
-  ["Conjure Food"]     = { learn = 6 },
+  ["Conjure Mana Agate"]   = {},
+  ["Conjure Mana Jade"]    = {},
+  ["Conjure Mana Citrine"] = {},
+  ["Conjure Mana Ruby"]    = {},
+  ["Conjure Water"]    = {},
+  ["Conjure Food"]     = {},
   ["Frost Armor"]      = { self = true },
-  ["Ice Armor"]        = { self = true, learn = 30 },
-  ["Mage Armor"]       = { self = true, learn = 34 },
+  ["Ice Armor"]        = { self = true },
+  ["Mage Armor"]       = { self = true },
   ["Arcane Intellect"] = { self = true },
   ["Shoot"]            = { ids = { 5019 }, core = true, auto = true },
 }
@@ -52,31 +52,6 @@ local MAGE_SPELLS = {
 -- The mana gems you can carry (items), best last.
 local GEM_ITEMS = { 5514, 5513, 8007, 8008 }   -- Mana Agate, Jade, Citrine, Ruby
 local GEM_SPELLS = { "Conjure Mana Ruby", "Conjure Mana Citrine", "Conjure Mana Jade", "Conjure Mana Agate" }
-
--- What Forever's trainer teaches at each level (Icy Veins' database and its
--- leveling milestones; Forever's levels match the original game's for a Mage).
-local TRAINER = {
-  [1] = "Fireball, Frost Armor, Arcane Intellect",
-  [4] = "Frostbolt, Conjure Water",
-  [6] = "Fire Blast, Conjure Food",
-  [8] = "Arcane Missiles, Polymorph",
-  [10] = "Frost Nova",
-  [12] = "Slow Fall, Dampen Magic",
-  [14] = "Arcane Explosion",
-  [16] = "Flamestrike",
-  [18] = "Remove Lesser Curse, Amplify Magic",
-  [20] = "Blink, Evocation, Mana Shield, Blizzard, Fire Ward, and your first city teleports",
-  [22] = "Scorch",
-  [24] = "Counterspell",
-  [26] = "Cone of Cold",
-  [28] = "Conjure Mana Agate",
-  [30] = "Ice Armor and more city teleports",
-  [34] = "Mage Armor",
-  [38] = "Conjure Mana Jade",
-  [40] = "Frostfire Bolt, city portals, riding and Dual Specialization",
-  [48] = "Conjure Mana Citrine",
-  [58] = "Conjure Mana Ruby",
-}
 
 -- Level 58 brings Heating Up (the build's 58th point): Fire Blast feeds Pyroblast from then on.
 local function heating(s) return s.level >= 58 and s:known("Pyroblast") end
@@ -157,7 +132,7 @@ end
 --   60     in groups and on elites: the "Arcane Fire" rotation (4 stacks)
 ---------------------------------------------------------------------------
 ns.RegisterProfile({
-  class = "MAGE", spec = "Arcane", tab = 1, default = true,
+  class = "MAGE", spec = "Arcane", default = true,
   freeDamage = "your wand",
   mana = { low = 25, medium = 50 },
   restFix = "Evocation",
@@ -327,8 +302,6 @@ ns.RegisterProfile({
       end },
   },
 
-  trainer = TRAINER,
-
   -- The smart key is one fixed /castsequence: Frost Nova is only right when the enemy
   -- is next to you, so it keeps its own key (react bar) and the coach shows when.
   -- Pyroblast stays on the key from 58: the guide casts it after Fire Blasts.
@@ -422,24 +395,12 @@ ns.RegisterProfile({
 
   -- Builds you can follow (/coach build). The first is the default; with points
   -- already spent, the one that fits them best is followed.
-  talentsName = "Icy Veins: Arcane leveling (31/17/3)",
   builds = {
     -- the leveling page's calculator: one symbol per point, levels 10 to 60 in order
-    { name = "Icy Veins: Arcane leveling (31/17/3)", first = true,
+    { name = "Icy Veins: Arcane leveling (31/17/3)",
       link = "https://www.icy-veins.com/wow-forever/mage-talent-calculator#tc-0022277666aCC2266eddd4fggggghhh4ikkkkkllllljjmmrumC~70755-d1899b7d" },
     -- the level 60 dungeon and raid build ("Arcane Fire")
     { name = "Icy Veins: Arcane Fire (32/16/3)",
       link = "https://www.icy-veins.com/wow-forever/mage-talent-calculator#tc-22222446666677999adddegggggfhhhillkkkkCCCmmmmmkrjju~70755-d1899b7d" },
-  },
-  -- The same leveling build as level ranges, for the level-up line when the game won't list your talents.
-  talents = {
-    { 10, 11, "Wand Specialization" }, { 12, 14, "Improved Channeling" }, { 15, 16, "Missile Barrage" },
-    { 17, 19, "Arcane Concentration" }, { 20, 20, "Arcane Blast" }, { 21, 22, "Precision (Frost)" },
-    { 23, 24, "Improved Channeling" }, { 25, 26, "Arcane Concentration" }, { 27, 27, "Arcane Wrath" },
-    { 28, 30, "Arcane Meditation" }, { 31, 31, "Arcane Subtlety" }, { 32, 32, "Presence of Mind" },
-    { 33, 37, "Arcane Mind" }, { 38, 40, "Arcane Instability" }, { 41, 41, "Arcane Subtlety" },
-    { 42, 42, "Arcane Power" }, { 43, 47, "Incineration (Fire)" }, { 48, 52, "Accelerant (Fire)" },
-    { 53, 54, "Improved Fire Blast (Fire)" }, { 55, 56, "Ignite (Fire)" }, { 57, 57, "Pyroblast (Fire)" },
-    { 58, 58, "Heating Up (Fire)" }, { 59, 59, "Ignite (Fire)" }, { 60, 60, "Precision (Frost)" },
   },
 })

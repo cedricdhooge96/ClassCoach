@@ -7,6 +7,63 @@ local function describe(v)
   return tostring(v)
 end
 
+-- What the game hides, asked of the game: one answer for all nine classes. The chat gets the spells
+-- it never hides (a chance for a new feature); the trace gets every answer, as three figures per
+-- spell: its buff or debuff, its cast, its cooldown (0 never, 1 always, 2 it depends, ? no answer).
+local LEVEL = { [0] = "never", "always", "it depends" }
+local POWERS = { [0] = "mana", "rage", "focus", "energy", "combo points" }
+local PARTS = { "buff", "cast", "cooldown" }
+local function secrets(add, quiet)
+  local powers = {}
+  for kind = 0, #POWERS do powers[#powers + 1] = POWERS[kind] .. " " .. (LEVEL[API.powerSecrecy(kind)] or "unknown") end
+  add("the game hides values: %s; hidden: %s", tostring(API.hidesValues()), table.concat(powers, ", "))
+  local never, classes = {}, {}
+  for class in pairs(ns.SpellData) do if not quiet or class == C.class then classes[#classes + 1] = class end end
+  table.sort(classes)
+  for _, class in ipairs(classes) do
+    local all = {}
+    for name, data in pairs(ns.SpellData[class]) do
+      local answers, open = { API.spellSecrecy(data.ids[#data.ids]) }, {}
+      for i, part in ipairs(PARTS) do
+        if answers[i] == 0 then open[#open + 1] = part end
+        answers[i] = tostring(answers[i] or "?")
+      end
+      all[#all + 1] = name .. " " .. table.concat(answers, "", 1, #PARTS)
+      if open[1] then never[#never + 1] = ("%s (%s)"):format(name, table.concat(open, ", ")) end
+    end
+    table.sort(all)
+    for from = 1, #all, 10 do   -- a line of the trace is cut off at 300 letters
+      ns.Trace.add("check", "secrets %s: %s", class, table.concat(all, ", ", from, math.min(from + 9, #all)))
+    end
+  end
+  table.sort(never)
+  add("spells never hidden: %s", #never > 0 and table.concat(never, ", ") or "none")
+end
+
+-- Whether a value comes through, never the value: a target's name may be a player's.
+local function seen(fn, unit)
+  local v = API.try(fn, unit)
+  if v == nil then return "nothing" end
+  return API.plain(v) == nil and "hidden" or "readable"
+end
+
+-- What the coach makes of this moment, for the reads that no test can settle. "nil" is "unknown".
+local function reads(add)
+  local s = C.lastState
+  if not s then return end
+  local sources = {}
+  for _, page in ipairs(C.profile.sources) do sources[#sources + 1] = ("%s, %s (read %s)"):format(tostring(page.site), tostring(page.for_), tostring(page.read)) end
+  add("sources of the profile: %s", #sources > 0 and table.concat(sources, "; ") or "none noted")
+  local first, swapped = API.mainBar()
+  add("form %s, stealth %s; main bar starts at button %d (%s)", tostring(s.form), tostring(s.stealthed), first, swapped and "another bar stands in for it" or "your own")
+  add("%s %s of %s, combo points %s, counted %s", tostring(s.powerKind or "mana"), tostring(s.power), tostring(s.maxPower), tostring(s.points), tostring(s:comboPoints()))
+  add("target casts %s, attacks you %s; enemies in the fight %d; pet out %s, dead %s, mood %s", tostring(s.targetCasting), tostring(s.tanking), s:enemies(),
+    tostring(s.pet.out), tostring(s.pet.dead), tostring(s.pet.happy))
+  add("main hand %s%s, off hand %s, ranged %s; buff on them: %s, %s", tostring(s.mainHand), s.twoHand and " (both hands)" or "", tostring(s.offHand),
+    tostring(s.ranged), tostring(s.mainHandImbue or s.mainHandBuff), tostring(s.offHandImbue or s.offHandBuff))
+  for _, f in ipairs(Engine.choices(C.profile, s)) do add("%s: on %s, best now %s, right %s", f.name, tostring(f.now), f.pick, tostring(f.ok)) end
+end
+
 -- quiet = true: only into the trace (no chat), for the snapshot after login
 local function check(quiet)
   local out = {}
@@ -17,22 +74,25 @@ local function check(quiet)
   local gone = API.missing()
   add("Forever functions missing on this client: %s", #gone > 0 and table.concat(gone, ", ") or "none")
   add("class %s, level %s, profile %s %s (%s)", tostring(C.class), tostring(C.level), C.profile.class, C.profile.spec, tostring(C.profileWhy))
-  local pts = API.talentPoints()
-  add("talent points %s", pts and table.concat({ pts[1] or 0, pts[2] or 0, pts[3] or 0 }, "/") or "unreadable")
   add("%s", ns.Talents.describe())
   local have = API.talents()
+  for _, p in ipairs(have and Profiles.forClass(C.class) or {}) do
+    add("%s: %d of your talent points are in none of its builds", p.spec, Engine.pointsOutside(C.buildsFor(p), have))
+  end
   add("talents read by name: %s; talent window found: %s; build: %s", have and (#have.list .. " (" .. have.spent .. " points spent)") or "none",
     tostring(ns.Talents.window() ~= nil), C.talentState and C.talentState.build.name or "none")
   local profs = {}
   for _, p in ipairs(API.professions() or {}) do profs[#profs + 1] = ("%s %s/%s"):format(p.name, tostring(p.skill), tostring(p.max)) end
   add("professions: %s", #profs > 0 and table.concat(profs, ", ") or "none read")
   add("mana now %s / %s (combat %s)", describe(API.try(UnitPower, "player", 0)), describe(API.try(UnitPowerMax, "player", 0)), tostring(API.inCombat()))
-  local restricted, secrecy = API.manaSecrecy()
-  add("the game hides values: %s; mana secrecy level %s", tostring(restricted), tostring(secrecy))
+  secrets(add, quiet)
+  reads(add)
+  add("right now: your health %s; your target's name %s, type %s, id %s, health %s", seen(UnitHealth, "player"), seen(UnitName, "target"),
+    seen(UnitCreatureType, "target"), seen(UnitGUID, "target"), seen(UnitHealth, "target"))
   local names = {}
   for key, sp in pairs(C.spells) do
     local usable, short = API.usable(sp.id)
-    names[#names + 1] = ("%s id %s cost %s ready %s usable %s short %s key %s"):format(key, tostring(sp.id), tostring(sp.cost),
+    names[#names + 1] = ("%s id %s cost %s ready %s usable %s short %s key %s"):format(key, tostring(sp.id), sp.power and sp.power .. " " .. sp.powerKind or tostring(sp.cost),
       tostring(API.ready(sp.id)), tostring(usable), tostring(short), tostring(C.keys[sp.name]))
     local own, book, bar = API.texture(sp.id), API.bookIcons[sp.name], API.barIcons[sp.name]
     if (book and book ~= own) or (bar and bar ~= own) then
@@ -78,11 +138,11 @@ local function check(quiet)
   add("resists seen: %s matched to a cast, %s not", C.stats and C.stats.resists or 0, C.stats and C.stats.unmatched or 0)
   add("mana bar drawn by the game: %s; percent function %s, readable %s", tostring(not ns.Panel.manaRefused),
     tostring(UnitPowerPercent ~= nil), tostring(API.manaPct() ~= nil))
-  add("buffs readable %s, weapon buff %s, wand %s", tostring(C.buffs ~= nil), tostring(API.mainHandBuff()), tostring(C.hasWand))
+  add("buffs readable %s, weapon buff %s, wand %s", tostring(C.buffs ~= nil), tostring(API.weaponBuff(0)), tostring(C.hasWand))
   -- the two Forever reads a melee profile leans on: are they there in a real fight?
   local swings = C.tracker.swingTimes
-  add("swings timed %d (last %s s apart), in melee range %s, buffs seen falling off in a fight %d",
-    #swings, swings[2] and ("%.1f"):format(swings[#swings] - swings[#swings - 1]) or "?", tostring(API.inMeleeRange()), C.dropsSeen or 0)
+  add("swings timed %d (last %s s apart), in melee range %s", #swings,
+    swings[2] and ("%.1f"):format(swings[#swings] - swings[#swings - 1]) or "?", tostring(API.inMeleeRange()))
   add("events refused: %s", #C.refused > 0 and table.concat(C.refused, " ") or "none")
   add("errors logged: %d (see ClassCoachDB.log after /reload)", ClassCoachDB.log and #ClassCoachDB.log or 0)
   -- everything above also goes into the debug trace, so /coach trace export carries it

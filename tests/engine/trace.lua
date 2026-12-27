@@ -9,7 +9,7 @@ local function player()
     class = "WARLOCK", className = "Warlock", level = 13, mana = 300, maxMana = 300,
     spells = { [348] = { name = "Immolate", cost = 25 }, [172] = { name = "Corruption", cost = 35 },
       [980] = { name = "Bane of Agony", cost = 25 }, [697] = { name = "Summon Voidwalker", cost = 100 }, [5019] = { name = "Shoot", cost = 0 } },
-    book = { 348, 172, 980, 697, 5019 }, equipped = { [18] = 11287 }, talents = { 3, 0, 0 },
+    book = { 348, 172, 980, 697, 5019 }, equipped = { [18] = 11287 },
   })
 end
 player()

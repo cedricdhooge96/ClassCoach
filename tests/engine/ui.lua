@@ -2,6 +2,7 @@
 -- a plan that follows your mana on a client that hides it.
 local T = ...
 local M = T.M
+M.readable.mana = "rest"   -- this test sets your mana and looks at the advice that follows
 local check, load, tick, cast, target, missing, errors, nextText = T.check, T.frozen, T.tick, T.cast, T.target, T.missing, T.errors, T.nextText
 
 M.player({ class = "WARLOCK", className = "Warlock", level = 13, mana = 300, maxMana = 300,
@@ -10,7 +11,7 @@ M.player({ class = "WARLOCK", className = "Warlock", level = 13, mana = 300, max
     [172] = { name = "Corruption", cost = 35 }, [980] = { name = "Bane of Agony", cost = 25 }, [1454] = { name = "Life Tap", cost = 0 },
     [687] = { name = "Demon Skin", cost = 50 }, [688] = { name = "Summon Imp", cost = 60 }, [5019] = { name = "Shoot", cost = 0 },
   },
-  book = { 686, 348, 172, 980, 1454, 687, 688, 5019 }, equipped = { [18] = 11287 }, talents = { 3, 0, 0 },
+  book = { 686, 348, 172, 980, 1454, 687, 688, 5019 }, equipped = { [18] = 11287 },
   pet = { family = "Imp" },
   actions = { [8] = 172, [62] = 5019 }, bindings = { ACTIONBUTTON8 = "8", MULTIACTIONBAR1BUTTON2 = "SHIFT-2" },
 })
@@ -144,7 +145,7 @@ Mana.tick(L, 4, { idle = 10 })
 check("ledger: nothing comes back inside the five-second rule", L.mana == 200, L.mana)
 Mana.tick(L, 9, { idle = 10 })
 check("ledger: then the regen the game gives", math.abs(L.mana - 240) < 0.01, L.mana)
-Mana.tick(L, 14, { idle = 10, drinking = true })
+Mana.tick(L, 14, { idle = 10, drink = true })
 check("ledger: drinking fills you up fast", L.mana == 300, L.mana)
 Mana.spend(L, 20, 0, 45)
 check("ledger: Life Tap gives, never above your maximum", L.mana == 300)
@@ -153,7 +154,7 @@ check("ledger: what you can still afford sets a floor", L.mana == 25, L.mana)
 Mana.fence(L, 0, 20)
 check("ledger: and what you cannot, a ceiling", L.mana == 19, L.mana)
 
-M.manaSecret = true
+M.readable.mana = nil
 target(nil)
 M.advance(3); f = tick(ns)
 check("mana hidden out of combat too: the coach keeps its own count", ns.C.lastState.manaExact == false and ns.C.lastState.manaPct ~= nil, tostring(ns.C.lastState.manaPct))
@@ -163,18 +164,18 @@ local function planText()
   return table.concat(names, " > ")
 end
 local full = planText()
-check("at full mana the plan has room for Immolate", full:find("Immolate", 1, true) ~= nil, full)
+check("at full mana the plan starts with the damage over time", full:find("^Bane of Agony > Corruption > Immolate") ~= nil, full)
 for _ = 1, 4 do cast(688) end   -- summoning eats mana; the count follows your casts
 M.advance(1); f = tick(ns)
 local low = planText()
-check("after spending mana between fights the plan is shorter, from your own count", ns.C.lastState.manaPct < 30 and not low:find("Immolate", 1, true), low .. " @ " .. tostring(ns.C.lastState.manaPct))
+check("after spending mana between fights the plan taps first, from your own count", ns.C.lastState.manaPct < 30 and low:find("^Shadow Bolt > Life Tap > ") ~= nil, low .. " @ " .. tostring(ns.C.lastState.manaPct))
 check("and the coach asks you to drink before the pull", missing(ns):find("Mana", 1, true) ~= nil, missing(ns))
 M.P.buffs["Drink"] = true; M.fire("UNIT_AURA", "player")
 M.P.mana = 300   -- the game's own count, which only the probes see
 for _ = 1, 10 do M.advance(3); f = tick(ns) end
 M.P.buffs["Drink"] = nil; M.fire("UNIT_AURA", "player"); M.advance(1); f = tick(ns)
 check("drinking: the count fills up and the full plan is back", ns.C.lastState.manaPct > 95 and planText() == full, tostring(ns.C.lastState.manaPct) .. " " .. planText())
-M.manaSecret = false
+M.readable.mana = "rest"
 
 -- 7. A wand reports every shot as a cast: the shots in a row count once
 M.P.mana = 300; ClassCoachDB.stepsBefore = 4

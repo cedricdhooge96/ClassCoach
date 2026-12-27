@@ -1,0 +1,106 @@
+-- When a fight starts and ends, who is in it, and what a kill teaches.
+local T = ...
+local M = T.M
+local check, load, tick, cast, target = T.check, T.frozen, T.tick, T.cast, T.target
+
+local n = 0
+local function enemy(more)
+  n = n + 1
+  local t = { name = "Boar", level = 12, hostile = true, guid = "Creature-" .. n }
+  for k, v in pairs(more or {}) do t[k] = v end
+  return t
+end
+local function warlock()
+  M.player({ class = "WARLOCK", className = "Warlock", level = 13, mana = 900, maxMana = 900,
+    spells = { [686] = { name = "Shadow Bolt", cost = 25 }, [348] = { name = "Immolate", cost = 25 }, [172] = { name = "Corruption", cost = 35 },
+      [980] = { name = "Bane of Agony", cost = 25 }, [1454] = { name = "Life Tap", cost = 0 }, [687] = { name = "Demon Skin", cost = 50 },
+      [5697] = { name = "Unending Breath", cost = 50 }, [5019] = { name = "Shoot", cost = 0 } },
+    book = { 686, 348, 172, 980, 1454, 687, 5697, 5019 }, equipped = { [18] = 11287 } })
+  M.P.buffs, M.P.pet = { ["Demon Skin"] = true }, { family = "Voidwalker" }
+end
+local function pull() M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED") end
+local function leave() M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED") end
+local function run(ns, seconds) local f; for _ = 1, seconds * 2 do M.advance(0.5); f = tick(ns) end return f end
+
+warlock()
+local ns = load()
+local tracker = ns.C.tracker
+run(ns, 1)
+local function here(key) return tracker:debuffLeft(ns.C.targetKey, key, M.now) end
+
+-- 1. A spell cast right after a kill belongs to the next fight
+target(enemy()); run(ns, 1); pull(); cast(980); M.advance(1.5); cast(172); run(ns, 10)
+leave(); target(enemy()); M.advance(0.2); cast(980); tick(ns)
+M.advance(0.2); pull(); M.advance(0.5); tick(ns)
+check("a pull 0.2 s after a kill keeps its timer", here("Bane of Agony") > 20, here("Bane of Agony"))
+check("and the first fight was reported", ns.C.lastReport ~= nil)
+leave(); run(ns, 3)
+
+-- 2. The next enemy is on you 0.1 s after a kill: the late report does not close that fight
+target(enemy()); pull(); cast(980); run(ns, 10); leave(); M.advance(0.1)
+target(enemy()); pull(); cast(980); M.advance(0.5); tick(ns)
+check("a fight that starts at once is not closed by the last one", tracker.fight ~= nil and here("Bane of Agony") > 20 and ns.C.lastState:castsOnTarget("Bane of Agony") == 1)
+run(ns, 5); leave(); run(ns, 1)
+check("and it gets its own report", tracker.last and tracker.last.castCount["Bane of Agony"] == 1 and math.abs(tracker.last.duration - 5.5) < 0.6, tracker.last and tracker.last.duration)
+
+-- 3. The two combat flags differ for a moment at the end of a fight: no ghost fight
+target(enemy()); pull(); cast(980); run(ns, 5)
+M.P.combatLingers = true; leave(); for _ = 1, 30 do M.advance(0.1); tick(ns) end
+M.P.combatLingers = nil; run(ns, 5)
+check("a combat flag that lingers starts no fight", tracker.fight == nil and ns.C.lastState.inCombat == false)
+target(nil); run(ns, 5)
+
+-- 4. What a kill teaches: only an enemy seen dead counts
+ClassCoachCharDB.kill = nil
+for _ = 1, 5 do target(enemy()); run(ns, 1); pull(); cast(980); M.advance(1.6); cast(172); run(ns, 4); leave(); run(ns, 3) end
+check("five fights without a kill (you died, or it ran) teach no kill time", ClassCoachCharDB.kill == nil, ClassCoachCharDB.kill and ClassCoachCharDB.kill.n)
+for _ = 1, 5 do
+  local e = enemy(); target(e); run(ns, 1); pull(); cast(980); M.advance(1.6); cast(172); run(ns, 8)
+  e.dead = true; leave(); run(ns, 3)
+end
+check("five kills do, also when the enemy dies in the last moment", ClassCoachCharDB.kill and ClassCoachCharDB.kill.n == 5, ClassCoachCharDB.kill and ClassCoachCharDB.kill.n)
+check("the time is right", math.abs(ClassCoachCharDB.kill.avg - 9.6) < 0.5, ClassCoachCharDB.kill.avg)
+ClassCoachCharDB.kill = nil
+
+-- 5. Who counts as an enemy
+local a, b = enemy(), enemy()
+target(a); run(ns, 1); pull(); cast(980); run(ns, 2)
+check("one enemy", ns.C.lastState:enemies() == 1, ns.C.lastState:enemies())
+target({ name = "Friend", level = 12, hostile = false, player = true, guid = "Player-7" }); cast(5697); run(ns, 1)
+check("a spell on a friend makes no enemy of him", ns.C.lastState:enemies() == 1, ns.C.lastState:enemies())
+target(nil); cast(5697); run(ns, 1)
+check("nor does a spell on nobody", ns.C.lastState:enemies() == 1, ns.C.lastState:enemies())
+target(b); cast(980); cast(172); run(ns, 1)
+check("two enemies", ns.C.lastState:enemies() == 2, ns.C.lastState:enemies())
+b.dead = true; run(ns, 1)
+check("one of them dies: one left, and nothing ticks on the dead one", ns.C.lastState:enemies() == 1 and #tracker:dotsOn(ns.C.targetKey, M.now) == 0, ns.C.lastState:enemies())
+target(a); local f = run(ns, 1)
+check("no 'other enemy still ticking' for a corpse", f.dots.text:find("other enem", 1, true) == nil, f.dots.text)
+target(enemy()); cast(980); run(ns, 16)
+check("an enemy you did not touch for 15 seconds, with a spell still ticking on it, counts", ns.C.lastState:enemies() == 2, ns.C.lastState:enemies())
+for _ = 1, 8 do cast(5019); run(ns, 1) end
+check("nothing ticking any more: it died to your damage over time, or it is gone", ns.C.lastState:enemies() == 1, ns.C.lastState:enemies())
+run(ns, 20)
+check("the one in front of you counts as long as it lives", ns.C.lastState:enemies() == 1, ns.C.lastState:enemies())
+leave(); run(ns, 1)
+check("the report still knows you fought three", tracker.last.targets == 3, tracker.last.targets)
+target(nil)
+
+-- 6. An immunity is remembered for the whole fight, however many spells you cast
+target(enemy({ elite = true })); run(ns, 1); pull(); cast(348); M.fire("UNIT_COMBAT", "target", "IMMUNE"); tick(ns)
+check("immune to Immolate", ns.C.lastState:immune("Immolate") == true)
+for _ = 1, 45 do cast(172); M.advance(1.5) end; tick(ns)
+check("still, 45 spells later", ns.C.lastState:immune("Immolate") == true)
+leave(); run(ns, 1); target(nil)
+check("no errors so far", ns.C.lastError == nil and T.errors() == 0, ns.C.lastError)
+
+-- 7. /reload in a fight: no event says that a fight is on
+warlock(); M.P.combat = true; M.P.target = enemy({ elite = true })
+ns = load(); tracker = ns.C.tracker
+check("the spells are read, though a fight is on", next(ns.C.spells) ~= nil and ns.C.lastError == nil, ns.C.lastError)
+f = run(ns, 3)
+check("the fight is known soon", tracker.fight ~= nil and f.name.text == "Bane of Agony", f.name.text)
+cast(980); cast(172); M.advance(1); tick(ns)
+check("and followed as any other", ns.C.lastState:castsOnTarget("Corruption") == 1 and ns.C.lastState:enemies() == 1)
+leave(); run(ns, 3)
+check("and it ends", tracker.fight == nil and ns.C.lastState.inCombat == false and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

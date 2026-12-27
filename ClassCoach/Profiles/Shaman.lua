@@ -1,9 +1,6 @@
 -- Shaman profiles for WoW Forever (Dwarves can be Shamans here). The spells'
 -- ids come from Data/Spells.lua.
--- `learn` = the level the trainer sells it; `cd` = it has a cooldown (a string
--- = a cooldown shared by every spell with that string); `cdTime` = that
--- cooldown in seconds, so the coach can count it itself when the game hides it
--- in a fight; `lasts` = how long a totem stands.
+-- `cd` = a cooldown shared by every spell with that string; `lasts` = how long a totem stands.
 --
 -- Rotation, totems, imbues and talents follow Icy Veins' Forever guides,
 -- read level by level on 22 November 2026:
@@ -17,33 +14,33 @@ local n, tough = Kit.count, Kit.tough
 -- Spells shared by every Shaman spec ------------------------------------
 local SHAMAN_SPELLS = {
   ["Lightning Bolt"]   = { harm = true, travel = true },
-  ["Chain Lightning"]  = { cd = true, learn = 32, harm = true },
+  ["Chain Lightning"]  = { harm = true },
   -- the shocks share one 6 second cooldown
-  ["Earth Shock"]      = { cd = "shock", cdTime = 6, learn = 4, harm = true },
-  ["Flame Shock"]      = { debuff = 12, cd = "shock", cdTime = 6, learn = 10 },
-  ["Frost Shock"]      = { cd = "shock", cdTime = 6, learn = 20, harm = true },
+  ["Earth Shock"]      = { cd = "shock", harm = true },
+  ["Flame Shock"]      = { debuff = 12, cd = "shock" },
+  ["Frost Shock"]      = { cd = "shock", harm = true },
   -- Forever's Fire Nova: a spell that bursts from your Fire totem (not the old totem)
-  ["Fire Nova"]        = { cd = true, cdTime = 10, learn = 12 },  -- 10 s: Icy Veins rotation page
-  ["Lightning Shield"] = { self = true, learn = 8 },
+  ["Fire Nova"]        = {},
+  ["Lightning Shield"] = { self = true },
   ["Water Shield"]     = { self = true },   -- Restoration talent (Enhancement takes it at 46)
   ["Rockbiter Weapon"] = { self = true },
-  ["Flametongue Weapon"] = { self = true, learn = 10 },
-  ["Frostbrand Weapon"] = { self = true, learn = 20 },
-  ["Windfury Weapon"]  = { self = true, learn = 30 },
+  ["Flametongue Weapon"] = { self = true },
+  ["Frostbrand Weapon"] = { self = true },
+  ["Windfury Weapon"]  = { self = true },
   -- Totems. Forever made the support totems last 5 minutes.
   ["Searing Totem"]    = { totem = "fire", lasts = 30 },
-  ["Magma Totem"]      = { totem = "fire", lasts = 20, learn = 26 },
-  ["Flametongue Totem"] = { totem = "fire", lasts = 120, learn = 28 },
+  ["Magma Totem"]      = { totem = "fire", lasts = 20 },
+  ["Flametongue Totem"] = { totem = "fire", lasts = 120 },
   ["Strength of Earth Totem"] = { totem = "earth", lasts = 300 },
   ["Stoneskin Totem"]  = { totem = "earth", lasts = 300 },
-  ["Stoneclaw Totem"]  = { totem = "earth", lasts = 15, cd = true },
-  ["Earthbind Totem"]  = { totem = "earth", lasts = 45, cd = true },
-  ["Mana Spring Totem"] = { totem = "water", lasts = 60, learn = 26 },
+  ["Stoneclaw Totem"]  = { totem = "earth", lasts = 15 },
+  ["Earthbind Totem"]  = { totem = "earth", lasts = 45 },
+  ["Mana Spring Totem"] = { totem = "water", lasts = 60 },
   ["Healing Stream Totem"] = { totem = "water", lasts = 60 },
-  ["Mana Tide Totem"]  = { totem = "water", lasts = 12, cd = true },
-  ["Windfury Totem"]   = { totem = "air", lasts = 300, learn = 32 },
-  ["Grace of Air Totem"] = { totem = "air", lasts = 300, learn = 42 },
-  ["Grounding Totem"]  = { totem = "air", lasts = 45, cd = true, learn = 30 },
+  ["Mana Tide Totem"]  = { totem = "water", lasts = 12 },
+  ["Windfury Totem"]   = { totem = "air", lasts = 300 },
+  ["Grace of Air Totem"] = { totem = "air", lasts = 300 },
+  ["Grounding Totem"]  = { totem = "air", lasts = 45 },
   ["Totemic Recall"]   = { self = true },
   ["Call of the Elements"] = { self = true },
   -- Heals (on yourself while leveling)
@@ -52,34 +49,10 @@ local SHAMAN_SPELLS = {
   ["Chain Heal"]       = { self = true },
   -- 12 second cooldown since Blizzard's pre-launch notes of 2 November 2026 (was 6). Only
   -- Warcraft Tavern's summary of those notes was read, not Blizzard's post itself.
-  ["Riptide"]          = { self = true, cd = true, cdTime = 12 },
-  ["Nature's Swiftness"] = { self = true, cd = true },
+  ["Riptide"]          = { self = true, cdTime = 12 },
+  ["Nature's Swiftness"] = { self = true },
   ["Ghost Wolf"]       = { self = true },
   ["Reincarnation"]    = { self = true },
-}
-
--- What Forever's trainer teaches at each level.
-local TRAINER = {
-  [1] = "Lightning Bolt, Rockbiter Weapon, Healing Wave",
-  [4] = "Earth Shock, Stoneskin Totem (and your Earth totem quest)",
-  [6] = "Earthbind Totem",
-  [8] = "Lightning Shield, Stoneclaw Totem",
-  [10] = "Flame Shock, Searing Totem, Flametongue Weapon, Strength of Earth Totem (and the Fire totem quest)",
-  [12] = "Fire Nova, Purge, Ancestral Spirit",
-  [16] = "Cure Poison",
-  [18] = "Tremor Totem",
-  [20] = "Ghost Wolf, Lesser Healing Wave, Frost Shock, Frostbrand Weapon, Healing Stream Totem, Call of the Elements, Totemic Recall (and the Water totem quest)",
-  [22] = "Cure Disease, Poison Cleansing Totem, Totemic Call, Water Breathing",
-  [24] = "Frost Resistance Totem",
-  [26] = "Magma Totem, Mana Spring Totem, Far Sight",
-  [28] = "Flametongue Totem, Fire Resistance Totem, Water Walking",
-  [30] = "Windfury Weapon, Grounding Totem, Astral Recall, Reincarnation, Nature Resistance Totem (and the Air totem quest)",
-  [32] = "Chain Lightning, Windfury Totem",
-  [34] = "Sentry Totem",
-  [36] = "Windwall Totem",
-  [38] = "Disease Cleansing Totem",
-  [40] = "Chain Heal, riding and Dual Specialization (50 gold, at any class trainer)",
-  [42] = "Grace of Air Totem",
 }
 
 -- The weapon buff Icy Veins says to keep up: Rockbiter alone, Flametongue in a
@@ -196,12 +169,12 @@ local function afterStrike(s)
 end
 
 ns.RegisterProfile({
-  class = "SHAMAN", spec = "Enhancement", tab = 2, default = true,
+  class = "SHAMAN", spec = "Enhancement", default = true,
   freeDamage = "your melee swings",
   mana = { low = 25, medium = 55 },
   spells = Kit.spells(SHAMAN_SPELLS, {
     -- Forever: 8 second cooldown and 100% weapon damage since Blizzard's hotfix of 10 November 2026
-    ["Stormstrike"] = { core = true, cd = true, cdTime = 8 },
+    ["Stormstrike"] = { core = true, melee = true, cd = true, cdTime = 8 },
     -- optional Forever talent (not in the Icy Veins leveling build; both of its level-60 builds take it). Its cooldown is not in any
     -- source; cdTime only counts while the game says nothing (the global cooldown),
     -- a clear "ready" or "not ready" from the game always wins.
@@ -344,8 +317,6 @@ ns.RegisterProfile({
       end },
   },
 
-  trainer = TRAINER,
-
   -- The smart key: out of a fight it walks the pull plan (shield, totems, the pull),
   -- in a fight it is Stormstrike, the one spell that is always right when it is ready.
   -- Shocks, Fire Nova and totems in a fight depend on mana and on how many enemies:
@@ -358,7 +329,6 @@ ns.RegisterProfile({
   -- you can use takes the button and the rest never show. At most 12 entries a bar;
   -- left out to make room, as rarely pressed by this spec: Chain Lightning, Chain Heal,
   -- Astral Recall (the Hearthstone is here), the rest-and-travel racial and mana potions.
-  manaPotion = false,   -- so the journey does not send you to buy potions with no button
   bars = {
     fight = {
       { "macro:CC Pull", "Lightning Bolt" },
@@ -414,25 +384,14 @@ ns.RegisterProfile({
 
   -- Icy Veins' Enhancement leveling talents (checked level by level against the
   -- guide's level slider, 22 November 2026). It takes Water Shield at 46.
-  talentsName = "Icy Veins: Enhancement leveling",
   builds = {
-    { name = "Icy Veins: Enhancement leveling", first = true,
+    { name = "Icy Veins: Enhancement leveling",
       link = "https://www.icy-veins.com/wow-forever/shaman-talent-calculator#tc-hhhhhkkkiionnnisllrrvvtzzzzzAAAuuwCCG11111222556rrr~70888-a4ca5259" },
     -- the level-60 builds as Icy Veins' talent page shows them after the 10 November rework (read 27 November 2026)
     { name = "Icy Veins: Solo and Dungeon Level 60 Build (Enhancement)",
       link = "https://www.icy-veins.com/wow-forever/shaman-talent-calculator#tc-hhhhhiikkkonnnillsrrrrrvvuutwwxzzzzzAAA000005552226~70959-a8fe1dab" },
     { name = "Icy Veins: Standard Endgame PvE Build (Enhancement)",
       link = "https://www.icy-veins.com/wow-forever/shaman-talent-calculator#tc-hhhhhkkkiiinnnorrrrrsvvuutllwwwwwx11111555222336388~70755-d1899b7d" },
-  },
-  talents = {
-    { 10, 14, "Thundering Strikes" }, { 15, 17, "Mental Dexterity" }, { 18, 19, "Ancestral Knowledge" },
-    { 20, 20, "Shamanistic Focus" }, { 21, 23, "Elemental Weapons" }, { 24, 24, "Ancestral Knowledge" },
-    { 25, 25, "Stormstrike" }, { 26, 27, "Improved Ghost Wolf" }, { 28, 29, "Flurry" },
-    { 30, 31, "Improved Stormstrike" }, { 32, 32, "Spirit Weapons" }, { 33, 37, "Tidal Focus" },
-    { 38, 40, "Mindfulness" }, { 41, 42, "Mental Quickness" }, { 43, 43, "Maelstrom Weapon" },
-    { 44, 45, "Totemic Focus" }, { 46, 46, "Water Shield" }, { 47, 51, "Concussion" },
-    { 52, 54, "Elemental Devastation" }, { 55, 56, "Call of Flame" }, { 57, 57, "Elemental Focus" },
-    { 58, 60, "Flurry" },
   },
 })
 
@@ -445,7 +404,7 @@ ns.RegisterProfile({
 local HEAL_ORDER = "Riptide on the most hurt, Chain Heal on several hurt (start on the Riptide target), Healing Wave on one."
 
 ns.RegisterProfile({
-  class = "SHAMAN", spec = "Restoration", tab = 3,
+  class = "SHAMAN", spec = "Restoration", role = "heal",
   freeDamage = "your melee swings",
   mana = { low = 30, medium = 60 },
   spells = Kit.spells(SHAMAN_SPELLS),
@@ -518,8 +477,6 @@ ns.RegisterProfile({
       end },
   },
 
-  trainer = TRAINER,
-
   smart = { attack = true },
 
   bars = {
@@ -582,17 +539,8 @@ ns.RegisterProfile({
   },
 
   -- Icy Veins' Restoration build (0/10/41), the order of its leveling page.
-  talentsName = "Icy Veins: Restoration",
   builds = {
-    { name = "Icy Veins: Restoration (0/10/41)", first = true,
+    { name = "Icy Veins: Restoration (0/10/41)",
       link = "https://www.icy-veins.com/wow-forever/shaman-talent-calculator#tc-zzzzzAAAyyGyyyFJHHHHLKKKHMMMMMNFFEEEhhhhhIIIIIiiiii~70755-d1899b7d" },
-  },
-  talents = {
-    { 10, 14, "Tidal Focus" }, { 15, 17, "Mindfulness" }, { 18, 19, "Improved Healing Wave" },
-    { 20, 20, "Water Shield" }, { 21, 23, "Improved Healing Wave" }, { 24, 24, "Healing Focus" },
-    { 25, 25, "Mana Tide Totem" }, { 26, 29, "Tidal Mastery" }, { 30, 30, "Nature's Swiftness" },
-    { 31, 33, "Healing Way" }, { 34, 34, "Tidal Mastery" }, { 35, 39, "Purification" },
-    { 40, 40, "Riptide" }, { 41, 42, "Healing Focus" }, { 43, 45, "Ancestral Healing" },
-    { 46, 50, "Thundering Strikes" }, { 51, 55, "Restorative Totems" }, { 56, 60, "Ancestral Knowledge" },
   },
 })

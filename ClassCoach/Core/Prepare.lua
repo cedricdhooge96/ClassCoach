@@ -74,7 +74,7 @@ local function evaluate(entry, s)
   elseif entry.weapon then
     local knowsOne = false
     for _, k in ipairs(entry.weapon) do if s:known(k) then knowsOne = true end end
-    if knowsOne then isMissing = s.mainHandBuff == false end
+    if knowsOne then isMissing = s.mainHandBuff == false or s.offHandBuff == false end
   elseif entry.item then
     local count = s.itemCount and s.itemCount(entry.item)
     isMissing = count ~= nil and count < (entry.min or 1)
@@ -89,7 +89,8 @@ local function evaluate(entry, s)
   end
   if isMissing then
     local sp = fixFor(entry, s)
-    return { text = text(entry.label, s), hint = text(entry.hint, s), icon = entry.icon or (sp and sp.icon),
+    local offHandOnly = entry.weapon and s.mainHandBuff ~= false
+    return { text = text(entry.label, s) .. (offHandOnly and " (off hand)" or ""), hint = text(entry.hint, s), icon = entry.icon or (sp and sp.icon),
       spell = sp and sp.name, keybind = sp and s.keys and s.keys[sp.name] or nil }
   end
 end
@@ -129,7 +130,7 @@ end
 
 -- Before the pull: only what matters for the next fight. Entries marked
 -- `tip = true` are advice for the journey panel instead (Engine.journey).
--- Returns a list of { text = "...", hint = "..." }.
+-- Returns a list of { text, hint, icon, spell, keybind, badge, kind, use, soft }: `soft` is good to know, you can pull all the same.
 function Engine.checklist(profile, s, options)
   options = options or {}
   local missing = {}
@@ -148,6 +149,8 @@ function Engine.checklist(profile, s, options)
       if item then missing[#missing + 1] = item end
     end
   end
+  local without, better = Engine.choiceItems(profile, s)
+  for _, item in ipairs(without) do missing[#missing + 1] = item end
   if s.healthPct and s.healthPct < 50 then
     missing[#missing + 1] = { text = ("Health %d%%"):format(math.floor(s.healthPct)), hint = "Eat or bandage before the next pull.",
       icon = ICON.food, badge = ("%d"):format(math.floor(s.healthPct)), use = "rest" }
@@ -159,6 +162,7 @@ function Engine.checklist(profile, s, options)
       icon = sp and sp.icon or ICON.drink, spell = sp and sp.name, keybind = sp and s.keys and s.keys[sp.name] or nil,
       badge = ("%d"):format(math.floor(s.manaPct)), use = not sp and "rest" or nil }
   end
+  for _, item in ipairs(better) do missing[#missing + 1] = item end   -- last: you can pull without these
   return missing
 end
 
@@ -335,7 +339,8 @@ function Engine.journey(profile, s, options)
   local unspent = j.talentPoints
   if train and (unspent == true or (type(unspent) == "number" and unspent > 0)) then
     -- from the build you follow and the talents you already have; by level only when the game hides them
-    local pick = (s.talent and s.talent.plan.readable and Engine.nextTalent(s.talent.plan)) or Engine.talentFor(profile, s.level)
+    local plan = s.talentState and s.talentState.plan
+    local pick = plan and plan.readable and Engine.nextTalent(plan) or Engine.talentFor(plan, s.level)
     add("do", unspent == true and "Talent points to spend" or unspent == 1 and "1 talent point to spend" or (unspent .. " talent points to spend"),
       pick and ("Suggested: " .. pick .. ".") or "Open your talents (N) and spend it.", ICON.talent)
   end
