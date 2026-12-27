@@ -1,9 +1,8 @@
--- The debug trace: it asks first, records no names, keeps to its limits, and can be exported.
+-- The debug trace: off until you switch it on, records no names, keeps to its limits, and can be exported.
 local T = ...
 local M = T.M
 local check, load, tick, cast, target, errors = T.check, T.frozen, T.tick, T.cast, T.target, T.errors
 
--- The debug trace, the way QuestieTrace works: ask first, record on this computer, export when you choose.
 local function player()
   M.player({
     class = "WARLOCK", className = "Warlock", level = 13, mana = 300, maxMana = 300,
@@ -18,22 +17,22 @@ M.P.pet = { family = "Voidwalker" }
 local function click(b) b.scripts.OnClick(b) end
 local function sessions() return ClassCoachTrace and ClassCoachTrace.sessions or {} end
 local function all() return ns.Trace.text(true) end
-check("before you answer, nothing is recorded", #sessions() == 0 and not ns.Trace.recording())
-M.advance(5); tick(ns)
-local prompt = ns.Trace.promptFrame
-check("it asks once, with its own pop-up (not the game's shared one)", prompt ~= nil and prompt.shown and prompt.name == "ClassCoachTraceConsent")
 M.printed = {}
-click(prompt.no)
-check("No: nothing is recorded, and it says how to change your mind", ClassCoachTrace.settings.consent == false and #sessions() == 0
-  and table.concat(M.printed, " "):find("/coach trace consent", 1, true) ~= nil)
+M.advance(5); tick(ns)
+check("the first login asks nothing, says nothing and records nothing", #sessions() == 0 and not ns.Trace.recording() and #M.printed == 0, table.concat(M.printed, " "))
 target({ name = "Defias Looter", level = 12, hostile = true, guid = "Creature-1" })
 M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); cast(980); M.advance(2); tick(ns)
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
 check("...also not during a fight", #sessions() == 0)
 SlashCmdList.CLASSCOACH("trace consent")
-check("/coach trace consent asks again", prompt.shown)
-click(prompt.yes)
-check("Yes: a session starts, kept in ClassCoach's own saved file", ClassCoachTrace.settings.consent == true and ns.Trace.recording() and #sessions() == 1)
+local switch = ns.Window.frame.pages.share.byKey.trace
+check("/coach trace consent opens the page with its switch", ns.Window.current == "share" and switch.on == false)
+click(switch)
+check("on: a session starts, kept in ClassCoach's own saved file", ClassCoachTrace.settings.consent == true and switch.on == true and ns.Trace.recording() and #sessions() == 1)
+click(switch)
+check("off: it stops", ClassCoachTrace.settings.consent == false and not ns.Trace.recording())
+ns.Trace.clear(); click(switch)
+ns.Window.close()
 -- a fight is recorded: target, fight, casts, what the coach showed
 target({ name = "Defias Pillager", level = 14, hostile = true, guid = "Creature-2" })
 M.advance(1); tick(ns)
@@ -61,7 +60,8 @@ check("a coach showing the same thing adds no lines", #sessions()[#sessions()].e
 -- export: a window to copy from, and a button that saves it to disk (it reloads the interface)
 SlashCmdList.CLASSCOACH("trace export")
 local ex = ns.Trace.exportFrame
-check("/coach trace export shows it, ready to copy", ex.shown and ex.box.text:find("== ClassCoach trace", 1, true) ~= nil and ex.box.text:find("cast", 1, true) ~= nil)
+check("/coach trace export shows it, ready to copy", ex.shown and ex.box.text:find("== ClassCoach trace", 1, true) ~= nil and ex.box.text:find("cast", 1, true) ~= nil
+  and ex.save.shown and not ex.address.shown)
 click(ex.save)
 check("Save to disk reloads the interface: the game then writes the saved file", M.reloaded == 1, tostring(M.reloaded))
 -- limits: ten sessions, three thousand lines each
@@ -75,14 +75,13 @@ SlashCmdList.CLASSCOACH("trace")
 check("/coach trace says what it is doing", table.concat(M.printed, " "):find("recording; 10 sessions", 1, true) ~= nil, table.concat(M.printed, " "))
 SlashCmdList.CLASSCOACH("trace clear")
 check("/coach trace clear forgets the kept sessions and goes on recording", #sessions() == 1 and ns.Trace.recording())
--- the next login: already allowed, so it records again by itself and says so
+-- the next login: already allowed, so it records again by itself
 ns.Trace.stop()
 player()
 ns = load()
 M.printed = {}
 M.advance(5); tick(ns)
-check("next login: it records again by itself, and says so", ns.Trace.recording() and table.concat(M.printed, " "):find("debug trace is being recorded", 1, true) ~= nil,
-  table.concat(M.printed, " "))
+check("next login: it records again by itself, without a line in chat", ns.Trace.recording() and #M.printed == 0, table.concat(M.printed, " "))
 M.printed = {}
 M.advance(6); tick(ns)
 check("ten seconds in, what /coach check says goes into the trace, quietly", all():find("check   client build", 1, true) ~= nil

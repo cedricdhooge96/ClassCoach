@@ -308,7 +308,7 @@ function C.watchBars(now)
     if not C.barsSaid then
       C.barsSaid = true
       local blamed = C.blocked and C.blocked[#C.blocked]
-      say(("Your action bars left the screen (%s). ClassCoach did not do that: it never hides or moves them. %s /reload brings them back. Type /coach bars and send me the lines."):format(
+      say(("Your action bars left the screen (%s). ClassCoach did not do that: it never hides or moves them. %s /reload brings them back. Type /coach debug: it makes a report and says where to send it."):format(
         main.why, blamed and ("The game last blocked: " .. blamed .. ".") or "The game has not blamed any addon yet."))
     end
   end

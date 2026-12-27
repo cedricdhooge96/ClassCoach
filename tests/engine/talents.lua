@@ -151,12 +151,11 @@ local outside, count = ns.Engine.outsideBuild(ns.C.talentState.plan, ns.C.talent
 for _ in pairs(outside) do count = count + 1 end
 check("talents the build never takes are veiled, and only those", count > 0 and ns.Talents.veiled == count and not outside[node("Suppression")]
   and not outside[node("Improved Life Tap")], ns.Talents.veiled .. "/" .. count)
-ClassCoachDB.talentGlow, ClassCoachDB.glowColor = "ants", "blue"; M.advance(1); tick(ns)
-check("the talent's look and colour are yours to pick", holder.glow.style == "ants" and holder.glow.dashes[1].shown and holder.glow.colorKey == "blue")
-ClassCoachDB.talentGlow, ClassCoachDB.glowColor = "glow", "gold"
-ClassCoachDB.talentDim = false; M.advance(1); tick(ns)
-check("dimming can be turned off", ns.Talents.veiled == 0)
-ClassCoachDB.talentDim = true; M.advance(1); tick(ns)
+ClassCoachDB.barGlow, ClassCoachDB.glowColor = "ants", "blue"; M.advance(1); tick(ns)
+check("the talent has the look and colour you picked for the bars", holder.glow.style == "ants" and holder.glow.dashes[1].shown and holder.glow.colorKey == "blue")
+ClassCoachDB.barGlow, ClassCoachDB.glowColor = "off", "gold"; M.advance(1); tick(ns)
+check("the bars' own light turned off: the next talent still glows", holder.glow.style == "glow" and holder.glow.shown)
+ClassCoachDB.barGlow = "glow"; M.advance(1); tick(ns)
 local card = holder.card
 check("the card sits beside the window, on the side with room", card.shown and card.where == "right", tostring(card.where))
 local row1 = card.rows[1]
@@ -178,9 +177,6 @@ M.advance(1); tick(ns)
 check("dragged: the card stays where you put it", card.where == "yours" and ClassCoachDB.talentCardPos[1] == 40 and card.point[2] == UIParent, tostring(card.where))
 ClassCoachDB.talentCardPos = nil; M.advance(1); tick(ns)
 check("put back: beside the window again", card.where == "right", tostring(card.where))
-ClassCoachDB.talentList = false; M.advance(1); tick(ns)
-check("the card can be turned off; the marks stay", not card.shown and #marks() == 5)
-ClassCoachDB.talentList = true; M.advance(1); tick(ns)
 
 -- 4c. A level-up: the toast names the talent, and Learn now (opt-in) learns it
 M.P.level = 12; M.P.talentPoints = 1
@@ -290,9 +286,6 @@ check("the second profession's next step is there too", journeyNow(ns):find("Enc
 check("both slots taken: no suggestion to learn another", not journey(ns):find("Learn T", 1, true), journey(ns))
 M.P.professions[1].skill = 73; ns.C.journey = nil; M.advance(3); tick(ns)
 check("Tailoring near its cap: train Journeyman", journeyNow(ns):find("Tailoring 73 of 75: train the next rank", 1, true) ~= nil, journeyNow(ns))
-ClassCoachDB.remindProfessions = false; ns.C.journey = nil; M.advance(3); tick(ns)
-check("the setting turns profession lines off", not journeyNow(ns):find("Tailoring", 1, true), journeyNow(ns))
-ClassCoachDB.remindProfessions = true
 M.P.professions = nil; ns.C.journey = nil; M.advance(3); tick(ns)
 check("no professions: no step lines, no error", not journeyNow(ns):find("craft", 1, true) and errors() == 0)
 -- Which two to learn, by class and goal
@@ -319,7 +312,7 @@ for _, name in ipairs(picks.primary) do check(name .. " has a guide and is not s
 for _, name in ipairs(picks.secondary) do check(name .. " is a secondary profession with a guide", ns.ProfessionData[name] ~= nil and ns.ProfessionData[name].secondary == true) end
 
 -- On the journey panel
-M.P.professions = {}; ClassCoachDB.remindProfessions = true; ns.C.journey = nil; M.advance(3); tick(ns)
+M.P.professions = {}; ns.C.journey = nil; M.advance(3); tick(ns)
 check("nothing learned: the class's pair is suggested, and the three free ones", journey(ns):find("Learn Tailoring and Enchanting", 1, true) ~= nil
   and journey(ns):find("Also learn First Aid, Cooking and Fishing", 1, true) ~= nil, journey(ns))
 ClassCoachDB.professionGoal = "gold"; ns.C.journey = nil; M.advance(3); tick(ns)

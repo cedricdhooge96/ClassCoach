@@ -218,7 +218,7 @@ function Engine.professionReport(mine, who, options)
   local out = { ("Professions for your %s. Goal: %s."):format(who, goalName or "Make my own gear while leveling"),
     ("  Suggested: %s. %s"):format(table.concat(pair, " and "), why) }
   for _, name in ipairs(pair) do if guides[name] then out[#out + 1] = ("  %s: %s"):format(name, guides[name].about) end end
-  out[#out + 1] = "  Change the goal or pick your own two: Esc > Options > AddOns > ClassCoach > Professions."
+  out[#out + 1] = "  Change the goal or pick your own two: type /coach and open Professions."
   if #mine == 0 then out[#out + 1] = "  You have not learned a profession yet. Trainers are in every capital city: ask a guard." end
   local has = {}
   for _, p in ipairs(mine) do

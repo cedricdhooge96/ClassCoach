@@ -2,9 +2,10 @@
 --
 -- The addon never opens the game's Settings window itself (that is one known
 -- way to upset the action bars in combat), so this window is ClassCoach's own
--- plain frame: a sidebar of sections, each option on one row with its control
+-- plain frame: a sidebar of pages, each option on one row with its control
 -- on the right, a live preview where a setting is about looks, a first-time
--- setup page, and a page to share your settings as one line of text.
+-- setup page, "What to use" (UI/Choices.lua), and a page to share your settings
+-- and to report a mistake.
 -- Every control writes straight into the saved settings; the coach picks the
 -- change up on its next refresh.
 local _, ns = ...
@@ -12,21 +13,24 @@ local _, ns = ...
 local Window = {}
 ns.Window = Window
 
-local W, H, SIDE, HEAD = 660, 500, 164, 64
+-- It hangs from the top of the screen and ends above the ring, 312 units from the bottom
+-- where the ring reaches to 282: size, look and place are judged on the ring itself.
+local W, H, SIDE, HEAD, FROM_TOP = 660, 440, 164, 58, 16
 local BODY_W = W - SIDE - 48          -- content column
-local CONTROL_W = 196                  -- the right-hand column of a row
+local CONTROL_W = 220                  -- the right-hand column of a row
 local TEXT_W = BODY_W - CONTROL_W - 20
 
 -- Sidebar pages. A section page lists the options under that header in UI/Options.lua.
 Window.PAGES = {
   { id = "start", name = "Start here" },
+  { id = "use", name = "What to use" },
   { id = "Coach", name = "Coach", section = true, about = "The ring under your character: what to press now, what you already cast, what comes next." },
   { id = "Action bars", name = "Action bars", section = true, about = "Your bars by purpose: the fight on the main bar, emergencies on Action Bar 2, buffs on Action Bar 3." },
   { id = "Talents", name = "Talents", section = true, about = "Your build, followed inside the game's talent window." },
   { id = "Journey", name = "Journey", section = true, about = "The list beside the coach: XP, rested XP and what to do between fights." },
   { id = "Professions", name = "Professions", section = true, about = "Which two professions suit your class, and what to make next in each." },
   { id = "Look", name = "Look", section = true, about = "How the coach and the journey list are drawn." },
-  { id = "share", name = "Share" },
+  { id = "share", name = "Share and report" },
 }
 
 local S, C = ns.Style, ns.Style.COLORS
@@ -40,13 +44,16 @@ local function color(fs, c) fs:SetTextColor(c[1], c[2], c[3]) end
 -- Controls. Each takes the option and a function to call after a change.
 ---------------------------------------------------------------------------
 
+-- An option with its own get and set is not a saved setting (the debug trace's consent).
 local function value(o)
+  if o.get then return o.get() end
   local v = (o.perChar and charDB() or db())[o.key]
   if v == nil then return o.default end
   return v
 end
 
 local function write(o, v, changed)
+  if o.set then return o.set(v) end
   if ns.Options.set(db(), charDB(), o.key, v) and changed then changed(o) end
 end
 
@@ -94,10 +101,10 @@ local function picker(parent, o, changed)
     return a
   end
   f.prev, f.next = arrow("<", "LEFT", -1), arrow(">", "RIGHT", 1)
-  f.text = S.text(f, "body", 12, C.ink)
+  f.text = S.text(f, "body", 11, C.ink)
   f.text:SetPoint("CENTER")
   f.text:SetJustifyH("CENTER")
-  f.text:SetWidth(CONTROL_W - 48)
+  f.text:SetWidth(CONTROL_W - 44)
   f.text:SetWordWrap(false)
   function f.step(by)
     local list, at = o.choices(), 1
@@ -209,7 +216,7 @@ local function button(page, label, x, y, onClick, width)
 end
 
 -- A tile with one icon and the chosen highlight on it, so a look can be judged before a fight.
-local function preview(page, y, icon, styleKey, caption)
+local function preview(page, y, icon, style, caption)
   local tile = CreateFrame("Frame", nil, page)
   tile:SetSize(BODY_W, 76)
   tile:SetPoint("TOPLEFT", 0, y)
@@ -230,9 +237,7 @@ local function preview(page, y, icon, styleKey, caption)
   S.set(tile.caption, caption)
   tile.glow = ns.Glow.new()
   function tile.refresh()
-    local style = db()[styleKey]
-    if style == "off" then style = nil end
-    ns.Glow.show(tile.glow, style and tile.button or nil, style, db().glowColor)
+    ns.Glow.show(tile.glow, tile.button, style(db()), db().glowColor)
     tile.glow:SetFrameStrata("DIALOG")
     local level = Window.frame and Window.frame:GetFrameLevel()
     tile.glow:SetFrameLevel((type(level) == "number" and level or 10) + 20)
@@ -257,7 +262,7 @@ end
 
 local function refreshPage(page)
   for _, c in ipairs(page.controls) do c.refresh() end
-  if page.update then page.update() end
+  if page.update then page:update() end
   -- the previews follow the scroll position (Window.scrollBy shows only those in view)
   local f = Window.frame
   if f and f.pages[Window.current] == page then Window.scrollBy(0)
@@ -277,12 +282,12 @@ local function sectionPage(content, info)
   elseif info.id == "Action bars" then
     local icon = ns.C.lastView and ns.C.lastView.chain and ns.C.lastView.chain[1] and ns.C.lastView.chain[1].icon
     _, y = preview(page, y, icon or "Interface\\Icons\\Spell_Shadow_ShadowBolt",
-      "barGlow", "This is how the button to press looks on your action bars. Change the look or the colour below and watch it here.")
+      function(d) return d.barGlow end, "This is how the button to press looks on your action bars. Change the look or the colour below and watch it here.")
   elseif info.id == "Talents" then
     local state = ns.C.talentState
     local nextOne = state and state.plan and state.plan.readable and ns.Engine.talentSchedule(state.plan, ns.C.level or 1, 1)[1]
     _, y = preview(page, y, nextOne and nextOne.icon or "Interface\\Icons\\Spell_Shadow_UnholyStrength",
-      "talentGlow", "This is how your next talent looks in the talent window.")
+      ns.Glow.look, "This is how your next talent looks in the talent window. It follows the look you pick under Action bars.")
   end
   for _, section in ipairs(ns.Options.sections()) do
     if section.name == info.id then
@@ -299,6 +304,11 @@ local function sectionPage(content, info)
     button(page, "Undo the reset", 0, y, run("bar undo"), 150)
     button(page, "Refresh the CC macros", 162, y, run("macros"), 210)
     y = y - 32
+    button(page, "Stop Shift+number from changing my main bar", 0, y, run("pages"), 372)
+    y = y - 32
+  elseif info.id == "Professions" then
+    button(page, "Show the whole plan in chat", 0, y - 6, run("professions"), 220)
+    y = y - 38
   elseif info.id == "Talents" then
     y = y - 6
     local _, h2 = para(page, 0, y, "Drag the build card anywhere; it stays where you put it. To follow a build from a guide, type /coach build followed by an Icy Veins or Warcraft Tavern talent calculator link.", 11, C.muted)
@@ -310,53 +320,113 @@ local function sectionPage(content, info)
   return page
 end
 
--- A numbered step of the first-time setup (it is a sequence, so the numbers mean something).
-local function stepCard(page, n, y, title, body)
-  local num = S.text(page, "bold", 20, C.accent)
-  num:SetPoint("TOPLEFT", 0, y + 2)
-  S.set(num, tostring(n))
-  local t, h1 = para(page, 30, y, title, 13, C.ink, BODY_W - 30)
-  local b, h2 = para(page, 30, y - h1 - 4, body, 11, C.muted, BODY_W - 30)
-  return y - h1 - 4 - h2 - 10, t, b
+-- A page whose texts change while it is open lists its pieces in page.flow, top to bottom, and
+-- they are placed again after each change: { piece, x, gap under it, frame = true (not a text),
+-- beside = true (the next one goes on the same line) }. A text without words takes no room.
+local function arrange(page)
+  local y = 0
+  for _, e in ipairs(page.flow) do
+    local piece = e[1]
+    local empty = not e.frame and (piece:GetText() or "") == ""
+    piece:SetShown(not empty)
+    if not empty then
+      piece:ClearAllPoints()
+      piece:SetPoint("TOPLEFT", e[2], y + (e.lift or 0))
+      local h = e.frame and piece:GetHeight() or not e.frame and piece:GetStringHeight()
+      if not e.beside then y = y - (type(h) == "number" and h or 14) - e[3] end
+    end
+  end
+  page:SetHeight(-y + 4)
+end
+
+-- What such a page says also changes by itself: a buff was cast, a bar was filled.
+local function live(page)
+  local waited = 0
+  S.on(page, "OnUpdate", function(_, dt)
+    waited = waited + dt
+    if waited < 0.5 then return end
+    waited = 0
+    page:update()
+    Window.scrollBy(0)   -- it may have become longer or shorter
+  end)
+  return page
+end
+Window.arrange, Window.live, Window.para, Window.newPage, Window.WIDTH = arrange, live, para, newPage, BODY_W
+
+-- Are the coach's fight spells on your bars? (Where does not matter.) Unknown counts as done: no nagging.
+local function barsDone()
+  local c = ns.C
+  if not c.lastState or not c.slots or not (c.profile and c.profile.bars) then return true end
+  for _, e in ipairs(c.barPlan(c.lastState).fight or {}) do
+    if e.index and not c.slots[e.item and "item:" .. e.item or e.macro and "macro:" .. e.macro or e.label] then return false end
+  end
+  return true
+end
+local function smartKey() return ns.Smart.key() end
+
+-- "Action Bar 2 and Action Bar 3 are off...", or nil.
+local function barsOff()
+  local off = {}
+  for bar = 2, 3 do if ns.API.barShown(bar) == false then off[#off + 1] = ns.API.barInfo(bar).name end end
+  if #off == 0 then return nil end
+  return ("%s %s off: turn %s on under Esc > Options > Action Bars."):format(table.concat(off, " and "), #off == 1 and "is" or "are", #off == 1 and "it" or "them")
 end
 
 local function startPage(content)
   local page = newPage(content)
-  local y = 0
-  local _, h = para(page, 0, y, "Four steps, once. After that the coach looks after itself.", 12, C.muted)
-  y = y - h - 18
-  y = stepCard(page, 1, y, "Lay out your action bars",
-    "The fight on your main bar, emergencies on Action Bar 2, buffs on Action Bar 3, with no gaps. What was there can be put back.")
-  button(page, "Reset my bars", 30, y, run("bar reset"), 150)
-  button(page, "Undo", 192, y, run("bar undo"), 80)
-  y = y - 24 - 22
-  y = stepCard(page, 2, y, "Bind the smart key",
-    "One key that walks the coach's plan. Bind it under Options, Keybindings, AddOns, ClassCoach.")
-  page.smartLine = S.text(page, "body", 11, C.ok)
-  page.smartLine:SetPoint("TOPLEFT", 30, y + 4)
-  y = y - 18
-  local _, buildLine
-  y, _, buildLine = stepCard(page, 3, y, "Follow a talent build", "")
-  page.buildLine = buildLine
-  y = stepCard(page, 4, y, "Place the coach",
-    "Drag the ring where you like, then lock it. The demo plays every state the coach can show.")
-  button(page, "Play the demo", 30, y, run("demo"), 150)
-  local lock = switch(page, ns.Options.find("locked"))
-  lock:SetPoint("TOPLEFT", 196, y - 3)
-  page.controls[#page.controls + 1] = lock
+  page.flow, page.steps = {}, {}
+  local function add(piece, x, gap, more)
+    local e = more or {}
+    e[1], e[2], e[3] = piece, x, gap
+    page.flow[#page.flow + 1] = e
+    return piece
+  end
+  local function step(title, body, under)
+    local n = #page.steps + 1
+    local num = S.text(page, "bold", 20, C.accent)
+    S.set(num, tostring(n))
+    add(num, 0, 0, { beside = true, lift = 2 })
+    add(para(page, 0, 0, title, 13, C.ink, BODY_W - 30), 30, 4)
+    page.steps[n] = { num = num, body = add(para(page, 0, 0, body, 11, C.muted, BODY_W - 30), 30, under or 5),
+      line = add(para(page, 0, 0, "", 11, C.ok, BODY_W - 30), 30, 5) }
+    return page.steps[n]
+  end
+  -- a step's own answer, green when it is done and amber when it needs you
+  local function answer(s, done, text)
+    S.set(s.line, text or "")
+    color(s.line, done and C.ok or C.warn)
+    color(s.num, done and C.ok or C.accent)
+  end
+
+  add(para(page, 0, 0, "Four steps, once for each character. After that the coach looks after itself.", 12, C.muted), 0, 14)
+  local bars = step("Lay out your action bars",
+    "The fight on your main bar, emergencies on Action Bar 2, buffs on Action Bar 3. Fill uses empty buttons only. Undo puts back what a reset replaced.")
+  add(button(page, "Fill empty buttons", 0, 0, run("bar"), 144), 30, 0, { frame = true, beside = true })
+  add(button(page, "Reset to the coach's layout", 0, 0, run("bar reset"), 196), 182, 0, { frame = true, beside = true })
+  add(button(page, "Undo", 0, 0, run("bar undo"), 62), 386, 15, { frame = true })
+  local smart = step("Pick your smart key", "One key for the whole fight: each press casts one spell, the next one the coach shows.")
+  page.smartLine = smart.line
+  page.listen = add(button(page, "", 0, 0, function() Window.listen(not Window.listening) end, 196), 30, 15, { frame = true })
+  local build = step("Follow a talent build", "", 15)
+  page.buildLine = build.body
+  local spot = step("Place the coach", "Drag the ring, under this window, to where you like it, then lock it. The demo plays everything the coach can show.")
+  local lock = switch(page, ns.Options.find("locked"), function() refreshPage(page) end)
+  add(lock, 196, 0, { frame = true, beside = true, lift = -3 })
   local lockText = S.text(page, "body", 11, C.muted)
   lockText:SetPoint("LEFT", lock, "RIGHT", 8, 0)
   S.set(lockText, "Locked in place")
-  y = y - 24 - 12
+  add(button(page, "Play the demo", 0, 0, run("demo"), 144), 30, 0, { frame = true })
+  page.controls[#page.controls + 1] = lock
+
   function page.update()
-    local keys = ns.Smart.status().keys
-    if keys.next then
-      S.set(page.smartLine, "Bound to " .. keys.next .. ". Type /coach smart to see its steps.")
-      color(page.smartLine, C.ok)
-    else
-      S.set(page.smartLine, "Not bound yet.")
-      color(page.smartLine, C.warn)
-    end
+    local off = barsOff()
+    local laid = ns.C.profile and ns.C.profile.bars and barsDone()
+    answer(bars, not off and laid ~= false, off or laid and "Your fight spells are on your bars." or laid == false and "Not every fight spell is on your bars yet."
+      or "There is no layout for this class yet.")
+    local key = smartKey()
+    answer(smart, key ~= nil and not Window.listening and Window.keyTook ~= false, Window.listening and "Now press the key. Shift, Ctrl and Alt may go with it. Esc stops."
+      or Window.keySaid or (key and key .. " is your smart key.") or "Not picked yet.")
+    S.set(page.listen.label, Window.listening and "Waiting for your key..." or key and "Pick another key" or "Press the key you want")
     local state = ns.C.talentState
     local text
     if not state then
@@ -367,9 +437,11 @@ local function startPage(content)
       text = text .. " Open your talent window: the next talent is lit there."
     end
     S.set(page.buildLine, text)
+    answer(build, state ~= nil)
+    answer(spot, db().locked == true or charDB().focusPos ~= nil)
+    arrange(page)
   end
-  page:SetHeight(-y + 12)
-  return page
+  return live(page)
 end
 
 local function sharePage(content)
@@ -409,6 +481,8 @@ local function sharePage(content)
   page.result:SetWidth(BODY_W - 162)
   button(page, "Use these settings", 0, y, function()
     local taken, skipped = ns.Options.import(page.inBox:GetText(), db(), charDB())
+    local more = #skipped - 5   -- a line of an older version can name twenty settings that are gone
+    if more > 0 then skipped = { skipped[1], skipped[2], skipped[3], skipped[4], ("%s and %d more"):format(skipped[5], more) } end
     if not taken then
       S.set(page.result, "That is not a ClassCoach settings line.")
       color(page.result, C.warn)
@@ -416,10 +490,19 @@ local function sharePage(content)
       S.set(page.result, ("%d setting%s used."):format(taken, taken == 1 and "" or "s")
         .. (#skipped > 0 and (" Not used: " .. table.concat(skipped, ", ") .. ".") or ""))
       color(page.result, #skipped > 0 and C.warn or C.ok)
-      page.update()
+      page:update()
     end
   end, 150)
-  y = y - 24 - 12
+  y = y - 24 - 24
+  local _, h4 = para(page, 0, y, "Something wrong?", 13, C.ink)
+  y = y - h4 - 3
+  local _, h5 = para(page, 0, y, "The report holds what ClassCoach reads from the game and what went wrong. Its window says where to send it.", 11, C.muted)
+  y = y - h5 - 8
+  button(page, "Make a report", 0, y, run("debug"), 150)
+  y = y - 24 - 18
+  y = optionRow(page, { key = "trace", kind = "check", name = "Record a debug trace",
+    tip = "Writes down what the coach sees and decides in your fights: your spells, their timers, your mana, its advice. It stays on this computer until you send it, and player names are never in it.",
+    get = function() return ns.Trace.consent() == true end, set = ns.Trace.answer }, y)
   function page.update()
     page.exported = ns.Options.export(db())
     page.out:SetText(page.exported)
@@ -483,7 +566,7 @@ end
 local function create()
   local f = CreateFrame("Frame", "ClassCoachSettings", UIParent)
   f:SetSize(W, H)
-  f:SetPoint("CENTER", 0, 40)
+  f:SetPoint("TOP", 0, -FROM_TOP)
   f:SetFrameStrata("DIALOG")
   f:SetClampedToScreen(true)
   f:EnableMouse(true)
@@ -502,7 +585,7 @@ local function create()
   f.headRule:SetPoint("TOPLEFT", 0, -HEAD); f.headRule:SetPoint("TOPRIGHT", 0, -HEAD); f.headRule:SetHeight(1)
   f.headRule:SetColorTexture(C.line[1], C.line[2], C.line[3], 1)
   f.title = S.text(f, "title", 20, C.accent)
-  f.title:SetPoint("TOPLEFT", 22, -14)
+  f.title:SetPoint("TOPLEFT", 22, -12)
   S.set(f.title, "ClassCoach")
   f.sub = S.text(f, "body", 11, C.muted)
   f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
@@ -512,7 +595,7 @@ local function create()
   -- the page area scrolls with the mouse wheel; a thin bar shows where you are
   f.scroll = CreateFrame("ScrollFrame", nil, f)
   f.scroll:SetPoint("TOPLEFT", SIDE + 24, -HEAD - 20)
-  f.scroll:SetPoint("BOTTOMRIGHT", -24, 18)
+  f.scroll:SetPoint("BOTTOMRIGHT", -24, 10)
   f.content = CreateFrame("Frame", nil, f.scroll)
   f.content:SetSize(BODY_W, 10)
   f.scroll:SetScrollChild(f.content)
@@ -526,11 +609,19 @@ local function create()
   -- Esc closes it, out of combat. In a fight the window leaves the keyboard alone.
   S.on(f, "OnKeyDown", function(self, key)
     if InCombatLockdown() then return end
-    if key == "ESCAPE" then
-      pcall(self.SetPropagateKeyboardInput, self, false)
-      Window.close()
-    else
+    if not Window.listening and key ~= "ESCAPE" then
       pcall(self.SetPropagateKeyboardInput, self, true)
+      return
+    end
+    -- This key is for the window and not for the game: from the next frame on they all go through
+    -- again, or a fight that starts now would find every key dead.
+    pcall(self.SetPropagateKeyboardInput, self, false)
+    C_Timer.After(0, function() if not InCombatLockdown() then pcall(self.SetPropagateKeyboardInput, self, true) end end)
+    if not Window.listening then Window.close()
+    elseif key == "ESCAPE" then Window.listen(false)
+    elseif not IsKeyPressIgnoredForBinding(key) then   -- Shift, Ctrl and Alt alone wait for the key they go with
+      Window.keyTook, Window.keySaid = ns.C.bindSmartKey(CreateKeyChordStringUsingMetaKeyState(key))
+      Window.listen(false)
     end
   end)
   f:Hide()
@@ -542,15 +633,24 @@ local function keyboard(on)
   local f = Window.frame
   if not f or InCombatLockdown() then return end
   pcall(f.EnableKeyboard, f, on)
-  pcall(f.SetPropagateKeyboardInput, f, true)
+  if on then pcall(f.SetPropagateKeyboardInput, f, true) end
+end
+
+-- The setup page waits for the key you want as smart key (on = true), or stops waiting.
+function Window.listen(on)
+  if on and InCombatLockdown() then return end
+  Window.listening = on or nil
+  if on then Window.keyTook, Window.keySaid = nil, nil; keyboard(true) end
+  Window.refresh()
 end
 
 function Window.scrollBy(dy)
   local f = Window.frame
   local page = f and f.pages[Window.current]
   if not page then return end
+  f.content:SetHeight(page:GetHeight())   -- a page can grow while it is open
   local visible = f.scroll:GetHeight()
-  visible = type(visible) == "number" and visible > 0 and visible or (H - HEAD - 38)
+  visible = type(visible) == "number" and visible > 0 and visible or (H - HEAD - 30)
   local most = math.max(0, page:GetHeight() - visible)
   Window.offset = math.max(0, math.min(most, (Window.offset or 0) + dy))
   f.scroll:SetVerticalScroll(Window.offset)
@@ -570,7 +670,15 @@ function Window.scrollBy(dy)
   end
 end
 
--- Shows a page by id ("start", a section name, "share").
+-- The page /coach opens on: where you were last, on this character. "Start here" only comes back
+-- while its first two steps still wait for you.
+local function home()
+  local last = charDB().page
+  if last and last ~= "start" then return last end
+  return barsDone() and smartKey() and "use" or "start"
+end
+
+-- Shows a page by id ("start", "use", a section name, "share").
 function Window.show(id)
   local f = Window.frame or create()
   local info
@@ -579,20 +687,20 @@ function Window.show(id)
   for _, p in pairs(f.pages) do p:Hide() end
   local page = f.pages[info.id]
   -- A page laid out before the typefaces changed has the wrong line heights: build it again.
-  if page and page.fontEpoch ~= S.fontEpoch then
+  local epoch = S.fontEpoch or 0
+  if page and page.fontEpoch ~= epoch then
     page:Hide()
     for _, t in ipairs(page.previews) do ns.Glow.hide(t.glow) end
     page = nil
   end
   if not page then
     if info.id == "start" then page = startPage(f.content)
+    elseif info.id == "use" then page = ns.Choices.page(f.content)
     elseif info.id == "share" then page = sharePage(f.content)
     else page = sectionPage(f.content, info) end
-    page.fontEpoch = S.fontEpoch
+    page.fontEpoch = epoch
     f.pages[info.id] = page
   end
-  f.content:SetHeight(page:GetHeight())
-  refreshPage(page)
   page:Show()
   for _, n in ipairs(f.nav) do
     local on = n.id == info.id
@@ -602,8 +710,9 @@ function Window.show(id)
   for _, p in pairs(f.pages) do
     for _, t in ipairs(p.previews) do if p ~= page then ns.Glow.hide(t.glow) end end
   end
-  Window.current, Window.offset = info.id, 0
-  Window.scrollBy(0)
+  Window.current, Window.offset, Window.listening, Window.keyTook, Window.keySaid = info.id, 0, nil, nil, nil
+  charDB().page = info.id
+  refreshPage(page)   -- measures it, so the page has to be shown and current by now
   S.set(f.sub, subtitle())
   -- the game itself measures the page once it is drawn: anything that does not fit is noted (/coach layout)
   if C_Timer and ns.C and ns.C.noteLayout then C_Timer.After(0.5, function() pcall(ns.C.noteLayout, "settings, " .. info.name) end) end
@@ -617,29 +726,30 @@ end
 function Window.close()
   local f = Window.frame
   if not f then return end
+  Window.listening = nil
   for _, p in pairs(f.pages) do for _, t in ipairs(p.previews) do ns.Glow.hide(t.glow) end end
   f:Hide()
   keyboard(false)
 end
 
 function Window.toggle(id)
-  if Window.frame and Window.frame:IsShown() and (not id or id == Window.current) then Window.close() else Window.show(id or Window.current or "start") end
+  if Window.frame and Window.frame:IsShown() and (not id or id == Window.current) then Window.close() else Window.show(id or home()) end
 end
 
 function Window.isOpen() return Window.frame ~= nil and Window.frame:IsShown() end
 
--- Settings can change elsewhere (/coach set, the game's page): the open page catches up.
+-- Settings can change elsewhere (/coach set): the open page catches up.
 function Window.refresh()
   local f = Window.frame
   local page = f and f:IsShown() and f.pages[Window.current]
   if page then refreshPage(page) end
 end
 
--- A fight ending: a window opened during the fight gets its Esc key now. Nothing
--- changes when a fight starts: keys pass straight through to the game, and the
--- key script does nothing in combat.
+-- A fight ending: a window opened during the fight gets its Esc key now. When one starts, the
+-- setup page stops waiting for a key; keys pass straight through to the game, and the key
+-- script does nothing in combat.
 function Window.combat(inCombat)
   local f = Window.frame
-  if inCombat or not f or not f:IsShown() then return end
-  keyboard(true)
+  if not f or not f:IsShown() then return end
+  if not inCombat then keyboard(true) elseif Window.listening then Window.listen(false) end
 end

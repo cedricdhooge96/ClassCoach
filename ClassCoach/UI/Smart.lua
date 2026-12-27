@@ -11,8 +11,8 @@
 --     after a fight, and after its last step.
 --   * The coach reads where the sequence is (QueryCastSequence, the same
 --     thing the game's own buttons read) and shows exactly that step.
---   * One key, bound in the game's Keybindings screen (AddOns > ClassCoach).
---     It will not cut off a spell you are channeling.
+--   * One key, picked on the setup page, with /coach smart 1, or in the game's
+--     Keybindings screen. It will not cut off a spell you are channeling.
 --
 -- This is the same mechanism a /castsequence macro uses: one press, one action.
 local _, ns = ...
@@ -23,7 +23,6 @@ ns.Smart = Smart
 local NAME = "ClassCoachSmartButton"
 Smart.NAME = NAME
 local BIND = { next = "CLICK " .. NAME .. ":LeftButton" }
-local CLICKS = { next = "LeftButton" }
 
 -- Names shown in the game's Keybindings screen
 BINDING_HEADER_CLASSCOACH = "ClassCoach"
@@ -121,15 +120,33 @@ function Smart.status()
   return out
 end
 
--- Binds a key without the Keybindings screen: /coach smart 1
-function Smart.bind(what, key)
-  if not CLICKS[what] or not Smart.button or inCombat() then return false end
-  local ok = pcall(function()
-    SetBindingClick(key, NAME, CLICKS[what])
+-- "SHIFT-2" as a player says it: "Shift+2".
+function Smart.pretty(key)
+  return (key:gsub("(%u+)%-", function(m) return m:sub(1, 1) .. m:sub(2):lower() .. "+" end))
+end
+-- The key as the player says it, or nil when none is picked.
+function Smart.key()
+  local key = ns.API.plain(ns.API.try(GetBindingKey, BIND.next))
+  return type(key) == "string" and Smart.pretty(key) or nil
+end
+
+-- Puts the smart key on a key ("1", "SHIFT-2") and takes it off the one it had, or two keys
+-- would go on casting. Returns true when the game took it: a word that is no key ("banana")
+-- raises no error, so the binding is read back.
+function Smart.bind(key)
+  if not Smart.button or inCombat() then return false end
+  local ok, took = pcall(function()
+    local old = { GetBindingKey(BIND.next) }
+    SetBindingClick(key, NAME, "LeftButton")
+    local now = {}
+    for _, k in ipairs({ GetBindingKey(BIND.next) }) do now[k] = true end
+    if not now[key] then return false end
+    for _, k in ipairs(old) do if k ~= key then SetBinding(k) end end
     SaveBindings(GetCurrentBindingSet())
+    return true
   end)
   keysAt = -100   -- read the keys again
-  return ok
+  return ok and took
 end
 
 function Smart.describe()

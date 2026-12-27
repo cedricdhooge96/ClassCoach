@@ -59,7 +59,7 @@ function Journey.create(charDB, db)
   f:SetFrameStrata("LOW")   -- below the action bars, like the coach
   f:SetClampedToScreen(true)
   S.skin(f)
-  S.apply(f, db, db.journeyScale)
+  S.apply(f, db, db.scale)
   Journey.place()
   f:SetMovable(true)
   f:EnableMouse(true)
@@ -148,7 +148,7 @@ function Journey.render(view)
     return
   end
   if Journey.visible ~= true then f:Show(); Journey.visible = true end
-  ns.Style.apply(f, Journey.db, Journey.db.journeyScale)
+  ns.Style.apply(f, Journey.db, Journey.db.scale)
   if Journey.repin then
     local pinned = ns.Style.pin(f)
     if pinned then Journey.charDB.journeyPos = pinned; Journey.repin = false end

@@ -35,6 +35,7 @@ check("one line explains the first", f.status.text == "Cast Lightning Shield bef
 local C = ns.Style.COLORS
 check("the lantern light under the coach turns amber with something to do before the pull", f.wash.color and f.wash.color[1] == C.warn[1]
   and f.wash.alpha and f.wash.alpha > 0 and f.wash.alpha <= 0.35, tostring(f.wash.alpha))
+M.advance(2); f = tick(ns)   -- the journey list is read every two seconds
 local firstRow = ns.Journey.frame.rows[1]
 check("the first thing to do now carries the gold stripe, the others not", firstRow.stripe.shown == true and ns.Journey.frame.rows[2].stripe.shown ~= true)
 check("no missing list in words", not f.status.text:find("No shield"), f.status.text)
@@ -137,7 +138,7 @@ local tips = r and table.concat(r.tips, " | ") or ""
 check("too many shocks before 20: tip", tips:find("3 shocks on one enemy") ~= nil, tips)
 check("report casts line", r and r.casts and r.casts:find("Earth Shock ×3") ~= nil, r and r.casts)
 
-M.fire("PLAYER_LEVEL_UP", 16)
+M.fire("PLAYER_LEVEL_UP", 16); tick(ns)
 local flashed = ns.Panel.frame.msg.text
 check("level-up trainer tip", flashed:find("Cure Poison") ~= nil, flashed)
 check("level-up talent tip", flashed:find("Mental Dexterity") ~= nil, flashed)
@@ -164,9 +165,6 @@ f = facing(6)
 check("grey enemy gives no XP", missing(ns) == "Grey to you: no XP", missing(ns))
 f = facing(7)
 check("green enemy is fine", missing(ns) == "", missing(ns))
-ClassCoachDB.threat = false; f = facing(17)
-check("enemy warning can be switched off", missing(ns) == "", missing(ns))
-ClassCoachDB.threat = true
 target(nil)
 
 -- The roadmap on the journey panel
@@ -176,9 +174,6 @@ check("journey: next milestone", journey(ns):find("At level 14: Cozy Sleeping Ba
 M.P.level = 20; M.fire("PLAYER_LEVEL_UP", 20); M.advance(3); tick(ns)
 check("journey: class milestone due now", journey(ns):find("Water totem quest and Ghost Wolf") ~= nil, journey(ns))
 check("journey: dungeon in range (Forever's levels: Hall of Thanes ends at 18)", journey(ns):find("Dungeon: The Deadmines", 1, true) ~= nil, journey(ns))
-ClassCoachDB.roadmap = false; M.advance(3); tick(ns)
-check("roadmap can be switched off", not journey(ns):find("Quest in:"), journey(ns))
-ClassCoachDB.roadmap = true
 M.P.level = 12; M.fire("PLAYER_LEVEL_UP", 12); M.advance(3); tick(ns)
 
 -- Supplies: quiet on the road unless you are out, loud at a vendor
@@ -310,20 +305,9 @@ check("a newly learned spell takes the first free button of its bar, and nothing
   prepBefore .. " -> " .. barRow(49))
 ClassCoachDB.autoBar = false
 
--- The settings screen
-local S = M.settings
-check("settings page registered with the game", S.category ~= nil and S.category.name == "ClassCoach")
-local count = 0
-for _ in pairs(S.list) do count = count + 1 end
-check("every option made it onto the page", count == 47 and #ns.Options.registered == 47 and #ns.Options.keys() == 47, count)
-check("sections and action buttons", #S.headers == 7 and #S.buttons == 5, #S.headers .. "/" .. #S.buttons)
-check("options write to the saved settings", S.list.compact.tbl == ClassCoachDB and S.list.specChoice.tbl == ClassCoachCharDB)
-check("slider shows its unit", S.list.opacity.opts.format(60) == "60%" and S.list.scale.opts.format(1.1) == "1.10x")
-local specs = S.list.specChoice.getOptions()
-check("profile choices for this class", #specs == 3 and specs[1].value == "auto" and specs[2].value == "Enhancement" and specs[3].value == "Restoration", #specs)
-SlashCmdList.CLASSCOACH("")
-ClassCoach_OnAddonCompartmentClick()
-check("the addon never opens the game's settings panel itself", S.opened == nil, tostring(S.opened))
+-- Settings
+local specs = ns.Options.find("specChoice").choices()
+check("profile choices for this class", #specs == 3 and specs[1][1] == "auto" and specs[2][1] == "Enhancement" and specs[3][1] == "Restoration", #specs)
 SlashCmdList.CLASSCOACH("set compact on")
 check("/coach set: a switch", ClassCoachDB.compact == true)
 SlashCmdList.CLASSCOACH("set compact off"); SlashCmdList.CLASSCOACH("set opacity 400")
@@ -336,20 +320,14 @@ check("explanation shown by default", f.why.text ~= "" and f.why.shown, f.why.te
 ClassCoachDB.compact = true; f = tick(ns)
 check("compact hides the explanation and keeps the icons", f.why.text == "" and nextText(f) ~= "", nextText(f))
 ClassCoachDB.compact = false
-ClassCoachDB.showMana = false; f = tick(ns)
-check("mana bar can be switched off", f.bar.shown == false)
-ClassCoachDB.showMana = true
 ClassCoachDB.showCoach = false; f = tick(ns)
 check("coach panel can be hidden", f.shown == false)
 check("hidden coach panel does not stop the journey panel", journey(ns) ~= "(hidden)", journey(ns))
 ClassCoachDB.showCoach = true; f = tick(ns)
 check("and shown again", f.shown == true)
-ClassCoachDB.journey = false; tick(ns)
+SlashCmdList.CLASSCOACH("set journey off"); tick(ns)
 check("journey panel can be switched off", journey(ns) == "(hidden)")
-ClassCoachDB.journey = true
-ClassCoachDB.food = false; M.P.buffs = {}; M.fire("UNIT_AURA", "player"); M.advance(2); tick(ns)
-check("food reminder can be switched off", not journey(ns):find("No food buff"), journey(ns))
-ClassCoachDB.food = true
+SlashCmdList.CLASSCOACH("set journey on"); tick(ns)
 ClassCoachCharDB.specChoice = "Enhancement"; tick(ns)
 check("profile picked on the settings screen", ns.C.profileWhy == "chosen", tostring(ns.C.profileWhy))
 ClassCoachCharDB.specChoice = "auto"; tick(ns)

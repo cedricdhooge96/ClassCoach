@@ -383,11 +383,10 @@ function Talents.update(state, db, level)
   for i = used + 1, MARKS do holder.marks[i].node = nil; holder.marks[i]:Hide() end
   -- the glow means "spend a point here now": with no point to spend, only the Next tag shows
   local canSpend = state.unspent == nil or state.unspent > 0
-  ns.Glow.show(holder.glow, canSpend and glowOn or nil, db.talentGlow or "glow", db.glowColor, LAYER_LEVEL - 10, LAYER)
-  Talents.nextFound = glowOn ~= nil
+  ns.Glow.show(holder.glow, canSpend and glowOn or nil, ns.Glow.look(db), db.glowColor, LAYER_LEVEL - 10, LAYER)
 
   -- a veil over every talent that is not part of the build
-  local outside = db.talentDim ~= false and plan.readable and ns.Engine.outsideBuild(plan, state.have) or {}
+  local outside = plan.readable and ns.Engine.outsideBuild(plan, state.have) or {}
   local veiled = 0
   for node in pairs(outside) do
     local button = buttons[node]
@@ -405,15 +404,8 @@ function Talents.update(state, db, level)
   Talents.veiled = veiled
 
   -- the card
-  local card = holder.card
-  if db.talentList ~= false then
-    place(card, t, db)
-    fillCard(card, state, db, level or 1)
-    card:Show()
-  else
-    card.text = nil
-    card:Hide()
-  end
+  place(holder.card, t, db)
+  fillCard(holder.card, state, db, level or 1)
   if not Talents.shown then holder:Show() end
   Talents.shown = true
   return true
@@ -494,7 +486,7 @@ end
 -- At a level-up with a talent point: which talent to take, with Learn when you turned that on.
 -- entry: the first line of Engine.talentSchedule. Returns true when shown.
 function Talents.toast(entry, db, level)
-  if not entry or db.talentToast == false or (level or 0) < ns.Engine.FIRST_TALENT_LEVEL then return false end
+  if not entry or (level or 0) < ns.Engine.FIRST_TALENT_LEVEL then return false end
   local f = Talents.toastFrame or makeToast()
   Talents.toastFrame = f
   f.icon:SetTexture(entry.icon or "Interface\\Icons\\INV_Misc_QuestionMark")

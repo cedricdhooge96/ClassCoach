@@ -1,4 +1,4 @@
--- /coach, what /coach check prints, and the minimap's addon menu.
+-- /coach, the reports for a mistake in the addon, the smart key's binding, and the minimap's addon menu.
 local _, ns = ...
 local C, API, Engine, Profiles, say, safely = ns.C, ns.API, ns.Engine, ns.Profiles, ns.say, ns.safely
 
@@ -7,8 +7,10 @@ local function describe(v)
   return tostring(v)
 end
 
--- quiet = true: only into the trace (no chat), for the snapshot after login
-local function check(quiet)
+local ISSUES = "https://github.com/cedricdhooge96/ClassCoach/issues"
+
+-- What the addon can read on this client, line by line.
+local function checkLines()
   local out = {}
   local function add(fmt, ...) out[#out + 1] = fmt:format(...) end
   local _, build, _, interface = API.try(GetBuildInfo)
@@ -85,19 +87,71 @@ local function check(quiet)
     #swings, swings[2] and ("%.1f"):format(swings[#swings] - swings[#swings - 1]) or "?", tostring(API.inMeleeRange()), C.dropsSeen or 0)
   add("events refused: %s", #C.refused > 0 and table.concat(C.refused, " ") or "none")
   add("errors logged: %d (see ClassCoachDB.log after /reload)", ClassCoachDB.log and #ClassCoachDB.log or 0)
-  -- everything above also goes into the debug trace, so /coach trace export carries it
+  return out
+end
+
+-- Notes them in the debug trace, so /coach trace export carries them, and prints them.
+-- quiet = true: no chat, for the snapshot after login.
+function C.check(quiet)
+  local out = checkLines()
   for _, l in ipairs(out) do ns.Trace.add("check", "%s", l) end
   for _, l in ipairs(ns.Style.layoutCheck()) do ns.Trace.add("layout", "%s", l) end
   if quiet then return end
   for _, l in ipairs(out) do print("|cff9aa0a8" .. l .. "|r") end
   ClassCoachDB.report = out
 end
-C.check = check
+
+-- What the addon caught in itself: the last `most` lines of its log, and what is paused or blocked.
+local function errorLines(most)
+  local list, out = ClassCoachDB.log or {}, {}
+  local function add(...) out[#out + 1] = table.concat({ ... }) end
+  add(#list, " problem(s) recorded by the addon", #list > 0 and "; the latest:" or ".")
+  for i = math.max(1, #list - most + 1), #list do add(tostring(list[i])) end
+  if C.lastError then add("last refresh error: ", tostring(C.lastError)) end
+  if C.refused and #C.refused > 0 then add("events the game refused: ", table.concat(C.refused, ", ")) end
+  if C.blocked then add("blocked actions: ", table.concat(C.blocked, " | ")) end
+  if ns.Smart.error then add("smart key: ", tostring(ns.Smart.error)) end
+  if C.macrosPaused then add("automatic macro updates are paused until /reload") end
+  if C.barPaused then add("automatic bar filling is paused until /reload") end
+  return out
+end
+
+-- Everything a report of a mistake needs, in one text. Player names are taken out: it is meant for a public page.
+local function reportText()
+  local out = { "ClassCoach " .. tostring(API.addonVersion()) .. ". What went wrong (please write it here):", "", "" }
+  local function part(title, lines)
+    out[#out + 1] = "== " .. title
+    for _, l in ipairs(lines) do out[#out + 1] = ns.Trace.anonymous(l) end
+    out[#out + 1] = ""
+  end
+  part("problems", errorLines(25))
+  part("what the addon reads", checkLines())
+  part("texts on screen that do not fit", ns.Style.layoutCheck())
+  part("when the bars went", C.barsGone and C.barLines(C.barsGone) or { "they did not" })
+  part("debug trace", { ns.Trace.status() })
+  return table.concat(out, "\n")
+end
+
+-- Puts the smart key on a key. Returns whether the game took it, and what to tell the player: also
+-- what the key did before, so a button that lost its key is no surprise.
+function C.bindSmartKey(key)
+  if API.inCombat() then return false, "The smart key can only be set up out of combat." end
+  ClassCoachDB.smartKey, C.smartWanted = true, true
+  C.syncMacros(false)   -- it uses a few CC macros (wand, demon, attack)
+  if not C.syncSmart() then return false, "The smart key could not be set up on this client. /coach debug makes a report." end
+  local name, before = ns.Smart.pretty(key), API.plain(API.try(GetBindingAction, key))
+  if not ns.Smart.bind(key) then return false, "The game does not take " .. name .. " as a key. Pick another one." end
+  local said = name .. " is your smart key now."
+  if type(before) == "string" and before ~= "" and not before:find(ns.Smart.NAME, 1, true) then
+    said = ("%s It used to be \"%s\", which no longer has this key."):format(said, tostring(API.plain(API.try(GetBindingName, before)) or before))
+  end
+  return true, said
+end
 
 -- The settings are ClassCoach's own window (UI/Window.lua). The addon never
 -- opens the game's Settings window itself: an addon showing one of the game's
 -- panels is a known way to make protected frames (action bars, the pet bar)
--- misbehave in combat. The game's page (Esc > Options > AddOns) is there too.
+-- misbehave in combat.
 local function openSettings(page)
   safely("settings window", ns.Window.toggle, page)
 end
@@ -117,100 +171,51 @@ function ClassCoach_OnAddonCompartmentLeave() safely("addon menu", function() if
 
 SLASH_CLASSCOACH1, SLASH_CLASSCOACH2 = "/coach", "/classcoach"
 
--- Every command once: its names, its lines in /coach help (without `help` it is left out there) and what it does.
+-- Every command once: its names and what it does. The ones with a `help` line are for every
+-- player; the rest are buttons in the settings window, or for finding a mistake in the addon,
+-- and are left out of /coach help: twenty lines helped nobody.
 local COMMANDS
 local function printHelp()
-  for _, c in ipairs(COMMANDS) do
-    for _, line in ipairs(type(c.help) == "table" and c.help or { c.help }) do print("  " .. line) end
-  end
-end
-local function unknown()
   say("Coach for " .. C.profile.spec .. ". Commands:")
-  printHelp()
+  for _, c in ipairs(COMMANDS) do if c.help then print("  " .. c.help) end end
 end
 
 COMMANDS = {
   { "", "options", "config", "settings",
-    help = "/coach — the settings window (/coach setup: the first-time setup; /coach share: your settings as one line)",
+    help = "/coach - the settings window: first setup, your bars, your talents",
     run = function() openSettings() end },
-  { "set",
-    help = "/coach set — change a setting from chat",
+  { "use",
+    help = "/coach use - which buff, armor or stance to use now, and why",
+    run = function() ns.Window.show("use") end },
+  { "smart",
+    help = "/coach smart 1 - one key for the whole fight, here on 1. Any key works",
     run = function(arg)
-      -- /coach set compact on     /coach set opacity 40     /coach set (lists them)
-      local key, value = arg:match("^(%S+)%s*(.*)$")
-      local option = key and ns.Options.find(key)
-      if not option then
-        say("Options: " .. table.concat(ns.Options.keys(), ", ") .. ". Example: /coach set compact on")
+      local key = arg:match("^next%s+(%S+)$") or arg:match("^%S+$")   -- "next": how it was written while there were two keys
+      if API.inCombat() then say("The smart key can only be set up out of combat.") return end
+      if key then
+        local _, said = C.bindSmartKey(key:upper())
+        say(said)
       else
-        local store = option.perChar and ClassCoachCharDB or ClassCoachDB
-        local v = value:lower()
-        if option.kind == "check" then
-          if v == "" then store[option.key] = not store[option.key] else store[option.key] = (v == "on" or v == "1" or v == "true" or v == "yes") end
-        elseif option.kind == "slider" then
-          local n = tonumber(v)
-          if n then store[option.key] = math.max(option.min, math.min(option.max, n)) end
-        elseif value ~= "" then
-          -- a setting with a list: take the value or its name, whatever the capitals
-          local picked, names = nil, {}
-          for _, choice in ipairs(option.choices()) do
-            names[#names + 1] = choice[1]
-            if choice[1]:lower() == v or choice[2]:lower() == v then picked = choice[1] end
-          end
-          if picked then store[option.key] = picked else say("Choose one of: " .. table.concat(names, ", ") .. ".") end
-        end
-        say(("%s = %s"):format(option.name, tostring(store[option.key])))
-        safely("settings window", ns.Window.refresh)
+        C.smartWanted = true
+        C.syncMacros(false)
+        C.syncSmart()
       end
-    end },
-  { "pages",
-    help = "/coach pages — stop Shift+number from switching your main bar to an empty page",
-    run = function()
-      if API.inCombat() then say("Key bindings can only be changed out of combat.") return end
-      local freed = API.freePageKeys()
-      if #freed > 0 then say("Shift+number no longer switches bar pages (" .. table.concat(freed, ", ") .. "), and your main bar is back on page 1.")
-      else say("Shift+number was not switching pages (or you already changed those keys). Main bar set to page 1.") end
-    end },
-  { "macros",
-    help = "/coach macros — create or refresh this class's helper macros (out of combat)",
-    run = function()
-      if not C.profile.macros then say("No macros for " .. C.profile.spec .. " yet.") return end
-      if API.inCombat() then say("Macros can only be made out of combat. Try again after the fight.") return end
-      local results = C.syncMacros(false)
-      if #results == 0 then say("Nothing to make yet: you don't know the spells for them.") return end
-      local WORDS = { created = "created", updated = "updated", same = "already up to date",
-        full = "not made: your character macro list is full", combat = "not made: in combat" }
-      for _, r in ipairs(results) do
-        say(("%s: %s.%s"):format(r.name, WORDS[r.result] or "could not be made", r.about and (" " .. r.about) or ""))
-      end
-      say("Open /macro, pick your character's tab and drag them onto your action bar. They update themselves when you learn new spells.")
-      C.rescanSoon()
+      local steps = ns.Smart.describe()
+      if #steps == 0 then say("There is no plan to put on the smart key yet for this class and level.") return end
+      say("Smart key steps: " .. table.concat(steps, ", ") .. ".")
+      say("It only moves on when a spell really went off: out of range or not ready, press it again. It starts over on a new target and after a fight.")
+      say(ns.Smart.key() and ("Key: %s."):format(ns.Smart.key()) or "No key yet: type /coach smart 1, or any other key.")
     end },
   { "bar",
-    help = {
-      "/coach bar — lay out three bars by purpose: fight (main bar), react (Action Bar 2), prepare (Action Bar 3). Empty buttons only; \"preview\" just lists, \"replace\" overwrites",
-      "/coach bar reset — make those three bars exactly the coach's layout: what you can use, side by side without gaps, and every other button emptied. /coach bar undo puts back what was there" },
+    help = "/coach bar - puts your spells on empty buttons of your action bars",
     run = function(arg)
       local mode = arg:lower()
       if mode == "reset" then C.resetBars()
       elseif mode == "undo" then C.undoBars()
       else C.setupBar((mode == "replace" or mode == "preview") and mode or nil) end
     end },
-  { "bars",
-    help = "/coach bars — what ClassCoach can see of the game's action bars, for when they vanish",
-    run = function()
-      say("The game's action bars, as ClassCoach sees them (it only looks, it never changes them):")
-      for _, line in ipairs(C.barLines(API.barState())) do print("  " .. line) end
-      print(("  seen to leave the screen this session: %d time%s"):format(C.barsLost or 0, (C.barsLost or 0) == 1 and "" or "s"))
-      if C.barsGone then for _, line in ipairs(C.barLines(C.barsGone)) do print("  when they went: " .. line) end end
-    end },
-  { "tips",
-    help = "/coach tips — ten preparation habits from Forever guides",
-    run = function()
-      say("Habits that Forever guides agree on:")
-      for i, tip in ipairs(ns.JourneyData.tips or {}) do print(("  %d. %s"):format(i, tip)) end
-    end },
   { "build",
-    help = "/coach build — the talent build you follow; paste an Icy Veins or Warcraft Tavern calculator link after it to follow that one",
+    help = "/coach build - your talent build. Put a link of Icy Veins' or Warcraft Tavern's talent calculator behind it to follow that one",
     run = function(arg)
       -- which talent build to follow: a number from the list, "auto", or a calculator link
       local list = C.buildsFor(C.profile)
@@ -259,60 +264,13 @@ COMMANDS = {
         if plan.ahead > 0 then print(("  %d point%s you took earlier than this build does."):format(plan.ahead, plan.ahead == 1 and "" or "s")) end
         if #plan.unknown > 0 then print("  Not in your talent window: " .. table.concat(plan.unknown, ", ") .. ".") end
       end
-      print("  Open your talents (N): the next talent has a gold frame.")
-    end },
-  { "professions", "profession", "prof",
-    help = "/coach professions — which two professions suit your class and goal, and what to do next in each",
-    run = function()
-      local who = C.profile.class == "ANY" and (C.class or "character") or (C.profile.spec .. " " .. C.profile.class:sub(1, 1) .. C.profile.class:sub(2):lower())
-      local lines = Engine.professionReport(API.professions(), who, C.professionOptions())
-      say(lines[1])
-      for i = 2, #lines do print(lines[i]) end
-    end },
-  { "fonts",
-    help = "/coach fonts — a test card for ClassCoach's own typefaces: which sizes and uses this client draws",
-    run = function()
-      local lines = ns.Style.probe()
-      if #lines > 0 then say("Font test card shown at the top of the screen. Its results:") end
-      for _, line in ipairs(lines) do print("  " .. line) end
+      print("  Open your talents (N): the next talent is lit there.")
     end },
   { "demo",
-    help = "/coach demo — play the coach's states with your own spells, out of combat, to see and place it",
+    help = "/coach demo - see everything the coach can show, and drag it where you like",
     run = function() C.toggleDemo() end },
-  { "smart",
-    help = "/coach smart — the smart key: one key that walks the coach's plan (shows its steps and keys)",
-    run = function(arg)
-      local what, key = arg:match("^(%S+)%s+(%S+)$")
-      if not what and arg:match("^%S+$") then what, key = "next", arg end   -- /coach smart 1
-      if API.inCombat() then say("The smart key can only be set up out of combat.") return end
-      C.smartWanted = true
-      C.syncMacros(false)   -- it uses a few CC macros (wand, demon, attack)
-      if not C.syncSmart() then say("The smart key could not be set up on this client. /coach check shows why.") return end
-      if what then
-        -- a key can do one thing: say what it did before, so a bar button losing its key is no surprise
-        local before = API.plain(API.try(GetBindingAction, key:upper()))
-        if ns.Smart.bind(what:lower(), key:upper()) then
-          say(("Smart key: %s is now on %s."):format(what:lower(), key:upper()))
-          if type(before) == "string" and before ~= "" and not before:find("ClassCoachSmartButton", 1, true) then
-            say(("%s used to be \"%s\". That no longer has this key; give it another under Esc > Options > Keybindings."):format(key:upper(), before))
-          end
-        else say("Use: /coach smart 1   (the key you want)") end
-      end
-      local st = ns.Smart.status()
-      local steps = ns.Smart.describe()
-      if #steps == 0 then
-        say("There is no plan to put on the smart key yet for this class and level.")
-        return
-      end
-      say("Smart key steps: " .. table.concat(steps, ", ") .. ".")
-      say("It only moves on when a spell really went off: out of range or not ready, press it again. It starts over on a new target and after a fight.")
-      say(("Key: %s."):format(st.keys.next or "not bound"))
-      if not st.keys.next then
-        say("Bind it in Esc > Options > Keybindings > AddOns > ClassCoach, or type /coach smart 1.")
-      end
-    end },
   { "last",
-    help = "/coach last — repeat the last fight report",
+    help = "/coach last - the report of your last fight again",
     run = function()
       local r = C.lastReport
       if not r then say("No fight yet.") return end
@@ -320,14 +278,88 @@ COMMANDS = {
       if r.casts then say(r.casts) end
       for _, tip in ipairs(r.tips) do say("• " .. tip) end
     end },
+  { "debug",
+    help = "/coach debug - something wrong? This makes a report, and says where to send it",
+    run = function()
+      ns.Trace.window({ title = "Report a mistake", address = ISSUES, text = reportText(),
+        help = "1. Open this address in your browser and make a new issue.  2. Press Ctrl+C here and paste it there, with a line on what went wrong. Player names are not in it." })
+    end },
+  { "help", "?", run = printHelp },
+
+  { "set",
+    run = function(arg)
+      -- /coach set compact on     /coach set opacity 40     /coach set (lists them)
+      local key, value = arg:match("^(%S+)%s*(.*)$")
+      local option = key and ns.Options.find(key)
+      if not option then
+        say("Settings: " .. table.concat(ns.Options.keys(), ", ") .. ". Example: /coach set compact on")
+        return
+      end
+      local store = option.perChar and ClassCoachCharDB or ClassCoachDB
+      local v = ns.Options.read(option, value)
+      if value == "" and option.kind == "check" then v = not store[option.key] end
+      if type(v) == "number" then v = math.max(option.min, math.min(option.max, v)) end
+      local taken = v ~= nil and ns.Options.set(ClassCoachDB, ClassCoachCharDB, option.key, v)
+      if value ~= "" and not taken then
+        local names = {}
+        for _, choice in ipairs(option.choices and option.choices() or {}) do names[#names + 1] = choice[1] end
+        say(("\"%s\" does not fit \"%s\". Use %s."):format(value, option.name, option.kind == "check" and "on or off"
+          or option.kind == "slider" and ("a number from %s to %s"):format(option.min, option.max) or "one of: " .. table.concat(names, ", ")))
+      end
+      say(("%s = %s"):format(option.name, tostring(store[option.key])))
+      safely("settings window", ns.Window.refresh)
+    end },
+  { "pages",
+    run = function()
+      if API.inCombat() then say("Key bindings can only be changed out of combat.") return end
+      local freed = API.freePageKeys()
+      if #freed > 0 then say("Shift+number no longer switches bar pages (" .. table.concat(freed, ", ") .. "), and your main bar is back on page 1.")
+      else say("Shift+number was not switching pages (or you already changed those keys). Main bar set to page 1.") end
+    end },
+  { "macros",
+    run = function()
+      if not C.profile.macros then say("No macros for " .. C.profile.spec .. " yet.") return end
+      if API.inCombat() then say("Macros can only be made out of combat. Try again after the fight.") return end
+      local results = C.syncMacros(false)
+      if #results == 0 then say("Nothing to make yet: you don't know the spells for them.") return end
+      local WORDS = { created = "created", updated = "updated", same = "already up to date",
+        full = "not made: your character macro list is full", combat = "not made: in combat" }
+      for _, r in ipairs(results) do
+        say(("%s: %s.%s"):format(r.name, WORDS[r.result] or "could not be made", r.about and (" " .. r.about) or ""))
+      end
+      say("Open /macro, pick your character's tab and drag them onto your action bar. They update themselves when you learn new spells.")
+      C.rescanSoon()
+    end },
+  { "bars",
+    run = function()
+      say("The game's action bars, as ClassCoach sees them (it only looks, it never changes them):")
+      for _, line in ipairs(C.barLines(API.barState())) do print("  " .. line) end
+      print(("  seen to leave the screen this session: %d time%s"):format(C.barsLost or 0, (C.barsLost or 0) == 1 and "" or "s"))
+      if C.barsGone then for _, line in ipairs(C.barLines(C.barsGone)) do print("  when they went: " .. line) end end
+    end },
+  { "tips",
+    run = function()
+      say("Habits that Forever guides agree on:")
+      for i, tip in ipairs(ns.JourneyData.tips or {}) do print(("  %d. %s"):format(i, tip)) end
+    end },
+  { "professions", "profession", "prof",
+    run = function()
+      local who = C.profile.class == "ANY" and (C.class or "character") or (C.profile.spec .. " " .. C.profile.class:sub(1, 1) .. C.profile.class:sub(2):lower())
+      local lines = Engine.professionReport(API.professions(), who, C.professionOptions())
+      say(lines[1])
+      for i = 2, #lines do print(lines[i]) end
+    end },
+  { "fonts",
+    run = function()
+      local lines = ns.Style.probe()
+      if #lines > 0 then say("Font test card shown at the top of the screen. Its results:") end
+      for _, line in ipairs(lines) do print("  " .. line) end
+    end },
   { "reset",
-    help = "/coach reset — put both panels back where they started",
     run = function() ns.Panel.resetPosition(); ns.Journey.reset(); say("Both panels are back where they started.") end },
   { "hide",
-    help = "/coach hide | show — the coach panel",
     run = function() ClassCoachDB.showCoach = false end },
   { "errors",
-    help = "/coach errors — problems the addon caught itself (for bug reports)",
     run = function(arg)
       -- "/coach errors on": let the game show Lua errors, with the addon's name on each
       if arg:lower() == "on" or arg:lower() == "off" then
@@ -336,32 +368,20 @@ COMMANDS = {
         if now ~= shown then
           say("The game did not accept that. Type this instead: /console scriptErrors " .. (shown and "1" or "0"))
         elseif shown then
-          say("The game will now show errors as they happen. The window names the addon and the line: a screenshot of the first one is all I need.")
+          say("The game will now show errors as they happen. The window names the addon and the line: put a screenshot of the first one in your report (/coach debug says where).")
         else
           say("The game no longer shows error windows.")
         end
         return
       end
-      -- what the addon itself caught, for a screenshot
-      local list = ClassCoachDB.log or {}
-      say(("%d problem(s) recorded by the addon%s."):format(#list, #list > 0 and "; the latest" or ""))
-      for i = math.max(1, #list - 7), #list do print("  " .. tostring(list[i])) end
-      if C.lastError then print("  last refresh error: " .. tostring(C.lastError)) end
-      if C.refused and #C.refused > 0 then print("  events the game refused: " .. table.concat(C.refused, ", ")) end
-      if C.blocked then print("  blocked actions: " .. table.concat(C.blocked, " | ")) end
-      if ns.Smart.error then print("  smart key: " .. tostring(ns.Smart.error)) end
-      if C.macrosPaused then print("  automatic macro updates are paused until /reload") end
-      if C.barPaused then print("  automatic bar filling is paused until /reload") end
+      for i, line in ipairs(errorLines(8)) do if i == 1 then say(line) else print("  " .. line) end end
       print("  To see errors from any addon as they happen: /coach errors on")
     end },
   { "check",
-    help = "/coach check — what the addon can read on this client (for bug reports)",
-    run = function() check() end },
+    run = function() C.check() end },
   { "trace",
-    help = "/coach trace — the debug trace kept on this computer, if you allowed it (export, clear, consent)",
     run = function(arg) ns.Trace.command(arg) end },
   { "layout",
-    help = "/coach layout — asks the game which ClassCoach texts on screen do not fit (cut short, not drawn, over each other)",
     run = function()
       -- asks the game which of ClassCoach's texts on screen do not fit
       local issues = ns.Style.layoutCheck()
@@ -372,7 +392,6 @@ COMMANDS = {
       end
       for _, line in ipairs(issues) do ns.Trace.add("layout", "%s", line) end
     end },
-  { "help", "?", run = function() printHelp() end },
   { "setup", "start", run = function() safely("settings window", ns.Window.show, "start") end },
   { "share", run = function() safely("settings window", ns.Window.show, "share") end },
   { "talents",
@@ -383,15 +402,7 @@ COMMANDS = {
         if line:lower():find("talent", 1, true) then print("  " .. line) end
       end
     end },
-  { "lock", run = function() ClassCoachDB.locked = true; say("Panels locked.") end },
-  { "unlock", run = function() ClassCoachDB.locked = false; say("Panels unlocked: drag each where you like.") end },
-  { "scale",
-    run = function(arg)
-      if not tonumber(arg) then return unknown() end
-      ClassCoachDB.scale = math.max(0.6, math.min(1.6, tonumber(arg)))
-    end },
   { "show", run = function() ClassCoachDB.showCoach = true end },
-  { "journey", run = function(arg) if arg == "reset" then ns.Journey.reset() else ClassCoachDB.journey = arg ~= "off" end end },
   { "spec",
     run = function(arg)
       local wanted = arg:lower()
@@ -418,7 +429,7 @@ local function command(msg)
   if not C.profile or type(ClassCoachDB) ~= "table" then say("Still loading: try again in a moment.") return end
   local cmd, arg = tostring(msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
   local known = BY_NAME[(cmd or ""):lower()]
-  if known then known.run(arg or "") else unknown() end
+  if known then known.run(arg or "") else say("I don't know that one. Type /coach help.") end
 end
 
 -- A command can never raise an error into the game either. The settings window's
@@ -427,6 +438,6 @@ end
 function C.run(msg)
   if not API.forever then print(API.NOT_FOREVER) return end
   local ok = safely("command /coach " .. tostring(msg), command, msg)
-  if not ok then say("That command hit a problem. Type /coach errors to see it.") end
+  if not ok then say("That command hit a problem. Type /coach debug: it makes a report and says where to send it.") end
 end
 SlashCmdList.CLASSCOACH = C.run

@@ -3,11 +3,12 @@
 --   left     what you already cast on this enemy (damage over time shows its
 --            seconds left); before a fight: what to fix first, in amber rings
 --   right    what comes next, each with its key
---   above    your damage over time on this enemy, icons with the time left
+--   above    your damage over time on this enemy, icons with the time left;
+--            after a fight, its report
 --   under    your true mana as a bar, the spell's name, why, and any advice
 -- The steps on either side sit on a rising arc and get smaller the further
--- they are from now. Nothing here has a background except the plate behind
--- the text, so it covers as little of the game as it can.
+-- they are from now. Nothing here has a background except the plates behind
+-- the texts, so it covers as little of the game as it can.
 local _, ns = ...
 
 local Panel = {}
@@ -18,6 +19,8 @@ local MAX_SIDE = 4                   -- the most steps shown on either side of t
 local MISSING_SLOTS = 6
 local SIZES, FADE = { 34, 30, 26, 22 }, { 1, 0.92, 0.80, 0.68 }
 local TEXT_WIDTH = 380
+local NOTE_ABOVE = 52                -- the plate above the ring starts over the debuff icons and their seconds
+local READY_ALPHA = 0.5              -- how far the coach steps back when there is nothing to do
 local DEFAULT_ABOVE_BOTTOM = 240     -- how far the ring's middle starts above the bottom of the screen
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local DOT, DOT_GAP, MAX_DOTS = 26, 6, 6  -- the debuff icons above the ring
@@ -242,23 +245,30 @@ function Panel.create(charDB, db)
   words:SetPoint("TOP", f, "CENTER", 0, -62)
   f.words = words
   S.skin(words)
-  local function line(face, size, color)
-    local fs = S.text(words, face, size, color)
+  local function line(plate, face, size, color)
+    local fs = S.text(plate, face, size, color)
     fs:SetWidth(TEXT_WIDTH - 20)
     fs:SetJustifyH("CENTER")
     fs:SetWordWrap(true)
     return fs
   end
-  f.name = line("title", 19, C.ink)
-  f.why = line("body", 12, C.ink)
-  f.status = line("body", 12, C.warn)
-  f.dots = line("body", 11, C.muted)
-  f.msg = line("body", 12, C.ink)
-  f.lines = { f.name, f.why, f.status, f.dots, f.msg }
-  f.hint = S.text(f, "body", 11, C.muted, "OUTLINE")
-  f.hint:SetPoint("BOTTOM", f, "TOP", 0, 52)   -- above the debuff icons
-  f.hint:SetText("Drag the ring to move the coach")
-  f.hint:Hide()
+  f.name = line(words, "title", 19, C.ink)
+  f.why = line(words, "body", 12, C.ink)
+  f.status = line(words, "body", 12, C.warn)
+  f.dots = line(words, "body", 11, C.muted)
+
+  -- Above the ring, growing up: the fight report, a level-up, what the demo plays. Under the
+  -- ring its last lines, the goal for the next fight among them, ended behind the action bars.
+  local note = CreateFrame("Frame", nil, f)
+  note:SetSize(TEXT_WIDTH, 10)
+  note:SetPoint("BOTTOM", f, "TOP", 0, NOTE_ABOVE)
+  f.note = note
+  S.skin(note)
+  f.msg = line(note, "body", 12, C.ink)
+  f.hint = line(note, "body", 11, C.muted)
+  f.demoEnd = S.button(note, "", 170)
+  f.demoEnd:SetPoint("BOTTOM", note, "BOTTOM", 0, 8)
+  S.on(f.demoEnd, "OnClick", function() if Panel.demo then Panel.demo.click() end end)
 
   if db.showCoach == false then f:Hide() end
   return f
@@ -291,6 +301,21 @@ local function place(fs, y, value, gap)
   fs:SetPoint("TOP", fs:GetParent(), "TOP", 0, y)
   fs:Show()
   return y - (fs:GetStringHeight() or 12) - (gap or 4)
+end
+
+-- Lays a plate's texts out from its top ({ text, value, gap }, an empty one is hidden) and makes the
+-- plate as wide as the widest and as tall as all of them, plus `more` at its foot. No text: no plate.
+local function fillPlate(plate, db, texts, more)
+  local y, widest = -6, 0
+  for _, l in ipairs(texts) do
+    y = place(l[1], y, l[2], l[3])
+    local w = l[1]:IsShown() and l[1]:GetStringWidth() or 0
+    if type(w) == "number" and w > widest then widest = w end
+  end
+  plate:SetShown(y < -6)
+  if y == -6 then return end
+  plate:SetSize(widest > 0 and math.min(TEXT_WIDTH, widest + 28) or TEXT_WIDTH, -y + 4 + (more or 0))
+  ns.Style.apply(plate, db, 1)
 end
 
 -- A label beside the outermost step on one side, level with it: never over the ring.
@@ -380,12 +405,11 @@ function Panel.render(view)
   -- The lantern light: ember in a fight, amber with something to do before the
   -- pull, your class colour otherwise. Only touched when the mood changes.
   local state = view.inCombat and "fight" or ((view.missing and #view.missing > 0) and "prepare" or "calm")
-  local mood = state .. (db.lantern == false and " off" or "")
-  if Panel.mood ~= mood then
-    Panel.mood = mood
+  if Panel.mood ~= state then
+    Panel.mood = state
     local c = state == "fight" and C.ember or state == "prepare" and C.warn or Panel.classTint or C.accent
     f.wash:SetVertexColor(c[1], c[2], c[3])
-    f.wash:SetAlpha(db.lantern == false and 0 or WASH_ALPHA)
+    f.wash:SetAlpha(WASH_ALPHA)
   end
 
   -- The cue. Most of a fight is one steady key (wand, attack). When something
@@ -399,11 +423,11 @@ function Panel.render(view)
   local before, after = Panel.steps(db)
   local missing = (not view.inCombat) and view.missing or {}
   -- Quiet when ready: with nothing targeted, nothing to prepare and nothing to
-  -- warn about, the coach steps back (the "ready" opacity setting). Anything
-  -- to do before the pull brings it straight back.
+  -- warn about, the coach steps back. Anything to do before the pull brings it
+  -- straight back.
   local quiet = view.planning and not view.inCombat and #missing == 0 and view.statusKind ~= "warn"
     and not (Panel.msgUntil and GetTime() < Panel.msgUntil)
-  local goal = quiet and (db.readyAlpha or 100) / 100 or 1
+  local goal = quiet and READY_ALPHA or 1
   local alpha = Panel.alpha or 1
   if alpha ~= goal then
     alpha = alpha < goal and math.min(goal, alpha + 0.25) or math.max(goal, alpha - 0.08)
@@ -503,7 +527,7 @@ function Panel.render(view)
   end
 
   -- Mana: the game draws the true value. If it ever refuses, show our guess and say so.
-  if view.usesMana and db.showMana ~= false then
+  if view.usesMana then
     f.bar:Show()
     local tone = C[MANA_BY_LEVEL[view.manaLevel or "high"] or "mana"]
     pcall(f.bar.SetStatusBarColor, f.bar, tone[1], tone[2], tone[3])
@@ -521,16 +545,6 @@ function Panel.render(view)
   else
     f.bar:Hide()
   end
-
-  -- Words: the name, why, then advice. Timers the icons already show are not repeated.
-  local y = -6
-  y = place(f.name, y, now and now.label or (view.status and "" or "Ready"), 3)
-  y = place(f.why, y, not compact and now and now.why or nil, 4)
-  local explain = view.status
-  if view.statusKind == "ok" or (compact and #missing > 0) then explain = nil end
-  local tone = (view.statusKind == "warn" or #missing > 0) and C.warn or C.ink
-  f.status:SetTextColor(tone[1], tone[2], tone[3])
-  y = place(f.status, y, explain, 4)
 
   -- Your damage over time on this enemy: icons above the ring, centred, in the order you cast them
   local dots = db.showDots ~= false and view.dots or {}
@@ -557,49 +571,41 @@ function Panel.render(view)
     end
   end
 
-  local dotLine
-  if db.showDots ~= false and view.otherDotted and view.otherDotted > 0 then
-    dotLine = view.otherDotted == 1 and "1 other enemy still ticking" or (view.otherDotted .. " other enemies still ticking")
-  end
-  y = place(f.dots, y, dotLine, 4)
+  local others = db.showDots ~= false and view.otherDotted or 0
+  local dotLine = others > 0 and (others == 1 and "1 other enemy still ticking" or others .. " other enemies still ticking") or nil
 
-  local time = GetTime()
-  if Panel.msgUntil and time > Panel.msgUntil then
-    Panel.msgUntil = nil
-    Panel.msgText = nil
-  end
-  y = place(f.msg, y, Panel.msgText, 4)
+  -- Under the ring: the name, why, then advice. Timers the icons already show are not repeated.
+  local explain = view.status
+  if view.statusKind == "ok" or (compact and #missing > 0) then explain = nil end
+  local tone = (view.statusKind == "warn" or #missing > 0) and C.warn or C.ink
+  f.status:SetTextColor(tone[1], tone[2], tone[3])
+  fillPlate(f.words, db, {
+    { f.name, now and now.label or (view.status and "" or "Ready"), 3 }, { f.why, not compact and now and now.why or nil },
+    { f.status, explain }, { f.dots, dotLine },
+  })
 
-  -- The plate is as wide as the widest line and as tall as the lines, and gone when there are none.
-  if y >= -6 then
-    f.words:Hide()
-  else
-    local widest = 0
-    for _, fs in ipairs(f.lines) do
-      local w = fs:IsShown() and fs.GetStringWidth and fs:GetStringWidth() or 0
-      if type(w) == "number" and w > widest then widest = w end
-    end
-    f.words:SetSize(widest > 0 and math.min(TEXT_WIDTH, widest + 28) or TEXT_WIDTH, -y + 4)
-    S.apply(f.words, db, 1)
-    f.words:Show()
-  end
+  -- Above it: the last message. The report of one fight goes when the next one starts, or it
+  -- would lie over that fight's debuff icons.
+  if view.inCombat and not Panel.fighting and not Panel.demo then Panel.msgUntil = nil end
+  Panel.fighting = view.inCombat
+  if Panel.msgUntil and GetTime() > Panel.msgUntil then Panel.msgUntil = nil end
+  local demo = Panel.demo
+  f.demoEnd:SetShown(demo ~= nil)
+  if demo then S.set(f.demoEnd.label, demo.label) end
+  fillPlate(f.note, db, { { f.msg, Panel.msgUntil and Panel.msgText },
+    { f.hint, demo and not db.locked and "Drag the ring to move the coach" } }, demo and 32)
 end
 
--- Shows a few lines under the coach for a while (fight report, level-up).
+-- Shows a few lines above the ring for a while (fight report, level-up).
 function Panel.flash(lines, seconds)
-  local f = Panel.frame
-  if not f then return end
+  if not Panel.frame then return end
   Panel.msgText = table.concat(lines, "\n")
-  f.msg:SetText(Panel.msgText)
   Panel.msgUntil = GetTime() + (seconds or 15)
 end
 
--- "Drag the ring to move the coach": shown while the demo plays, which is when you place it.
-function Panel.showHint(on)
-  local f = Panel.frame
-  if not f then return end
-  if on and not Panel.db.locked then f.hint:Show() else f.hint:Hide() end
-end
+-- While the demo plays (which is when you place the coach) its plate also says how to move the
+-- coach and has a button that ends it. demo = { label, click }, or nil when it is over.
+function Panel.setDemo(demo) Panel.demo = demo end
 
 function Panel.resetPosition()
   if not Panel.frame then return end
