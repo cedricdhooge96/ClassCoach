@@ -201,8 +201,8 @@ function Trace.prompt()
     f.yes:SetPoint("BOTTOMLEFT", 16, 14)
     f.no = S.button(f, "No", 150)
     f.no:SetPoint("BOTTOMRIGHT", -16, 14)
-    f.yes:SetScript("OnClick", S.guard(function() f:Hide(); Trace.answer(true) end))
-    f.no:SetScript("OnClick", S.guard(function() f:Hide(); Trace.answer(false) end))
+    S.on(f.yes, "OnClick", function() f:Hide(); Trace.answer(true) end)
+    S.on(f.no, "OnClick", function() f:Hide(); Trace.answer(false) end)
     Trace.promptFrame = f
   end
   f:Show()
@@ -251,16 +251,16 @@ function Trace.export(all)
     f.box:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
     f.box:SetPoint("TOPLEFT", 16, -64)
     f.box:SetPoint("BOTTOMRIGHT", -16, 50)
-    f.box:SetScript("OnEscapePressed", function(self) self:ClearFocus(); f:Hide() end)
+    S.on(f.box, "OnEscapePressed", function(self) self:ClearFocus(); f:Hide() end)
     f.close = S.button(f, "Close", 120)
     f.close:SetPoint("BOTTOMRIGHT", -16, 14)
-    f.close:SetScript("OnClick", S.guard(function() f:Hide() end))
+    S.on(f.close, "OnClick", function() f:Hide() end)
     f.save = S.button(f, "Save to disk", 140)
     f.save:SetPoint("RIGHT", f.close, "LEFT", -10, 0)
-    f.save:SetScript("OnClick", S.guard(function()
+    S.on(f.save, "OnClick", function()
       if InCombatLockdown and InCombatLockdown() then say("After the fight: saving reloads your interface.") return end
       if C_UI and C_UI.Reload then C_UI.Reload() end
-    end))
+    end)
     Trace.exportFrame = f
   end
   f.box:SetText(Trace.text(all))

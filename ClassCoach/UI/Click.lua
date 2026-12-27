@@ -41,12 +41,12 @@ function Click.create(panel)
       b:SetFrameLevel(60)
       b:SetAttribute("checkselfcast", true)
       b.clickable = true
-      b:SetScript("OnEnter", S.guard(S.tooltip))
-      b:SetScript("OnLeave", S.guard(S.hideTooltip))
+      S.on(b, "OnEnter", S.tooltip)
+      S.on(b, "OnLeave", S.hideTooltip)
       -- dragging a button drags the coach under it
       b:RegisterForDrag("LeftButton")
-      b:SetScript("OnDragStart", S.guard(function() local d = panel:GetScript("OnDragStart"); if d and not inCombat() then d(panel) end end))
-      b:SetScript("OnDragStop", S.guard(function() local d = panel:GetScript("OnDragStop"); if d then d(panel) end end))
+      S.on(b, "OnDragStart", function() local d = panel:GetScript("OnDragStart"); if d and not inCombat() then d(panel) end end)
+      S.on(b, "OnDragStop", function() local d = panel:GetScript("OnDragStop"); if d then d(panel) end end)
       b:Hide()
       buttons[i] = b
     end

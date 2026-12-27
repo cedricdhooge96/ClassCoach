@@ -69,7 +69,7 @@ local function switch(parent, o, changed)
     b.knob:SetPoint(on and "RIGHT" or "LEFT", on and -2 or 2, 0)
     b.on = on
   end
-  b:SetScript("OnClick", S.guard(function() write(o, value(o) ~= true, changed); b.refresh() end))
+  S.on(b, "OnClick", function() write(o, value(o) ~= true, changed); b.refresh() end)
   b.refresh()
   return b
 end
@@ -88,9 +88,9 @@ local function picker(parent, o, changed)
     a.label = S.text(a, "bold", 13, C.muted)
     a.label:SetPoint("CENTER")
     S.set(a.label, text)
-    a:SetScript("OnEnter", function() color(a.label, C.accent) end)
-    a:SetScript("OnLeave", function() color(a.label, C.muted) end)
-    a:SetScript("OnClick", S.guard(function() f.step(step) end))
+    S.on(a, "OnEnter", function() color(a.label, C.accent) end)
+    S.on(a, "OnLeave", function() color(a.label, C.muted) end)
+    S.on(a, "OnClick", function() f.step(step) end)
     return a
   end
   f.prev, f.next = arrow("<", "LEFT", -1), arrow(">", "RIGHT", 1)
@@ -114,7 +114,7 @@ local function picker(parent, o, changed)
   local hit = CreateFrame("Button", nil, f)
   hit:SetPoint("TOPLEFT", 22, 0)
   hit:SetPoint("BOTTOMRIGHT", -22, 0)
-  hit:SetScript("OnClick", S.guard(function() f.step(1) end))
+  S.on(hit, "OnClick", function() f.step(1) end)
   f.refresh()
   return f
 end
@@ -150,12 +150,12 @@ local function slider(parent, o, changed)
     S.set(f.text, o.unit == "x" and ("%.2fx"):format(v) or ("%d%s"):format(v, o.unit or ""))
   end
   f.refreshing = false
-  sl:SetScript("OnValueChanged", S.guard(function(_, v)
+  S.on(sl, "OnValueChanged", function(_, v)
     if f.refreshing or type(v) ~= "number" then return end
     v = math.floor((v - o.min) / o.step + 0.5) * o.step + o.min
     write(o, v, changed)
     show(v)
-  end))
+  end)
   function f.refresh()
     f.refreshing = true
     sl:SetValue(value(o))
@@ -204,7 +204,7 @@ end
 local function button(page, label, x, y, onClick, width)
   local b = S.button(page, label, width)
   b:SetPoint("TOPLEFT", x, y)
-  b:SetScript("OnClick", S.guard(onClick))
+  S.on(b, "OnClick", onClick)
   return b
 end
 
@@ -389,14 +389,14 @@ local function sharePage(content)
     e:SetPoint("BOTTOMRIGHT", -8, 0)
     e:SetAutoFocus(false)
     e:SetFontObject("GameFontHighlightSmall")
-    e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    S.on(e, "OnEscapePressed", function(self) self:ClearFocus() end)
     return e
   end
   local _, h1 = para(page, 0, y, "Your settings", 13, C.ink)
   y = y - h1 - 8
   page.out = box(y)
-  page.out:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
-  page.out:SetScript("OnTextChanged", function(self, typed) if typed then self:SetText(page.exported or ""); self:HighlightText() end end)
+  S.on(page.out, "OnEditFocusGained", function(self) self:HighlightText() end)
+  S.on(page.out, "OnTextChanged", function(self, typed) if typed then self:SetText(page.exported or ""); self:HighlightText() end end)
   y = y - 28 - 6
   local _, h2 = para(page, 0, y, "Click the line, then press Ctrl+C to copy it.", 11, C.muted)
   y = y - h2 - 20
@@ -446,9 +446,9 @@ local function closeButton(f)
     b.lines[i] = l
   end
   local function tint(c) for _, l in ipairs(b.lines) do l:SetColorTexture(c[1], c[2], c[3], 1) end end
-  b:SetScript("OnEnter", function() tint(C.ink) end)
-  b:SetScript("OnLeave", function() tint(C.muted) end)
-  b:SetScript("OnClick", S.guard(function() Window.close() end))
+  S.on(b, "OnEnter", function() tint(C.ink) end)
+  S.on(b, "OnLeave", function() tint(C.muted) end)
+  S.on(b, "OnClick", function() Window.close() end)
   return b
 end
 
@@ -466,9 +466,9 @@ local function navItem(f, info, i)
   b.label = S.text(b, "body", 13, C.muted)
   b.label:SetPoint("LEFT", 14, 0)
   S.set(b.label, info.name)
-  b:SetScript("OnEnter", function() b.hover:Show() end)
-  b:SetScript("OnLeave", function() b.hover:Hide() end)
-  b:SetScript("OnClick", S.guard(function() Window.show(info.id) end))
+  S.on(b, "OnEnter", function() b.hover:Show() end)
+  S.on(b, "OnLeave", function() b.hover:Hide() end)
+  S.on(b, "OnClick", function() Window.show(info.id) end)
   b.id = info.id
   return b
 end
@@ -489,8 +489,8 @@ local function create()
   f:EnableMouse(true)
   f:SetMovable(true)
   f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function(self) self:StartMoving() end)
-  f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+  S.on(f, "OnDragStart", function(self) self:StartMoving() end)
+  S.on(f, "OnDragStop", function(self) self:StopMovingOrSizing() end)
   f.bg = f:CreateTexture(nil, "BACKGROUND")
   f.bg:SetAllPoints()
   f.bg:SetColorTexture(C.dark[1], C.dark[2], C.dark[3], 0.97)
@@ -520,11 +520,11 @@ local function create()
   f.thumb:SetWidth(2)
   f.thumb:SetColorTexture(C.muted[1], C.muted[2], C.muted[3], 0.6)
   f.scroll:EnableMouseWheel(true)
-  f.scroll:SetScript("OnMouseWheel", S.guard(function(_, delta) Window.scrollBy(-delta * 48) end))
+  S.on(f.scroll, "OnMouseWheel", function(_, delta) Window.scrollBy(-delta * 48) end)
   f.pages = {}
-  f:SetScript("OnHide", function() Window.current = nil end)
+  S.on(f, "OnHide", function() Window.current = nil end)
   -- Esc closes it, out of combat. In a fight the window leaves the keyboard alone.
-  f:SetScript("OnKeyDown", S.guard(function(self, key)
+  S.on(f, "OnKeyDown", function(self, key)
     if InCombatLockdown() then return end
     if key == "ESCAPE" then
       pcall(self.SetPropagateKeyboardInput, self, false)
@@ -532,7 +532,7 @@ local function create()
     else
       pcall(self.SetPropagateKeyboardInput, self, true)
     end
-  end))
+  end)
   f:Hide()
   Window.frame = f
   return f

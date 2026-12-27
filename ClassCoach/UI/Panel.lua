@@ -70,11 +70,11 @@ local function slot(f, ringed)
   s.timer:SetJustifyH("CENTER")
   s.timer:SetPoint("TOP", s, "BOTTOM", 0, -3)
   s:EnableMouse(true)
-  s:SetScript("OnEnter", S.guard(S.tooltip))
-  s:SetScript("OnLeave", S.guard(S.hideTooltip))
+  S.on(s, "OnEnter", S.tooltip)
+  S.on(s, "OnLeave", S.hideTooltip)
   s:RegisterForDrag("LeftButton")
-  s:SetScript("OnDragStart", S.guard(function() local d = f:GetScript("OnDragStart"); if d then d(f) end end))
-  s:SetScript("OnDragStop", S.guard(function() local d = f:GetScript("OnDragStop"); if d then d(f) end end))
+  S.on(s, "OnDragStart", function() local d = f:GetScript("OnDragStart"); if d then d(f) end end)
+  S.on(s, "OnDragStop", function() local d = f:GetScript("OnDragStop"); if d then d(f) end end)
   s:Hide()
   return s
 end
@@ -150,12 +150,12 @@ function Panel.create(charDB, db)
   f:SetMovable(true)
   f:EnableMouse(not db.locked)
   f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", S.guard(function(self) if not db.locked then self:StartMoving() end end))
-  f:SetScript("OnDragStop", S.guard(function(self)
+  S.on(f, "OnDragStart", function(self) if not db.locked then self:StartMoving() end end)
+  S.on(f, "OnDragStop", function(self)
     self:StopMovingOrSizing()
     local point, _, relPoint, x, y = self:GetPoint()
     if type(x) == "number" and type(y) == "number" then charDB.focusPos = { point, relPoint, x, y } end
-  end))
+  end)
 
   -- "Lantern": a soft light on the ground under the coach (your class colour; amber
   -- when something needs doing before the pull; ember in a fight), and a dark pool
@@ -332,7 +332,7 @@ function Panel.cue()
   local f = Panel.frame
   if not f then return end
   Panel.pulseUntil = GetTime() + 1.6
-  f:SetScript("OnUpdate", ns.Style.guard(animate))
+  ns.Style.on(f, "OnUpdate", animate)
   Panel.cues = (Panel.cues or 0) + 1
   local sound = Panel.db.cueSound
   if sound ~= "off" then ns.API.sound(sound or "click") end

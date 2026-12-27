@@ -152,19 +152,19 @@ local function makeCard(holder)
   card.line:SetWidth(CARD_W - 28)
   card.line:SetWordWrap(true)
   card.learn = S.button(card, "Learn now")
-  card.learn:SetScript("OnClick", S.guard(function() Talents.learn() end))
+  S.on(card.learn, "OnClick", function() Talents.learn() end)
   -- The card is our own frame: it catches clicks on itself only, and you can
   -- drag it anywhere. Where you put it is remembered.
   card:EnableMouse(true)
   card:SetMovable(true)
   card:SetClampedToScreen(true)
   card:RegisterForDrag("LeftButton")
-  card:SetScript("OnDragStart", function(self) self:StartMoving() end)
-  card:SetScript("OnDragStop", S.guard(function(self)
+  S.on(card, "OnDragStart", function(self) self:StartMoving() end)
+  S.on(card, "OnDragStop", function(self)
     self:StopMovingOrSizing()
     local left, top = self:GetLeft(), self:GetTop()
     if Talents.db and type(left) == "number" and type(top) == "number" then Talents.db.talentCardPos = { left, top } end
-  end))
+  end)
   return card
 end
 
@@ -475,18 +475,18 @@ local function makeToast()
   f.detail:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -3)
   f.learn = S.button(f, "Learn", 70)
   f.learn:SetPoint("RIGHT", -12, 0)
-  f.learn:SetScript("OnClick", S.guard(function()
+  S.on(f.learn, "OnClick", function()
     local result = Talents.learn(Talents.toastNode)
     if result == "learned" then f:Hide() end
-  end))
+  end)
   f:EnableMouse(true)
-  f:SetScript("OnMouseUp", S.guard(function(self) self:Hide() end))   -- a click anywhere else on it puts it away
-  f:SetScript("OnUpdate", S.guard(function(self)
+  S.on(f, "OnMouseUp", function(self) self:Hide() end)   -- a click anywhere else on it puts it away
+  S.on(f, "OnUpdate", function(self)
     local left = (self.untilT or 0) - GetTime()
     if self:IsMouseOver() then self.untilT = GetTime() + 2 return end   -- reading it: keep it
     if left <= 0 then self:Hide() return end
     self:SetAlpha(left < 1 and left or 1)
-  end))
+  end)
   f:Hide()
   return f
 end

@@ -19,6 +19,18 @@ local ns = load()
 local f = tick(ns)
 local G, W = ns.Glow, ns.Window
 
+-- 0. Rule 3 of CLAUDE.md, kept by the source: a script handler in UI/ goes on with Style.on, or in a guard
+local bare = {}
+for _, path in ipairs(T.tocFiles()) do
+  local source = path:find("/UI/", 1, true) and io.open(path):read("*a") or ""
+  for at, call in source:gmatch("()SetScript(%b())") do
+    if not call:find("guard(", 1, true) and not call:find(", nil)", 1, true) then
+      bare[#bare + 1] = path .. ":" .. select(2, source:sub(1, at):gsub("\n", "")) + 1
+    end
+  end
+end
+check("every script handler in UI/ runs in a guard", #bare == 0, table.concat(bare, ", "))
+
 -- 1. The shared glow
 local g = G.new()
 local spot = CreateFrame("Frame")
