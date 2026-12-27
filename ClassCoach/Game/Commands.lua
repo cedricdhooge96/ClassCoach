@@ -47,6 +47,23 @@ local function seen(fn, unit)
   return API.plain(v) == nil and "hidden" or "readable"
 end
 
+-- What the coach makes of this moment, for the reads that no test can settle. "nil" is "unknown".
+local function reads(add)
+  local s = C.lastState
+  if not s then return end
+  local sources = {}
+  for _, page in ipairs(C.profile.sources) do sources[#sources + 1] = ("%s, %s (read %s)"):format(tostring(page.site), tostring(page.for_), tostring(page.read)) end
+  add("sources of the profile: %s", #sources > 0 and table.concat(sources, "; ") or "none noted")
+  local first, swapped = API.mainBar()
+  add("form %s, stealth %s; main bar starts at button %d (%s)", tostring(s.form), tostring(s.stealthed), first, swapped and "another bar stands in for it" or "your own")
+  add("%s %s of %s, combo points %s, counted %s", tostring(s.powerKind or "mana"), tostring(s.power), tostring(s.maxPower), tostring(s.points), tostring(s:comboPoints()))
+  add("target casts %s, attacks you %s; enemies in the fight %d; pet out %s, dead %s, mood %s", tostring(s.targetCasting), tostring(s.tanking), s:enemies(),
+    tostring(s.pet.out), tostring(s.pet.dead), tostring(s.pet.happy))
+  add("main hand %s%s, off hand %s, ranged %s; buff on them: %s, %s", tostring(s.mainHand), s.twoHand and " (both hands)" or "", tostring(s.offHand),
+    tostring(s.ranged), tostring(s.mainHandImbue or s.mainHandBuff), tostring(s.offHandImbue or s.offHandBuff))
+  for _, f in ipairs(Engine.choices(C.profile, s)) do add("%s: on %s, best now %s, right %s", f.name, tostring(f.now), f.pick, tostring(f.ok)) end
+end
+
 -- quiet = true: only into the trace (no chat), for the snapshot after login
 local function check(quiet)
   local out = {}
@@ -69,12 +86,13 @@ local function check(quiet)
   add("professions: %s", #profs > 0 and table.concat(profs, ", ") or "none read")
   add("mana now %s / %s (combat %s)", describe(API.try(UnitPower, "player", 0)), describe(API.try(UnitPowerMax, "player", 0)), tostring(API.inCombat()))
   secrets(add, quiet)
+  reads(add)
   add("right now: your health %s; your target's name %s, type %s, id %s, health %s", seen(UnitHealth, "player"), seen(UnitName, "target"),
     seen(UnitCreatureType, "target"), seen(UnitGUID, "target"), seen(UnitHealth, "target"))
   local names = {}
   for key, sp in pairs(C.spells) do
     local usable, short = API.usable(sp.id)
-    names[#names + 1] = ("%s id %s cost %s ready %s usable %s short %s key %s"):format(key, tostring(sp.id), tostring(sp.cost),
+    names[#names + 1] = ("%s id %s cost %s ready %s usable %s short %s key %s"):format(key, tostring(sp.id), sp.power and sp.power .. " " .. sp.powerKind or tostring(sp.cost),
       tostring(API.ready(sp.id)), tostring(usable), tostring(short), tostring(C.keys[sp.name]))
     local own, book, bar = API.texture(sp.id), API.bookIcons[sp.name], API.barIcons[sp.name]
     if (book and book ~= own) or (bar and bar ~= own) then

@@ -121,6 +121,13 @@ check("a stance you only have on the game's stance bar has the key of that one",
   and ns.API.barButton("StanceButton2") == _G.StanceButton2, tostring(ns.C.keys["Defensive Stance"]))
 check("the smart key holds no stance", (ns.Engine.smartSteps(ns.C.profile, s(), {}).sequence or ""):find("Stance") == nil)
 
+-- What the client says about all this, for a player's report
+M.printed = {}
+SlashCmdList.CLASSCOACH("check")
+local said = table.concat(M.printed, " | ")
+check("/coach check: the stance, its bar, rage and its costs", said:find("form battle, stealth false; main bar starts at button 73", 1, true) ~= nil
+  and said:find("rage nil of 100", 1, true) ~= nil and said:find("cost 10 rage", 1, true) ~= nil and said:find("Stance: on Battle Stance, best now Battle Stance, right true", 1, true) ~= nil, said:sub(1, 900))
+
 -- Unknown stance: the bonus bar says it
 M.readable.forms = false
 M.shape(2); look(ns)
