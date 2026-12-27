@@ -1,12 +1,10 @@
--- Mage profiles for WoW Forever. Spell ids are each rank's, lowest first; a
--- spell Forever added (Arcane Blast and Arcane Wrath are Forever talents) is
--- found by its English name instead.
+-- Mage profiles for WoW Forever. The spells' ids come from Data/Spells.lua.
 --
 -- Source: Icy Veins' Forever Arcane Mage guide by Farmerfarms, read in full on
 -- 30 November 2026 (introduction of 23 Nov, leveling of 19 Nov, talents of
 -- 4 Nov, rotation of 10 Nov, class quests of 17 Nov):
 --   https://www.icy-veins.com/wow-forever/arcane-mage-ranged-dps-pve-guide
--- Every rank id, trainer level, cost and cooldown below was checked in Icy
+-- Every trainer level, cost and cooldown below was checked in Icy
 -- Veins' Forever database (db.icy-veins.com/wow-forever) the same day.
 --
 -- What the coach CANNOT see: Forever hides your buffs in a fight, so Missile
@@ -21,32 +19,32 @@ local _, ns = ...
 local function n(f, key) return f.castCount[key] or 0 end
 
 local MAGE_SPELLS = {
-  ["Fireball"]         = { ids = { 133, 143, 145, 3140, 8400, 8401, 8402, 10148, 10149, 10150, 10151, 25306 }, harm = true, travel = true },
-  ["Frostbolt"]        = { ids = { 116, 205, 837, 7322, 8406, 8407, 8408, 10179, 10180, 10181, 25304 }, harm = true, travel = true, learn = 4 },
-  ["Fire Blast"]       = { ids = { 2136, 2137, 2138, 8412, 8413, 10197, 10199 }, cd = true, cdTime = 8, harm = true, learn = 6 },
-  ["Arcane Missiles"]  = { ids = { 5143, 5144, 5145, 8416, 8417, 10211, 10212, 25345 }, harm = true, learn = 8 },
-  ["Frost Nova"]       = { ids = { 122, 865, 6131, 10230 }, cd = true, cdTime = 25, harm = true, learn = 10 },
-  -- Forever talents (Arcane): by name. Arcane Blast at 20, Arcane Wrath (3.5 s cast, 6 s cooldown) at 27 in the build
+  ["Fireball"]         = { harm = true, travel = true },
+  ["Frostbolt"]        = { harm = true, travel = true, learn = 4 },
+  ["Fire Blast"]       = { cd = true, cdTime = 8, harm = true, learn = 6 },
+  ["Arcane Missiles"]  = { harm = true, learn = 8 },
+  ["Frost Nova"]       = { cd = true, cdTime = 25, harm = true, learn = 10 },
+  -- Forever talents (Arcane): Arcane Blast at 20, Arcane Wrath (3.5 s cast, 6 s cooldown) at 27 in the build
   ["Arcane Blast"]     = { core = true, harm = true },
   ["Arcane Wrath"]     = { cd = true, cdTime = 6, harm = true, travel = true },
-  ["Arcane Power"]     = { self = true, ids = { 12042 }, cd = true, cdTime = 180 },       -- talent, 42 in the build
+  ["Arcane Power"]     = { self = true, cd = true, cdTime = 180 },       -- talent, 42 in the build
   -- talent, 57 in the build. Not `debuff`: its 12 seconds of burning are a small part of it
-  ["Pyroblast"]        = { ids = { 11366, 12505, 12522, 12523, 12524, 12525, 12526, 18809 }, harm = true, travel = true },
+  ["Pyroblast"]        = { harm = true, travel = true },
   -- Mana back. Evocation speeds your regen 1500% for 8 s ("most of your mana", the guide): the share is a guess.
-  ["Evocation"]        = { ids = { 12051 }, cd = true, cdTime = 480, restores = 0.5, learn = 20 },
+  ["Evocation"]        = { cd = true, cdTime = 480, restores = 0.5, learn = 20 },
   -- Forever's one spell for every mana gem you carry (2 minute cooldown). Agate gives about a third of your mana at 28.
   -- No `learn`: no source says the trainer teaches it or that it sits in your spellbook.
   ["Mana Gems"]        = { ids = { 1318827 }, cd = true, cdTime = 120, restores = 0.25 },
-  ["Conjure Mana Agate"]   = { ids = { 759 }, learn = 28 },
-  ["Conjure Mana Jade"]    = { ids = { 3552 }, learn = 38 },
-  ["Conjure Mana Citrine"] = { ids = { 10053 }, learn = 48 },
-  ["Conjure Mana Ruby"]    = { ids = { 10054 }, learn = 58 },
-  ["Conjure Water"]    = { ids = { 5504, 5505, 5506, 6127, 10138, 10139, 10140 }, learn = 4 },
-  ["Conjure Food"]     = { ids = { 587, 597, 990, 6129, 10144, 10145, 28612 }, learn = 6 },
-  ["Frost Armor"]      = { self = true, ids = { 168, 7300, 7301 } },
-  ["Ice Armor"]        = { self = true, ids = { 7302, 7320, 10219, 10220 }, learn = 30 },
-  ["Mage Armor"]       = { self = true, ids = { 6117, 22782, 22783 }, learn = 34 },
-  ["Arcane Intellect"] = { self = true, ids = { 1459, 1460, 1461, 10156, 10157 } },
+  ["Conjure Mana Agate"]   = { learn = 28 },
+  ["Conjure Mana Jade"]    = { learn = 38 },
+  ["Conjure Mana Citrine"] = { learn = 48 },
+  ["Conjure Mana Ruby"]    = { learn = 58 },
+  ["Conjure Water"]    = { learn = 4 },
+  ["Conjure Food"]     = { learn = 6 },
+  ["Frost Armor"]      = { self = true },
+  ["Ice Armor"]        = { self = true, learn = 30 },
+  ["Mage Armor"]       = { self = true, learn = 34 },
+  ["Arcane Intellect"] = { self = true },
   ["Shoot"]            = { ids = { 5019 }, core = true, auto = true },
 }
 

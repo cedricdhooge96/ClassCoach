@@ -25,9 +25,11 @@ function ns.RegisterProfile(p)
   if type(p.spec) ~= "string" then return fail(p, "needs spec (e.g. \"Enhancement\")") end
   if type(p.spells) ~= "table" then p.spells = {} end
   if p.smart ~= nil and type(p.smart) ~= "table" then return fail(p, "smart must be a table") end
+  local forever = ns.SpellData and ns.SpellData[p.class] or {}
   for key, data in pairs(p.spells) do
     if type(data) ~= "table" then return fail(p, "spell " .. tostring(key) .. " must be a table") end
     data.name = data.name or key
+    data.ids = data.ids or (forever[key] and forever[key].ids)   -- a profile's own ids win: a spell the table lacks
   end
   for _, listName in ipairs({ "priority", "opener", "filler" }) do
     if p[listName] ~= nil and type(p[listName]) ~= "table" then return fail(p, listName .. " must be a list") end

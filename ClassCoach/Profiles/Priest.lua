@@ -1,21 +1,20 @@
--- Priest profiles for WoW Forever. Spell ids are each rank's, lowest first; a
--- spell Forever added or re-numbered is found by its English name instead.
+-- Priest profiles for WoW Forever. The spells' ids come from Data/Spells.lua.
 local _, ns = ...
 
 local function n(summary, key) return summary.castCount[key] or 0 end
 
 local PRIEST_SPELLS = {
-  ["Smite"]              = { ids = { 585, 591, 598, 984, 1004, 6060, 10933, 10934 }, harm = true },
-  ["Shadow Word: Pain"]  = { ids = { 589, 594, 970, 992, 2767, 10892, 10893, 10894 }, debuff = 18, core = true, learn = 4 },
-  ["Mind Blast"]         = { ids = { 8092, 8102, 8103, 8104, 8105, 8106, 10945, 10946, 10947 }, cd = true, learn = 10, harm = true },
-  ["Holy Fire"]          = { ids = { 14914, 15262, 15263, 15264, 15265, 15266, 15267, 15261 }, harm = true },
-  ["Penance"]            = { cd = true, harm = true },   -- Forever Discipline talent: looked up by name
-  ["Power Word: Shield"] = { self = true, ids = { 17, 592, 600, 3747, 6065, 6066, 10898, 10899, 10900, 10901 }, learn = 6 },
-  ["Power Word: Fortitude"] = { self = true, ids = { 1243, 1244, 1245, 2791, 10937, 10938 } },
-  ["Inner Fire"]         = { self = true, ids = { 588, 7128, 602, 1006, 10951, 10952 }, learn = 12 },
-  ["Renew"]              = { self = true, ids = { 139, 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315 } },
-  ["Lesser Heal"]        = { self = true, ids = { 2050, 2052, 2053 } },
-  ["Flash Heal"]         = { self = true, ids = { 2061, 9472, 9473, 9474, 10915, 10916, 10917 } },
+  ["Smite"]              = { harm = true },
+  ["Shadow Word: Pain"]  = { debuff = 18, core = true, learn = 4 },
+  ["Mind Blast"]         = { cd = true, learn = 10, harm = true },
+  ["Holy Fire"]          = { harm = true },
+  ["Penance"]            = { cd = true, harm = true },   -- Forever Discipline talent
+  ["Power Word: Shield"] = { self = true, learn = 6 },
+  ["Power Word: Fortitude"] = { self = true },
+  ["Inner Fire"]         = { self = true, learn = 12 },
+  ["Renew"]              = { self = true },
+  ["Lesser Heal"]        = { self = true },
+  ["Flash Heal"]         = { self = true },
   ["Shoot"]              = { ids = { 5019 }, core = true, auto = true },
 }
 

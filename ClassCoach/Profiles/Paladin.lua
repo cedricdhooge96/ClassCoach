@@ -1,12 +1,10 @@
--- Paladin profiles for WoW Forever. Spell ids are each rank's, lowest first; a
--- spell whose Forever ids are unclear (Holy Light, Flash of Light, Holy Shock)
--- is found by its English name instead.
+-- Paladin profiles for WoW Forever. The spells' ids come from Data/Spells.lua.
 --
 -- Source: Icy Veins' Forever Retribution Paladin guide by Meyra, read in full on
 -- 30 November 2026 (introduction of 27 Nov, leveling of 15 Nov, talents of
 -- 4 Nov, rotation of 14 Nov, class quests of 27 Nov):
 --   https://www.icy-veins.com/wow-forever/retribution-paladin-melee-dps-pve-guide
--- Every rank id, trainer level, cost and cooldown below was checked in Icy
+-- Every trainer level, cost and cooldown below was checked in Icy
 -- Veins' Forever database (db.icy-veins.com/wow-forever) the same day, and again
 -- against foreverchanges.pro's Forever spellbook (tools/forever_spells.py). The
 -- order matches MythicSim's Forever Retribution list (github.com/sage3648/
@@ -26,34 +24,34 @@ local function n(f, key) return f.castCount[key] or 0 end
 
 local PALADIN_SPELLS = {
   -- the Seals: a buff on you (30 s). Only one at a time; the last one you cast is the one that is up.
-  ["Seal of Righteousness"] = { self = true, core = true, ids = { 20154, 20287, 20288, 20289, 20290, 20291, 20292, 20293 } },
-  ["Seal of Command"]       = { self = true, core = true, ids = { 20375, 20915, 20918, 20919, 20920 } },          -- talent, 22 in the build
-  ["Seal of the Crusader"]  = { self = true, ids = { 21082, 20162, 20305, 20306, 20307, 20308 }, learn = 6 },
-  ["Seal of Wisdom"]        = { self = true, ids = { 20166, 20356, 20357 }, learn = 38 },
+  ["Seal of Righteousness"] = { self = true, core = true },
+  ["Seal of Command"]       = { self = true, core = true },          -- talent, 22 in the build
+  ["Seal of the Crusader"]  = { self = true, learn = 6 },
+  ["Seal of Wisdom"]        = { self = true, learn = 38 },
   -- off the global cooldown; Improved Judgement (15 and 16 in the build) takes 2 s off. The game's own reading wins out of a fight.
-  ["Judgement"]       = { ids = { 20271 }, cd = true, cdTime = 10, harm = true, learn = 4 },
-  ["Holy Strike"]     = { ids = { 679, 678, 1866, 680, 2495, 5569, 10332, 10333 }, cd = true, cdTime = 10, harm = true, core = true, learn = 6 },
-  ["Consecration"]    = { ids = { 26573, 20116, 20922, 20923, 20924 }, cd = true, cdTime = 8, harm = true, learn = 20 },
-  ["Exorcism"]        = { ids = { 879, 5614, 5615, 10312, 10313, 10314 }, cd = true, cdTime = 15, harm = true, learn = 20 },
-  ["Hammer of Wrath"] = { ids = { 24275, 24274, 24239 }, cd = true, cdTime = 6, harm = true, learn = 44 },
-  ["Holy Wrath"]      = { ids = { 2812, 10318 }, cd = true, cdTime = 60, harm = true, learn = 50 },
-  ["Holy Shock"]      = { ids = { 1311606, 20473, 20929, 20930 }, cd = true, cdTime = 10, harm = true },             -- talent (the Shockadin build)
-  ["Hammer of Justice"] = { ids = { 853, 5588, 5589, 10308 }, cd = true, cdTime = 60, harm = true, learn = 8 },
-  ["Repentance"]      = { ids = { 20066 }, cd = true, cdTime = 60, harm = true },                                   -- talent, 33 in the build
+  ["Judgement"]       = { cd = true, cdTime = 10, harm = true, learn = 4 },
+  ["Holy Strike"]     = { cd = true, cdTime = 10, harm = true, core = true, learn = 6 },
+  ["Consecration"]    = { cd = true, cdTime = 8, harm = true, learn = 20 },
+  ["Exorcism"]        = { cd = true, cdTime = 15, harm = true, learn = 20 },
+  ["Hammer of Wrath"] = { cd = true, cdTime = 6, harm = true, learn = 44 },
+  ["Holy Wrath"]      = { cd = true, cdTime = 60, harm = true, learn = 50 },
+  ["Holy Shock"]      = { cd = true, cdTime = 10, harm = true },             -- talent (the Shockadin build)
+  ["Hammer of Justice"] = { cd = true, cdTime = 60, harm = true, learn = 8 },
+  ["Repentance"]      = { cd = true, cdTime = 60, harm = true },                                   -- talent, 33 in the build
   -- saving yourself
-  ["Divine Protection"] = { self = true, ids = { 498, 5573 }, cd = true, cdTime = 300, learn = 6 },
-  ["Divine Shield"]     = { self = true, ids = { 642, 1020 }, cd = true, cdTime = 300, learn = 34 },
-  ["Lay on Hands"]      = { self = true, ids = { 633, 2800, 10310 }, cd = true, cdTime = 1200, learn = 10 },
-  ["Blessing of Protection"] = { self = true, ids = { 1022, 5599, 10278 }, cd = true, cdTime = 300, learn = 10 },
-  ["Blessing of Freedom"]    = { self = true, ids = { 1044 }, cd = true, cdTime = 20, learn = 18 },
+  ["Divine Protection"] = { self = true, cd = true, cdTime = 300, learn = 6 },
+  ["Divine Shield"]     = { self = true, cd = true, cdTime = 300, learn = 34 },
+  ["Lay on Hands"]      = { self = true, cd = true, cdTime = 1200, learn = 10 },
+  ["Blessing of Protection"] = { self = true, cd = true, cdTime = 300, learn = 10 },
+  ["Blessing of Freedom"]    = { self = true, cd = true, cdTime = 20, learn = 18 },
   ["Holy Light"]        = { self = true },
   ["Flash of Light"]    = { self = true },
   -- before a pull
-  ["Blessing of Might"]  = { self = true, ids = { 19740, 19834, 19835, 19836, 19837, 19838, 25291 }, learn = 4 },
-  ["Blessing of Wisdom"] = { self = true, ids = { 19742, 19850, 19852, 19853, 19854, 25290 }, learn = 14 },
-  ["Blessing of Kings"]  = { self = true, ids = { 20217 }, learn = 20 },
-  ["Devotion Aura"]      = { self = true, ids = { 465, 10290, 643, 10291, 1032, 10292, 10293 } },
-  ["Retribution Aura"]   = { self = true, ids = { 7294, 10298, 10299, 10300, 10301 }, learn = 16 },
+  ["Blessing of Might"]  = { self = true, learn = 4 },
+  ["Blessing of Wisdom"] = { self = true, learn = 14 },
+  ["Blessing of Kings"]  = { self = true, learn = 20 },
+  ["Devotion Aura"]      = { self = true },
+  ["Retribution Aura"]   = { self = true, learn = 16 },
 }
 
 local SEALS = { "Seal of Righteousness", "Seal of Command", "Seal of the Crusader", "Seal of Wisdom" }

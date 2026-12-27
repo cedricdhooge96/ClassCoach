@@ -27,15 +27,17 @@ local NAMES = { SHAMAN = "Shaman", PRIEST = "Priest", WARLOCK = "Warlock", PALAD
   ROGUE = "Rogue", HUNTER = "Hunter", DRUID = "Druid" }
 local TALENT_LEVEL = 30   -- for a talent spell the data gives no level
 
--- name -> { ids, level }. A profile spell the data lacks (the wand, the mana gems) is known from level 1.
+local function shipped(file)
+  local data = {}
+  assert(loadfile(HERE .. "/ClassCoach/Data/" .. file))("ClassCoach", data)
+  return data
+end
+
+-- name -> { ids, level, cooldown }. A profile spell the data lacks (the wand, the mana gems) is known from level 1.
 local function classSpells(class, profile)
   local out = {}
-  local file = assert(io.open(HERE .. "/tools/forever-spells.json")):read("*a")
-  local book = file:match('\n "' .. class:lower() .. '": (%b{})')
-  for name, ids, level in (book or ""):gmatch('\n  "([^"]+)": {\n   "ids": %[([^%]]*)%],\n   "level": (%w+)') do
-    local list = {}
-    for id in ids:gmatch("%d+") do list[#list + 1] = tonumber(id) end
-    if #list > 0 then out[name] = { ids = list, level = tonumber(level) or TALENT_LEVEL } end
+  for name, sp in pairs(shipped("Spells.lua").SpellData[class]) do
+    if sp.taughtBy ~= "demon" then out[name] = { ids = sp.ids, level = sp.level or TALENT_LEVEL, cooldown = sp.cooldown } end
   end
   local names = {}
   for key, meta in pairs(profile.spells) do if not out[key] and not meta.racial then names[#names + 1] = key end end
@@ -46,10 +48,8 @@ end
 
 -- Every talent of the class once, by name; none learned.
 local function classTalents(class)
-  local data = {}
-  assert(loadfile(HERE .. "/ClassCoach/Data/TalentLinks.lua"))("ClassCoach", data)
   local seen, names = {}, {}
-  for _, name in pairs(data.TalentLinks.iv[class]) do if not seen[name] then seen[name] = true; names[#names + 1] = name end end
+  for _, name in pairs(shipped("TalentLinks.lua").TalentLinks.iv[class]) do if not seen[name] then seen[name] = true; names[#names + 1] = name end end
   table.sort(names)
   return names
 end
@@ -181,15 +181,15 @@ local function record(class, spec)
     end
   end
 
-  -- The coach's step goes off. Its cooldown is the one thing taken from the profile: the data has none.
+  -- The coach's step goes off. Which spells share its cooldown is the one thing taken from the profile: the data does not say.
   local function press(step)
     local sp = step and step.key and ns.C.spells[step.key]
     if not sp then return end
     M.P.mana = math.max(0, M.P.mana - (M.P.spells[sp.id] and M.P.spells[sp.id].cost or 0))
-    local mine = profile.spells[step.key]
-    for key, meta in pairs(mine.cd and profile.spells or {}) do
+    local group, wait = (profile.spells[step.key] or {}).cd, game[step.key] and game[step.key].cooldown
+    for key, meta in pairs(wait and profile.spells or {}) do
       local other = ns.C.spells[key]
-      if other and (key == step.key or (type(mine.cd) == "string" and meta.cd == mine.cd)) then M.P.cooldowns[other.id] = M.now + (mine.cdTime or 8) end
+      if other and (key == step.key or (type(group) == "string" and meta.cd == group)) then M.P.cooldowns[other.id] = M.now + wait end
     end
     M.gcdUntil = M.now + 1.5
     M.fire("UNIT_SPELLCAST_START", "player", "g", sp.id)

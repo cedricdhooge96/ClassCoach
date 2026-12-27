@@ -43,16 +43,18 @@ Shared spell lists can be a local table at the top of the file (see `Shaman.lua`
 
 ```lua
 spells = {
-  ["Flame Shock"] = { ids = { 8050, 8052, 8053 }, debuff = 12 },
-  ["Searing Totem"] = { ids = { 3599 }, totem = "fire", lasts = 30 },
-  ["Penance"] = {},                 -- no known id: found by English name
-  ["Stormstrike"] = { ids = { 17364 }, core = true },
+  ["Flame Shock"] = { debuff = 12 },
+  ["Searing Totem"] = { totem = "fire", lasts = 30 },
+  ["Stormstrike"] = { core = true },
+  ["Shoot"] = { ids = { 5019 }, auto = true },   -- not in Data/Spells.lua
 }
 ```
 
-- **Key** = English spell name. All other fields refer to spells by this key.
-- `ids`: every rank, lowest first. The addon uses the highest rank you know, and
-  remembers rank 1 (`/coach check` shows both). Missing or changed ids fall back to the name.
+- **Key** = the spell's English name, as in `Data/Spells.lua`. All other fields refer to spells by this key.
+- `ids` come from `Data/Spells.lua`, which holds every spell of the nine classes and is generated
+  from the client's data (`tools/forever_spells.py`). Write them yourself only for a spell that table
+  lacks: every rank, lowest first. The addon uses the highest rank you know, and remembers rank 1
+  (`/coach check` shows both). Missing or changed ids fall back to the name.
 - `debuff = seconds`: a damage-over-time spell. The addon times it per enemy from your casts,
   so `s:debuffUp("Flame Shock")` works in combat.
 - `totem = "fire" | "earth" | "water" | "air"`, `lasts = seconds`: for `s:totemUp("fire")`.

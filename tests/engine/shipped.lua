@@ -20,6 +20,10 @@ M.player({ class = "TINKER", className = "Tinker", level = 1 })
 local ns = T.load()
 check("no profile is left out", #ns.Profiles.problems == 0, table.concat(ns.Profiles.problems, "; "))
 for _, p in ipairs(ns.Profiles.list) do
+  for key, spell in pairs(p.spells) do
+    -- a misspelled name has no ids: the coach would never suggest it, and say nothing
+    check(p.class .. " " .. key .. " is a spell of Forever (Data/Spells.lua), or names its own ids", spell.racial or type(spell.ids) == "table" and #spell.ids > 0)
+  end
   for _, b in ipairs(p.builds or {}) do
     local built, why = ns.Engine.decodeBuild(b.link, p.class, ns.TalentLinks)
     check(p.class .. " build link: " .. b.name, built ~= nil and #built == 51, tostring(why) .. " " .. (built and #built or 0))

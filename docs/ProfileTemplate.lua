@@ -13,10 +13,10 @@ ns.RegisterProfile({
   mana = { low = 25, medium = 55 },
 
   spells = {
-    ["Frostbolt"]   = { ids = { 116, 205, 837 } },          -- ranks, lowest first
-    ["Fire Blast"]  = { ids = { 2136, 2137 } },
-    ["Frost Armor"] = { ids = { 168, 7300 } },
-    ["Shoot"]       = { ids = { 5019 }, core = true },
+    ["Frostbolt"]   = {},                          -- its ids come from Data/Spells.lua
+    ["Fire Blast"]  = {},
+    ["Frost Armor"] = {},
+    ["Shoot"]       = { ids = { 5019 }, core = true },   -- not a class spell, so not in that table
   },
 
   priority = {

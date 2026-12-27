@@ -1,6 +1,5 @@
--- Shaman profiles for WoW Forever (Dwarves can be Shamans here). Spell ids are
--- each rank's, lowest first; a spell Forever added or re-numbered is found by
--- its English name when it has no ids.
+-- Shaman profiles for WoW Forever (Dwarves can be Shamans here). The spells'
+-- ids come from Data/Spells.lua.
 -- `learn` = the level the trainer sells it; `cd` = it has a cooldown (a string
 -- = a cooldown shared by every spell with that string); `cdTime` = that
 -- cooldown in seconds, so the coach can count it itself when the game hides it
@@ -10,53 +9,52 @@
 -- read level by level on 22 November 2026:
 --   https://www.icy-veins.com/wow-forever/enhancement-shaman-leveling
 --   https://www.icy-veins.com/wow-forever/restoration-shaman-leveling
--- Spell ranks: Method's and ConquestCapped's Forever spell lists.
 local _, ns = ...
 
 local function n(summary, key) return summary.castCount[key] or 0 end
 
 -- Spells shared by every Shaman spec ------------------------------------
 local SHAMAN_SPELLS = {
-  ["Lightning Bolt"]   = { ids = { 403, 529, 548, 915, 943, 6041, 10391, 10392, 15207, 15208 }, harm = true, travel = true },
-  ["Chain Lightning"]  = { ids = { 421, 930, 2860, 10605 }, cd = true, learn = 32, harm = true },
+  ["Lightning Bolt"]   = { harm = true, travel = true },
+  ["Chain Lightning"]  = { cd = true, learn = 32, harm = true },
   -- the shocks share one 6 second cooldown
-  ["Earth Shock"]      = { ids = { 8042, 8044, 8045, 8046, 10412, 10413, 10414 }, cd = "shock", cdTime = 6, learn = 4, harm = true },
-  ["Flame Shock"]      = { ids = { 8050, 8052, 8053, 10447, 10448, 29228 }, debuff = 12, cd = "shock", cdTime = 6, learn = 10 },
-  ["Frost Shock"]      = { ids = { 8056, 8058, 10472, 10473 }, cd = "shock", cdTime = 6, learn = 20, harm = true },
+  ["Earth Shock"]      = { cd = "shock", cdTime = 6, learn = 4, harm = true },
+  ["Flame Shock"]      = { debuff = 12, cd = "shock", cdTime = 6, learn = 10 },
+  ["Frost Shock"]      = { cd = "shock", cdTime = 6, learn = 20, harm = true },
   -- Forever's Fire Nova: a spell that bursts from your Fire totem (not the old totem)
-  ["Fire Nova"]        = { ids = { 408341, 408342, 408343, 408344, 408345 }, cd = true, cdTime = 10, learn = 12 },  -- 10 s: Icy Veins rotation page
-  ["Lightning Shield"] = { self = true, ids = { 324, 325, 905, 945, 8134, 10431, 10432 }, learn = 8 },
-  ["Water Shield"]     = { self = true, ids = { 408510 } },   -- Restoration talent (Enhancement takes it at 46)
-  ["Rockbiter Weapon"] = { self = true, ids = { 8017, 8018, 8019, 10399, 16314, 16315, 16316 } },
-  ["Flametongue Weapon"] = { self = true, ids = { 8024, 8027, 8030, 16339, 16341, 16342 }, learn = 10 },
-  ["Frostbrand Weapon"] = { self = true, ids = { 8033, 8038, 10456, 16355, 16356 }, learn = 20 },
-  ["Windfury Weapon"]  = { self = true, ids = { 8232, 8235, 10486, 16362 }, learn = 30 },
+  ["Fire Nova"]        = { cd = true, cdTime = 10, learn = 12 },  -- 10 s: Icy Veins rotation page
+  ["Lightning Shield"] = { self = true, learn = 8 },
+  ["Water Shield"]     = { self = true },   -- Restoration talent (Enhancement takes it at 46)
+  ["Rockbiter Weapon"] = { self = true },
+  ["Flametongue Weapon"] = { self = true, learn = 10 },
+  ["Frostbrand Weapon"] = { self = true, learn = 20 },
+  ["Windfury Weapon"]  = { self = true, learn = 30 },
   -- Totems. Forever made the support totems last 5 minutes.
-  ["Searing Totem"]    = { ids = { 3599, 6363, 6364, 6365, 10437, 10438 }, totem = "fire", lasts = 30 },
-  ["Magma Totem"]      = { ids = { 8190, 10585, 10586, 10587 }, totem = "fire", lasts = 20, learn = 26 },
-  ["Flametongue Totem"] = { ids = { 8227, 8249, 10526, 16387 }, totem = "fire", lasts = 120, learn = 28 },
-  ["Strength of Earth Totem"] = { ids = { 8075, 8160, 8161, 10442, 25361 }, totem = "earth", lasts = 300 },
-  ["Stoneskin Totem"]  = { ids = { 8071, 8154, 8155, 10406, 10407, 10408 }, totem = "earth", lasts = 300 },
-  ["Stoneclaw Totem"]  = { ids = { 5730, 6390, 6391, 6392, 10427, 10428 }, totem = "earth", lasts = 15, cd = true },
-  ["Earthbind Totem"]  = { ids = { 2484 }, totem = "earth", lasts = 45, cd = true },
-  ["Mana Spring Totem"] = { ids = { 5675, 10495, 10496, 10497 }, totem = "water", lasts = 60, learn = 26 },
-  ["Healing Stream Totem"] = { ids = { 5394, 6375, 6377, 10462, 10463 }, totem = "water", lasts = 60 },
-  ["Mana Tide Totem"]  = { ids = { 16190, 17354, 17359, 1325256 }, totem = "water", lasts = 12, cd = true },
-  ["Windfury Totem"]   = { ids = { 8512, 10613, 10614 }, totem = "air", lasts = 300, learn = 32 },
-  ["Grace of Air Totem"] = { ids = { 8835, 10627, 25359 }, totem = "air", lasts = 300, learn = 42 },
-  ["Grounding Totem"]  = { ids = { 8177 }, totem = "air", lasts = 45, cd = true, learn = 30 },
-  ["Totemic Recall"]   = { self = true, ids = { 36936 } },
-  ["Call of the Elements"] = { self = true, ids = { 66842 } },
+  ["Searing Totem"]    = { totem = "fire", lasts = 30 },
+  ["Magma Totem"]      = { totem = "fire", lasts = 20, learn = 26 },
+  ["Flametongue Totem"] = { totem = "fire", lasts = 120, learn = 28 },
+  ["Strength of Earth Totem"] = { totem = "earth", lasts = 300 },
+  ["Stoneskin Totem"]  = { totem = "earth", lasts = 300 },
+  ["Stoneclaw Totem"]  = { totem = "earth", lasts = 15, cd = true },
+  ["Earthbind Totem"]  = { totem = "earth", lasts = 45, cd = true },
+  ["Mana Spring Totem"] = { totem = "water", lasts = 60, learn = 26 },
+  ["Healing Stream Totem"] = { totem = "water", lasts = 60 },
+  ["Mana Tide Totem"]  = { totem = "water", lasts = 12, cd = true },
+  ["Windfury Totem"]   = { totem = "air", lasts = 300, learn = 32 },
+  ["Grace of Air Totem"] = { totem = "air", lasts = 300, learn = 42 },
+  ["Grounding Totem"]  = { totem = "air", lasts = 45, cd = true, learn = 30 },
+  ["Totemic Recall"]   = { self = true },
+  ["Call of the Elements"] = { self = true },
   -- Heals (on yourself while leveling)
-  ["Healing Wave"]     = { self = true, ids = { 331, 332, 547, 913, 939, 959, 8005, 10395, 10396, 25357 } },
-  ["Lesser Healing Wave"] = { self = true, ids = { 8004, 8008, 8010, 10466, 10467, 10468 } },
-  ["Chain Heal"]       = { self = true, ids = { 1064, 10622, 10623 } },
+  ["Healing Wave"]     = { self = true },
+  ["Lesser Healing Wave"] = { self = true },
+  ["Chain Heal"]       = { self = true },
   -- 12 second cooldown since Blizzard's pre-launch notes of 2 November 2026 (was 6). Only
   -- Warcraft Tavern's summary of those notes was read, not Blizzard's post itself.
-  ["Riptide"]          = { self = true, ids = { 408521, 1239242, 1239243 }, cd = true, cdTime = 12 },
-  ["Nature's Swiftness"] = { self = true, ids = { 16188 }, cd = true },
-  ["Ghost Wolf"]       = { self = true, ids = { 2645 } },
-  ["Reincarnation"]    = { self = true, ids = { 20608 } },
+  ["Riptide"]          = { self = true, cd = true, cdTime = 12 },
+  ["Nature's Swiftness"] = { self = true, cd = true },
+  ["Ghost Wolf"]       = { self = true },
+  ["Reincarnation"]    = { self = true },
 }
 
 local function spells(extra)
@@ -214,11 +212,11 @@ ns.RegisterProfile({
   mana = { low = 25, medium = 55 },
   spells = spells({
     -- Forever: 8 second cooldown and 100% weapon damage since Blizzard's hotfix of 10 November 2026
-    ["Stormstrike"] = { ids = { 17364 }, core = true, cd = true, cdTime = 8 },
+    ["Stormstrike"] = { core = true, cd = true, cdTime = 8 },
     -- optional Forever talent (not in the Icy Veins leveling build; both of its level-60 builds take it). Its cooldown is not in any
     -- source; cdTime only counts while the game says nothing (the global cooldown),
     -- a clear "ready" or "not ready" from the game always wins.
-    ["Rage of the Farseer"] = { ids = { 425336 }, cd = true, cdTime = 60 },
+    ["Rage of the Farseer"] = { cd = true, cdTime = 60 },
   }),
 
   priority = {

@@ -24,6 +24,7 @@ Core\Prepare.lua
 Core\Builds.lua
 
 # One file per class. Add new classes here.
+Data\Spells.lua
 Data\Journey.lua
 Data\TalentLinks.lua
 Data\Professions.lua

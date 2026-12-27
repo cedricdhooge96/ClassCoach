@@ -1,5 +1,4 @@
--- Warlock profiles for WoW Forever. Spell ids are each rank's, lowest first; a
--- spell Forever added or re-numbered is found by its English name instead.
+-- Warlock profiles for WoW Forever. The spells' ids come from Data/Spells.lua.
 -- Forever renamed Curse of Agony to Bane of Agony (a Bane no longer takes the
 -- place of your Curse) and added Wrack.
 -- `learn` = the level Forever's trainer sells it.
@@ -8,26 +7,26 @@ local _, ns = ...
 local function n(f, key) return f.castCount[key] or 0 end
 
 local WARLOCK_SPELLS = {
-  ["Shadow Bolt"]    = { ids = { 686, 695, 705, 1088, 1106, 7641, 11659, 11660, 11661, 25307 }, harm = true, travel = true },
+  ["Shadow Bolt"]    = { harm = true, travel = true },
   -- worth = 0.25: much of Immolate is its first hit, so it is still worth it closer to the end
-  ["Immolate"]       = { ids = { 348, 707, 1094, 2941, 11665, 11667, 11668, 25309 }, debuff = 15, worth = 0.25, learn = 1 },
-  ["Corruption"]     = { ids = { 172, 6222, 6223, 7648, 11671, 11672, 25311 }, debuff = 15, core = true, learn = 4 },
-  ["Bane of Agony"]  = { ids = { 980, 1014, 6217, 11711, 11712, 11713 }, debuff = 24, core = true, learn = 8 },
-  ["Siphon Life"]    = { ids = { 18265, 18879, 18880, 18881 }, debuff = 30 },          -- talent, from 30
-  ["Curse of the Elements"] = { ids = { 440892, 1311676, 1311677, 1311680 }, debuff = 300 },   -- Forever: ranks at 20, 30, 40, 50
-  ["Wrack"]          = { cd = true, harm = true },   -- new Forever talent (from 40): by name
-  ["Life Tap"]       = { ids = { 1454, 1455, 1456, 11687, 11688, 11689 }, core = true, learn = 6, restores = 0.15 },
-  ["Drain Life"]     = { ids = { 689, 699, 709, 7651, 11699, 11700 }, learn = 14, harm = true },
-  ["Drain Soul"]     = { ids = { 1120, 8288, 8289, 11675 }, learn = 10, harm = true },
-  ["Fear"]           = { ids = { 5782, 6213, 6215 }, harm = true },
-  ["Demon Skin"]     = { self = true, ids = { 687, 696 } },
-  ["Demon Armor"]    = { self = true, ids = { 706, 1086, 11733, 11734, 11735 }, learn = 20 },
+  ["Immolate"]       = { debuff = 15, worth = 0.25, learn = 1 },
+  ["Corruption"]     = { debuff = 15, core = true, learn = 4 },
+  ["Bane of Agony"]  = { debuff = 24, core = true, learn = 8 },
+  ["Siphon Life"]    = { debuff = 30 },          -- talent, from 30
+  ["Curse of the Elements"] = { debuff = 300 },   -- Forever: ranks at 20, 30, 40, 50
+  ["Wrack"]          = { cd = true, harm = true },   -- new Forever talent (from 40)
+  ["Life Tap"]       = { core = true, learn = 6, restores = 0.15 },
+  ["Drain Life"]     = { learn = 14, harm = true },
+  ["Drain Soul"]     = { learn = 10, harm = true },
+  ["Fear"]           = { harm = true },
+  ["Demon Skin"]     = { self = true },
+  ["Demon Armor"]    = { self = true, learn = 20 },
   -- `summons`: which demon it brings out, so the coach knows who is at your side
-  ["Summon Imp"]     = { ids = { 688 }, summons = "Imp" },                -- class quest, level 1
-  ["Summon Voidwalker"] = { ids = { 697 }, summons = "Voidwalker" },      -- class quest, level 10
-  ["Summon Succubus"] = { ids = { 712 }, summons = "Succubus" },          -- class quest, level 20
-  ["Summon Incubus"] = { summons = "Incubus" },                           -- class quest, level 20 (by name)
-  ["Summon Felhunter"] = { ids = { 691 }, summons = "Felhunter" },        -- class quest, level 30
+  ["Summon Imp"]     = { summons = "Imp" },                -- class quest, level 1
+  ["Summon Voidwalker"] = { summons = "Voidwalker" },      -- class quest, level 10
+  ["Summon Succubus"] = { summons = "Succubus" },          -- class quest, level 20
+  ["Summon Incubus"] = { summons = "Incubus" },                           -- class quest, level 20
+  ["Summon Felhunter"] = { summons = "Felhunter" },        -- class quest, level 30
   ["Shoot"]          = { ids = { 5019 }, core = true, auto = true },
 }
 
