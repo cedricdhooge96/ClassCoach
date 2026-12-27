@@ -19,6 +19,7 @@ Core\Mana.lua
 Core\Tracker.lua
 Core\Profiles.lua
 Core\Engine.lua
+Core\Choices.lua
 Core\Keys.lua
 Core\Prepare.lua
 Core\Builds.lua

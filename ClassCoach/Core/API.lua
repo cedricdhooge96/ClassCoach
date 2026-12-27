@@ -765,8 +765,9 @@ end
 -- Is a temporary buff on a weapon (a Shaman imbue, a poison, a stone, an oil)?
 -- hand: 0 = main hand, 1 = off hand. true / false / nil (unknown, or no weapon in the off
 -- hand: a shield cannot be missing one). Forever answers with a list, one entry per enchant
--- layer: { hasEnchant, enchantType (1 = the permanent enchant, which does not count) }.
+-- layer: { hasEnchant, enchantType (1 = the permanent enchant, which does not count), enchantID, timeLeft }.
 -- The game's documentation does not call it hidden, also not in a fight.
+-- Further answers, when there is one: the enchant's number and its seconds left.
 function API.weaponBuff(hand)
   if hand == 1 then
     local item = plain(try(GetInventoryItemID, "player", 17))
@@ -775,15 +776,15 @@ function API.weaponBuff(hand)
   end
   local list = plain(try(C_Item.GetWeaponEnchantInfo, hand))
   if type(list) ~= "table" then return nil end
-  local found, readable = false, true
+  local found, readable, id, left = false, true, nil, nil
   pcall(function()
     for i = 1, upTo(#list, 8) do
       local has, kind = field(list[i], "hasEnchant"), field(list[i], "enchantType")
       if has == nil then readable = false
-      elseif has == true and kind ~= 1 then found = true end
+      elseif has == true and kind ~= 1 then found, id, left = true, field(list[i], "enchantID"), field(list[i], "timeLeft") end
     end
   end)
-  if found then return true end
+  if found then return true, id, left end
   if not readable then return nil end
   return false
 end

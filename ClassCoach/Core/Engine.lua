@@ -1,7 +1,7 @@
 -- The coach's decisions in a fight: what to press next and what follows, live
--- mana advice, and the after-fight report. Core/Keys.lua (bars, smart key,
--- macros), Core/Prepare.lua (checklist, journey) and Core/Builds.lua (talents)
--- add their part to the same table.
+-- mana advice, and the after-fight report. Core/Choices.lua (which Blessing now),
+-- Core/Keys.lua (bars, smart key, macros), Core/Prepare.lua (checklist, journey)
+-- and Core/Builds.lua (talents) add their part to the same table.
 --
 -- The engine only reads a "state" table (see Engine.newState) and a profile.
 -- It never calls the game itself, so it can be tested outside the game.
@@ -341,7 +341,12 @@ local function allowed(entry, s)
   end
   -- A spell that repeats by itself (your wand) reads as "on cooldown" while it
   -- is firing. That is it working, not a reason to stop suggesting it.
-  if not meta.auto and (s:ready(key) == false or not change and s:usable(key, entry.rank) == false) then return nil end
+  if not meta.auto and s:ready(key) == false then return nil end
+  -- "Not usable" in the wrong form is only that. Mana is another matter: that is short in every form.
+  if leaves then
+    local _, short = s.check.usable(sp.id)
+    if short == true then return nil end
+  elseif not (meta.auto or change) and s:usable(key, entry.rank) == false then return nil end
   if not fits(entry, s) then return nil end
   if meta.debuff and not entry.always and not s:worthDot(key) then
     s.skippedDot = true
@@ -379,6 +384,8 @@ local function pick(list, s, only)
     if sp then return step(entry, sp, s, change) end
   end
 end
+
+Engine.pick = pick
 
 -- A living enemy is targeted.
 local function foe(s)
@@ -515,9 +522,9 @@ function Engine.next(profile, s)
   end
   local at = c and simulate(profile, s) or s
   if s.friend then
-    local step = (Engine.friendStep and Engine.friendStep(profile, at)) or pick(profile.support, at)
+    local step = Engine.friendStep(profile, at) or pick(profile.support, at)
     if step then
-      step.stop = true
+      step.stop, step.friend = true, true
       return s:inRange(step.key) == false and Engine.closer(step) or step
     end
     if not s.inCombat then return nil end

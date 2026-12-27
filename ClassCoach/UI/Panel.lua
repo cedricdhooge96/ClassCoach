@@ -340,7 +340,7 @@ end
 
 -- view = { chain = steps (1 = now), planning, inCombat, done = { {label, icon, left, missed} },
 --          dots = { {label, left} }, otherDotted, usesMana, manaPct, manaExact, manaLevel, drawMana,
---          missing = { {text, hint, icon, keybind, spell, badge, kind, use} }, restMacro, status, statusKind ("warn"|"ok") }
+--          missing = { {text, hint, icon, keybind, spell, badge, kind, use, soft} }, restMacro, status, statusKind ("warn"|"ok") }
 function Panel.render(view)
   local f = Panel.frame
   if not f then return end
@@ -379,7 +379,9 @@ function Panel.render(view)
 
   -- The lantern light: ember in a fight, amber with something to do before the
   -- pull, your class colour otherwise. Only touched when the mood changes.
-  local state = view.inCombat and "fight" or ((view.missing and #view.missing > 0) and "prepare" or "calm")
+  local prepare = false
+  for _, item in ipairs(view.missing or {}) do prepare = prepare or not item.soft end   -- soft: good to know, no reason to wait
+  local state = view.inCombat and "fight" or prepare and "prepare" or "calm"
   local mood = state .. (db.lantern == false and " off" or "")
   if Panel.mood ~= mood then
     Panel.mood = mood
@@ -528,7 +530,7 @@ function Panel.render(view)
   y = place(f.why, y, not compact and now and now.why or nil, 4)
   local explain = view.status
   if view.statusKind == "ok" or (compact and #missing > 0) then explain = nil end
-  local tone = (view.statusKind == "warn" or #missing > 0) and C.warn or C.ink
+  local tone = (view.statusKind == "warn" or prepare) and C.warn or C.ink
   f.status:SetTextColor(tone[1], tone[2], tone[3])
   y = place(f.status, y, explain, 4)
 

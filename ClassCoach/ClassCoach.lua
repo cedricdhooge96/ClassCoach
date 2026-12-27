@@ -66,6 +66,12 @@ local function chooseProfile()
     have and function(p) return Engine.pointsOutside(buildsFor(p), have) end, ClassCoachCharDB.specUsed)
   if profile ~= C.profile then C.manaLevel = nil end
   C.profile, C.profileWhy = profile, why
+  C.weaponSpells = {}   -- the spells of the choices about your weapons
+  for _, family in ipairs(profile.choices) do
+    if family.kind == "weapon" or family.kind == "offhand" then
+      for _, key in ipairs(family.of) do C.weaponSpells[key] = true end
+    end
+  end
   C.talentsUnread = have == nil and #Profiles.forClass(class) > 1
   if why == "talents" then ClassCoachCharDB.specUsed = profile.spec end
 end
@@ -445,6 +451,28 @@ local function currentParty(now, inCombat)
   return C.party
 end
 
+-- What is on your weapons, main hand (0) and off hand (1). The game gives an enchant a number, not a
+-- spell: which spell that is, is learned from your own casts, and kept.
+C.enchants = { [0] = {}, [1] = {} }
+function C.readWeapons()
+  for hand = 0, 1 do
+    local on, id, left = API.weaponBuff(hand)
+    local was = C.enchants[hand]
+    left = tonumber(left) or 0
+    if id and was.left and (id ~= was.id or left > was.left) then C.newEnchant = { id = id, at = GetTime() } end
+    C.enchants[hand] = { on = on, id = id, left = left }
+  end
+  C.learnImbue()
+end
+-- The cast and the enchant come as two events, in an order nobody wrote down.
+function C.learnImbue()
+  local cast, new = C.imbueCast, C.newEnchant
+  if not (cast and new) or math.abs(cast.at - new.at) > 0.7 then return end
+  ClassCoachCharDB.imbues = ClassCoachCharDB.imbues or {}
+  ClassCoachCharDB.imbues[new.id] = cast.key
+  C.imbueCast, C.newEnchant = nil, nil
+end
+
 local function buildState(now)
   local profile = C.profile
   local casting = API.casting(now)
@@ -453,7 +481,7 @@ local function buildState(now)
   if not inCombat and (not C.buffsAt or now - C.buffsAt > 1 or C.aurasDirty) then
     C.buffsAt, C.aurasDirty = now, false
     C.buffs = API.aurasReadable(false) and API.buffs("player") or nil
-    C.mainHand, C.offHand = API.weaponBuff(0), API.weaponBuff(1)
+    C.readWeapons()
     for element in pairs(API.TOTEM_SLOT) do C.tracker:setTotem(element, API.totemUp(element), now) end
   end
   local manaPct, exact = readMana(now, inCombat)   -- after the buffs: a drink counts from its first second
@@ -468,7 +496,8 @@ local function buildState(now)
   local points, targetCasting, tanking
   if enemy then points, targetCasting, tanking = API.comboPoints(), API.targetCasting(), API.tanking() end
   local power, maxPower, powerKind = API.power(profile.power)
-  local weapons = C.weapons or {}
+  local weapons, imbues = C.weapons or {}, ClassCoachCharDB.imbues or {}
+  local onMain, onOff = C.enchants[0], C.enchants[1]
   return Engine.newState({
     meta = profile.spells, forms = profile.forms, role = profile.role, demon = demon,
     killTime = ClassCoachDB.smartDots ~= false and kill and kill.n >= KILL_SAMPLES and kill.avg or nil,
@@ -483,10 +512,11 @@ local function buildState(now)
     fighting = inCombat and API.enemiesFighting() or 0, friend = currentFriend(target, inCombat), party = currentParty(now, inCombat),
     hasWand = C.hasWand, mainHand = weapons.mainHand, twoHand = weapons.twoHand, offHand = weapons.offHand, ranged = weapons.ranged,
     swingSpeed = C.swingSpeed, lastFight = C.tracker.last,
-    inMelee = API.inMeleeRange(), buffs = C.buffs, buffsAt = C.buffsAt, buffsNow = not inCombat, mainHandBuff = C.mainHand, offHandBuff = C.offHand,
+    inMelee = API.inMeleeRange(), buffs = C.buffs, buffsAt = C.buffsAt, buffsNow = not inCombat, mainHandBuff = onMain.on, offHandBuff = onOff.on,
+    mainHandImbue = onMain.id and imbues[onMain.id], offHandImbue = onOff.id and imbues[onOff.id],
     keys = C.keys, spells = C.spells, bookReady = next(C.spells) ~= nil, tracker = C.tracker, fightTime = C.tracker:fightTime(now),
     check = { ready = once(API.ready), usable = once(API.usable), inRange = API.inRange, repeating = API.repeating,
-      queued = API.queued, lit = API.lit }, barPage = API.barPage(),
+      queued = API.queued, lit = API.lit, texture = API.texture }, barPage = API.barPage(),
     itemCount = API.itemCount, equipped = API.equipped, faction = C.faction, journey = (not inCombat) and C.journeyData(now) or nil,
     talentState = C.talentState,
   })
@@ -605,7 +635,6 @@ local function tick()
     table.sort(view.dots, function(a, b) return a.start < b.start end)
   end
   view.otherDotted = C.tracker:otherDotted(key or "none", now)
-  if ns.Trace.recording() then safely("trace", C.traceView, view, s, smart) end
   if s.inCombat then
     view.status = Engine.advice(profile, s)
     view.statusKind = (s.manaLevel == "low" or (s.barPage and s.barPage ~= 1)) and "warn" or nil
@@ -615,7 +644,7 @@ local function tick()
     if #missing > 0 then
       -- the panel shows each as the icon of what fixes it; the line under them explains the first
       view.status = missing[1].hint
-      view.statusKind = "warn"
+      view.statusKind = not missing[1].soft and "warn" or nil   -- the soft ones come last
     elseif s.usesMana and not s.manaPct then
       view.status = "Is your mana bar full? I can't read it yet. Then pull."
     else
@@ -666,6 +695,7 @@ local function tick()
     safely("fonts", ns.Style.dress, ownFonts)
   end
   C.lastView = view
+  if ns.Trace.recording() then safely("trace", C.traceView, view, s, smart) end   -- here: the line under the ring is part of it
   if C.demo then
     C.playDemo(now, view)
   else
@@ -673,9 +703,15 @@ local function tick()
     ns.Panel.render(view)
     -- Before a fight the icons can be clicked; the buttons for that are only touched out of combat.
     safely("click to cast", ns.Click.update, ns.Panel.frame, shown and ns.Panel.clicks or {}, ClassCoachDB)
-    -- The button to press now, lit up on your action bars. Not while it is only a plan, for a wand
-    -- or a channel that is running, or while the tank has yet to pull: there is nothing to press then.
-    safely("bar highlight", ns.BarGlow.update, slot and shown and not view.planning and not now1.running and not now1.wait and slot or nil, ClassCoachDB)
+    -- The button to press now, lit up on your action bars. Not for a wand or a channel that is
+    -- running, or while the tank has yet to pull: there is nothing to press then. While it is only
+    -- a plan, the spell to cast before you pull.
+    local lit = slot and not now1.running and not now1.wait and slot or nil
+    if view.planning then
+      lit = nil
+      for _, item in ipairs(view.missing or {}) do lit = lit or item.spell and C.slots[item.spell] end
+    end
+    safely("bar highlight", ns.BarGlow.update, shown and lit or nil, ClassCoachDB)
   end
   -- The game's talent window: while it is open, keep the mark on the next talent of your build.
   safely("talent marks", function()
@@ -791,13 +827,19 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
   if meta and (meta.self or meta.totem or meta.summons or meta.restores or meta.hot) then onKey = Tracker.SELF end
   local sp = C.spells[key]
   Mana.spend(C.ledger, GetTime(), cost or 0, meta and meta.restores and C.manaMax and meta.restores * C.manaMax or 0)
+  local friend = t.exists and t.friend and t.key or nil
+  local given = friend ~= nil and C.profile.gives[key] == true
+  if C.weaponSpells[key] then
+    C.imbueCast = { key = key, at = GetTime() }
+    C.learnImbue()
+  end
   -- how long it lasts as the last picture has it: this cast may have spent the points that decide it
   C.tracker:cast(GetTime(), key, cost or 0, meta, onKey, { lasts = C.lastState and meta and C.lastState:duration(key),
-    friend = t.exists and t.friend and t.key or nil, enemy = castOn(t) })
+    friend = friend, given = given, enemy = castOn(t) })
   C.party = nil   -- it may have been for somebody of your group
   -- In a fight nobody reads your buffs again: a recast starts the time read before it anew.
   local buff = C.buffs and C.buffs[sp and sp.name or key]
-  if buff and buff.lasts then buff.ends = GetTime() + buff.lasts end
+  if buff and buff.lasts and not given then buff.ends = GetTime() + buff.lasts end
   ns.Trace.add("cast", "%s on %s%s, cost %s, recorded on %s", key, ns.Trace.unit("target"), onKey ~= t.key and onKey ~= Tracker.SELF and " (started on the one before)" or "",
     tostring(cost), onKey == Tracker.SELF and "not an enemy (a buff, heal, totem, demon or friend)" or onKey == t.key and "this enemy" or "the enemy it started on")
 end
@@ -899,6 +941,7 @@ end
 function C.traceView(view, s, smart)
   local function step(st)
     if not st then return "-" end
+    if st.friend then return "a spell for a friend" end   -- nothing about other players is written down
     return st.label .. (st.inSeconds and (" in %.0fs"):format(st.inSeconds) or "") .. (st.running and " (firing)" or "")
   end
   local nexts = {}
@@ -912,7 +955,7 @@ function C.traceView(view, s, smart)
   ns.Trace.change("ring", "%s %s | next %s | %s | mana %s %s | on enemy: %s | %s",
     view.inCombat and "fight" or (view.planning and "plan" or "pull"), step(view.chain and view.chain[1]), table.concat(nexts, " > "), keyText,
     s.manaPct and ("%.0f%%"):format(s.manaPct) or "?", tostring(s.manaLevel), #dots > 0 and table.concat(dots, ", ") or "nothing",
-    tostring(view.status or ""))
+    view.missing and view.missing[1] and view.missing[1].group and "a line about your group" or tostring(view.status or ""))
 end
 
 local function finishFight(summary)
@@ -1065,7 +1108,7 @@ handlers.UPDATE_BONUS_ACTIONBAR, handlers.ACTIONBAR_PAGE_CHANGED = mainBarChange
 function handlers.GROUP_ROSTER_UPDATE() C.party = nil end
 
 -- A weapon buff ran out or went on. Readable in a fight too, so this keeps it right there.
-function handlers.WEAPON_ENCHANT_CHANGED() C.mainHand, C.offHand = API.weaponBuff(0), API.weaponBuff(1) end
+handlers.WEAPON_ENCHANT_CHANGED = C.readWeapons
 
 local function talentsChanged()
   chooseProfile()

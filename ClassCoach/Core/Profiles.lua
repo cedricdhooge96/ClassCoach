@@ -52,6 +52,7 @@ end
 local LISTS = { priority = "entry", opener = "entry", filler = "entry", support = "entry", checklist = "check", choices = "choice", builds = "build",
   sources = "source", macros = "macro", supplies = "supply", milestones = "milestone" }
 local ONE_OF = { role = { damage = true, tank = true, heal = true }, power = { mana = true, rage = true, energy = true } }
+local KINDS = { buff = true, weapon = true, offhand = true, form = true, pet = true, info = true }
 
 -- What the spell table says goes in where the profile leaves it out. A cooldown needs its seconds:
 -- during the global cooldown the game cannot say which spell is really busy, and the ring asked for
@@ -134,6 +135,16 @@ local function interruptSpells(p)
   return keys
 end
 
+-- What can go to a friend: with one targeted, a cast of these says nothing about your own buffs.
+local function giftSpells(p)
+  local gives = {}
+  for _, choice in ipairs(p.choices) do
+    for _, key in ipairs(choice.friend and choice.of or {}) do gives[key] = true end
+  end
+  for _, entry in ipairs(p.support) do gives[entry.spell] = true end
+  return gives
+end
+
 -- Names that must exist: a form nobody can take, a choice between spells the profile lacks.
 local function checkNames(p)
   local function form(where, wanted)
@@ -148,11 +159,12 @@ local function checkNames(p)
   for name in pairs(type(p.bars) == "table" and p.bars.forms or {}) do form("bars.forms", name) end
   for _, c in ipairs(p.choices) do
     local where = "choice " .. tostring(c.id)
-    if type(c.id) ~= "string" or type(c.name) ~= "string" or type(c.of) ~= "table" or type(c.rows) ~= "table" then
-      note(p, where .. ": needs id, name, of and rows")
-    end
-    for _, key in ipairs(c.of or {}) do if not p.spells[key] then note(p, ("%s: unknown spell %s"):format(where, tostring(key))) end end
-    for _, row in ipairs(c.rows or {}) do if not p.spells[row[1]] then note(p, ("%s: unknown spell %s"):format(where, tostring(row[1]))) end end
+    if type(c.id) ~= "string" or type(c.name) ~= "string" or type(c.pick) ~= "function" then note(p, where .. ": needs id, name and pick") end
+    if c.kind ~= nil and not KINDS[c.kind] then note(p, ("%s: there is no kind \"%s\""):format(where, tostring(c.kind))) end
+    c.of, c.rows = type(c.of) == "table" and c.of or {}, type(c.rows) == "table" and c.rows or {}
+    for _, key in ipairs(c.of) do if not p.spells[key] then note(p, ("%s: unknown spell %s"):format(where, tostring(key))) end end
+    if #c.of == 0 or #c.rows == 0 then note(p, where .. ": needs of and rows") end
+    for _, row in ipairs(c.rows) do if not p.spells[row[1]] then note(p, ("%s: unknown spell %s"):format(where, tostring(row[1]))) end end
   end
   for _, b in ipairs(p.builds) do
     if (b.link == nil) == (b.points == nil) then note(p, ("build %s: either link or points"):format(tostring(b.name))) end
@@ -225,6 +237,7 @@ function ns.RegisterProfile(p)
   p.forms, p.interrupts = formSpells(p), interruptSpells(p)
   p.trainer = trainerLines(p, forever)
   p.manaPotion = potionButton(p)
+  p.gives = giftSpells(p)
   checkNames(p)
   p.mana = p.mana or {}
   p.mana.low = p.mana.low or 25

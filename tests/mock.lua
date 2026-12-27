@@ -417,7 +417,8 @@ C_Item = {
     if slot == 1 then on = P.offHand end
     return {
       { hasEnchant = P.permanentEnchant == true, timeLeft = 0, charges = 0, enchantType = 1, enchantID = 1 },
-      { hasEnchant = on == true, timeLeft = 1800000, charges = 0, enchantType = 3, enchantID = 2 },
+      -- P.mainHand, P.offHand: true, or the number of the enchant
+      { hasEnchant = on ~= false and on ~= nil, timeLeft = 1800000, charges = 0, enchantType = 3, enchantID = type(on) == "number" and on or 2 },
     }
   end,
   GetItemInfoInstant = function(id)

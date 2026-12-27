@@ -130,7 +130,7 @@ end
 
 -- Before the pull: only what matters for the next fight. Entries marked
 -- `tip = true` are advice for the journey panel instead (Engine.journey).
--- Returns a list of { text = "...", hint = "..." }.
+-- Returns a list of { text, hint, icon, spell, keybind, badge, kind, use, soft }: `soft` is good to know, you can pull all the same.
 function Engine.checklist(profile, s, options)
   options = options or {}
   local missing = {}
@@ -149,6 +149,8 @@ function Engine.checklist(profile, s, options)
       if item then missing[#missing + 1] = item end
     end
   end
+  local without, better = Engine.choiceItems(profile, s)
+  for _, item in ipairs(without) do missing[#missing + 1] = item end
   if s.healthPct and s.healthPct < 50 then
     missing[#missing + 1] = { text = ("Health %d%%"):format(math.floor(s.healthPct)), hint = "Eat or bandage before the next pull.",
       icon = ICON.food, badge = ("%d"):format(math.floor(s.healthPct)), use = "rest" }
@@ -160,6 +162,7 @@ function Engine.checklist(profile, s, options)
       icon = sp and sp.icon or ICON.drink, spell = sp and sp.name, keybind = sp and s.keys and s.keys[sp.name] or nil,
       badge = ("%d"):format(math.floor(s.manaPct)), use = not sp and "rest" or nil }
   end
+  for _, item in ipairs(better) do missing[#missing + 1] = item end   -- last: you can pull without these
   return missing
 end
 

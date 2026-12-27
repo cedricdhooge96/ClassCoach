@@ -92,6 +92,7 @@ end
 -- meta: the profile's data for this spell. o, all optional:
 --   lasts   how long its effect lasts (State:duration)
 --   friend  the key of the friend it went to, for a heal over time
+--   given   it went to a friend: it is not on you
 --   enemy   the key of the enemy in front of you, whose combo points it builds or spends
 function Tracker:cast(now, name, cost, meta, targetKey, o)
   self.lastCast[name] = now
@@ -121,7 +122,7 @@ function Tracker:cast(now, name, cost, meta, targetKey, o)
       if not self.fight then self.immune = {} end
     end
   end
-  if meta.buff or meta.one then
+  if (meta.buff or meta.one) and not o.given then
     local was = self.buffs[name]
     self.buffs[name] = { at = now, ends = now + (meta.buff and o.lasts or math.huge),
       stacks = math.min(meta.stacks or 1, (was and was.ends > now and was.stacks or 0) + 1) }
