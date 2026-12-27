@@ -19,6 +19,10 @@ check("the setup promises nothing this class does not have", steps[1].line.text 
 ns.Window.show("use")
 check("nothing to choose between either, and it says so", ns.Window.frame.pages.use.about.text:find("nothing to choose between yet", 1, true) ~= nil)
 ns.Window.close()
+M.P.bindings.ACTIONBUTTON1, M.printed = "1", {}
+SlashCmdList.CLASSCOACH("smart 1")
+check("no plan for the smart key: it does not take your key", M.P.bindings.ACTIONBUTTON1 == "1" and ns.Smart.key() == nil and #M.printed == 1
+  and M.printed[1]:find("no plan", 1, true) ~= nil, table.concat(M.printed, " | "))
 check("no mana bar for rage users", ns.C.usesMana == false)
 target({ name = "Wolf", level = 7, hostile = true, guid = "Creature-3" })
 M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true

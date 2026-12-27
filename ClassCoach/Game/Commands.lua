@@ -194,12 +194,15 @@ local function reportText()
 end
 
 -- Puts the smart key on a key. Returns whether the game took it, and what to tell the player: also
--- what the key did before, so a button that lost its key is no surprise.
+-- what the key did before, so a button that lost its key is no surprise. Without a plan no key is
+-- taken from the player: it would do nothing.
+local NO_PLAN = "There is no plan to put on the smart key yet for this class and level."
 function C.bindSmartKey(key)
   if API.inCombat() then return false, "The smart key can only be set up out of combat." end
   ClassCoachDB.smartKey, C.smartWanted = true, true
   C.syncMacros(false)   -- it uses a few CC macros (wand, demon, attack)
   if not C.syncSmart() then return false, "The smart key could not be set up on this client. /coach debug makes a report." end
+  if #ns.Smart.describe() == 0 then return false, NO_PLAN end
   local name, before = ns.Smart.pretty(key), API.plain(API.try(GetBindingAction, key))
   if not ns.Smart.bind(key) then return false, "The game does not take " .. name .. " as a key. Pick another one." end
   local said = name .. " is your smart key now."
@@ -254,15 +257,16 @@ COMMANDS = {
       local key = arg:match("^next%s+(%S+)$") or arg:match("^%S+$")   -- "next": how it was written while there were two keys
       if API.inCombat() then say("The smart key can only be set up out of combat.") return end
       if key then
-        local _, said = C.bindSmartKey(key:upper())
+        local taken, said = C.bindSmartKey(key:upper())
         say(said)
+        if not taken then return end
       else
         C.smartWanted = true
         C.syncMacros(false)
         C.syncSmart()
       end
       local steps = ns.Smart.describe()
-      if #steps == 0 then say("There is no plan to put on the smart key yet for this class and level.") return end
+      if #steps == 0 then say(NO_PLAN) return end
       say("Smart key steps: " .. table.concat(steps, ", ") .. ".")
       say("It only moves on when a spell really went off: out of range or not ready, press it again. It starts over on a new target and after a fight.")
       say(ns.Smart.key() and ("Key: %s."):format(ns.Smart.key()) or "No key yet: type /coach smart 1, or any other key.")
