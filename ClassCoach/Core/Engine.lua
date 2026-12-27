@@ -165,6 +165,14 @@ function State:buff(keyOrName)
   return left > 0
 end
 
+-- Points you have in a talent: 0 to its last rank, or nil when unknown (also for a name your
+-- talent window does not have).
+function State:talent(name)
+  local have = self.talentState and self.talentState.have
+  local t = have and have.byName[ns.API.talentKey(name)]
+  return t and t.rank
+end
+
 -- The names of the spells in `keys` you know, e.g. "Corruption and Immolate".
 function State:have(keys)
   local names = {}

@@ -297,8 +297,7 @@ local function play(level)
   end
 end
 
-local builds, leveling = profile.builds or { {} }, 1
-for i, build in ipairs(builds) do if build.first then leveling = i end end
+local builds, leveling = profile.builds, 1
 for i, build in ipairs(builds) do
   learn, pullBody = levelsOf(build), {}
   -- every level of the build players follow while leveling; of the others only the end matters

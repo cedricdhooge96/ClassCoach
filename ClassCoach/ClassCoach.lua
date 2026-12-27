@@ -166,22 +166,17 @@ C.chooseProfile, C.rescanSoon, C.rescanKeysSoon = chooseProfile, rescanSoon, res
 -- Talents: the build you follow and where you are in it
 ---------------------------------------------------------------------------
 
--- The builds this character can follow: the profile's own list first, then the
--- guide links the profile names. Read once per profile.
+-- The builds of a profile, read once. The first is the one a new character follows.
 local buildLists = {}
 function buildsFor(profile)
   if buildLists[profile] then return buildLists[profile] end
   local list = {}
-  if profile.talents and #profile.talents > 0 then
-    list[#list + 1] = { name = profile.talentsName or (profile.spec .. " leveling"), order = Engine.talentOrder(profile.talents) }
-  end
-  for _, b in ipairs(profile.builds or {}) do
+  for _, b in ipairs(profile.builds) do
     local order, problem
     if b.points then order = Engine.talentOrder(b.points)
     else order, problem = Engine.decodeBuild(b.link, profile.class, ns.TalentLinks) end
     if order then
-      -- a build marked `first` goes before the profile's own: it is the default
-      table.insert(list, b.first and 1 or #list + 1, { name = b.name, link = b.link, order = order })
+      list[#list + 1] = { name = b.name, link = b.link, order = order }
     else
       log("build %s: %s", tostring(b.name), tostring(problem))
     end
@@ -463,7 +458,7 @@ local function buildState(now)
     keys = C.keys, spells = C.spells, bookReady = next(C.spells) ~= nil, tracker = C.tracker, fightTime = C.tracker:fightTime(now),
     check = { ready = once(API.ready), usable = once(API.usable), inRange = API.inRange, repeating = API.repeating }, barPage = API.barPage(),
     itemCount = API.itemCount, equipped = API.equipped, faction = C.faction, journey = (not inCombat) and C.journeyData(now) or nil,
-    talent = C.talentState,
+    talentState = C.talentState,
   })
 end
 
@@ -995,7 +990,8 @@ function handlers.PLAYER_LEVEL_UP(level)
   C.suppliesStale = true   -- what you can use changes with your level
   safely("talents", C.refreshTalents)
   local state = C.talentState
-  local lines = Engine.levelUp(C.profile, level, state and state.plan.readable and Engine.nextTalent(state.plan) or nil)
+  local plan = state and state.plan
+  local lines = Engine.levelUp(C.profile, level, plan and plan.readable and Engine.nextTalent(plan) or Engine.talentFor(plan, level))
   ns.Panel.flash(lines, 25)
   for _, l in ipairs(lines) do say(l) end
   -- the talent to take, as a card at the top of the screen

@@ -21,15 +21,130 @@ local function fail(p, msg)
   return nil
 end
 
--- A cooldown needs its seconds: during the global cooldown the game cannot say which spell is
--- really busy, and the ring asked for Penance after every wand shot. They come from the client's
--- data; the profile's own seconds win (a talent that shortens it).
+-- Every field a profile may use (docs/EXTENDING.md says what each means). A misspelled name gave a
+-- profile without advice, and nothing said so.
+local FIELDS = {}
+for what, names in pairs({
+  profile = "class spec default role power freeDamage restHint restFix conjure mana spells priority opener filler support "
+    .. "checklist choices advice tips macros smart bars supplies milestones builds sources",
+  spell = "name ids learn taughtBy cd cdTime debuff mark worth stacks slot buff one hot form isForm stealth builds spends proc queued "
+    .. "channel cast interrupt melee offGcd needsPet harm travel auto core self totem lasts summons restores racial",
+  entry = "spell label icon why when mana power points enemies stealth form minLevel maxLevel rank again always",
+  choice = "id name of kind pick also rows friend note",
+  check = "buff weapon item slot pet check needs minLevel min fix label hint icon tip",
+  smart = "pet attack skip pull combat",
+  bars = "fight react prep forms",
+  build = "name link points",
+  source = "site url read updated for_",
+  macro = "name about body keepOnly",
+  supply = "item name needs low icon",
+  milestone = "level text hint icon done",
+}) do
+  FIELDS[what] = {}
+  for name in names:gmatch("%S+") do FIELDS[what][name] = true end
+end
+local function known(p, what, t, where)
+  if type(t) ~= "table" then return end
+  for name in pairs(t) do
+    if not FIELDS[what][name] then note(p, ("%s: there is no field \"%s\""):format(where, tostring(name))) end
+  end
+end
+local LISTS = { priority = "entry", opener = "entry", filler = "entry", support = "entry", checklist = "check", choices = "choice", builds = "build",
+  sources = "source", macros = "macro", supplies = "supply", milestones = "milestone" }
+local ONE_OF = { role = { damage = true, tank = true, heal = true }, power = { mana = true, rage = true, energy = true } }
+
+-- What the spell table says goes in where the profile leaves it out. A cooldown needs its seconds:
+-- during the global cooldown the game cannot say which spell is really busy, and the ring asked for
+-- Penance after every wand shot.
 local GLOBAL = 1.5
-local function cooldown(p, key, data, known)
-  local seconds = known and known.cooldown
-  if not data.cdTime and seconds and seconds > GLOBAL then data.cdTime = seconds end
+local function complete(p, key, data, from)
+  data.name = data.name or key
+  data.ids = data.ids or from.ids
+  data.taughtBy = data.taughtBy or from.taughtBy
+  if not data.learn and not data.taughtBy and not from.talent then data.learn = from.level end
+  if not data.cdTime and from.cooldown and from.cooldown > GLOBAL then data.cdTime = from.cooldown end
   if data.cdTime then data.cd = data.cd or true
   elseif data.cd then note(p, "spell " .. key .. " has cd but no cdTime, and Data/Spells.lua does not know its seconds") end
+  if data.buff or data.isForm then data.self = true end   -- on you: never booked on an enemy, and no reason to pull
+end
+
+-- What the trainer sells at each level, the spells of this profile first: { [level] = "A, B and 3 more" }.
+-- Not a spell only some races get: the profile does not know yours.
+local NAMED = 5
+local function trainerLines(p, all)
+  local at, lines = {}, {}
+  for name, data in pairs(all) do
+    if data.level and data.level > 1 and not (data.talent or data.taughtBy or data.races) then
+      at[data.level] = at[data.level] or {}
+      table.insert(at[data.level], name)
+    end
+  end
+  for level, names in pairs(at) do
+    table.sort(names, function(a, b)
+      if (p.spells[a] == nil) ~= (p.spells[b] == nil) then return p.spells[a] ~= nil end
+      return a < b
+    end)
+    local more = #names - NAMED
+    lines[level] = table.concat(names, ", ", 1, math.min(#names, NAMED)) .. (more > 0 and (" and %d more"):format(more) or "")
+  end
+  return lines
+end
+
+-- The spells that bring each form, the best first: Dire Bear Form (40) before Bear Form (10).
+local function formSpells(p)
+  local forms = {}
+  for key, data in pairs(p.spells) do
+    if data.isForm then
+      forms[data.isForm] = forms[data.isForm] or {}
+      table.insert(forms[data.isForm], key)
+    end
+  end
+  for _, keys in pairs(forms) do
+    table.sort(keys, function(a, b)
+      local x, y = p.spells[a].learn or 0, p.spells[b].learn or 0
+      if x ~= y then return x > y end
+      return a < b
+    end)
+  end
+  return forms
+end
+
+-- "No mana potion" only for a profile that has a button for one (or no bars of its own).
+local function potionButton(p)
+  if type(p.bars) ~= "table" then return true end
+  for _, group in ipairs({ "fight", "react", "prep" }) do
+    for _, candidates in ipairs(p.bars[group] or {}) do
+      for _, c in ipairs(type(candidates) == "table" and candidates or { candidates }) do
+        if c == "item:manapotion" then return true end
+      end
+    end
+  end
+  return false
+end
+
+-- Names that must exist: a form nobody can take, a choice between spells the profile lacks.
+local function checkNames(p)
+  local function form(where, wanted)
+    for _, name in ipairs(type(wanted) == "table" and wanted or { wanted }) do
+      if name ~= "none" and not p.forms[name] then note(p, ("%s: no spell brings the form \"%s\" (isForm)"):format(where, tostring(name))) end
+    end
+  end
+  for key, data in pairs(p.spells) do form("spell " .. key, data.form) end
+  for _, list in ipairs({ "priority", "opener", "filler", "support" }) do
+    for i, entry in ipairs(p[list]) do form(("%s entry %d"):format(list, i), entry.form) end
+  end
+  for name in pairs(type(p.bars) == "table" and p.bars.forms or {}) do form("bars.forms", name) end
+  for _, c in ipairs(p.choices) do
+    local where = "choice " .. tostring(c.id)
+    if type(c.id) ~= "string" or type(c.name) ~= "string" or type(c.of) ~= "table" or type(c.rows) ~= "table" then
+      note(p, where .. ": needs id, name, of and rows")
+    end
+    for _, key in ipairs(c.of or {}) do if not p.spells[key] then note(p, ("%s: unknown spell %s"):format(where, tostring(key))) end end
+    for _, row in ipairs(c.rows or {}) do if not p.spells[row[1]] then note(p, ("%s: unknown spell %s"):format(where, tostring(row[1]))) end end
+  end
+  for _, b in ipairs(p.builds) do
+    if (b.link == nil) == (b.points == nil) then note(p, ("build %s: either link or points"):format(tostring(b.name))) end
+  end
 end
 
 -- Called from each Profiles/<Class>.lua file.
@@ -39,24 +154,34 @@ function ns.RegisterProfile(p)
   if type(p.spec) ~= "string" then return fail(p, "needs spec (e.g. \"Enhancement\")") end
   if type(p.spells) ~= "table" then p.spells = {} end
   if p.smart ~= nil and type(p.smart) ~= "table" then return fail(p, "smart must be a table") end
+  known(p, "profile", p, "the profile")
+  known(p, "smart", p.smart, "smart")
+  known(p, "bars", p.bars, "bars")
+  for field, allowed in pairs(ONE_OF) do
+    if p[field] ~= nil and not allowed[p[field]] then note(p, ("%s cannot be \"%s\""):format(field, tostring(p[field]))) end
+  end
   local forever = ns.SpellData and ns.SpellData[p.class] or {}
   for key, data in pairs(p.spells) do
     if type(data) ~= "table" then return fail(p, "spell " .. tostring(key) .. " must be a table") end
-    data.name = data.name or key
-    data.ids = data.ids or (forever[key] and forever[key].ids)   -- a profile's own ids win: a spell the table lacks
-    cooldown(p, key, data, forever[key])
+    known(p, "spell", data, "spell " .. tostring(key))
+    complete(p, key, data, forever[key] or {})
   end
-  for _, listName in ipairs({ "priority", "opener", "filler" }) do
+  for listName, what in pairs(LISTS) do
     if p[listName] ~= nil and type(p[listName]) ~= "table" then return fail(p, listName .. " must be a list") end
     for i, entry in ipairs(p[listName] or {}) do
       if type(entry) ~= "table" then return fail(p, listName .. " entry " .. i .. " must be a table") end
-      if listName == "priority" and not entry.spell then return fail(p, "priority entry " .. i .. " needs spell") end
-      if entry.spell and not p.spells[entry.spell] then
-        return fail(p, listName .. " entry " .. i .. " uses unknown spell " .. tostring(entry.spell))
+      known(p, what, entry, ("%s entry %d"):format(listName, i))
+      if what == "entry" then
+        if listName ~= "filler" and not entry.spell then return fail(p, listName .. " entry " .. i .. " needs spell") end
+        if entry.spell and not p.spells[entry.spell] then
+          return fail(p, listName .. " entry " .. i .. " uses unknown spell " .. tostring(entry.spell))
+        end
       end
     end
   end
-  p.priority = p.priority or {}
+  for _, listName in ipairs({ "priority", "opener", "filler", "support", "checklist", "choices", "builds", "sources", "tips", "advice" }) do
+    p[listName] = p[listName] or {}
+  end
   -- Your race's damage cooldown (Data/Racials.lua), for every profile: first on
   -- tough fights, with your other big cooldowns. Only the race that has it ever
   -- knows it. Only for the fight in front of you, never in a plan (target key
@@ -83,12 +208,12 @@ function ns.RegisterProfile(p)
       end
     end
   end
-  p.opener = p.opener or {}
-  p.checklist = p.checklist or {}
-  p.tips = p.tips or {}
-  p.advice = p.advice or {}
-  p.trainer = p.trainer or {}
-  p.talents = p.talents or {}
+  p.role = p.role or "damage"
+  p.power = p.power or "mana"
+  p.forms = formSpells(p)
+  p.trainer = trainerLines(p, forever)
+  p.manaPotion = potionButton(p)
+  checkNames(p)
   p.mana = p.mana or {}
   p.mana.low = p.mana.low or 25
   p.mana.medium = p.mana.medium or 55

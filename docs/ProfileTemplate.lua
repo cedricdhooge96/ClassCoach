@@ -45,6 +45,5 @@ ns.RegisterProfile({
     end,
   },
 
-  trainer = { [4] = "Frostbolt rank 2", [6] = "Fire Blast" },
-  talents = { { 10, 14, "Improved Frostbolt" } },
+  builds = { { name = "My build", points = { { 10, 14, "Improved Frostbolt" } } } },
 })

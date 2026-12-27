@@ -336,7 +336,8 @@ function Engine.journey(profile, s, options)
   local unspent = j.talentPoints
   if train and (unspent == true or (type(unspent) == "number" and unspent > 0)) then
     -- from the build you follow and the talents you already have; by level only when the game hides them
-    local pick = (s.talent and s.talent.plan.readable and Engine.nextTalent(s.talent.plan)) or Engine.talentFor(profile, s.level)
+    local plan = s.talentState and s.talentState.plan
+    local pick = plan and plan.readable and Engine.nextTalent(plan) or Engine.talentFor(plan, s.level)
     add("do", unspent == true and "Talent points to spend" or unspent == 1 and "1 talent point to spend" or (unspent .. " talent points to spend"),
       pick and ("Suggested: " .. pick .. ".") or "Open your talents (N) and spend it.", ICON.talent)
   end

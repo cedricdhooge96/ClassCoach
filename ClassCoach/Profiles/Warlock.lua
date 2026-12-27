@@ -1,7 +1,6 @@
 -- Warlock profiles for WoW Forever. The spells' ids come from Data/Spells.lua.
 -- Forever renamed Curse of Agony to Bane of Agony (a Bane no longer takes the
 -- place of your Curse) and added Wrack.
--- `learn` = the level Forever's trainer sells it.
 local _, ns = ...
 
 local Kit = ns.Kit
@@ -10,18 +9,18 @@ local n, wandOrMelee = Kit.count, Kit.wandOrMelee
 local WARLOCK_SPELLS = {
   ["Shadow Bolt"]    = { harm = true, travel = true },
   -- worth = 0.25: much of Immolate is its first hit, so it is still worth it closer to the end
-  ["Immolate"]       = { debuff = 15, worth = 0.25, learn = 1 },
-  ["Corruption"]     = { debuff = 15, core = true, learn = 4 },
-  ["Bane of Agony"]  = { debuff = 24, core = true, learn = 8 },
+  ["Immolate"]       = { debuff = 15, worth = 0.25 },
+  ["Corruption"]     = { debuff = 15, core = true },
+  ["Bane of Agony"]  = { debuff = 24, core = true },
   ["Siphon Life"]    = { debuff = 30 },          -- talent, from 30
   ["Curse of the Elements"] = { debuff = 300 },   -- Forever: ranks at 20, 30, 40, 50
   ["Wrack"]          = { harm = true },   -- new Forever talent (from 40)
-  ["Life Tap"]       = { core = true, learn = 6, restores = 0.15 },
-  ["Drain Life"]     = { learn = 14, harm = true },
-  ["Drain Soul"]     = { learn = 10, harm = true },
+  ["Life Tap"]       = { core = true, restores = 0.15 },
+  ["Drain Life"]     = { harm = true },
+  ["Drain Soul"]     = { harm = true },
   ["Fear"]           = { harm = true },
   ["Demon Skin"]     = { self = true },
-  ["Demon Armor"]    = { self = true, learn = 20 },
+  ["Demon Armor"]    = { self = true },
   -- `summons`: which demon it brings out, so the coach knows who is at your side
   ["Summon Imp"]     = { summons = "Imp" },                -- class quest, level 1
   ["Summon Voidwalker"] = { summons = "Voidwalker" },      -- class quest, level 10
@@ -32,32 +31,6 @@ local WARLOCK_SPELLS = {
 }
 
 local DEMONS = { "Summon Imp", "Summon Voidwalker", "Summon Succubus", "Summon Incubus", "Summon Felhunter" }
-
--- What Forever's trainer teaches at each level.
-local TRAINER = {
-  [1] = "Immolate (10 copper); do your trainer's quest for the Imp",
-  [4] = "Corruption, Curse of Weakness",
-  [6] = "Life Tap",
-  [8] = "Bane of Agony, Fear",
-  [10] = "Drain Soul, Create Healthstone; do the Voidwalker class quest",
-  [12] = "Health Funnel",
-  [14] = "Drain Life, Curse of Recklessness",
-  [16] = "Unending Breath",
-  [18] = "Searing Pain, Create Soulstone",
-  [20] = "Demon Armor, Curse of the Elements, Rain of Fire, Ritual of Summoning; Succubus/Incubus class quest",
-  [22] = "Eye of Kilrogg",
-  [24] = "Drain Mana, Sense Demons",
-  [26] = "Curse of Tongues, Detect Invisibility",
-  [28] = "Banish, Create Firestone",
-  [30] = "Hellfire, Subjugate Demon; Felhunter class quest",
-  [32] = "Shadow Ward",
-  [36] = "Create Spellstone",
-  [40] = "Howl of Terror; Felsteed class quest, riding and Dual Specialization",
-  [42] = "Death Coil",
-  [48] = "Soul Fire",
-  [50] = "Inferno",
-  [60] = "Bane of Doom, Ritual of Doom, Portal of Summoning; Dreadsteed quest chain",
-}
 
 -- The opener's order, so CC Pull and the coach's pull advice name the same spell.
 local PULL_ORDER = { "Bane of Agony", "Corruption", "Shadow Bolt" }
@@ -237,14 +210,11 @@ ns.RegisterProfile({
       end },
   },
 
-  trainer = TRAINER,
-
   -- The smart key: every press also sends your demon at your target.
   smart = { pet = true },
 
   -- /coach bar: three bars by purpose, the entries in the order they belong on the bar, best candidate first.
   -- An entry you cannot use yet takes no button (or leaves a gap, with the "fixed buttons" setting).
-  manaPotion = false,   -- Life Tap is the Warlock's mana potion
   bars = {
     -- Bane of Agony keeps its own button although CC Pull casts it: CC Pull also
     -- sends your demon, so a Bane on a second enemy from that key would pull the
@@ -310,22 +280,21 @@ ns.RegisterProfile({
 
   -- Builds you can follow (/coach build). The first is the default; with points
   -- already spent, the one that fits them best is followed.
-  talentsName = "Warcraft Tavern: Affliction leveling (41/7/3)",
   builds = {
     -- Icy Veins' Forever leveling guide (checked level by level against its level
     -- slider, 21 Nov 2026): Suppression 10-13, Improved Corruption 14-18, ... Wrack 51.
-    { name = "Icy Veins: Affliction leveling (40/11/0)", first = true,
+    { name = "Icy Veins: Affliction leveling (40/11/0)",
       link = "https://www.icy-veins.com/wow-forever/warlock-talent-calculator#tc-111122222366999bbaaadjjjjjllnnnqaa30fffffg0eee55577~70755-d1899b7d" },
+    -- Warcraft Tavern's build for Forever: no respec needed. A list, not its link: nobody checked the link's order yet.
+    { name = "Warcraft Tavern: Affliction leveling (41/7/3)", points = {
+      { 10, 14, "Improved Corruption" }, { 15, 17, "Suppression" }, { 18, 22, "Unholy Power (Demonology)" },
+      { 23, 24, "Demonic Energies (Demonology)" }, { 25, 27, "Improved Drains" }, { 28, 28, "Amplify Curse" },
+      { 29, 30, "Improved Bane of Agony" }, { 31, 32, "Suppression" }, { 33, 35, "Pandemic" },
+      { 36, 36, "Improved Life Tap" }, { 37, 37, "Siphon Life" }, { 38, 40, "Soul Siphon" },
+      { 41, 41, "Improved Life Tap" }, { 42, 46, "Shadow Mastery" }, { 47, 47, "Wrack" },
+      { 48, 52, "Malevolence" }, { 53, 55, "Fel Concentration" }, { 56, 57, "Nightfall" }, { 58, 60, "Improved Shadow Bolt" },
+    } },
     { name = "Icy Veins: Wrack Build (Affliction)",
       link = "https://www.icy-veins.com/wow-forever/warlock-talent-calculator#tc-00111112222266999aaaaabbdfffffgjjjjjllnnnqBBBBBeee8~70959-a8fe1dab" },
-  },
-  -- Warcraft Tavern's Affliction build for Forever (41/7/3): no respec needed.
-  talents = {
-    { 10, 14, "Improved Corruption" }, { 15, 17, "Suppression" }, { 18, 22, "Unholy Power (Demonology)" },
-    { 23, 24, "Demonic Energies (Demonology)" }, { 25, 27, "Improved Drains" }, { 28, 28, "Amplify Curse" },
-    { 29, 30, "Improved Bane of Agony" }, { 31, 32, "Suppression" }, { 33, 35, "Pandemic" },
-    { 36, 36, "Improved Life Tap" }, { 37, 37, "Siphon Life" }, { 38, 40, "Soul Siphon" },
-    { 41, 41, "Improved Life Tap" }, { 42, 46, "Shadow Mastery" }, { 47, 47, "Wrack" },
-    { 48, 52, "Malevolence" }, { 53, 55, "Fel Concentration" }, { 56, 57, "Nightfall" }, { 58, 60, "Improved Shadow Bolt" },
   },
 })

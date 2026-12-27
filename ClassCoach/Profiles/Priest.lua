@@ -6,41 +6,17 @@ local n, wandOrMelee = Kit.count, Kit.wandOrMelee
 
 local PRIEST_SPELLS = {
   ["Smite"]              = { harm = true },
-  ["Shadow Word: Pain"]  = { debuff = 18, core = true, learn = 4 },
-  ["Mind Blast"]         = { cd = true, learn = 10, harm = true },
+  ["Shadow Word: Pain"]  = { debuff = 18, core = true },
+  ["Mind Blast"]         = { harm = true },
   ["Holy Fire"]          = { harm = true },
-  ["Penance"]            = { cd = true, harm = true },   -- Forever Discipline talent
-  ["Power Word: Shield"] = { self = true, learn = 6 },
+  ["Penance"]            = { harm = true },   -- Forever Discipline talent
+  ["Power Word: Shield"] = { self = true },
   ["Power Word: Fortitude"] = { self = true },
-  ["Inner Fire"]         = { self = true, learn = 12 },
+  ["Inner Fire"]         = { self = true },
   ["Renew"]              = { self = true },
   ["Lesser Heal"]        = { self = true },
   ["Flash Heal"]         = { self = true },
   ["Shoot"]              = { ids = { 5019 }, core = true, auto = true },
-}
-
--- What Forever's trainer teaches at each level (every Priest gets Devouring
--- Plague, Fear Ward and Shadow Word: Death here, whatever their race).
-local TRAINER = {
-  [1] = "Smite, Lesser Heal, Power Word: Fortitude",
-  [4] = "Shadow Word: Pain",
-  [6] = "Power Word: Shield",
-  [8] = "Renew, Fade",
-  [10] = "Mind Blast, Resurrection, and your racial spell",
-  [12] = "Inner Fire",
-  [14] = "Psychic Scream, Cure Disease",
-  [16] = "Heal",
-  [18] = "Dispel Magic",
-  [20] = "Flash Heal, Holy Fire, Devouring Plague, Fear Ward, Shackle Undead, Mind Soothe",
-  [22] = "Mind Vision",
-  [24] = "Mana Burn",
-  [30] = "Divine Spirit, Prayer of Healing, Mind Control, Shadow Protection",
-  [32] = "Shadow Word: Death, Abolish Disease",
-  [34] = "Levitate",
-  [40] = "Greater Heal, Lightwell, riding and Dual Specialization",
-  [48] = "Prayer of Fortitude",
-  [56] = "Prayer of Shadow Protection",
-  [60] = "Prayer of Spirit",
 }
 
 ---------------------------------------------------------------------------
@@ -132,8 +108,6 @@ ns.RegisterProfile({
     Kit.wandMacro(),
   },
 
-  trainer = TRAINER,
-
   -- The smart key leaves the shield to its own key: it targets you, not the enemy.
   smart = { skip = { ["Power Word: Shield"] = true } },
 
@@ -156,7 +130,7 @@ ns.RegisterProfile({
       { "racial:fight" },   -- your race's damage cooldown (Data/Racials.lua)
       { "book:Holy Nova" },
     },
-    -- Prayer of Mending is left out: Forever's trainer list above does not teach it.
+    -- Prayer of Mending is left out: Forever's trainer does not teach it.
     react = {
       { "macro:CC Shield", "Power Word: Shield" },
       { "Renew" },
@@ -195,16 +169,11 @@ ns.RegisterProfile({
     { level = 30, text = "Penance talent", hint = "A strong, cheap spell for damage and healing: take it as Discipline." },
   },
 
-  -- Forever's wand build: Wand Specialization, Spirit Tap, then Discipline up to
-  -- Meditation and Penance (Penance is a Discipline talent from level 30).
-  talentsName = "Wand build: Wand Specialization, Spirit Tap, then Discipline",
   builds = {
+    -- Wand Specialization, Spirit Tap, then Discipline up to Meditation and Penance
+    { name = "Icy Veins: Discipline leveling (33/13/5)",
+      link = "https://www.icy-veins.com/wow-forever/priest-talent-calculator#tc-11BBBBBiii00000555aaa55999d7effffgfgg7hkkkkkmmmmm78~70755-d1899b7d" },
     { name = "Icy Veins: The Mitigation Machine (Discipline)",
       link = "https://www.icy-veins.com/wow-forever/priest-talent-calculator#tc-22222555558777aaa999dfffffeggghkkkkkmmmmmiiinpppssq~70959-a8fe1dab" },
-  },
-  talents = {
-    { 10, 11, "Wand Specialization" },
-    { 12, 16, "Spirit Tap (Shadow): mana back after kills" },
-    { 17, 60, "Discipline: rush Meditation and Penance" },
   },
 })

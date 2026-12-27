@@ -418,8 +418,8 @@ M.P.group = nil; M.advance(1); tick(ns)
 ClassCoachCharDB.specChoice = "Restoration"; M.advance(1); f = tick(ns)
 check("Restoration profile picked", ns.C.profile.spec == "Restoration", ns.C.profile.spec)
 check("Restoration alone: pull with Lightning Bolt", f.name.text == "Lightning Bolt", f.name.text)
-check("Restoration talents: Icy Veins' order", (ns.Engine.talentFor(ns.C.profile, 12) or ""):find("Tidal Focus") ~= nil,
-  tostring(ns.Engine.talentFor(ns.C.profile, 12)))
+check("Restoration talents: Icy Veins' order", ns.Engine.talentFor(ns.C.talentState.plan, 12) == "Tidal Focus",
+  tostring(ns.Engine.talentFor(ns.C.talentState.plan, 12)))
 ClassCoachCharDB.specChoice = "auto"; M.advance(1); tick(ns)
 target(nil)
 check("no errors after the shield and Restoration checks", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
