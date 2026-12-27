@@ -248,6 +248,7 @@ choices = {
 },
 ```
 
+- `name`: as in the middle of a sentence, for "No Blessing" and "No weapon buff".
 - `pick` gives a key and why. It must always give one. While you do not know that spell yet, the first of `rows` that you know is taken.
 - `also`: just as good now, so nothing is said. A key, a list or `function(s)`.
 - `rows`: every member, in the order of the page, with when to use it. Here you may name spells the player learns later.

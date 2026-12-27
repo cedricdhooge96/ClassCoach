@@ -105,9 +105,9 @@ M.P.mainHand, M.P.offHand = false, false
 look(ns, 1.1)
 local function missing() local out = {} for _, item in ipairs(ns.C.lastView.missing) do out[#out + 1] = item.text end return table.concat(out, " | ") end
 local function family(want) for _, x in ipairs(ns.Engine.choices(ns.C.profile, s())) do if x.id == want then return x end end end
-check("nothing on either weapon", missing() == "No Weapon buff | No Off-hand buff", missing())
+check("nothing on either weapon", missing() == "No weapon buff | No off-hand buff", missing())
 M.P.mainHand = 283; look(ns, 1.1); look(ns, 1.1)
-check("something is on it, nobody knows what: no word", missing() == "No Off-hand buff" and family("main").ok == nil and family("main").now == nil, missing())
+check("something is on it, nobody knows what: no word", missing() == "No off-hand buff" and family("main").ok == nil and family("main").now == nil, missing())
 T.cast(id["Flametongue Weapon"]); M.P.offHand = 5; M.fire("WEAPON_ENCHANT_CHANGED"); look(ns)
 check("the one you cast is known from then on", missing() == "" and family("off").ok == true and family("off").now == "Flametongue Weapon", missing())
 M.P.mainHand = 5; M.fire("WEAPON_ENCHANT_CHANGED"); look(ns)

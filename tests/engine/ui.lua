@@ -361,4 +361,7 @@ check("a second character on the account gets the setup too", login(nil) == true
 check("...and the settings that are gone are cleared", ClassCoachDB.welcomed == nil and ClassCoachDB.lantern == nil and ClassCoachDB.journeyScale == nil)
 check("its next login is quiet", login(ClassCoachCharDB) == false)
 check("a character that played an older version is not asked", login({ schema = 1, specChoice = "auto" }) == false and ClassCoachCharDB.welcomed == true)
+ClassCoachCharDB, M.timers, M.frames = nil, {}, {}
+ns = T.frozen(); ns.Window.show("use"); M.advance(7)
+check("a page you opened yourself is not taken away; the setup comes at the next login", ns.Window.current == "use" and not ClassCoachCharDB.welcomed, ns.Window.current)
 check("no errors logged", errors() == 0, table.concat(ClassCoachDB.log or {}, " | "))

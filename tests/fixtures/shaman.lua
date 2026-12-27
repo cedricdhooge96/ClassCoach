@@ -8,8 +8,8 @@ ns.RegisterProfile({
   spells = ns.Kit.spells({ ["Rockbiter Weapon"] = { self = true }, ["Flametongue Weapon"] = { self = true }, ["Windfury Weapon"] = { self = true },
     ["Earth Shock"] = { harm = true } }),
   choices = {
-    { id = "main", name = "Weapon buff", kind = "weapon", of = IMBUES, rows = ROWS, pick = function() return "Windfury Weapon", "Extra swings." end },
-    { id = "off", name = "Off-hand buff", kind = "offhand", of = IMBUES, rows = ROWS, pick = function() return "Flametongue Weapon", "Fire with every hit." end },
+    { id = "main", name = "weapon buff", kind = "weapon", of = IMBUES, rows = ROWS, pick = function() return "Windfury Weapon", "Extra swings." end },
+    { id = "off", name = "off-hand buff", kind = "offhand", of = IMBUES, rows = ROWS, pick = function() return "Flametongue Weapon", "Fire with every hit." end },
   },
   opener = { { spell = "Earth Shock", why = "Pull with it." } },
   priority = { { spell = "Earth Shock", why = "Every time it is ready." } },

@@ -1211,7 +1211,7 @@ local function start()
   local char = ClassCoachCharDB
   if not char.welcomed then
     C_Timer.After(6, function()
-      if char.welcomed or API.inCombat() then return end
+      if char.welcomed or API.inCombat() or ns.Window.isOpen() then return end   -- never over a page you opened yourself: next time then
       char.welcomed = true
       safely("settings window", ns.Window.show, "start")
     end)

@@ -107,7 +107,7 @@ local function newFamily(page)
 end
 
 local function fillFamily(f, family, s)
-  S.set(f.head, family.name)
+  S.set(f.head, (family.name:gsub("^%l", string.upper)))   -- the profile writes it as in "No weapon buff"
   local text, tone = status(family)
   S.set(f.status, text)
   ink(f.status, tone)
