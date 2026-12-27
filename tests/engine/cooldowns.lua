@@ -1,0 +1,45 @@
+-- Which spell is on cooldown. During the global cooldown (after every cast and every wand shot) all
+-- spells look busy, and the game does not say which one really is.
+local T = ...
+local M = T.M
+local check, target = T.check, T.target
+local D = T.duel
+
+-- 1. Seconds come from the client's data, unless the profile knows better
+local ns = T.load()
+check("no profile of the addon has a problem", #ns.Profiles.problems == 0, table.concat(ns.Profiles.problems, " | "))
+local test = ns.RegisterProfile({ class = "PRIEST", spec = "Test", spells = {
+  ["Penance"] = { cd = true, harm = true }, ["Mind Blast"] = { harm = true }, ["Power Word: Shield"] = { cdTime = 15 }, ["Smite"] = { harm = true },
+  ["Made Up"] = { ids = { 1 }, cd = true } } })
+check("a cooldown without seconds gets them from the data", test.spells["Penance"].cdTime == 12, test.spells["Penance"].cdTime)
+check("also without the word cd", test.spells["Mind Blast"].cdTime == 8 and test.spells["Mind Blast"].cd == true)
+check("the profile's own seconds win", test.spells["Power Word: Shield"].cdTime == 15 and test.spells["Power Word: Shield"].cd == true)
+check("a spell without a cooldown stays one", test.spells["Smite"].cdTime == nil and test.spells["Smite"].cd == nil)
+check("nobody knows the seconds: noted, the profile is kept", #ns.Profiles.problems == 1 and ns.Profiles.problems[1]:find("Made Up", 1, true) ~= nil, ns.Profiles.problems[1])
+ns.Profiles.problems[1] = nil   -- or this first copy of the addon logs it below
+
+-- 2. What the game says in its cooldown event is remembered through the global cooldown
+ns = D.login("Blade")
+target(D.enemy()); D.look(ns, 1); D.pull(); D.go("Jolt"); local f = D.look(ns, 1.6)
+check("Cut is ready", f.name.text == "Cut", f.name.text)
+-- its cooldown is longer than the profile thinks (12 seconds, not 8)
+D.go("Cut"); M.P.cooldowns[D.ID.Cut] = M.now + 12; M.gcdUntil = M.now + 1.5; M.fire("SPELL_UPDATE_COOLDOWN")
+D.look(ns, 1.6); D.go("Gash"); D.look(ns, 5)
+local wrong = 0
+for _ = 1, 5 do   -- 8 to 12 seconds after it, always inside a global cooldown
+  M.gcdUntil = M.now + 1.5; M.fire("SPELL_UPDATE_COOLDOWN")
+  f = D.look(ns, 1); if f.name.text == "Cut" and M.P.cooldowns[D.ID.Cut] > M.now then wrong = wrong + 1 end
+end
+check("a spell that is really on cooldown is not asked for", wrong == 0, wrong)
+-- and the other way: a reset, seen as soon as the game can say it
+M.P.cooldowns[D.ID.Cut] = nil; M.advance(2); D.go("Cut"); M.fire("SPELL_UPDATE_COOLDOWN"); M.gcdUntil = nil; D.look(ns, 1.6)
+M.P.cooldowns[D.ID.Cut] = nil; f = D.look(ns, 0.1)
+check("a reset is seen at once", f.name.text == "Cut", f.name.text)
+
+-- 3. Outside that event the game's word about the global cooldown is not to be trusted
+M.P.cooldowns[D.ID.Cut] = nil; D.go("Cut"); M.gcdUntil, M.gcdFlag = M.now + 1.5, true; f = D.look(ns, 0.5)
+check("Cut was cast half a second ago: not ready, whatever the flag says", f.name.text ~= "Cut", f.name.text)
+M.gcdUntil, M.gcdFlag = nil, nil
+D.leave()
+
+check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

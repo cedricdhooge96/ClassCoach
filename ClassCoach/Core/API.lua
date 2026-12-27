@@ -518,13 +518,25 @@ end
 local lastCastAt = -100
 function API.noteCast(now) lastCastAt = now end
 
+-- The spells whose own cooldown runs, as the game last said. To be called in SPELL_UPDATE_COOLDOWN
+-- only: Blizzard's documentation says isOnGCD means nothing outside it. The event may name no
+-- spell, so all are read. isOnGCD nil (unknown) is not noted.
+local ownCooldown = {}
+function API.noteCooldowns(ids)
+  for _, id in ipairs(ids) do
+    local info = try(C_Spell.GetSpellCooldown, id)
+    ownCooldown[id] = field(info, "isActive") == true and field(info, "isOnGCD") == false or nil
+  end
+end
+
 function API.ready(id)
   local info = try(C_Spell.GetSpellCooldown, id)
   if type(info) == "table" then
     local active = field(info, "isActive")
     local duration = tonumber(field(info, "duration"))
     if active ~= nil then
-      if not active or field(info, "isOnGCD") == true then return true end
+      if not active then return true end
+      if ownCooldown[id] then return false end
       if duration then return duration <= 1.5 end
       local gcd = try(C_Spell.GetSpellCooldown, GCD_SPELL)
       if type(gcd) == "table" then

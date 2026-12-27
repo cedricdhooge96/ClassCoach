@@ -286,14 +286,15 @@ C_Spell = {
     local untilTime = P.cooldowns[id]
     local own = untilTime ~= nil and M.now < untilTime
     -- The global cooldown as Forever reports it in a fight: active, times hidden, and
-    -- isOnGCD not to be trusted (nil) outside a SPELL_UPDATE_COOLDOWN event.
+    -- isOnGCD only to be trusted inside a SPELL_UPDATE_COOLDOWN event (outside it: M.gcdFlag, nil).
     -- WoW Forever may not know the game's "global cooldown" spell at all ("Returns nil if spell is not found")
     if id == 61304 and M.noGcdSpell then return nil end
     if not own and M.gcdUntil and M.now < M.gcdUntil then
-      return { isActive = true, isOnGCD = M.gcdFlag, startTime = hidden(M.gcdUntil - 1.5), duration = hidden(1.5) }
+      return { isActive = true, isOnGCD = M.cooldownEvent or M.gcdFlag, startTime = hidden(M.gcdUntil - 1.5), duration = hidden(1.5) }
     end
     if id == 61304 then return { isActive = false, isOnGCD = false, startTime = 0, duration = 0 } end
-    return { isActive = own, isOnGCD = false }
+    if M.cooldownEvent then return { isActive = own, isOnGCD = false } end
+    return { isActive = own, isOnGCD = M.gcdFlag }
   end,
 }
 M.names = {}
@@ -752,7 +753,9 @@ end
 
 function M.fire(event, ...)
   if event == "UNIT_AURA" and P.combat and not M.readable.auras then return M.send(event, SECRET, SECRET) end
+  M.cooldownEvent = event == "SPELL_UPDATE_COOLDOWN" or nil
   M.send(event, ...)
+  M.cooldownEvent = nil
 end
 function M.send(event, ...)
   sequenceEvent(event, ...)

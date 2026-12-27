@@ -15,7 +15,7 @@ local WARLOCK_SPELLS = {
   ["Bane of Agony"]  = { debuff = 24, core = true, learn = 8 },
   ["Siphon Life"]    = { debuff = 30 },          -- talent, from 30
   ["Curse of the Elements"] = { debuff = 300 },   -- Forever: ranks at 20, 30, 40, 50
-  ["Wrack"]          = { cd = true, harm = true },   -- new Forever talent (from 40)
+  ["Wrack"]          = { harm = true },   -- new Forever talent (from 40)
   ["Life Tap"]       = { core = true, learn = 6, restores = 0.15 },
   ["Drain Life"]     = { learn = 14, harm = true },
   ["Drain Soul"]     = { learn = 10, harm = true },

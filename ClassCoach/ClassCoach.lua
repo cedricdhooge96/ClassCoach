@@ -890,6 +890,13 @@ local function finishFight(summary)
   end
 end
 
+function handlers.SPELL_UPDATE_COOLDOWN()
+  if not C.profile then return end
+  local ids = {}
+  for key, sp in pairs(C.spells or {}) do if C.profile.spells[key].cd then ids[#ids + 1] = sp.id end end
+  API.noteCooldowns(ids)
+end
+
 -- The fight is closed here, not with the report: what you cast from now on belongs to the next
 -- one. (It was closed 0.3 seconds later, and took the timers of a quick pull with it.)
 function handlers.PLAYER_REGEN_ENABLED()

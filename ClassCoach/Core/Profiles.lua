@@ -12,10 +12,24 @@ ns.Profiles = Profiles
 -- A broken profile is left out and noted (see /coach errors). It must never
 -- stop the addon, or the game, from loading.
 Profiles.problems = {}
-local function fail(p, msg)
+local function note(p, msg)
   local who = tostring(type(p) == "table" and p.class) .. " " .. tostring(type(p) == "table" and p.spec)
   Profiles.problems[#Profiles.problems + 1] = "profile " .. who .. ": " .. msg
+end
+local function fail(p, msg)
+  note(p, msg)
   return nil
+end
+
+-- A cooldown needs its seconds: during the global cooldown the game cannot say which spell is
+-- really busy, and the ring asked for Penance after every wand shot. They come from the client's
+-- data; the profile's own seconds win (a talent that shortens it).
+local GLOBAL = 1.5
+local function cooldown(p, key, data, known)
+  local seconds = known and known.cooldown
+  if not data.cdTime and seconds and seconds > GLOBAL then data.cdTime = seconds end
+  if data.cdTime then data.cd = data.cd or true
+  elseif data.cd then note(p, "spell " .. key .. " has cd but no cdTime, and Data/Spells.lua does not know its seconds") end
 end
 
 -- Called from each Profiles/<Class>.lua file.
@@ -30,6 +44,7 @@ function ns.RegisterProfile(p)
     if type(data) ~= "table" then return fail(p, "spell " .. tostring(key) .. " must be a table") end
     data.name = data.name or key
     data.ids = data.ids or (forever[key] and forever[key].ids)   -- a profile's own ids win: a spell the table lacks
+    cooldown(p, key, data, forever[key])
   end
   for _, listName in ipairs({ "priority", "opener", "filler" }) do
     if p[listName] ~= nil and type(p[listName]) ~= "table" then return fail(p, listName .. " must be a list") end
