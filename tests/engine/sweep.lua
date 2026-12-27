@@ -3,70 +3,59 @@ local T = ...
 local M = T.M
 local check, load, tick, cast, target, missing, journeyNow, journey, errors, nextText = T.check, T.load, T.tick, T.cast, T.target, T.missing, T.journeyNow, T.journey, T.errors, T.nextText
 
-local CLASSES = {
-  WARLOCK = { name = "Warlock", wand = true, pet = true, learn = {
-    ["Shadow Bolt"] = 1, ["Demon Skin"] = 1, ["Immolate"] = 1, ["Summon Imp"] = 1, ["Shoot"] = 1, ["Corruption"] = 4,
-    ["Life Tap"] = 6, ["Bane of Agony"] = 8, ["Fear"] = 8, ["Drain Soul"] = 10, ["Summon Voidwalker"] = 10,
-    ["Drain Life"] = 14, ["Demon Armor"] = 20, ["Curse of the Elements"] = 20, ["Summon Succubus"] = 20,
-    ["Summon Felhunter"] = 30, ["Siphon Life"] = 37, ["Wrack"] = 47 } },
-  SHAMAN = { name = "Shaman", learn = {
-    ["Lightning Bolt"] = 1, ["Rockbiter Weapon"] = 1, ["Healing Wave"] = 1, ["Earth Shock"] = 4, ["Stoneskin Totem"] = 4,
-    ["Lightning Shield"] = 8, ["Flame Shock"] = 10, ["Searing Totem"] = 10, ["Flametongue Weapon"] = 10,
-    ["Strength of Earth Totem"] = 10, ["Frost Shock"] = 20, ["Lesser Healing Wave"] = 20, ["Healing Stream Totem"] = 20,
-    ["Stormstrike"] = 25, ["Mana Spring Totem"] = 26, ["Windfury Weapon"] = 30, ["Reincarnation"] = 30,
-    ["Windfury Totem"] = 32, ["Chain Heal"] = 40, ["Rage of the Farseer"] = 40,
-    ["Earthbind Totem"] = 6, ["Stoneclaw Totem"] = 8, ["Fire Nova"] = 12, ["Frostbrand Weapon"] = 20, ["Ghost Wolf"] = 20,
-    ["Totemic Recall"] = 20, ["Call of the Elements"] = 20, ["Magma Totem"] = 26, ["Flametongue Totem"] = 28,
-    ["Grounding Totem"] = 30, ["Chain Lightning"] = 32, ["Grace of Air Totem"] = 42,
-    ["Water Shield"] = 46 } },   -- Water Shield: the Enhancement build's talent at 46
-  MAGE = { name = "Mage", wand = true, learn = {
-    ["Fireball"] = 1, ["Frost Armor"] = 1, ["Arcane Intellect"] = 1, ["Shoot"] = 1, ["Frostbolt"] = 4, ["Conjure Water"] = 4,
-    ["Fire Blast"] = 6, ["Conjure Food"] = 6, ["Arcane Missiles"] = 8, ["Frost Nova"] = 10, ["Arcane Blast"] = 20,
-    ["Evocation"] = 20, ["Arcane Wrath"] = 27, ["Mana Gems"] = 28, ["Conjure Mana Agate"] = 28, ["Ice Armor"] = 30,
-    ["Mage Armor"] = 34, ["Conjure Mana Jade"] = 38, ["Arcane Power"] = 42, ["Conjure Mana Citrine"] = 48,
-    ["Pyroblast"] = 57, ["Conjure Mana Ruby"] = 58 } },   -- talent spells at the level the build's link takes them
-  PALADIN = { name = "Paladin", melee = true, learn = {
-    ["Seal of Righteousness"] = 1, ["Devotion Aura"] = 1, ["Holy Light"] = 1, ["Judgement"] = 4, ["Blessing of Might"] = 4,
-    ["Seal of the Crusader"] = 6, ["Holy Strike"] = 6, ["Divine Protection"] = 6, ["Hammer of Justice"] = 8,
-    ["Lay on Hands"] = 10, ["Blessing of Protection"] = 10, ["Blessing of Wisdom"] = 14, ["Retribution Aura"] = 16,
-    ["Blessing of Freedom"] = 18, ["Consecration"] = 20, ["Exorcism"] = 20, ["Flash of Light"] = 20,
-    ["Blessing of Kings"] = 20, ["Seal of Command"] = 22, ["Repentance"] = 33, ["Divine Shield"] = 34,
-    ["Seal of Wisdom"] = 38, ["Hammer of Wrath"] = 44, ["Holy Wrath"] = 50 } },   -- talent spells at the level the build's link takes them
-  PRIEST = { name = "Priest", wand = true, learn = {
-    ["Smite"] = 1, ["Lesser Heal"] = 1, ["Power Word: Fortitude"] = 1, ["Shoot"] = 1, ["Shadow Word: Pain"] = 4,
-    ["Power Word: Shield"] = 6, ["Renew"] = 8, ["Mind Blast"] = 10, ["Inner Fire"] = 12, ["Flash Heal"] = 20,
-    ["Holy Fire"] = 20, ["Penance"] = 30 } },
-}
-local WANT = T.sweep
-local def = CLASSES[WANT]
-M.player({ class = WANT, className = def.name, level = 1, spells = {}, book = {} })
+local CLASS, SPEC = T.sweep:match("^(.-)/(.+)$")
+local className = CLASS:sub(1, 1) .. CLASS:sub(2):lower()
+ClassCoachDB, ClassCoachCharDB = nil, { specChoice = SPEC }
+M.player({ class = CLASS, className = className, level = 1, spells = {}, book = {} })
 local ns = load()
 local profile = ns.C.profile
-check(WANT .. " has a profile", profile.class == WANT, profile.class)
-for key in pairs(def.learn) do check(WANT .. " test knows " .. key, profile.spells[key] ~= nil) end
-for key in pairs(profile.spells) do
-  -- Restoration's talent spells: never in the Enhancement book this sweep uses
-  local otherSpec = { ["Summon Incubus"] = true, ["Riptide"] = true, ["Nature's Swiftness"] = true, ["Mana Tide Totem"] = true,
-    ["Holy Shock"] = true }   -- the Shockadin build's talent
-  if not otherSpec[key] and not profile.spells[key].racial then check(WANT .. " learn level for " .. key, def.learn[key] ~= nil) end
+check("this profile is the one in use", profile.class == CLASS and profile.spec == SPEC, profile.class .. "/" .. profile.spec)
+
+local hasWand, hasPet = profile.spells["Shoot"] ~= nil, false
+for _, spell in pairs(profile.spells) do if spell.summons then hasPet = true end end
+-- before level 10 a melee spec may have nothing to pull with yet but its swings
+local function walksIn(level) return level < 10 and (profile.freeDamage or ""):find("melee", 1, true) ~= nil end
+local offersPull = false
+for _, m in ipairs(profile.macros or {}) do if m.name == "CC Pull" then offersPull = true end end
+
+-- Spells that are not in Data/Spells.lua, and when a character has them.
+local ELSEWHERE = { ["Shoot"] = 1, ["Mana Gems"] = 28 }   -- 28: the first gem you can conjure
+-- When a character who follows this build knows each spell: from the trainer at its level, by a talent at
+-- the point of the build that takes it (point n comes at level n + 9). A talent the build leaves out: never.
+local function levelsOf(build)
+  local order = build.points and ns.Engine.talentOrder(build.points) or build.link and ns.Engine.decodeBuild(build.link, CLASS, ns.TalentLinks) or {}
+  local point, learn = {}, {}
+  for i, t in ipairs(order) do
+    local talent = ns.API.talentKey(t.name)
+    point[talent] = point[talent] or i + 9
+  end
+  for key, spell in pairs(profile.spells) do
+    local known = ns.SpellData[CLASS][key]
+    if known and known.talent then
+      learn[key] = point[ns.API.talentKey(key)]
+    elseif not spell.racial then
+      learn[key] = known and known.level or ELSEWHERE[key]
+      check(key .. " has a level: in Data/Spells.lua, or in this file", learn[key] ~= nil)
+    end
+  end
+  return learn
 end
-local idOf, fake = {}, 90000
-for key, meta in pairs(profile.spells) do
-  fake = fake + 1
-  idOf[key] = meta.ids and meta.ids[1] or fake
-end
+local learn
+
+local idOf = {}
+for key, spell in pairs(profile.spells) do idOf[key] = (spell.ids or {})[1] end
 
 local samples = {}
 local ringNamed   -- what look() saw the ring name, for the bar coverage check
 local function setup(level, opts)
   local spells, book = {}, {}
-  for key, at in pairs(def.learn) do
+  for key, at in pairs(learn) do
     if level >= at then
       spells[idOf[key]] = { name = key, cost = (key == "Shoot" or key == "Life Tap") and 0 or 20 }
       book[#book + 1] = idOf[key]
     end
   end
-  M.player({ class = WANT, className = def.name, level = level, mana = opts.mana, maxMana = 300, spells = spells, book = book,
+  M.player({ class = CLASS, className = className, level = level, mana = opts.mana, maxMana = 300, spells = spells, book = book,
     equipped = opts.wand and { [18] = 5240 } or {}, pet = opts.pet and {} or nil })
   M.P.buffs = { ["Well Fed"] = true }
   M.fire("PLAYER_LEVEL_UP", level); M.fire("SPELLS_CHANGED"); M.fire("PLAYER_EQUIPMENT_CHANGED"); M.advance(1)
@@ -75,7 +64,7 @@ local function setup(level, opts)
 end
 local function look(level, opts, spells, where)
   local f = tick(ns)
-  local tag = ("%s L%d %s wand=%s pet=%s mana=%d"):format(WANT, level, where, tostring(opts.wand), tostring(opts.pet), opts.mana)
+  local tag = ("%s L%d %s wand=%s pet=%s mana=%d"):format(SPEC, level, where, tostring(opts.wand), tostring(opts.pet), opts.mana)
   local shown = { f.name.text, f.why.text, f.status.text, nextText(f), f.dots.text, journeyNow(ns), missing(ns) }
   for _, s in ipairs(f.missing) do if s.shown and rawget(s, "spell") then shown[#shown + 1] = rawget(s, "spell") end end
   for key in pairs(profile.spells) do
@@ -86,7 +75,7 @@ local function look(level, opts, spells, where)
       end
     end
   end
-  if not opts.pet and def.pet then
+  if not opts.pet and hasPet then
     check(tag .. ": no demon talk without one", not (f.why.text:find("demon") or nextText(f):find("demon")), f.why.text)
   end
   if not opts.wand then
@@ -108,13 +97,11 @@ local function smartKey(level, opts, spells)
   local s = ns.C.lastState
   local made = {}
   for _, m in ipairs(ns.Engine.macros(profile, s)) do made[m.name] = true end
-  -- a melee class with its Seal still up and nothing to open with (a Paladin before Judgement) just walks in
-  local walksIn = def.melee and level < 4
-  check(("%s L%d: the pull macro fits the game's 255 characters"):format(WANT, level), made["CC Pull"] == true or walksIn)
+  if offersPull then check(("%s L%d: the pull macro fits the game's 255 characters"):format(SPEC, level), made["CC Pull"] == true or walksIn(level)) end
   for _, shoot in ipairs({ "!Shoot", "Shoot" }) do   -- as this client writes a wand that keeps firing, or not
     local built = ns.Engine.smartSteps(profile, s, { shoot = shoot })
     local steps = built.entries
-    local tag = ("%s L%d smart key, %s, wand=%s pet=%s"):format(WANT, level, shoot, tostring(opts.wand), tostring(opts.pet))
+    local tag = ("%s L%d smart key, %s, wand=%s pet=%s"):format(SPEC, level, shoot, tostring(opts.wand), tostring(opts.pet))
     local names = {}
     for i, st in ipairs(steps) do
       names[i] = st.text
@@ -156,7 +143,7 @@ local function barLayout(level, spells)
   local has = { macro = function() return true end, book = function() return nil end, item = function() return nil end }
   local packed, fixed = ns.Engine.bars(profile, s, has), ns.Engine.bars(profile, s, has, true)
   for _, group in ipairs(ns.Engine.BAR_GROUPS) do
-    local tag = ("%s L%d %s bar"):format(WANT, level, group)
+    local tag = ("%s L%d %s bar"):format(SPEC, level, group)
     local gapless, same, rising, known = #packed[group] <= 12, #packed[group] == #fixed[group], true, true
     for i, e in ipairs(packed[group]) do
       if e.index ~= i then gapless = false end
@@ -173,10 +160,10 @@ end
 
 -- The macros the player gets: no modifier clause (a key bound with Shift would
 -- always cast it), and a CC Pull that is one fixed press, whatever the mana or group.
-local pullBody = {}
+local pullBody
 local function macroRules(level, opts, variant)
   local s = ns.C.lastState
-  local tag = ("%s L%d wand=%s pet=%s mana=%d %s"):format(WANT, level, tostring(opts.wand), tostring(opts.pet), opts.mana, variant)
+  local tag = ("%s L%d wand=%s pet=%s mana=%d %s"):format(SPEC, level, tostring(opts.wand), tostring(opts.pet), opts.mana, variant)
   local pull
   for _, m in ipairs(ns.Engine.macros(profile, s)) do
     check(tag .. ": " .. m.name .. " has no modifier clause", not m.body:find("[mod", 1, true) and not m.body:find("[nomod", 1, true), m.body)
@@ -234,7 +221,7 @@ local RING_ALLOW = {
 -- noMacros: the automatic bar fill makes no macro, so every ring spell needs a plain entry too
 local function ringOnBars(level, opts, noMacros)
   local s = ns.C.lastState
-  local tag = ("%s L%d wand=%s pet=%s mana=%d%s"):format(WANT, level, tostring(opts.wand), tostring(opts.pet), opts.mana, noMacros and " no macros" or "")
+  local tag = ("%s L%d wand=%s pet=%s mana=%d%s"):format(SPEC, level, tostring(opts.wand), tostring(opts.pet), opts.mana, noMacros and " no macros" or "")
   local bodies = {}
   for _, m in ipairs(noMacros and {} or ns.Engine.macros(profile, s)) do if not m.keepOnly then bodies[m.name] = m.body end end
   local byName = {}
@@ -257,9 +244,10 @@ local function ringOnBars(level, opts, noMacros)
   end
 end
 
-for level = 1, 60 do
-  for _, wand in ipairs(def.wand and { false, true } or { false }) do
-    for _, pet in ipairs(def.pet and { false, true } or { false }) do
+-- One level, in every mix of wand, demon and mana.
+local function play(level)
+  for _, wand in ipairs(hasWand and { false, true } or { false }) do
+    for _, pet in ipairs(hasPet and { false, true } or { false }) do
       for _, mana in ipairs({ 300, 120, 30 }) do
         local opts = { wand = wand and level >= 5, pet = pet, mana = mana }
         local spells = setup(level, opts)
@@ -272,12 +260,12 @@ for level = 1, 60 do
           macroRules(level, opts, "in a group")
           M.P.group = nil; tick(ns)
         end
-        check(("%s L%d: a pull plan is shown"):format(WANT, level), ns.C.lastView.planning == true and f.name.text ~= "" and f.name.text ~= "Ready"
+        check(("%s L%d: a pull plan is shown"):format(SPEC, level), ns.C.lastView.planning == true and f.name.text ~= "" and f.name.text ~= "Ready"
           and (f.chainLabel.text == "your pull plan" or not f.upcoming[1].shown), f.name.text)
         target({ name = "Boar", level = level, hostile = true, guid = ("Creature-%d-%s-%s-%d"):format(level, tostring(wand), tostring(pet), mana) })
         f = look(level, opts, spells, "pull")
         if mana == 300 then
-          check(("%s L%d: pulls with a spell, not melee"):format(WANT, level), f.name.text ~= "Melee" or (def.melee and level < 4), f.name.text)
+          check(("%s L%d: pulls with a spell, not melee"):format(SPEC, level), f.name.text ~= "Melee" or walksIn(level), f.name.text)
         end
         local line = { f.name.text }
         M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true
@@ -302,16 +290,24 @@ for level = 1, 60 do
     end
   end
 end
+
+local builds, leveling = profile.builds or { {} }, 1
+for i, build in ipairs(builds) do if build.first then leveling = i end end
+for i, build in ipairs(builds) do
+  learn, pullBody = levelsOf(build), {}
+  -- every level of the build players follow while leveling; of the others only the end matters
+  for level = i == leveling and 1 or 40, 60, i == leveling and 1 or 10 do play(level) end
+end
 check("no errors logged", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
 if os.getenv("SWEEP_PRINT") == "yes" then
   local lines = {}
-  for line, level in pairs(smartSeen) do lines[#lines + 1] = ("%s smart L%02d+  %s"):format(WANT, level, line) end
+  for line, level in pairs(smartSeen) do lines[#lines + 1] = ("%s smart L%02d+  %s"):format(SPEC, level, line) end
   table.sort(lines)
   for _, l in ipairs(lines) do print_real(l) end
   local last = {}
   for _, l in ipairs(samples) do
     local variant, body = l:sub(5, 26), l:sub(27)
-    if last[variant] ~= body then print_real(WANT .. " " .. l) end
+    if last[variant] ~= body then print_real(SPEC .. " " .. l) end
     last[variant] = body
   end
 end

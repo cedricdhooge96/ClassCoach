@@ -121,8 +121,9 @@ from Forever's hidden values and lets the tests run them.
 `why`, `label` and `hint` may be a string or a `function(s)` returning one. Use a
 function whenever the text names a spell, a pet or a wand the character may not
 have yet: `s:have({ "A", "B" })` returns the names of the ones that are known
-("A and B", or `nil`). The level sweep (`tests/engine/sweep.lua`) fails if any text
-names a spell before it is learned.
+("A and B", or `nil`). The level sweep (`tests/engine/sweep.lua`) plays every profile from
+level 1 to 60 and fails if any text names a spell before it is learned. It takes the levels
+from `Data/Spells.lua`, and a talent's from the profile's builds.
 
 Entries also take `minLevel` / `maxLevel`, and `again = true` for a spell cast a few times in a row
 (Arcane Blast): the chain normally stops when a step would follow itself; with `again` it goes on
