@@ -79,7 +79,7 @@ function Tracker:cast(now, name, cost, meta, targetKey, duration)
   targetKey = targetKey or "target"
   local list = self.recentCasts
   local last = list[#list]
-  if (REPEATS[name] or meta.repeats) and last and last.name == name and last.target == targetKey then
+  if REPEATS[name] and last and last.name == name and last.target == targetKey then
     last.at, last.shots = now, (last.shots or 1) + 1
     return
   end
@@ -166,10 +166,6 @@ function Tracker:swingsSince(name, now)
   return n
 end
 
-function Tracker:spent()
-  return self.fight and self.fight.spent or 0
-end
-
 function Tracker:fightTime(now)
   return self.fight and (now - self.fight.start) or 0
 end
@@ -187,10 +183,6 @@ function Tracker:debuffLeft(targetKey, name, now)
   local d = self.dots[(targetKey or "target") .. "|" .. name]
   if not d or now >= d.expires then return 0 end
   return d.expires - now
-end
-
-function Tracker:debuffUp(targetKey, name, now)
-  return self:debuffLeft(targetKey, name, now) > 0
 end
 
 -- Your running damage-over-time spells on one enemy, soonest to expire first.

@@ -655,13 +655,13 @@ if SCENARIO == "shaman" then
       or text:find("Lightning Bolt", 1, true) or text:find("Earth Shock", 1, true)
   end
   check("40 in a group: the pull part is the shield and totems only", pullLine ~= "" and not onEnemy(pullLine), pullLine)
-  local built = ns.Engine.smartSteps(ns.C.profile, s40, { macro = function() return true end })
+  local built = ns.Engine.smartSteps(ns.C.profile, s40, {})
   local before = (built.macrotext or ""):match("/castsequence %[nocombat%][^\n]*") or ""
   check("40 in a group: the smart key casts nothing on the enemy before combat", not onEnemy(before), tostring(built.macrotext))
   check("40 in a group: no auto attack before combat either", not (built.macrotext or ""):find("/startattack %[@target"), tostring(built.macrotext))
   check("40 in a group: in the fight the key is still Stormstrike", (built.macrotext or ""):find("/cast [combat] Stormstrike", 1, true) ~= nil, tostring(built.macrotext))
   M.P.buffs["Lightning Shield"] = true; M.P.totems = { true, true }; M.fire("UNIT_AURA", "player"); M.advance(1); tick(ns)
-  built = ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, { macro = function() return true end })
+  built = ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {})
   check("40 in a group, everything up: the key is Stormstrike in the fight and nothing before it", built.macrotext ~= nil
     and not onEnemy(built.macrotext:match("/castsequence %[nocombat%][^\n]*") or "") and built.macrotext:find("/cast [combat] Stormstrike", 1, true) ~= nil,
     tostring(built.macrotext))
@@ -1390,12 +1390,10 @@ elseif SCENARIO == "sweep" then
     -- a melee class with its Seal still up and nothing to open with (a Paladin before Judgement) just walks in
     local walksIn = def.melee and level < 4
     check(("%s L%d: the pull macro fits the game's 255 characters"):format(WANT, level), made["CC Pull"] == true or walksIn)
-    for _, variant in ipairs({ "with its macros", "without any macro" }) do
-      local has = { macro = function(name) return variant == "with its macros" and made[name] == true end,
-        shoot = variant == "with its macros" and "!Shoot" or nil }
-      local built, gate = ns.Engine.smartSteps(profile, s, has)
+    for _, shoot in ipairs({ "!Shoot", "Shoot" }) do   -- as this client writes a wand that keeps firing, or not
+      local built = ns.Engine.smartSteps(profile, s, { shoot = shoot })
       local steps = built.entries
-      local tag = ("%s L%d smart key %s wand=%s pet=%s"):format(WANT, level, variant, tostring(opts.wand), tostring(opts.pet))
+      local tag = ("%s L%d smart key, %s, wand=%s pet=%s"):format(WANT, level, shoot, tostring(opts.wand), tostring(opts.pet))
       local names = {}
       for i, st in ipairs(steps) do
         names[i] = st.text
@@ -1426,7 +1424,6 @@ elseif SCENARIO == "sweep" then
         end
       end
       if next(spells) and opts.wand then check(tag .. ": it has steps", #steps >= 1, line) end
-      if gate then check(tag .. ": the gate's macro exists", made[gate.macro] == true, tostring(gate.macro)) end
       smartSeen[line] = smartSeen[line] or level
     end
   end
@@ -1487,9 +1484,7 @@ elseif SCENARIO == "sweep" then
       if s.inGroup then check(tag .. ": in a group the pull part holds no step on the enemy", meta ~= nil and (meta.totem or meta.self), st.key) end
     end
     -- the smart key's /castsequence: a cooldown spell would stall it until ready
-    local made = {}
-    for _, m in ipairs(ns.Engine.macros(profile, s)) do made[m.name] = not m.keepOnly end
-    local built = ns.Engine.smartSteps(profile, s, { macro = function(name) return made[name] == true end, shoot = "!Shoot" })
+    local built = ns.Engine.smartSteps(profile, s, { shoot = "!Shoot" })
     -- Only the key that walks the pull (profile.smart.pull) is held to this. Its last
     -- step may be the fight spell: [nocombat] never casts it, it parks the sequence
     -- so a second press while the bolt flies does not start over at the totems.
@@ -2437,7 +2432,7 @@ elseif SCENARIO == "mage" then
   cast(1326079); M.P.cooldowns[1326079] = M.now + 60; M.advance(1.5); f = tick(ns)
   check("then Arcane Blast 1 of 3", f.name.text == "Arcane Blast" and f.why.text:find("1 of 3", 1, true) ~= nil, f.name.text .. " / " .. f.why.text)
   check("the chain shows the round", nextText(f):find("^Arcane Blast > Arcane Blast") ~= nil, nextText(f))
-  check("the smart key leaves Frost Nova to its own key", not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, { macro = function() return true end }).sequence:find("Frost Nova", 1, true))
+  check("the smart key leaves Frost Nova to its own key", not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).sequence:find("Frost Nova", 1, true))
   cast(400574); M.advance(1.5); f = tick(ns)
   check("Arcane Blast 2 of 3", f.name.text == "Arcane Blast" and f.why.text:find("2 of 3", 1, true) ~= nil, f.why.text)
   cast(400574); M.advance(1.5); cast(400574); M.advance(1.5); f = tick(ns)
@@ -2567,7 +2562,7 @@ elseif SCENARIO == "paladin" then
   check("Seal of Command about to run out: cast it again", f.name.text == "Seal of Command" and f.why.text:find("runs out", 1, true) ~= nil,
     f.name.text .. " / " .. f.why.text)
   check("the smart key leaves Exorcism and Hammer of Wrath to their own keys",
-    not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, { macro = function() return true end }).sequence:find("Exorcism", 1, true))
+    not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).sequence:find("Exorcism", 1, true))
   M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
   target(nil)
 
@@ -2679,7 +2674,7 @@ elseif SCENARIO == "paladin" then
   target({ name = "Ogre Boss", level = 45, hostile = true, elite = true, guid = "Creature-47", kind = "Giant" })
   M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true; M.advance(0.5); f = tick(ns)
   check("an elite: Blood Fury first", f.name.text == "Blood Fury", f.name.text .. " / " .. f.why.text)
-  check("Blood Fury keeps its own key", not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, { macro = function() return true end }).sequence:find("Blood Fury", 1, true))
+  check("Blood Fury keeps its own key", not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).sequence:find("Blood Fury", 1, true))
   M.P.group = true; M.advance(0.1); f = tick(ns)
   check("in a group: Blood Fury first too", f.name.text == "Blood Fury", f.name.text)
   local pull

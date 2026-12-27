@@ -392,9 +392,6 @@ function GetCurrentBindingSet() return 1 end
 -- The game's own condition parser, for the conditions the smart key uses.
 function M.secureParse(text)
   if text:find("%[channeling%]") then return M.channeling and "hold" or "go" end
-  if text:find("pet:Voidwalker,nocombat", 1, true) then
-    return (P.pet and P.pet.family == "Voidwalker" and not P.combat) and "hold" or "go"
-  end
   return "go"
 end
 -- One key press on a secure button: the wrapped snippet runs (down, then up), then the button acts.

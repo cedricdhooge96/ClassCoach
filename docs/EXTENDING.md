@@ -139,12 +139,10 @@ macros = {
 }
 ```
 
-`body` and `about` also receive the coach's pull plan as a second argument:
-`function(s, plan)`. `ns.Engine.sequence(plan, skip, tail)` turns it into the
-spell names for a `/castsequence`. Bodies are limited to 255 characters and use the spell names from `s.spells[key].name`.
-Do not build a macro from the plan: the plan follows mana, so the key would do a
-different thing from fight to fight. Write it from the spells you know. A change of
-plan between fights reloads only the smart key, never the macros.
+Bodies are limited to 255 characters and use the spell names from `s.spells[key].name`.
+Write a macro from the spells you know, never from the pull plan: the plan follows mana,
+so the key would do a different thing from fight to fight. A change of plan between
+fights reloads only the smart key, never the macros.
 `ns.Engine.pullPart(profile, plan, s)` gives the pull part of a plan: the buffs and
 totems, then the first spell on the enemy. In a group (`s.inGroup`) it stops before
 that spell (the tank pulls), and it never holds a spell with `cd = true` (a cast
@@ -168,9 +166,7 @@ After-fight tips also get `f.demon`, `f.precast` (you cast before combat started
 smart = {
   pet = true,                      -- every press also sends the pet in
   attack = true,                   -- every press also starts your auto attack
-  finish = "Stormstrike",          -- the spell the sequence ends on, a few times
-  gate = { when = "[pet:Voidwalker,nocombat]", macro = "CC Send" },  -- hold step one while this is true
-  skip = { ["Power Word: Shield"] = true },                           -- steps with their own key
+  skip = { ["Power Word: Shield"] = true },   -- steps with their own key
 },
 -- A spec whose fight has more choices than one fixed list (mana, number of enemies):
 smart = { attack = true, pull = true, combat = "Stormstrike" },
@@ -181,8 +177,7 @@ smart = { attack = true, pull = true, combat = "Stormstrike" },
 
 The smart key's steps come from the pull plan (`Engine.smartSteps`, through
 `Engine.pullPart` for `pull = true`; in a group the key casts nothing on the enemy
-before the fight). Macros it needs are ordinary `macros` entries marked
-`smart = true`.
+before the fight).
 
 ### bar, supplies, milestones
 

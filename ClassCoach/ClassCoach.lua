@@ -302,7 +302,7 @@ function C.syncMacros(onlyExisting)
     -- addon calls no DeleteMacro (not in NEEDS), and a deleted macro empties its button.
     local result = API.saveMacro(m.name, m.body, onlyExisting or m.keepOnly)
     if not (m.keepOnly and result == nil) then
-      results[#results + 1] = { name = m.name, result = result, about = m.about, smart = m.smart }
+      results[#results + 1] = { name = m.name, result = result, about = m.about }
     end
     if result == "created" or result == "updated" or result == "same" then C.macroBodies[m.name] = m.body end
     if onlyExisting and result == "updated" then
@@ -327,8 +327,7 @@ function C.syncSmart()
   -- The secure button is only made once you use it: a key bound to it, or /coach smart.
   if not ns.Smart.button and not C.smartWanted and not ns.Smart.status().keys.next then return false end
   if not ns.Smart.create() then return false end
-  local built, gate = Engine.smartSteps(C.profile, s, { macro = API.macroExists, shoot = API.shootText() })
-  return ns.Smart.load(built, gate)
+  return ns.Smart.load(Engine.smartSteps(C.profile, s, { shoot = API.shootText() }))
 end
 
 -- What the coach would put on your three bars right now.
@@ -371,7 +370,7 @@ function C.setupBar(mode, quiet)
   end
   local s = C.lastState
   local report = quiet and function() end or say
-  if not (C.profile.bars or C.profile.bar) then report("No bar layout for " .. C.profile.spec .. " yet.") return end
+  if not C.profile.bars then report("No bar layout for " .. C.profile.spec .. " yet.") return end
   if not s then report("Still loading: try again in a moment.") return end
   if API.inCombat() then report("The action bars can only be changed out of combat.") return end
   if mode ~= "preview" and not quiet then C.syncMacros(false) end   -- the layout uses the CC macros
@@ -527,7 +526,7 @@ end
 -- item in your bags.
 function C.resetBars()
   local s = C.lastState
-  if not (C.profile.bars or C.profile.bar) then say("No bar layout for " .. C.profile.spec .. " yet.") return false end
+  if not C.profile.bars then say("No bar layout for " .. C.profile.spec .. " yet.") return false end
   if not s then say("Still loading: try again in a moment.") return false end
   if API.inCombat() then say("The action bars can only be changed out of combat.") return false end
   C.syncMacros(false)   -- the layout uses the CC macros
@@ -1161,8 +1160,6 @@ function handlers.PLAYER_TARGET_CHANGED()
   API.targetChanged()
   C.targetKey = nil
   ns.Trace.add("target", "%s", ns.Trace.unit("target"))
-  -- a new target between fights: the smart key starts from the beginning
-  if not API.inCombat() then safely("smart key", ns.Smart.restart) end
 end
 -- Enemies told apart by nameplate: keep your target's key while it stays your
 -- target, so a plate that hides and comes back never forgets its timers. Only a
@@ -1274,7 +1271,6 @@ end
 
 function handlers.PLAYER_REGEN_ENABLED()
   safely("settings window", ns.Window.combat, false)
-  safely("smart key", ns.Smart.restart)   -- the next pull starts from the beginning
   C_Timer.After(0.3, function()
     safely("fight report", finishFight)
     if C.rescanDue then rescanSoon() end

@@ -23,7 +23,6 @@ function Engine.newState(fields)
   return setmetatable(fields, State)
 end
 
-function State:spell(key) return self.spells[key] end
 function State:known(key) return self.spells[key] ~= nil end
 
 -- true / false / nil (unknown). Unknown is treated as "probably fine".
@@ -180,7 +179,6 @@ local function text(v, s)
   end
   return v
 end
-Engine.text = text
 
 -- The spell behind an entry when it is known, ready, affordable and allowed.
 local function allowed(entry, s)
@@ -521,7 +519,7 @@ Engine.BAR_GROUPS = { "fight", "react", "prep" }
 -- the twelfth has no index: a bar has 12 buttons, and button 13 would be the
 -- first button of another bar (C.setupBar finds it a free button, or says no room).
 function Engine.bars(profile, s, has, fixed)
-  local layout = profile.bars or (profile.bar and { fight = profile.bar }) or {}
+  local layout = profile.bars or {}
   local out, seen = {}, {}
   for _, group in ipairs(Engine.BAR_GROUPS) do
     local list = {}
@@ -576,12 +574,10 @@ end
 -- profile.smart may adjust it:
 --   pet    = true      every press also sends your demon at your target
 --   attack = true      every press also starts your auto attack (melee classes)
---   finish = "Stormstrike"  a spell to end on, a few times, once you know it
---   gate   = { when = "[pet:Voidwalker,nocombat]", macro = "CC Send" }
 --   skip   = { ["Power Word: Shield"] = true }   spells that keep their own key
--- has.macro(name) says whether a macro exists; has.shoot is how the wand is
--- written in a sequence ("!Shoot" keeps it firing when the game accepts that).
--- Returns { entries = { { key, label, text } }, sequence, macrotext }, gate.
+-- has.shoot is how the wand is written in a sequence ("!Shoot" keeps it firing
+-- when the game accepts that).
+-- Returns { entries = { { key, label, text } }, sequence, macrotext }.
 Engine.SMART_LIMIT = 255     -- what one macro may hold
 Engine.SMART_RESET = "reset=target/combat"
 -- The pull part of a plan: its buffs and totems, up to and with the first step on the enemy.
@@ -613,7 +609,7 @@ Engine.pullPart = pullPart
 --   /cast [combat] Stormstrike
 -- The sequence ends on the fight spell (or the pull spell again), so a second
 -- press while the bolt flies does not start over at the totems.
-local function pullSmartSteps(profile, s, has, smart)
+local function pullSmartSteps(profile, s, smart)
   local entries = {}
   for _, st in ipairs(pullPart(profile, Engine.plan(profile, s), s)) do
     if s.spells[st.key] and not st.melee and not (smart.skip and smart.skip[st.key]) then
@@ -655,7 +651,7 @@ end
 
 function Engine.smartSteps(profile, s, has)
   local smart = profile.smart or {}
-  if smart.pull then return pullSmartSteps(profile, s, has, smart), nil end
+  if smart.pull then return pullSmartSteps(profile, s, smart) end
   local entries, filler = {}, nil
   local function entry(key, label)
     local text = label
@@ -673,8 +669,7 @@ function Engine.smartSteps(profile, s, has)
     end
   end
   -- a spell you cast again and again at the end (no wand): a few times, so the key keeps casting it
-  local finish = smart.finish and s.spells[smart.finish] and smart.finish
-    or (filler and not (profile.spells[filler] and profile.spells[filler].auto) and filler)
+  local finish = filler and not (profile.spells[filler] and profile.spells[filler].auto) and filler
   if finish then
     if entries[#entries] and entries[#entries].key == finish then entries[#entries] = nil end
     for _ = 1, 4 do entries[#entries + 1] = entry(finish, s.spells[finish].name) end
@@ -697,10 +692,8 @@ function Engine.smartSteps(profile, s, has)
     entries[#entries] = nil
     sequence, macrotext = build()
   end
-  local gate = smart.gate
-  if gate and not has.macro(gate.macro) then gate = nil end
-  if #entries == 0 then return { entries = {} }, gate end
-  return { entries = entries, sequence = sequence, macrotext = macrotext }, gate
+  if #entries == 0 then return { entries = {} } end
+  return { entries = entries, sequence = sequence, macrotext = macrotext }
 end
 
 ---------------------------------------------------------------------------
@@ -821,23 +814,6 @@ function Engine.timeline(profile, s)
   return Engine.chain(profile, fresh, Engine.FIGHT_STEPS, Engine.FIGHT_SECONDS)
 end
 
--- Spell names of a plan, in order, for a /castsequence. Steps in `skip` are
--- left out. When the filler is a spell you cast (not a wand or melee), it is
--- added `tail` times so one key can carry the whole fight.
-function Engine.sequence(plan, skip, tail)
-  local names = {}
-  for _, st in ipairs(plan) do
-    if not (skip and skip[st.key]) then
-      if not st.filler then
-        names[#names + 1] = st.text or st.label
-      elseif not st.melee and st.key ~= "Shoot" then
-        for _ = 1, tail or 0 do names[#names + 1] = st.label end
-      end
-    end
-  end
-  return names
-end
-
 -- The spells a macro surely casts when its key is pressed with no modifier held:
 -- a "/cast" clause without a [mod...] condition, and the #showtooltip spell.
 -- A /castsequence step is left out, since which step comes next depends on the
@@ -891,10 +867,9 @@ Engine.GENERIC_MACROS = {
 
 function Engine.macros(profile, s)
   local out = {}
-  local plan = Engine.plan(profile, s)
   local function build(v)
     if type(v) ~= "function" then return v end
-    local fine, result = pcall(v, s, plan)
+    local fine, result = pcall(v, s)
     return fine and result or nil
   end
   local defs = {}
@@ -903,7 +878,7 @@ function Engine.macros(profile, s)
   for _, def in ipairs(defs) do
     local body = build(def.body)
     if type(body) == "string" and body ~= "" and #body <= 255 then
-      out[#out + 1] = { name = def.name, body = body, about = build(def.about), smart = def.smart, keepOnly = def.keepOnly }
+      out[#out + 1] = { name = def.name, body = body, about = build(def.about), keepOnly = def.keepOnly }
     end
   end
   return out
@@ -1006,7 +981,6 @@ local function greyLevel(level)
   if level <= 59 then return level - math.floor(level / 5) - 1 end
   return 51
 end
-Engine.greyLevel = greyLevel
 
 -- "Should I fight this?": the targeted enemy against your level.
 -- Returns one checklist item, or nil when it is a fair fight (or unknown).
@@ -1224,7 +1198,6 @@ local function buffStarting(s, prefix)
   end
   return false
 end
-Engine.buffStarting = buffStarting
 
 -- s.journey = { xp = { cur, max, rested, resting }, talentPoints, durability (lowest %),
 --   freeSlots, hasItem(name) }. Every field may be nil when the game won't say.
@@ -1525,10 +1498,6 @@ function Engine.report(profile, summary, s)
   end
   return out
 end
-
----------------------------------------------------------------------------
--- Level up
----------------------------------------------------------------------------
 
 ---------------------------------------------------------------------------
 -- Talent builds: an ordered list of points, followed from what you have

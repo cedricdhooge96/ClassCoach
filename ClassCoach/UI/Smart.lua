@@ -44,15 +44,7 @@ local ON_CLICK = [[
     self:SetAttribute("type", nil)
     return
   end
-  local gate = self:GetAttribute("cc-gate")
-  if gate and SecureCmdOptionParse(gate) == "hold" then
-    self:SetAttribute("type", "macro")
-    self:SetAttribute("macrotext", nil)
-    self:SetAttribute("macro", self:GetAttribute("cc-gate-macro"))
-    return
-  end
   self:SetAttribute("type", "macro")
-  self:SetAttribute("macro", nil)
   self:SetAttribute("macrotext", text)
 ]]
 
@@ -75,27 +67,20 @@ function Smart.create()
 end
 
 -- built = { entries = { { key, label, text } }, sequence, macrotext } (Engine.smartSteps)
--- gate  = { when = "[pet:Voidwalker,nocombat]", macro = "CC Send" }: while `when`
---         holds, a press runs that macro instead.
 -- Out of combat only; returns true when the button now holds this sequence.
-function Smart.load(built, gate)
+function Smart.load(built)
   local b = Smart.button
   if not b or inCombat() then return false end
   local text = built and built.macrotext
-  local sig = (text or "") .. "#" .. (gate and (gate.when .. gate.macro) or "")
+  local sig = text or ""
   if sig == Smart.signature then return true end
   local done = pcall(function()
     b:SetAttribute("cc-text", text)
-    b:SetAttribute("cc-gate", gate and (gate.when .. " hold; go") or nil)
-    b:SetAttribute("cc-gate-macro", gate and gate.macro or nil)
   end)
   if not done then return false end
   Smart.signature, Smart.steps, Smart.sequence, Smart.combat = sig, built.entries or {}, built.sequence, built.combat
   return true
 end
-
--- The game starts the sequence over by itself (a new target, the end of a fight).
-function Smart.restart() return true end
 
 local function shortKey(key) return ns.API.shortKey(key) end
 

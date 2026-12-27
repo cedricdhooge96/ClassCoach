@@ -82,8 +82,6 @@ API.log = function() end   -- replaced by ClassCoach.lua once saved variables ex
 -- Player basics
 ---------------------------------------------------------------------------
 
-function API.now() return GetTime() end
-
 function API.classToken()
   local _, token = try(UnitClass, "player")
   return plain(token)
