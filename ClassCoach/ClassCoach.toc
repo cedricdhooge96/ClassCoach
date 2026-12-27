@@ -19,6 +19,9 @@ Core\Mana.lua
 Core\Tracker.lua
 Core\Profiles.lua
 Core\Engine.lua
+Core\Keys.lua
+Core\Prepare.lua
+Core\Builds.lua
 
 # One file per class. Add new classes here.
 Data\Journey.lua
@@ -44,4 +47,8 @@ UI\Talents.lua
 UI\Options.lua
 UI\Window.lua
 UI\Trace.lua
+# The game side: ClassCoach.lua first, the others add to it
 ClassCoach.lua
+Game\Bars.lua
+Game\Demo.lua
+Game\Commands.lua

@@ -17,7 +17,10 @@ A beginner's coaching addon for **World of Warcraft: Forever** (patch 1.60.x, in
 ClassCoach/            the addon (this folder is what gets installed)
   ClassCoach.toc       load order and version
   Core/API.lua         every read from the game (try, plain, NEEDS); UI files also call the frame, binding and settings functions they need
-  Core/Engine.lua      advice logic; no game calls, no class knowledge
+  Core/Engine.lua      advice in a fight; no game calls, no class knowledge
+  Core/Keys.lua        the same engine: bars, the smart key's steps, macros
+  Core/Prepare.lua     the same engine: checklist, professions, the journey list
+  Core/Builds.lua      the same engine: talent builds and level-up
   Core/Tracker.lua     casts, resists and timers counted from your own casts
   Core/Profiles.lua    profile registration and choice
   Data/Journey.lua     milestones, zones, dungeons, vendor food and drink
@@ -29,7 +32,8 @@ ClassCoach/            the addon (this folder is what gets installed)
                        (bar highlight, spellbook light, talent window), the settings window (Window) and the game's settings page (Options)
   Media/*.tga          ClassCoach's own shapes, made by tools/gen_textures.py
   Fonts/               Inter and Marcellus (SIL Open Font License), with their licences
-  ClassCoach.lua       wiring: events, refresh loop, /coach commands
+  ClassCoach.lua       wiring: scanning, events, refresh loop
+  Game/*.lua           added to it: the bars (Bars), /coach (Commands), the demo (Demo)
 docs/EXTENDING.md      how to add a class or spec
 tools/gen_textures.py  draws the textures (python3, Pillow)
 tools/gen_logo.py      draws the project logo into docs/logo/ (python3, Pillow)
