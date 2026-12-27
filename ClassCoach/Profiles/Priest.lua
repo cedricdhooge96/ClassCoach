@@ -1,7 +1,8 @@
 -- Priest profiles for WoW Forever. The spells' ids come from Data/Spells.lua.
 local _, ns = ...
 
-local function n(summary, key) return summary.castCount[key] or 0 end
+local Kit = ns.Kit
+local n, wandOrMelee = Kit.count, Kit.wandOrMelee
 
 local PRIEST_SPELLS = {
   ["Smite"]              = { harm = true },
@@ -42,8 +43,6 @@ local TRAINER = {
   [60] = "Prayer of Spirit",
 }
 
-local function wandOrMelee(s) return s.hasWand and "wand" or "melee" end
-
 ---------------------------------------------------------------------------
 -- Discipline: wand + damage-over-time leveling, shields and Penance
 ---------------------------------------------------------------------------
@@ -69,17 +68,7 @@ ns.RegisterProfile({
     { spell = "Smite", mana = "high", when = function(s) return s.hasWand and s:castsOnTarget("Smite") < 2 end,
       why = "Spare mana: a Smite or two, then wand." },
   },
-  filler = {
-    { spell = "Shoot", when = function(s) return s.hasWand end,
-      why = "Wand: free damage, and your mana comes back while you shoot." },
-    { spell = "Smite", mana = "medium", when = function(s) return not s.hasWand end,
-      why = "No wand yet: Smite while you have mana." },
-    { label = "Melee", why = function(s)
-        if s.hasWand then return "Hit it with your weapon." end
-        return s.level >= 5 and "Mana low and no wand: melee it down. Buy a Lesser Magic Wand."
-          or "Mana low: finish it in melee."
-      end },
-  },
+  filler = Kit.wandFiller("Smite", "Wand: free damage, and your mana comes back while you shoot."),
 
   opener = {
     { spell = "Power Word: Shield", mana = "medium", when = function(s) return s:sinceCast("Power Word: Shield") > 15 end,
@@ -92,8 +81,7 @@ ns.RegisterProfile({
   checklist = {
     { buff = "Power Word: Fortitude", label = "No Fortitude", hint = "Cast Power Word: Fortitude on yourself." },
     { buff = "Inner Fire", label = "No Inner Fire", hint = "Cast Inner Fire before the pull." },
-    { tip = true, slot = 18, needs = "Shoot", minLevel = 5, label = "No wand", icon = "Interface\\Icons\\INV_Wand_01",
-      hint = "Get a wand (Lesser Magic Wand, level 5): your free damage while leveling." },
+    Kit.wandTip(),
   },
 
   advice = {
@@ -141,12 +129,7 @@ ns.RegisterProfile({
         if not s:known("Power Word: Shield") then return nil end
         return "#showtooltip\n/cast [@player] " .. s.spells["Power Word: Shield"].name
       end },
-    { name = "CC Wand", about = "Starts your wand; pressing it again won't stop it.",
-      body = function(s)
-        if not s:known("Shoot") then return nil end
-        local shoot = s.spells["Shoot"].name
-        return "#showtooltip " .. shoot .. "\n/cast !" .. shoot
-      end },
+    Kit.wandMacro(),
   },
 
   trainer = TRAINER,

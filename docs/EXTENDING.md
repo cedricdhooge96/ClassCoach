@@ -15,7 +15,11 @@ guide or the in-game trainer, not the original game's), and if you add a call to
 `/coach check` can report it. `tests/run.sh forever` fails on a call Forever lacks, and `luacheck .` flags a game function that is not in `NEEDS`.
 
 Several specs of one class go in the same file, each with its own `RegisterProfile` call.
-Shared spell lists can be a local table at the top of the file (see `Shaman.lua`).
+Spells they share are a local table at the top of the file; each spec takes its own copy
+with `Kit.spells(SHARED, { its own })` (see `Shaman.lua`).
+
+`Profiles/Kit.lua` holds what several classes need: `count`, `tough`, `wandOrMelee`, `spells`,
+`wandFiller`, `wandTip` and `wandMacro`. Something new goes in when a second class needs it.
 
 ## Profile fields
 

@@ -11,7 +11,8 @@
 --   https://www.icy-veins.com/wow-forever/restoration-shaman-leveling
 local _, ns = ...
 
-local function n(summary, key) return summary.castCount[key] or 0 end
+local Kit = ns.Kit
+local n, tough = Kit.count, Kit.tough
 
 -- Spells shared by every Shaman spec ------------------------------------
 local SHAMAN_SPELLS = {
@@ -56,17 +57,6 @@ local SHAMAN_SPELLS = {
   ["Ghost Wolf"]       = { self = true },
   ["Reincarnation"]    = { self = true },
 }
-
-local function spells(extra)
-  local t = {}
-  for k, v in pairs(SHAMAN_SPELLS) do
-    local copy = {}
-    for a, b in pairs(v) do copy[a] = b end
-    t[k] = copy
-  end
-  for k, v in pairs(extra or {}) do t[k] = v end
-  return t
-end
 
 -- What Forever's trainer teaches at each level.
 local TRAINER = {
@@ -132,7 +122,6 @@ local PREPULL_SHIELD = {
 
 -- Fights worth a totem or a damage-over-time spell.
 local function solo(s) return not s.inGroup end
-local function tough(s) return s.inGroup or (s.target and s.target.elite) end
 -- Your usual kill (median of your last fights) is at least this long. Unknown counts as yes.
 local function lasts(s, seconds) return tough(s) or not s.killTime or s.killTime >= seconds end
 
@@ -210,7 +199,7 @@ ns.RegisterProfile({
   class = "SHAMAN", spec = "Enhancement", tab = 2, default = true,
   freeDamage = "your melee swings",
   mana = { low = 25, medium = 55 },
-  spells = spells({
+  spells = Kit.spells(SHAMAN_SPELLS, {
     -- Forever: 8 second cooldown and 100% weapon damage since Blizzard's hotfix of 10 November 2026
     ["Stormstrike"] = { core = true, cd = true, cdTime = 8 },
     -- optional Forever talent (not in the Icy Veins leveling build; both of its level-60 builds take it). Its cooldown is not in any
@@ -459,7 +448,7 @@ ns.RegisterProfile({
   class = "SHAMAN", spec = "Restoration", tab = 3,
   freeDamage = "your melee swings",
   mana = { low = 30, medium = 60 },
-  spells = spells(),
+  spells = Kit.spells(SHAMAN_SPELLS),
 
   priority = {
     -- in a group: your healing cooldowns, then the reminder

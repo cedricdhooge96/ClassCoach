@@ -2,7 +2,8 @@
 -- See docs/EXTENDING.md for every field.
 local _, ns = ...
 
-local function n(f, key) return f.castCount[key] or 0 end
+local Kit = ns.Kit   -- pieces several classes share: see Profiles/Kit.lua
+local n = Kit.count
 
 ns.RegisterProfile({
   class = "MAGE",            -- class token
@@ -23,17 +24,14 @@ ns.RegisterProfile({
     { spell = "Fire Blast", mana = "medium", why = "Instant damage while it moves to you." },
     { spell = "Frostbolt", mana = "medium", why = "Your main spell." },
   },
-  filler = {
-    { spell = "Shoot", when = function(s) return s.hasWand end, why = "Wand to save mana." },
-    { label = "Melee" },
-  },
+  filler = Kit.wandFiller("Frostbolt", "Wand to save mana."),   -- or a list like priority; { label = "Melee" } is a swing
   opener = {
     { spell = "Frostbolt", why = "Pull from max range with Frostbolt." },
   },
 
   checklist = {
     { buff = "Frost Armor", label = "No armor", hint = "Cast Frost Armor." },
-    { slot = 18, needs = "Shoot", label = "No wand", hint = "Equip a wand." },
+    Kit.wandTip(),
   },
 
   advice = {

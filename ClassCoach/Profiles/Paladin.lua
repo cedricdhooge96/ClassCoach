@@ -20,7 +20,7 @@
 -- shows only when the game says it is usable (the enemy is below 20% health).
 local _, ns = ...
 
-local function n(f, key) return f.castCount[key] or 0 end
+local n, tough = ns.Kit.count, ns.Kit.tough
 
 local PALADIN_SPELLS = {
   -- the Seals: a buff on you (30 s). Only one at a time; the last one you cast is the one that is up.
@@ -80,9 +80,6 @@ local TRAINER = {
   [54] = "Greater Blessing of Wisdom",
   [60] = "Greater Blessing of Kings",
 }
-
--- A fight worth the extra mana: an elite, or a group.
-local function tough(s) return s.inGroup or (s.target and s.target.elite) end
 
 -- Exorcism and Holy Wrath only work on these. nil: the game won't say.
 local function undeadOrDemon(s)

@@ -4,7 +4,8 @@
 -- `learn` = the level Forever's trainer sells it.
 local _, ns = ...
 
-local function n(f, key) return f.castCount[key] or 0 end
+local Kit = ns.Kit
+local n, wandOrMelee = Kit.count, Kit.wandOrMelee
 
 local WARLOCK_SPELLS = {
   ["Shadow Bolt"]    = { harm = true, travel = true },
@@ -57,8 +58,6 @@ local TRAINER = {
   [50] = "Inferno",
   [60] = "Bane of Doom, Ritual of Doom, Portal of Summoning; Dreadsteed quest chain",
 }
-
-local function wandOrMelee(s) return s.hasWand and "wand" or "melee" end
 
 -- The opener's order, so CC Pull and the coach's pull advice name the same spell.
 local PULL_ORDER = { "Bane of Agony", "Corruption", "Shadow Bolt" }
@@ -127,17 +126,7 @@ ns.RegisterProfile({
     { spell = "Drain Life", mana = "medium", minLevel = 30,
       why = "Drain Life is your filler from 30: damage and healing in one." },
   },
-  filler = {
-    { spell = "Shoot", when = function(s) return s.hasWand end,
-      why = "Wand while your damage over time ticks. It costs no mana." },
-    { spell = "Shadow Bolt", mana = "medium", when = function(s) return not s.hasWand end,
-      why = "No wand yet: Shadow Bolt while you have mana." },
-    { label = "Melee", why = function(s)
-        if s.hasWand then return "Hit it with your weapon." end
-        return s.level >= 5 and "Mana low and no wand: melee it down. Buy a Lesser Magic Wand."
-          or "Mana low: finish it in melee."
-      end },
-  },
+  filler = Kit.wandFiller("Shadow Bolt", "Wand while your damage over time ticks. It costs no mana."),
 
   opener = {
     { spell = "Bane of Agony", mana = "medium",
@@ -182,8 +171,7 @@ ns.RegisterProfile({
       hint = function(s) return "Cast " .. (s:known("Demon Armor") and "Demon Armor" or "Demon Skin") .. ": it lasts 30 minutes." end },
     { tip = true, item = 6265, needs = "Drain Soul", label = "No Soul Shard", icon = "Interface\\Icons\\INV_Misc_Gem_Amethyst_02",
       hint = "Channel Drain Soul on a dying enemy to get a shard for summons and Healthstones." },
-    { tip = true, slot = 18, needs = "Shoot", minLevel = 5, label = "No wand", icon = "Interface\\Icons\\INV_Wand_01",
-      hint = "Get a wand (Lesser Magic Wand, level 5): your free damage while leveling." },
+    Kit.wandTip(),
   },
 
   advice = {
@@ -238,12 +226,8 @@ ns.RegisterProfile({
       body = pullBody },
     -- Retired: CC Pull now does the same. keepOnly rewrites a copy you still have.
     { name = "CC Open", keepOnly = true, body = pullBody },
-    { name = "CC Wand", about = "Starts your wand and keeps your demon on the enemy.",
-      body = function(s)
-        if not s:known("Shoot") then return nil end
-        local shoot = s.spells["Shoot"].name
-        return "#showtooltip " .. shoot .. "\n" .. (s:have(DEMONS) and "/petattack [harm,nodead]\n" or "") .. "/cast !" .. shoot
-      end },
+    Kit.wandMacro("Starts your wand and keeps your demon on the enemy.",
+      function(s) return s:have(DEMONS) and "/petattack [harm,nodead]" end),
     -- Retired: its Shift clause always won on a key bound with Shift (Shift+1 from
     -- /coach pages). Each demon now has its own button on the prepare bar.
     { name = "CC Demon", keepOnly = true,

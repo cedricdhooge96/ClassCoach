@@ -16,7 +16,8 @@
 -- you. It is on your bars and in the milestones.
 local _, ns = ...
 
-local function n(f, key) return f.castCount[key] or 0 end
+local Kit = ns.Kit
+local n, tough, wandOrMelee = Kit.count, Kit.tough, Kit.wandOrMelee
 
 local MAGE_SPELLS = {
   ["Fireball"]         = { harm = true, travel = true },
@@ -76,11 +77,6 @@ local TRAINER = {
   [48] = "Conjure Mana Citrine",
   [58] = "Conjure Mana Ruby",
 }
-
-local function wandOrMelee(s) return s.hasWand and "wand" or "melee" end
-
--- A fight worth your big cooldown: an elite, or a group.
-local function tough(s) return s.inGroup or (s.target and s.target.elite) end
 
 -- Level 58 brings Heating Up (the build's 58th point): Fire Blast feeds Pyroblast from then on.
 local function heating(s) return s.level >= 58 and s:known("Pyroblast") end
@@ -233,17 +229,7 @@ ns.RegisterProfile({
       when = function(s) return s.hasWand and not s:known("Arcane Blast") and s:castsOnTarget("Fireball") < 2 end,
       why = function(s) return "Spare mana: a Fireball or two, then wand." .. missilesHint(s) end },
   },
-  filler = {
-    { spell = "Shoot", when = function(s) return s.hasWand end,
-      why = "Wand: free damage. Finish low enemies with it instead of a big spell." },
-    { spell = "Fireball", mana = "medium", when = function(s) return not s.hasWand end,
-      why = function(s) return "No wand yet: Fireball while you have mana." .. missilesHint(s) end },
-    { label = "Melee", why = function(s)
-        if s.hasWand then return "Hit it with your weapon." end
-        return s.level >= 5 and "Mana low and no wand: melee it down. Buy a Lesser Magic Wand."
-          or "Mana low: finish it in melee."
-      end },
-  },
+  filler = Kit.wandFiller("Fireball", "Wand: free damage. Finish low enemies with it instead of a big spell.", missilesHint),
 
   opener = {
     { spell = "Pyroblast", mana = "medium",
@@ -260,8 +246,7 @@ ns.RegisterProfile({
         return "Cast " .. bestArmor(s) .. ": it lasts 30 minutes."
       end },
     { buff = "Arcane Intellect", label = "No Arcane Intellect", hint = "Cast Arcane Intellect: more mana for every fight." },
-    { tip = true, slot = 18, needs = "Shoot", minLevel = 5, label = "No wand", icon = "Interface\\Icons\\INV_Wand_01",
-      hint = "Get a wand as soon as you can (Lesser Magic Wand, level 5): at low levels it often beats your spells, and costs no mana." },
+    Kit.wandTip("Get a wand as soon as you can (Lesser Magic Wand, level 5): at low levels it often beats your spells, and costs no mana."),
     -- a gem in the bag before a long fight (2 minute cooldown, so the journey panel, not every pull)
     { tip = true, label = "No mana gem", fix = bestGemSpell,
       check = function(s) return bestGemSpell(s) ~= nil and hasGem(s) == false end,
@@ -330,12 +315,7 @@ ns.RegisterProfile({
         if not key then return nil end
         return "#showtooltip\n/cast " .. s.spells[key].name
       end },
-    { name = "CC Wand", about = "Starts your wand; pressing it again won't stop it.",
-      body = function(s)
-        if not s:known("Shoot") then return nil end
-        local shoot = s.spells["Shoot"].name
-        return "#showtooltip " .. shoot .. "\n/cast !" .. shoot
-      end },
+    Kit.wandMacro(),
     -- Retired: with Shift it cast Arcane Intellect, and a player who binds Shift+1
     -- never got the armor. A copy still on a bar is rewritten to the armor alone;
     -- the prep bar has plain armor and Arcane Intellect buttons instead.

@@ -29,6 +29,7 @@ Data\Journey.lua
 Data\TalentLinks.lua
 Data\Professions.lua
 Data\Racials.lua
+Profiles\Kit.lua
 Profiles\Generic.lua
 Profiles\Shaman.lua
 Profiles\Priest.lua
