@@ -50,7 +50,6 @@ function M.player(t)
   P.book = t.book or {}            -- list of ids in the spellbook (all ranks)
   P.cooldowns = {}
   P.actions, P.bindings = t.actions or {}, t.bindings or {}
-  P.talents = t.talents or { 0, 0, 0 }
   P.pet = t.pet                    -- nil = no pet, else { dead = bool }
   P.health, P.maxHealth = t.health or 200, t.maxHealth or 200
   P.knownIds = {}
@@ -123,7 +122,8 @@ function UnitXP() return P.xp or 0 end
 function UnitXPMax() return P.xpMax or 1000 end
 function GetXPExhaustion() return P.rested end
 function IsResting() return P.resting or false end
--- Talents live in Forever's traits system: one config, three trees, nodes with ranks.
+-- Talents live in Forever's traits system: one tree per class, holding every talent of its three
+-- specs. P.tree = { { name, max, rank, staged } ... }; without it the game has nothing to say yet.
 C_ClassTalents = {
   GetActiveConfigID = function() return 1 end,
   HasUnspentTalentPoints = function() return (P.talentPoints or 0) > 0 end,
@@ -143,32 +143,18 @@ C_ClassTalents = {
 }
 M.learnLog = {}
 PlayerUtil = { GetCurrentSpecID = function() return 265 end }
--- With P.tree set ({ { name, max, rank, staged } ... }) the character has ONE tree holding every talent of the
--- class, as the Forever client does. Without it: three anonymous trees filled from P.talents.
 C_Traits = {
-  GetConfigInfo = function()
-    if P.tree then return { treeIDs = { 77 } } end
-    return { treeIDs = P.oneTree and { 11 } or { 11, 12, 13 } }
-  end,
-  GetTreeNodes = function(tree)
+  GetConfigInfo = function() return { treeIDs = { 77 } } end,
+  GetTreeNodes = function()
     local nodes = {}
-    if tree == 77 then
-      for k = 1, #P.tree do nodes[k] = 7000 + k end
-      return nodes
-    end
-    for k = 1, 12 do nodes[k] = tree * 100 + k end   -- twelve talents a tree, five ranks each, filled from the top
+    for k = 1, #(P.tree or {}) do nodes[k] = 7000 + k end
     return nodes
   end,
   GetNodeInfo = function(_, node)
-    if node >= 7000 then
-      local t = P.tree[node - 7000]
-      if not t then return nil end
-      return { ID = node, ranksPurchased = t.rank or 0, currentRank = t.staged or t.rank or 0, maxRanks = t.max or 5,
-        entryIDs = { node + 1000 }, isVisible = t.hidden ~= true }
-    end
-    local tree, k = math.floor(node / 100) - 10, node % 100
-    local left = (P.talents[tree] or 0) - 5 * (k - 1)
-    return { ranksPurchased = math.max(0, math.min(5, left)) }
+    local t = P.tree and P.tree[node - 7000]
+    if not t then return nil end
+    return { ID = node, ranksPurchased = t.rank or 0, currentRank = t.staged or t.rank or 0, maxRanks = t.max or 5,
+      entryIDs = { node + 1000 }, isVisible = t.hidden ~= true }
   end,
   GetEntryInfo = function(_, entry) return { definitionID = entry + 1000 } end,
   GetDefinitionInfo = function(definition)
@@ -197,9 +183,9 @@ C_Traits = {
     M.learnLog[#M.learnLog + 1] = "rollback"
     return true
   end,
-  GetTreeCurrencyInfo = function(_, tree)
+  GetTreeCurrencyInfo = function()
     if P.noTalentCount then return {} end
-    return { { quantity = (tree == 11 or tree == 77) and (P.talentPoints or 0) or 0, spent = 0 } }
+    return { { quantity = P.talentPoints or 0, spent = 0 } }
   end,
 }
 C_CVar = {

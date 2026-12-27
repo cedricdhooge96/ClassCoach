@@ -111,8 +111,10 @@ local function generic()
 end
 
 -- override: a spec name the player picked with /coach spec, or nil for automatic.
--- points: talent points per tree { [1] = n, [2] = n, [3] = n } or nil.
-function Profiles.choose(class, points, override)
+-- outside: function(profile) -> how many of your talent points lie outside its builds; nil while
+-- the game does not show your talents. (Forever has one tree per class: points per tree say nothing.)
+-- current: the spec in use. It stays on a tie, so a leveling build two specs share changes nothing.
+function Profiles.choose(class, override, outside, current)
   local mine = Profiles.forClass(class)
   if #mine == 0 then return generic(), "generic" end
   if override then
@@ -120,19 +122,11 @@ function Profiles.choose(class, points, override)
       if type(override) == "string" and p.spec:lower() == override:lower() then return p, "chosen" end
     end
   end
-  if points then
-    local bestTab, bestPoints = nil, 0
-    for tab, n in pairs(points) do
-      if type(n) == "number" and n > bestPoints then bestTab, bestPoints = tab, n end
-    end
-    if bestTab then
-      for _, p in ipairs(mine) do
-        if p.tab == bestTab then return p, "talents" end
-      end
-    end
-  end
+  local best, fewest
   for _, p in ipairs(mine) do
-    if p.default then return p, "default" end
+    local n = outside and outside(p) or 0
+    local wins = p.spec == current or p.default and best and best.spec ~= current
+    if not best or n < fewest or n == fewest and wins then best, fewest = p, n end
   end
-  return mine[1], "default"
+  return best, outside and "talents" or "default"
 end

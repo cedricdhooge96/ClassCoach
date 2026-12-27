@@ -8,7 +8,6 @@ local n = Kit.count
 ns.RegisterProfile({
   class = "MAGE",            -- class token
   spec = "My Spec",          -- shown on the panel; /coach spec My Spec
-  tab = 3,                   -- talent tree number for automatic picking
   default = true,            -- used before level 10
   freeDamage = "your wand",
   mana = { low = 25, medium = 55 },

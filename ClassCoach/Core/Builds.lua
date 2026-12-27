@@ -186,6 +186,13 @@ function Engine.outsideBuild(plan, have)
   return out
 end
 
+-- How many of your points no build of a profile asks for, in the build that holds the most.
+function Engine.pointsOutside(builds, have)
+  local fewest = have.spent
+  for _, b in ipairs(builds) do fewest = math.min(fewest or math.huge, Engine.talentPlan(b.order, have).extra) end
+  return fewest or 0
+end
+
 -- Which build to follow. builds = { { name, order } }, choice = "auto", a number,
 -- or "custom" (then `custom` is used). On "auto" it is the build that fits the
 -- points you already spent best: the fewest points outside it or ahead of its

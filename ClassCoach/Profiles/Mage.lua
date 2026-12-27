@@ -157,7 +157,7 @@ end
 --   60     in groups and on elites: the "Arcane Fire" rotation (4 stacks)
 ---------------------------------------------------------------------------
 ns.RegisterProfile({
-  class = "MAGE", spec = "Arcane", tab = 1, default = true,
+  class = "MAGE", spec = "Arcane", default = true,
   freeDamage = "your wand",
   mana = { low = 25, medium = 50 },
   restFix = "Evocation",

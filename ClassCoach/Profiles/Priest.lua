@@ -47,7 +47,7 @@ local TRAINER = {
 -- Discipline: wand + damage-over-time leveling, shields and Penance
 ---------------------------------------------------------------------------
 ns.RegisterProfile({
-  class = "PRIEST", spec = "Discipline", tab = 1, default = true,
+  class = "PRIEST", spec = "Discipline", default = true,
   freeDamage = "your wand",
   mana = { low = 30, medium = 60 },
   spells = PRIEST_SPELLS,

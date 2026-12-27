@@ -17,10 +17,11 @@ local function check(quiet)
   local gone = API.missing()
   add("Forever functions missing on this client: %s", #gone > 0 and table.concat(gone, ", ") or "none")
   add("class %s, level %s, profile %s %s (%s)", tostring(C.class), tostring(C.level), C.profile.class, C.profile.spec, tostring(C.profileWhy))
-  local pts = API.talentPoints()
-  add("talent points %s", pts and table.concat({ pts[1] or 0, pts[2] or 0, pts[3] or 0 }, "/") or "unreadable")
   add("%s", ns.Talents.describe())
   local have = API.talents()
+  for _, p in ipairs(have and Profiles.forClass(C.class) or {}) do
+    add("%s: %d of your talent points are in none of its builds", p.spec, Engine.pointsOutside(C.buildsFor(p), have))
+  end
   add("talents read by name: %s; talent window found: %s; build: %s", have and (#have.list .. " (" .. have.spent .. " points spent)") or "none",
     tostring(ns.Talents.window() ~= nil), C.talentState and C.talentState.build.name or "none")
   local profs = {}

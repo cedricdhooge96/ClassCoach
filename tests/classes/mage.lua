@@ -20,7 +20,7 @@ local function book(extra)
 end
 local spells, list = book()
 M.player({ class = "MAGE", className = "Mage", level = 27, mana = 1000, maxMana = 1000, spells = spells, book = list,
-  equipped = { [18] = 5240 }, talents = { 18, 0, 0 } })
+  equipped = { [18] = 5240 } })
 local ns = load()
 check("mage profile chosen", ns.C.profile.spec == "Arcane", ns.C.profile.spec)
 check("Arcane Blast found by name", ns.C.spells["Arcane Blast"] and ns.C.spells["Arcane Blast"].id == 400574)
@@ -94,7 +94,7 @@ spells, list = book({ [12042] = { name = "Arcane Power", cost = 0 }, [18809] = {
   [10054] = { name = "Conjure Mana Ruby", cost = 1470 }, [1318827] = { name = "Mana Gems", cost = 0 },
   [22783] = { name = "Mage Armor", cost = 300 } })
 M.player({ class = "MAGE", className = "Mage", level = 60, mana = 5000, maxMana = 5000, spells = spells, book = list,
-  equipped = { [18] = 5240 }, talents = { 31, 17, 3 } })
+  equipped = { [18] = 5240 } })
 M.P.buffs = { ["Mage Armor"] = true, ["Arcane Intellect"] = true, ["Well Fed"] = true }
 M.fire("PLAYER_LEVEL_UP", 60); M.fire("SPELLS_CHANGED"); M.advance(3)
 f = tick(ns)

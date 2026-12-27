@@ -14,7 +14,6 @@ M.player({
   },
   book = { 585, 591, 589, 17, 8092, 1243, 588, 5019, 2050 },
   equipped = { [18] = 5240 },
-  talents = { 2, 0, 0 },
 })
 local ns = load()
 check("priest profile chosen", ns.C.profile.spec == "Discipline", ns.C.profile.spec)

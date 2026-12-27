@@ -16,7 +16,6 @@ M.player({
   },
   book = { 686, 695, 348, 172, 980, 1454, 1120, 5782, 687, 688, 697, 5019 },
   equipped = { [18] = 11287 },
-  talents = { 3, 0, 0 },
 })
 local ns = load()
 check("warlock profile chosen", ns.C.profile.spec == "Affliction", ns.C.profile.spec)

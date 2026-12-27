@@ -9,7 +9,7 @@ local function player()
     class = "SHAMAN", className = "Shaman", level = 20, mana = 300, maxMana = 300,
     spells = { [403] = { name = "Lightning Bolt", cost = 15 }, [8017] = { name = "Rockbiter Weapon", cost = 10 },
       [324] = { name = "Lightning Shield", cost = 45 } },
-    book = { 403, 8017, 324 }, talents = { 0, 11, 0 },
+    book = { 403, 8017, 324 },
     actions = { [1] = 403 }, bindings = { ACTIONBUTTON1 = "1" },
   })
 end
@@ -89,11 +89,6 @@ GetBuildInfo = realBuild
 local f = tick(ns)
 
 -- 4. What it reads comes from Forever's own functions
-check("talent trees read from the traits system", table.concat(ns.API.talentPoints() or {}, "/") == "0/11/0", table.concat(ns.API.talentPoints() or {}, "/"))
-check("so the spec is picked from your talents", ns.C.profile.spec == "Enhancement" and ns.C.profileWhy == "talents", tostring(ns.C.profileWhy))
-M.P.oneTree = true
-check("an unexpected tree layout is 'unknown', not a guess", ns.API.talentPoints() == nil)
-M.P.oneTree = nil
 M.P.talentPoints = 3
 check("unspent talent points", ns.API.unspentTalents() == 3, tostring(ns.API.unspentTalents()))
 M.P.talentPoints = 0

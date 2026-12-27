@@ -22,6 +22,7 @@ local LOW = { spell = "Tonic", when = function(s) return s.manaLevel == "low" en
 
 ns.RegisterProfile({
   class = "DUELIST", spec = "Blade", default = true, freeDamage = "your melee swings",
+  builds = { { name = "Blade", points = { { 10, 14, "Common Ground" }, { 15, 19, "Sharp Edge" } } } },
   spells = Kit.spells(SPELLS),
   priority = {
     LOW,
@@ -39,6 +40,7 @@ ns.RegisterProfile({
 
 ns.RegisterProfile({
   class = "DUELIST", spec = "Archer", freeDamage = "your wand",
+  builds = { { name = "Archer", points = { { 10, 14, "Common Ground" }, { 15, 19, "Long Reach" } } } },
   spells = Kit.spells(SPELLS),
   priority = {
     LOW,
@@ -54,6 +56,7 @@ ns.RegisterProfile({
 
 ns.RegisterProfile({
   class = "DUELIST", spec = "Mender", role = "heal", freeDamage = "your melee swings",
+  builds = { { name = "Mender", points = { { 10, 14, "Common Ground" }, { 15, 19, "Soft Hands" } } } },
   spells = Kit.spells(SPELLS),
   priority = {
     { spell = "Mend", when = function(s) return s.inGroup end, why = "Mend the most hurt player." },

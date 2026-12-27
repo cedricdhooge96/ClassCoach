@@ -10,7 +10,7 @@ M.player({ class = "WARLOCK", className = "Warlock", level = 13, mana = 300, max
     [172] = { name = "Corruption", cost = 35 }, [980] = { name = "Bane of Agony", cost = 25 }, [1454] = { name = "Life Tap", cost = 0 },
     [687] = { name = "Demon Skin", cost = 50 }, [688] = { name = "Summon Imp", cost = 60 }, [5019] = { name = "Shoot", cost = 0 },
   },
-  book = { 686, 348, 172, 980, 1454, 687, 688, 5019 }, equipped = { [18] = 11287 }, talents = { 3, 0, 0 },
+  book = { 686, 348, 172, 980, 1454, 687, 688, 5019 }, equipped = { [18] = 11287 },
   pet = { family = "Imp" },
   actions = { [8] = 172, [62] = 5019 }, bindings = { ACTIONBUTTON8 = "8", MULTIACTIONBAR1BUTTON2 = "SHIFT-2" },
 })

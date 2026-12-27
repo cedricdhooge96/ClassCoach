@@ -98,7 +98,7 @@ end
 --   10+   demon in, Bane of Agony, Corruption, Immolate, then wand (Drain Life from 30)
 ---------------------------------------------------------------------------
 ns.RegisterProfile({
-  class = "WARLOCK", spec = "Affliction", tab = 1, default = true,
+  class = "WARLOCK", spec = "Affliction", default = true,
   freeDamage = "your demon and your wand",
   mana = { low = 25, medium = 55 },
   restFix = "Life Tap",

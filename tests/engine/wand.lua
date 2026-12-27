@@ -19,7 +19,7 @@ for _, kill in ipairs({ "none", 8, 12, 16, 25 }) do
         [980] = { name = "Bane of Agony", cost = 25 }, [1454] = { name = "Life Tap", cost = 0 },
         [687] = { name = "Demon Skin", cost = 50 }, [697] = { name = "Summon Voidwalker", cost = 100 }, [5019] = { name = "Shoot", cost = 0 },
       },
-      book = { 686, 348, 172, 980, 1454, 687, 697, 5019 }, equipped = { [18] = 11287 }, talents = { 3, 0, 0 },
+      book = { 686, 348, 172, 980, 1454, 687, 697, 5019 }, equipped = { [18] = 11287 },
     })
     local ns = load()
     M.P.pet = { family = "Voidwalker" }; M.P.buffs = { ["Demon Skin"] = true }
@@ -57,7 +57,7 @@ M.player({
   class = "WARLOCK", className = "Warlock", level = 13, mana = 300, maxMana = 300,
   spells = { [348] = { name = "Immolate", cost = 25 }, [172] = { name = "Corruption", cost = 35 },
     [980] = { name = "Bane of Agony", cost = 25 }, [697] = { name = "Summon Voidwalker", cost = 100 }, [5019] = { name = "Shoot", cost = 0 } },
-  book = { 348, 172, 980, 697, 5019 }, equipped = { [18] = 11287 }, talents = { 3, 0, 0 },
+  book = { 348, 172, 980, 697, 5019 }, equipped = { [18] = 11287 },
 })
 local ns2 = load()
 ClassCoachDB.autoMacros = false

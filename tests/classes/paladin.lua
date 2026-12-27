@@ -21,8 +21,7 @@ local function book(extra)
   return spells, list
 end
 local spells, list = book()
-M.player({ class = "PALADIN", className = "Paladin", level = 34, mana = 1000, maxMana = 1000, spells = spells, book = list,
-  talents = { 0, 0, 24 } })
+M.player({ class = "PALADIN", className = "Paladin", level = 34, mana = 1000, maxMana = 1000, spells = spells, book = list })
 M.P.swingSpeed = 3.6
 local ns = load()
 check("paladin profile chosen", ns.C.profile.spec == "Retribution", ns.C.profile.spec)
@@ -94,8 +93,7 @@ target(nil)
 
 -- level 44: Unsealed Wrath (switch Seals by weapon speed), Hammer of Wrath, Seal of Wisdom
 spells, list = book({ [24275] = { name = "Hammer of Wrath", cost = 300 }, [20166] = { name = "Seal of Wisdom", cost = 120 } })
-M.player({ class = "PALADIN", className = "Paladin", level = 44, mana = 2000, maxMana = 2000, spells = spells, book = list,
-  talents = { 0, 0, 34 } })
+M.player({ class = "PALADIN", className = "Paladin", level = 44, mana = 2000, maxMana = 2000, spells = spells, book = list })
 M.P.swingSpeed = 3.6
 M.P.unusable = { [24275] = true }   -- the enemy is above 20% health
 M.P.buffs = { ["Blessing of Kings"] = true, ["Devotion Aura"] = true, ["Well Fed"] = true }
@@ -162,8 +160,7 @@ check("after the fight: one goal, the first tip", ns.C.lastReport and ns.C.lastR
 -- your race's damage cooldown on the ring (an Orc would have Blood Fury): first on an elite, never on the smart key
 spells, list = book({ [24275] = { name = "Hammer of Wrath", cost = 300 }, [20166] = { name = "Seal of Wisdom", cost = 120 },
   [20572] = { name = "Blood Fury", cost = 0 } })
-M.player({ class = "PALADIN", className = "Paladin", level = 44, mana = 2000, maxMana = 2000, spells = spells, book = list,
-  talents = { 0, 0, 34 } })
+M.player({ class = "PALADIN", className = "Paladin", level = 44, mana = 2000, maxMana = 2000, spells = spells, book = list })
 M.P.unusable = { [24275] = true }
 M.P.buffs = { ["Blessing of Kings"] = true, ["Devotion Aura"] = true, ["Well Fed"] = true }
 M.fire("SPELLS_CHANGED"); M.advance(31); tick(ns)

@@ -195,7 +195,7 @@ end
 --   50+    Holy Wrath against several Undead or Demons
 ---------------------------------------------------------------------------
 ns.RegisterProfile({
-  class = "PALADIN", spec = "Retribution", tab = 3, default = true,
+  class = "PALADIN", spec = "Retribution", default = true,
   freeDamage = "your melee swings",
   mana = { low = 25, medium = 50 },
   restHint = function(s)

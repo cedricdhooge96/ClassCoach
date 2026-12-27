@@ -17,7 +17,6 @@ M.player({
   book = { 403, 529, 8042, 8044, 8050, 324, 8017, 3599, 8075, 331 },
   actions = { [1] = 529, [2] = 8044, [3] = 8050 },
   bindings = { ACTIONBUTTON1 = "1", ACTIONBUTTON2 = "2", ACTIONBUTTON3 = "SHIFT-3" },
-  talents = { 0, 3, 0 },
 })
 local ns = load()
 check("shaman profile chosen", ns.C.profile.spec == "Enhancement", ns.C.profile.spec)
@@ -441,7 +440,6 @@ M.player({
   book = { 403, 915, 8046, 8052, 8056, 905, 8019, 6363, 8160, 408342, 17364, 939, 8004 },
   actions = { [1] = 17364, [2] = 8046 },
   bindings = { ACTIONBUTTON1 = "1", ACTIONBUTTON2 = "2" },
-  talents = { 0, 21, 0 },
 })
 M.P.buffs = { ["Lightning Shield"] = true, ["Well Fed"] = true }; M.P.mainHand = true; M.P.mainHandBuff = true
 M.fire("PLAYER_LEVEL_UP", 25); M.fire("SPELLS_CHANGED"); M.fire("UNIT_AURA", "player"); M.advance(3)
@@ -521,7 +519,6 @@ M.player({
   book = { 403, 6041, 10412, 10447, 10472, 8134, 10399, 10437, 8161, 17364, 425336, 10395, 10466 },
   actions = { [1] = 17364, [2] = 10412 },
   bindings = { ACTIONBUTTON1 = "1", ACTIONBUTTON2 = "2" },
-  talents = { 0, 31, 0 },
 })
 M.P.buffs = { ["Well Fed"] = true }; M.P.mainHand = true; M.P.mainHandBuff = true; M.P.totems = {}
 M.fire("PLAYER_LEVEL_UP", 40); M.fire("SPELLS_CHANGED"); M.fire("UNIT_AURA", "player"); M.advance(3)

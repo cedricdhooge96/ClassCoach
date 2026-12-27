@@ -53,13 +53,21 @@ ns.safely = safely
 -- Profile and spell scanning
 ---------------------------------------------------------------------------
 
+local buildsFor   -- below, with the talents
+
 local function chooseProfile()
   local class = API.classToken() or "ANY"
+  C.class = class
   local choice = ClassCoachCharDB.specChoice
   C.specSeen = choice
-  local profile, why = Profiles.choose(class, API.talentPoints(), choice ~= "auto" and choice or nil)
+  local have = API.talents()
+  for _, t in ipairs(have and have.list or {}) do t.rank = t.bought end   -- not a point you clicked and may undo
+  local profile, why = Profiles.choose(class, choice ~= "auto" and choice or nil,
+    have and function(p) return Engine.pointsOutside(buildsFor(p), have) end, ClassCoachCharDB.specUsed)
   if profile ~= C.profile then C.manaLevel = nil end
-  C.profile, C.profileWhy, C.class = profile, why, class
+  C.profile, C.profileWhy = profile, why
+  C.talentsUnread = have == nil and #Profiles.forClass(class) > 1
+  if why == "talents" then ClassCoachCharDB.specUsed = profile.spec end
 end
 
 -- Shows each spell with the picture the game shows for it (see API.iconFor).
@@ -160,14 +168,17 @@ C.chooseProfile, C.rescanSoon, C.rescanKeysSoon = chooseProfile, rescanSoon, res
 
 -- The builds this character can follow: the profile's own list first, then the
 -- guide links the profile names. Read once per profile.
-local function buildsFor(profile)
-  if C.buildList and C.buildListFor == profile then return C.buildList end
+local buildLists = {}
+function buildsFor(profile)
+  if buildLists[profile] then return buildLists[profile] end
   local list = {}
   if profile.talents and #profile.talents > 0 then
     list[#list + 1] = { name = profile.talentsName or (profile.spec .. " leveling"), order = Engine.talentOrder(profile.talents) }
   end
   for _, b in ipairs(profile.builds or {}) do
-    local order, problem = Engine.decodeBuild(b.link, C.class, ns.TalentLinks)
+    local order, problem
+    if b.points then order = Engine.talentOrder(b.points)
+    else order, problem = Engine.decodeBuild(b.link, profile.class, ns.TalentLinks) end
     if order then
       -- a build marked `first` goes before the profile's own: it is the default
       table.insert(list, b.first and 1 or #list + 1, { name = b.name, link = b.link, order = order })
@@ -175,7 +186,7 @@ local function buildsFor(profile)
       log("build %s: %s", tostring(b.name), tostring(problem))
     end
   end
-  C.buildList, C.buildListFor = list, profile
+  buildLists[profile] = list
   return list
 end
 -- The build from a link you pasted with /coach build <link>, or nil.
@@ -480,10 +491,14 @@ end
 local function tick()
   local now = GetTime()
   unseenFight(now)
-  -- the profile was changed on the settings screen
-  if C.specSeen ~= ClassCoachCharDB.specChoice then
+  -- The profile was changed on the settings screen, or your talents can be read at last: after a
+  -- login that takes a while, and no event says so.
+  local look = C.talentsUnread and now >= (C.talentsLookAt or 0) and not API.inCombat()
+  if look then C.talentsLookAt = now + 2 end
+  if look or C.specSeen ~= ClassCoachCharDB.specChoice then
+    local before = C.profile
     chooseProfile()
-    rescanSoon()
+    if C.profile ~= before then rescanSoon() end
   end
   local profile = C.profile
   local s = buildState(now)
@@ -893,7 +908,10 @@ end
 function handlers.SPELL_UPDATE_COOLDOWN()
   if not C.profile then return end
   local ids = {}
-  for key, sp in pairs(C.spells or {}) do if C.profile.spells[key].cd then ids[#ids + 1] = sp.id end end
+  for key, sp in pairs(C.spells or {}) do
+    local meta = C.profile.spells[key]   -- nil: the profile just changed, and its spells are read soon
+    if meta and meta.cd then ids[#ids + 1] = sp.id end
+  end
   API.noteCooldowns(ids)
 end
 

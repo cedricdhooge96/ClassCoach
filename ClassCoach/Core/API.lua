@@ -654,8 +654,7 @@ function API.xp()
   return { cur = cur, max = max, rested = type(rested) == "number" and rested or 0, resting = plain(try(IsResting)) == true }
 end
 
--- Calls fn(config, treeID) for each of your talent trees. Forever keeps
--- talents in the game's "traits" system.
+-- Calls fn(config, treeID) for your talent tree: on Forever one per class, with all three specs.
 local function eachTalentTree(fn)
   pcall(function()
     local config = plain(C_ClassTalents.GetActiveConfigID())
@@ -664,7 +663,7 @@ local function eachTalentTree(fn)
     if type(trees) ~= "table" then return end
     for i = 1, upTo(#trees, 6) do
       local tree = plain(trees[i])
-      if type(tree) == "number" then fn(config, tree, i) end
+      if type(tree) == "number" then fn(config, tree) end
     end
   end)
 end
@@ -976,27 +975,8 @@ function API.equipped(slot)
 end
 
 ---------------------------------------------------------------------------
--- Talents: which tree has the most points (for picking a spec profile)
+-- Talents
 ---------------------------------------------------------------------------
-
--- Points spent in each of your three talent trees, in the game's order, or nil
--- when the game does not list three trees.
-function API.talentPoints()
-  local points = {}
-  eachTalentTree(function(config, tree, index)
-    local spent = 0
-    local nodes = C_Traits.GetTreeNodes(tree)
-    if type(nodes) == "table" then
-      for n = 1, upTo(#nodes, 400) do
-        local ranks = field(C_Traits.GetNodeInfo(config, nodes[n]), "ranksPurchased")
-        if type(ranks) == "number" and ranks > 0 and ranks <= 10 then spent = spent + ranks end
-      end
-    end
-    points[index] = spent
-  end)
-  if #points ~= 3 then return nil end
-  return points
-end
 
 -- A talent name reduced to letters and digits, so "Improved Life Tap" from a
 -- guide and from the game compare equal whatever the spacing or punctuation.

@@ -16,7 +16,7 @@ M.player({
     [688] = { name = "Summon Imp", cost = 60 }, [5019] = { name = "Shoot", cost = 0 },
   },
   book = { 686, 348, 172, 980, 1454, 687, 688, 5019 },
-  equipped = { [18] = 11287 }, pet = { family = "Imp" }, talents = { 3, 0, 0 },
+  equipped = { [18] = 11287 }, pet = { family = "Imp" },
   actions = { [1] = 686 }, bindings = { ACTIONBUTTON1 = "1" },
 })
 -- a broken profile file must not stop anything

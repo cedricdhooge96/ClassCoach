@@ -27,8 +27,8 @@ with `Kit.spells(SHARED, { its own })` (see `Shaman.lua`).
 |---|---|---|
 | `class` | yes | Class token: `WARRIOR`, `PALADIN`, `HUNTER`, `ROGUE`, `PRIEST`, `SHAMAN`, `MAGE`, `WARLOCK`, `DRUID` |
 | `spec` | yes | Name shown on the panel and used by `/coach spec <name>` |
-| `tab` | no | Talent tree number (1–3). The tree with the most points picks the profile |
-| `default` | no | `true` for the profile used before level 10 or with no matching tree |
+| `default` | no | `true` for the profile used before level 10, and while the game does not show your talents |
+| `builds` | no | `{ name, link = "..." }` or `{ name, points = { { 10, 14, "Talent" }, ... } }`. The class's profile whose builds leave the fewest of your talent points outside is the one in use; on a tie nothing changes |
 | `freeDamage` | no | What does damage for free, used in tips: `"your melee swings"`, `"your wand"` |
 | `restHint` | no | Hint shown when mana is low out of combat (default: "Drink before the next pull.") |
 | `conjure` | no | `{ drink = "Conjure Water", food = "Conjure Food" }`: spell keys that make water or food. When you run out, the journey list says "Cast X" instead of "buy some" |
