@@ -61,7 +61,7 @@ local ringNamed   -- what look() saw the ring name, for the bar coverage check
 local function setup(level, opts)
   local spells, book = {}, {}
   for key, at in pairs(def.learn) do
-    if level >= at and not (opts.noImp and key == "Summon Imp") and key ~= opts.skip then
+    if level >= at then
       spells[idOf[key]] = { name = key, cost = (key == "Shoot" or key == "Life Tap") and 0 or 20 }
       book[#book + 1] = idOf[key]
     end
@@ -183,11 +183,6 @@ local function macroRules(level, opts, variant)
     if m.name == "CC Pull" then pull = m.body end
   end
   if pull then check(tag .. ": CC Pull is no cast sequence", not pull:find("/castsequence", 1, true), pull) end
-  if WANT == "SHAMAN" and level >= 20 then
-    local heal
-    for _, m in ipairs(ns.Engine.macros(profile, s)) do if m.name == "CC Heal" then heal = m.body end end
-    check(tag .. ": CC Heal is the one plain heal on yourself", heal == "#showtooltip\n/cast [@player] Lesser Healing Wave", tostring(heal))
-  end
   -- a retired macro (keepOnly) is only ever rewritten where the player still has one
   if variant == "solo" and opts.mana == 300 then
     SlashCmdList.CLASSCOACH("macros")
@@ -266,7 +261,7 @@ for level = 1, 60 do
   for _, wand in ipairs(def.wand and { false, true } or { false }) do
     for _, pet in ipairs(def.pet and { false, true } or { false }) do
       for _, mana in ipairs({ 300, 120, 30 }) do
-        local opts = { wand = wand and level >= 5, pet = pet, mana = mana, noImp = def.pet and not pet and level < 10 }
+        local opts = { wand = wand and level >= 5, pet = pet, mana = mana }
         local spells = setup(level, opts)
         ringNamed = {}
         local f = look(level, opts, spells, "idle")
@@ -279,10 +274,6 @@ for level = 1, 60 do
         end
         check(("%s L%d: a pull plan is shown"):format(WANT, level), ns.C.lastView.planning == true and f.name.text ~= "" and f.name.text ~= "Ready"
           and (f.chainLabel.text == "your pull plan" or not f.upcoming[1].shown), f.name.text)
-        if opts.noImp then
-          check(("%s L%d: points at the Imp quest, not at a missing demon"):format(WANT, level),
-            journey(ns):find("No Imp yet") ~= nil and not missing(ns):find("No demon"), journey(ns) .. " / " .. missing(ns))
-        end
         target({ name = "Boar", level = level, hostile = true, guid = ("Creature-%d-%s-%s-%d"):format(level, tostring(wand), tostring(pet), mana) })
         f = look(level, opts, spells, "pull")
         if mana == 300 then
@@ -310,15 +301,6 @@ for level = 1, 60 do
       end
     end
   end
-end
-if WANT == "WARLOCK" then
-  setup(4, { mana = 300, pet = true, skip = "Corruption" })
-  local f = tick(ns)
-  check("trainer reminder for an unlearned spell", journey(ns):find("Not trained: Corruption") ~= nil, journey(ns))
-  check("and it is not suggested", not nextText(f):find("Corruption"), nextText(f))
-  setup(12, { mana = 60, pet = true })
-  f = tick(ns)
-  check("low mana out of combat: Life Tap icon and hint", missing(ns):find("Mana 20%%") ~= nil and f.missing[2].spell == "Life Tap" and f.missing[2].badgeText.text == "20" and f.missing[2].hint:find("Life Tap") ~= nil, missing(ns) .. " / " .. tostring(f.missing[2].spell))
 end
 check("no errors logged", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
 if os.getenv("SWEEP_PRINT") == "yes" then

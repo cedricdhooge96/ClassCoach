@@ -574,6 +574,9 @@ for _, st in ipairs(ns.Engine.pullPart(ns.C.profile, ns.Engine.plan(ns.C.profile
   if (ns.C.profile.spells[st.key] or {}).cd then cdSeen[#cdSeen + 1] = st.key end
 end
 check("40 alone: the pull part has no cooldown spell", #cdSeen == 0, table.concat(names, ", "))
+local heal
+for _, m in ipairs(ns.Engine.macros(ns.C.profile, ns.C.lastState)) do if m.name == "CC Heal" then heal = m.body end end
+check("40: CC Heal is the one plain heal on yourself", heal == "#showtooltip\n/cast [@player] Lesser Healing Wave", tostring(heal))
 target(nil); M.advance(1); tick(ns)
 ClassCoachCharDB.specChoice = "auto"
 check("40: no errors", errors() == 0 and ns.C.lastError == nil, (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. tostring(ns.C.lastError))

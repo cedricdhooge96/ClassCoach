@@ -2,7 +2,7 @@
 -- key's whole fight, and the ring that follows the key.
 local T = ...
 local M = T.M
-local check, load, tick, cast, target, missing, errors, nextText, dotIcons, timers = T.check, T.load, T.tick, T.cast, T.target, T.missing, T.errors, T.nextText, T.dotIcons, T.timers
+local check, load, tick, cast, target, missing, journey, errors, nextText, dotIcons, timers = T.check, T.load, T.tick, T.cast, T.target, T.missing, T.journey, T.errors, T.nextText, T.dotIcons, T.timers
 
 M.player({
   class = "WARLOCK", className = "Warlock", level = 12, mana = 300, maxMana = 300,
@@ -382,3 +382,25 @@ local f20 = tick(ns)
 local shown
 for _, slot in ipairs(f20.missing) do if rawget(slot, "spell") == "Summon Succubus" then shown = true end end
 check("level 20: no demon is fixed by the Succubus", missing(ns):find("No demon") ~= nil and shown == true, missing(ns))
+
+-- What the trainer and the class quest still owe you
+local function learned(level, names, mana, pet)
+  local spells, book = {}, {}
+  for i, name in ipairs(names) do spells[i], book[i] = { name = name, cost = name == "Life Tap" and 0 or 20 }, i end
+  M.player({ class = "WARLOCK", className = "Warlock", level = level, mana = mana, maxMana = 300, spells = spells, book = book, pet = pet })
+  M.fire("PLAYER_LEVEL_UP", level); M.fire("SPELLS_CHANGED"); M.advance(3)
+  ns.Panel.msgUntil = nil
+  return tick(ns)
+end
+f = learned(4, { "Shadow Bolt", "Immolate", "Demon Skin", "Summon Imp", "Shoot" }, 300)
+check("trainer reminder for an unlearned spell", journey(ns):find("Not trained: Corruption") ~= nil, journey(ns))
+check("and it is not suggested", not nextText(f):find("Corruption"), nextText(f))
+for level = 1, 9 do
+  learned(level, { "Shadow Bolt", "Immolate", "Demon Skin" }, 300)
+  check(level .. " without the Imp: points at its quest, not at a missing demon", journey(ns):find("No Imp yet") ~= nil and not missing(ns):find("No demon"),
+    journey(ns) .. " / " .. missing(ns))
+end
+f = learned(12, { "Shadow Bolt", "Immolate", "Corruption", "Life Tap", "Bane of Agony", "Drain Soul", "Demon Skin", "Summon Imp", "Summon Voidwalker" }, 60, {})
+check("low mana out of combat: Life Tap icon and hint", missing(ns):find("Mana 20%%") ~= nil and f.missing[2].spell == "Life Tap"
+  and f.missing[2].badgeText.text == "20" and f.missing[2].hint:find("Life Tap") ~= nil, missing(ns) .. " / " .. tostring(f.missing[2].spell))
+check("no errors at the end", errors() == 0 and ns.C.lastError == nil, tostring(ns.C.lastError))
