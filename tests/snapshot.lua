@@ -140,7 +140,7 @@ local SITUATIONS = {
 local COMMANDS = { "", "help", "nonsense", "macros", "bar preview", "bar", "bar replace", "bar reset", "bar undo", "bars", "smart", "smart 7", "build", "build 1",
   "build 2", "build 99", "build custom", "build https://nowhere", "build words", "build auto", "professions", "tips", "talents", "last", "layout", "fonts", "trace", "trace clear",
   "trace consent", "trace export", "spec", "spec nonsense", "spec auto", "set", "set compact", "set compact off", "set opacity 40", "set cueSound ready", "set cueSound no", "setup", "share",
-  "lock", "unlock", "scale 1.2", "scale 1", "hide", "show", "journey off", "journey on", "journey reset", "reset", "pages", "errors", "errors on", "errors off", "demo", "check" }
+  "lock", "unlock", "scale 1.2", "scale 1", "scale", "set scale banana", "smart nope F1", "journey", "hide", "show", "journey off", "journey on", "journey reset", "reset", "pages", "errors", "errors on", "errors off", "demo", "check" }
 
 local function record(class, spec)
   M.player({ class = class, className = NAMES[class], level = 1, spells = {}, book = {} })
