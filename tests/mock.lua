@@ -1,9 +1,15 @@
 -- A tiny fake WoW Forever client so ClassCoach can be loaded and exercised outside the game.
 -- It offers only functions the Forever client has (no globals from other versions of
 -- the game), so a call to anything else simply finds nothing here, as it would there.
--- In combat, mana, buffs, weapon buffs and enemy names come back as SECRET,
--- like on WoW Forever: comparing or adding a SECRET raises an error.
-local M = {}
+-- What it hides follows Blizzard's own documentation of this client (build 1.60.1.71619,
+-- Blizzard_APIDocumentationGenerated); tests/fixtures/secrecy.lua holds the flags and the
+-- `secrecy` scenario compares. Comparing or adding a SECRET raises an error, as in the game.
+--   always       your health
+--   in combat    mana, regen, buffs (reading one raises an error), totems, cooldown times,
+--                what UNIT_AURA says; an enemy's name and type
+--   in a dungeon (P.instance) an enemy's id, name and type, also out of combat
+-- A test that needs a kinder client says so: M.readable = { health = true, identity = true, auras = true }.
+local M = { readable = {} }
 
 local SECRET = setmetatable({}, {
   __tostring = function() return "SECRET" end,
@@ -53,7 +59,14 @@ end
 local function hidden(v) if P.combat then return SECRET end return v end
 
 function UnitClass(u) if u == "player" then return P.className, P.class end end
-function UnitLevel(u) if u == "player" then return P.level end return P.target and P.target.level end
+-- Who a unit token stands for. P.plates = { nameplate1 = enemy }: the enemies with a nameplate on screen.
+local function unitOf(u)
+  if u == "player" then return P end
+  if u == "target" then return P.target end
+  if u == "pet" then return P.pet end
+  return P.plates and P.plates[u]
+end
+function UnitLevel(u) local who = unitOf(u); return who and who.level end
 function UnitPowerType() return P.powerType end
 -- M.manaSecret: a client that hides your mana out of combat too (as Cedric's did).
 function UnitPower(_, kind)
@@ -70,35 +83,39 @@ function UnitPowerPercent()
   if M.manaSecret then return SECRET end
   return hidden(pct)
 end
-function UnitPowerMax(_, kind) if kind == 0 or kind == nil then return hidden(P.powerType == 0 and P.maxMana or 0) end end
+function UnitPowerMax(_, kind) if kind == 0 or kind == nil then return P.powerType == 0 and P.maxMana or 0 end end   -- your own maximum is never hidden
 -- Mana per second back outside and inside the five-second rule (hidden in combat, like the rest).
 function GetPowerRegen() return hidden(P.regenIdle or 3), hidden(P.regenCasting or 0) end
-function UnitAffectingCombat(u) if u == "player" then return P.combat end end
+-- P.target.fighting: somebody (the tank) already has it in a fight
+function UnitAffectingCombat(u)
+  if u == "player" then return P.combat or P.combatLingers == true end
+  local who = unitOf(u)
+  return who ~= nil and (who.fighting == true or (u == "target" and P.combat))
+end
 function InCombatLockdown() return P.combat end
 function IsInGroup() return P.group == true end
-function UnitExists(u)
-  if u == "target" then return P.target ~= nil end
-  if u == "pet" then return P.pet ~= nil end
-  return true
+function UnitExists(u) return unitOf(u) ~= nil end
+function UnitHealth(u) if u == "player" then return M.readable.health and P.health or SECRET end end
+function UnitHealthMax(u) if u == "player" then return P.maxHealth end end
+function UnitCanAttack(_, u) local who = unitOf(u); return who ~= nil and who.hostile == true end
+function UnitIsDead(u) local who = unitOf(u); return who ~= nil and who.dead == true end
+-- Who an enemy is. Your group and other players are never hidden.
+local function identity(who, v, always)
+  if who == P or who.player or M.readable.identity then return v end
+  if P.instance or (P.combat and not always) then return SECRET end
+  return v
 end
-function UnitHealth(u) if u == "player" then return hidden(P.health) end end
-function UnitHealthMax(u) if u == "player" then return hidden(P.maxHealth) end end
-function UnitCanAttack() return P.target and P.target.hostile or false end
-function UnitIsDead(u)
-  if u == "pet" then return P.pet and P.pet.dead or false end
-  return P.target and P.target.dead or false
+function UnitName(u)
+  local who = unitOf(u)
+  if who then return identity(who, who == P and "Marida" or who.name) end
 end
-function UnitName(u) if u == "target" then return P.target and hidden(P.target.name) end return "Marida" end
 function UnitIsPlayer(u) if u == "player" then return true end return u == "target" and P.target ~= nil and P.target.player == true end
 C_UI = { Reload = function() M.reloaded = (M.reloaded or 0) + 1 end }
 C_AddOns = C_AddOns or {}
 C_AddOns.GetAddOnMetadata = function(addon, field) if addon == "ClassCoach" and field == "Version" then return "test" end end
-function UnitClassification() return P.target and P.target.classification or "normal" end
--- Some clients hide enemy ids: tests switch that on with M.secretGuid.
 function UnitGUID(u)
-  if u ~= "target" or not P.target then return nil end
-  if M.secretGuid then return SECRET end
-  return P.target.guid
+  local who = unitOf(u)
+  if who then return identity(who, who.guid, true) end
 end
 -- Journey: XP, rested XP, talents, gear, bags
 function UnitXP() return P.xp or 0 end
@@ -202,8 +219,8 @@ C_Container = {
     if it then return { itemID = it.id, stackCount = it.count } end
   end,
 }
-function UnitCreatureFamily(u) if u == "pet" then return P.pet and P.pet.family end end
-function UnitIsUnit() return SECRET end
+function UnitCreatureFamily(u) if u == "pet" then return P.pet and P.pet.family end end   -- yours, so never hidden
+function UnitIsUnit(a, b) return unitOf(a) ~= nil and rawequal(unitOf(a), unitOf(b)) end
 
 -- Macros
 M.macros = {}
@@ -266,25 +283,40 @@ C_Spell = {
   end,
 }
 M.names = {}
-C_NamePlate = { GetNamePlates = function() return {} end }
+-- The frame of a nameplate carries its unit as `unitToken` (Blizzard_NamePlateBase.lua).
+C_NamePlate = { GetNamePlates = function()
+  local list = {}
+  for token in pairs(P.plates or {}) do list[#list + 1] = { unitToken = token } end
+  return list
+end }
+-- An enemy's nameplate appears (walks up to you) or goes.
+function M.plate(token, enemy)
+  P.plates = P.plates or {}
+  P.plates[token] = enemy
+  M.fire(enemy and "NAME_PLATE_UNIT_ADDED" or "NAME_PLATE_UNIT_REMOVED", token)
+end
+-- 0 = never hidden, 1 = always, 2 = it depends (Enum.SecrecyLevel). M.secrecy = { power = { [4] = 0 }, spell = { [id] = 0 } }
+M.secrecy = { power = {}, spell = {} }
+local function spellSecrecy(id) return M.secrecy.spell[id] or 2 end
 C_Secrets = {
   ShouldAurasBeSecret = function() return P.combat end,
   HasSecretRestrictions = function() return true end,
-  GetPowerTypeSecrecy = function() return 1 end,   -- the level's number; its meaning is not yet seen in game
+  GetPowerTypeSecrecy = function(kind) return M.secrecy.power[kind] or 1 end,
+  GetSpellAuraSecrecy = spellSecrecy, GetSpellCastSecrecy = spellSecrecy, GetSpellCooldownSecrecy = spellSecrecy,
 }
--- Each buff keeps one aura id (as in the game, until it falls off and is cast again).
-M.auraIds, M.nextAuraId = {}, 500
-function M.auraId(name)
-  if not M.auraIds[name] then M.nextAuraId = M.nextAuraId + 1; M.auraIds[name] = M.nextAuraId end
-  return M.auraIds[name]
-end
+-- P.buffs = { [name] = true, or { left = seconds, lasts = seconds, spell = id } }
 C_UnitAuras = {
   GetAuraDataByIndex = function(_, i)
+    assert(not P.combat, "aura data cannot be read in combat")   -- RequiresUnitAuraAccess, failure mode "Error"
     local list = {}
     for name in pairs(P.buffs) do list[#list + 1] = name end
     table.sort(list)
-    if not list[i] then return nil end
-    return { name = hidden(list[i]), auraInstanceID = hidden(M.auraId(list[i])) }
+    local name = list[i]
+    if not name then return nil end
+    local b = P.buffs[name]
+    if b == true then return { name = name, expirationTime = 0, duration = 0, applications = 0 } end
+    b.ends = b.ends or M.now + b.left
+    return { name = name, expirationTime = b.ends, duration = b.lasts or b.left, applications = 0, spellId = b.spell }
   end,
 }
 function GetTotemInfo(slot) return hidden(P.totems[slot] == true) end
@@ -297,15 +329,17 @@ C_Item = {
   GetItemSpell = function(id) for _, it in ipairs(P.bag or {}) do if it.id == id then return it.use end end end,
   -- one entry per enchant layer: the permanent enchant (type 1) and the imbue (type 3)
   GetWeaponEnchantInfo = function(slot)
-    if slot ~= 0 then return {} end
-    if P.combat then return SECRET end
+    if slot ~= 0 and slot ~= 1 then return {} end
+    local on = P.mainHand
+    if slot == 1 then on = P.offHand end
     return {
       { hasEnchant = P.permanentEnchant == true, timeLeft = 0, charges = 0, enchantType = 1, enchantID = 1 },
-      { hasEnchant = P.mainHand == true, timeLeft = 1800000, charges = 0, enchantType = 3, enchantID = 2 },
+      { hasEnchant = on == true, timeLeft = 1800000, charges = 0, enchantType = 3, enchantID = 2 },
     }
   end,
   GetItemInfoInstant = function(id)
     for _, it in ipairs(P.bag or {}) do if it.id == id then return id, "", "", "", 0, it.class, it.sub end end
+    if P.itemClass and P.itemClass[id] then return id, "", "", "", 0, P.itemClass[id], 0 end   -- 2 = a weapon, 4 = armor (a shield)
   end,
 }
 function GetInventoryItemID(_, slot) return P.equipped[slot] end
@@ -324,7 +358,13 @@ C_ActionBar = {
   GetActionText = function(slot) local a = P.actions[slot]; if type(a) == "table" then return a.macro end end,
   GetActionBarPage = function() return P.page or 1 end,
   SetActionBarPage = function(n) P.page = n end,
+  -- P.specialBar = "HasVehicleActionBar": that bar stands in the place of the main one
+  HasOverrideActionBar = function() return P.specialBar == "HasOverrideActionBar" end,
+  HasVehicleActionBar = function() return P.specialBar == "HasVehicleActionBar" end,
+  HasTempShapeshiftActionBar = function() return P.specialBar == "HasTempShapeshiftActionBar" end,
+  HasBonusActionBar = function() return P.specialBar == "HasBonusActionBar" end,
 }
+Constants = { MacroConsts = { MAX_CHARACTER_MACROS = 30, MAX_ACCOUNT_MACROS = 120 } }
 function ClearCursor() M.cursor = nil end
 function GetBindingAction(key) return P.keyActions and P.keyActions[key] or "" end
 function SetBinding(key, action) P.keyActions = P.keyActions or {}; P.keyActions[key] = action end
@@ -342,7 +382,7 @@ function PlaceAction(slot)
   if held then P.actions[slot] = held.spell or held end   -- a spell id, { macro = name } or { item = id }
 end
 function UnitClassification(u) if u == "target" and P.target then return P.target.elite and "elite" or "normal" end end
-function UnitCreatureType(u) if u == "target" and P.target then return hidden(P.target.kind) end end
+function UnitCreatureType(u) if u == "target" and P.target then return identity(P.target, P.target.kind) end end
 -- Forever's swing timer: in reach when the test says so (P.target.inMelee), nil without a target.
 C_SwingTimer = { IsTargetWithinSwingRange = function() if P.target then return P.target.inMelee == true end end }
 function UnitAttackSpeed(u) if u == "player" then return P.swingSpeed or 3.6, nil end end
@@ -697,6 +737,10 @@ local function sequenceEvent(event, ...)
 end
 
 function M.fire(event, ...)
+  if event == "UNIT_AURA" and P.combat and not M.readable.auras then return M.send(event, SECRET, SECRET) end
+  M.send(event, ...)
+end
+function M.send(event, ...)
   sequenceEvent(event, ...)
   for _, f in ipairs(M.frames) do
     if (f.events[event] or event == "ADDON_LOADED") and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end

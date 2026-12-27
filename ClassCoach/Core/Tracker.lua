@@ -143,6 +143,24 @@ function Tracker:isImmune(targetKey, name)
   return self.immune[(targetKey or "target") .. "|" .. name] == true
 end
 
+-- The same enemy under a better key (its nameplate appeared): what you did to it moves along.
+function Tracker:rename(from, to)
+  for _, list in ipairs({ self.dots, self.immune }) do
+    local moved = {}
+    for key, v in pairs(list) do if key:sub(1, #from + 1) == from .. "|" then moved[key] = v end end
+    for key, v in pairs(moved) do list[key], list[to .. key:sub(#from + 1)] = nil, v end
+  end
+  for _, d in pairs(self.dots) do if d.target == from then d.target = to end end
+  for _, list in ipairs({ self.recentCasts, self.pre }) do
+    for _, c in ipairs(list) do
+      if c.target == from then c.target, c.dotKey = to, c.dotKey and to .. "|" .. c.name end
+    end
+  end
+  if self.lastMiss and self.lastMiss.target == from then self.lastMiss.target = to end
+  local f = self.fight
+  for _, perEnemy in ipairs(f and { f.onTarget, f.engaged } or {}) do perEnemy[to], perEnemy[from] = perEnemy[from], nil end
+end
+
 -- A main-hand melee swing (the game's PLAYER_SWING, which Forever does not hide).
 -- `now` is optional: without a time the swing only counts for the fight report.
 local SWINGS_KEPT = 16

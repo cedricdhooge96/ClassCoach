@@ -42,8 +42,10 @@ M.fire("UNIT_AURA", "player")
 f = tick(ns)
 check("checklist clear with pet", not missing(ns):find("demon"), missing(ns))
 M.P.health = 80; f = tick(ns)
-check("low health check, with the number on the icon", missing(ns):find("Health 40%%") ~= nil and f.missing[1].badgeText.text == "40", missing(ns))
-M.P.health = 200
+check("health is always hidden (the game's documentation): nothing is said about it", missing(ns):find("Health", 1, true) == nil, missing(ns))
+M.readable.health = true; f = tick(ns)
+check("on a client that shows it: low health, with the number on the icon", missing(ns):find("Health 40%%") ~= nil and f.missing[1].badgeText.text == "40", missing(ns))
+M.readable.health = nil; M.P.health = 200
 target({ name = "Gnoll", level = 11, hostile = true, guid = "Creature-5" })
 f = tick(ns)
 check("opener Bane of Agony", f.name.text == "Bane of Agony", f.name.text)
@@ -164,8 +166,8 @@ check("it outlasted your usual kill: a tougher one, damage over time again", f.n
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
 ClassCoachCharDB.kill = nil
 
--- Enemy ids hidden: every target change is a new enemy, timers never leak across.
-M.secretGuid = true
+-- Enemy ids hidden and no nameplates: every target change is a new enemy, timers never leak across.
+M.P.instance = true
 target({ name = "Boar", level = 11, hostile = true, guid = "Creature-8" })
 M.advance(1); f = tick(ns)
 M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true
@@ -175,7 +177,7 @@ target({ name = "Boar", level = 11, hostile = true, guid = "Creature-9" })
 f = tick(ns)
 check("hidden ids: the next enemy starts clean", f.name.text == "Bane of Agony", f.name.text)
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
-M.secretGuid = false
+M.P.instance = nil
 target(nil)
 
 -- The Imp: no waiting, and a nudge towards the Voidwalker when solo.

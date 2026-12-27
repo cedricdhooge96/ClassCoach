@@ -78,11 +78,11 @@ local function check(quiet)
   add("resists seen: %s matched to a cast, %s not", C.stats and C.stats.resists or 0, C.stats and C.stats.unmatched or 0)
   add("mana bar drawn by the game: %s; percent function %s, readable %s", tostring(not ns.Panel.manaRefused),
     tostring(UnitPowerPercent ~= nil), tostring(API.manaPct() ~= nil))
-  add("buffs readable %s, weapon buff %s, wand %s", tostring(C.buffs ~= nil), tostring(API.mainHandBuff()), tostring(C.hasWand))
+  add("buffs readable %s, weapon buff %s, wand %s", tostring(C.buffs ~= nil), tostring(API.weaponBuff(0)), tostring(C.hasWand))
   -- the two Forever reads a melee profile leans on: are they there in a real fight?
   local swings = C.tracker.swingTimes
-  add("swings timed %d (last %s s apart), in melee range %s, buffs seen falling off in a fight %d",
-    #swings, swings[2] and ("%.1f"):format(swings[#swings] - swings[#swings - 1]) or "?", tostring(API.inMeleeRange()), C.dropsSeen or 0)
+  add("swings timed %d (last %s s apart), in melee range %s", #swings,
+    swings[2] and ("%.1f"):format(swings[#swings] - swings[#swings - 1]) or "?", tostring(API.inMeleeRange()))
   add("events refused: %s", #C.refused > 0 and table.concat(C.refused, " ") or "none")
   add("errors logged: %d (see ClassCoachDB.log after /reload)", ClassCoachDB.log and #ClassCoachDB.log or 0)
   -- everything above also goes into the debug trace, so /coach trace export carries it

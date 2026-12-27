@@ -229,10 +229,10 @@ M.gameFrames.ActionButton1.shown = false
 M.advance(1.5); tick(ns)
 check("a button hidden on its own is told apart from a bar that lost its place", ns.C.barsLost == 2 and ns.C.barsGone.bars[1].why == "ActionButton1 is hidden", ns.C.barsGone and ns.C.barsGone.bars[1].why)
 M.gameFrames.ActionButton1.shown = true; M.gameFrames.MainActionBar.points = 1; M.advance(1.5); tick(ns)
-HasVehicleActionBar = function() return true end
+M.P.specialBar = "HasVehicleActionBar"
 M.gameFrames.MainActionBar.shown = false; M.advance(1.5); tick(ns)
 check("a vehicle bar in their place is the game's doing: no alarm", ns.C.barsLost == 2)
-HasVehicleActionBar = nil
+M.P.specialBar = nil
 M.gameFrames.MainActionBar.shown = true; M.advance(1.5); tick(ns)
 UIParent.shown = false; M.gameFrames.MainActionBar.shown = false; M.advance(1.5); tick(ns)
 check("hiding the whole interface yourself (Alt+Z): no alarm", ns.C.barsLost == 2)

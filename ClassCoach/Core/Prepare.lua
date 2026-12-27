@@ -74,7 +74,7 @@ local function evaluate(entry, s)
   elseif entry.weapon then
     local knowsOne = false
     for _, k in ipairs(entry.weapon) do if s:known(k) then knowsOne = true end end
-    if knowsOne then isMissing = s.mainHandBuff == false end
+    if knowsOne then isMissing = s.mainHandBuff == false or s.offHandBuff == false end
   elseif entry.item then
     local count = s.itemCount and s.itemCount(entry.item)
     isMissing = count ~= nil and count < (entry.min or 1)
@@ -89,7 +89,8 @@ local function evaluate(entry, s)
   end
   if isMissing then
     local sp = fixFor(entry, s)
-    return { text = text(entry.label, s), hint = text(entry.hint, s), icon = entry.icon or (sp and sp.icon),
+    local offHandOnly = entry.weapon and s.mainHandBuff ~= false
+    return { text = text(entry.label, s) .. (offHandOnly and " (off hand)" or ""), hint = text(entry.hint, s), icon = entry.icon or (sp and sp.icon),
       spell = sp and sp.name, keybind = sp and s.keys and s.keys[sp.name] or nil }
   end
 end

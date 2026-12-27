@@ -34,7 +34,7 @@ local function group(name)
   return type(t) == "table" and t or {}
 end
 local C_Spell, C_SpellBook, C_Item, C_Container = group("C_Spell"), group("C_SpellBook"), group("C_Item"), group("C_Container")
-local C_ActionBar, C_UnitAuras, C_Secrets, C_NamePlate = group("C_ActionBar"), group("C_UnitAuras"), group("C_Secrets"), group("C_NamePlate")
+local C_ActionBar, C_UnitAuras, C_Secrets = group("C_ActionBar"), group("C_UnitAuras"), group("C_Secrets")
 local C_ClassTalents, C_Traits, C_CVar = group("C_ClassTalents"), group("C_Traits"), group("C_CVar")
 
 local issecret = issecretvalue or function() return true end   -- never on Forever; elsewhere the addon is off
@@ -168,13 +168,14 @@ local NEEDS = {
   "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
   "C_UI.Reload", "C_AddOns.GetAddOnMetadata",
   "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetPowerRegen",
-  "C_ActionBar.GetActionBarPage", "C_ActionBar.SetActionBarPage", "C_ActionBar.GetActionText", "C_ActionBar.GetActionTexture",
+  "C_ActionBar.GetActionBarPage", "C_ActionBar.SetActionBarPage", "C_ActionBar.HasOverrideActionBar", "C_ActionBar.HasVehicleActionBar",
+  "C_ActionBar.HasTempShapeshiftActionBar", "C_ActionBar.HasBonusActionBar", "C_ActionBar.GetActionText", "C_ActionBar.GetActionTexture",
   "C_CVar.GetCVar", "C_CVar.SetCVar", "C_ClassTalents.GetActiveConfigID", "C_ClassTalents.HasUnspentTalentPoints",
   "C_ClassTalents.CommitConfig", "C_ClassTalents.GetLastSelectedSavedConfigID", "C_Traits.PurchaseRank", "C_Traits.CanPurchaseRank",
   "C_Traits.ConfigHasStagedChanges", "C_Traits.RollbackConfig",
   "C_Container.GetContainerItemInfo", "C_Container.GetContainerNumFreeSlots", "C_Container.GetContainerNumSlots",
   "C_Item.GetItemCount", "C_Item.GetItemInfo", "C_Item.GetItemInfoInstant", "C_Item.GetItemSpell", "C_Item.GetWeaponEnchantInfo",
-  "C_Item.PickupItem", "C_NamePlate.GetNamePlates", "C_Secrets.ShouldAurasBeSecret", "C_Secrets.HasSecretRestrictions", "C_Secrets.GetPowerTypeSecrecy",
+  "C_Item.PickupItem", "C_Secrets.ShouldAurasBeSecret", "C_Secrets.HasSecretRestrictions", "C_Secrets.GetPowerTypeSecrecy",
   "C_Spell.GetSpellCooldown", "C_Spell.GetSpellDescription", "C_Spell.GetSpellName", "C_Spell.GetSpellIDForSpellIdentifier", "QueryCastSequence", "C_Spell.GetSpellPowerCost",
   "C_Spell.GetSpellTexture", "C_Spell.IsAutoRepeatSpell", "C_Spell.IsSpellUsable", "C_Spell.PickupSpell",
   "C_SpellBook.GetNumSpellBookSkillLines", "C_SpellBook.GetSpellBookItemInfo", "C_SpellBook.GetSpellBookItemTexture",
@@ -250,23 +251,19 @@ end
 --   "guid"      the game gave us the enemy's id
 --   "nameplate" we matched your target to one of the visible nameplates
 --   "count"     neither is readable: every target change counts as a new enemy
+-- The nameplates are known from the game's own event, so no field of a frame of the game is
+-- needed (the field read before 0.26 did not exist in this client, and this never worked).
 local plateGen, targetSeq = {}, 0
 function API.targetChanged() targetSeq = targetSeq + 1 end
 function API.plateAdded(token)
   token = plain(token)
-  if token then plateGen[token] = (plateGen[token] or 0) + 1 end
+  if type(token) == "string" then plateGen[token] = (plateGen[token] or 0) + 1 end
 end
 function API.targetKey()
   local guid = plain(try(UnitGUID, "target"))
   if type(guid) == "string" then return "g:" .. guid, "guid" end
-  local plates = try(C_NamePlate.GetNamePlates)
-  if type(plates) == "table" then
-    for _, plate in ipairs(plates) do
-      local token = field(plate, "namePlateUnitToken")
-      if type(token) == "string" and plain(try(UnitIsUnit, "target", token)) == true then
-        return "np:" .. token .. ":" .. (plateGen[token] or 0), "nameplate"
-      end
-    end
+  for token, seen in pairs(plateGen) do
+    if plain(try(UnitIsUnit, "target", token)) == true then return "np:" .. token .. ":" .. seen, "nameplate" end
   end
   return "t:" .. targetSeq, "count"
 end
@@ -320,7 +317,8 @@ function API.saveMacro(name, body, onlyExisting)
   if onlyExisting then return nil end
   local _, perChar = try(GetNumMacros)
   perChar = plain(perChar)
-  if type(perChar) == "number" and perChar >= (MAX_CHARACTER_MACROS or 18) then return "full" end
+  local most = field(Constants and Constants.MacroConsts, "MAX_CHARACTER_MACROS")
+  if type(perChar) == "number" and most and perChar >= most then return "full" end
   local done = try(CreateMacro, name, "INV_MISC_QUESTIONMARK", body, true)
   if done then written[name] = body end
   return done and "created" or nil
@@ -527,40 +525,24 @@ function API.aurasReadable(inCombat)
   return plain(secret) ~= true
 end
 
--- Set of buff names on the player, or nil when the game hides them.
--- Your buffs by name, and their aura ids (id -> name): the ids let a buff that
--- falls off in a fight be recognised (API.removedAuras).
+-- Your buffs by name: { ends = when it runs out (math.huge: never), lasts = its whole length or nil,
+-- id = its spell id }. The end times are what the coach goes on with in a fight, when buffs are hidden.
 function API.playerBuffs()
-  local names, ids = {}, {}
+  local buffs = {}
   pcall(function()
     for i = 1, 40 do
       local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
       if not aura then break end
       local name = field(aura, "name")
       if name then
-        names[name] = true
-        local id = field(aura, "auraInstanceID")
-        if type(id) == "number" then ids[id] = name end
+        local ends, lasts = field(aura, "expirationTime"), field(aura, "duration")
+        local timed = type(ends) == "number" and ends > 0
+        buffs[name] = { ends = timed and ends or math.huge, lasts = timed and type(lasts) == "number" and lasts > 0 and lasts or nil,
+          id = field(aura, "spellId") }
       end
     end
   end)
-  return names, ids
-end
-
--- The aura ids a UNIT_AURA update says were removed: a list of numbers (the
--- hidden ones left out), or nil when the update says nothing readable.
-function API.removedAuras(info)
-  if type(plain(info)) ~= "table" then return nil end
-  local list = field(info, "removedAuraInstanceIDs")
-  if type(list) ~= "table" then return nil end
-  local out = {}
-  pcall(function()
-    for i = 1, upTo(#list, 40) do
-      local id = plain(list[i])
-      if type(id) == "number" then out[#out + 1] = id end
-    end
-  end)
-  return out
+  return buffs
 end
 
 -- Is your target within reach of your main-hand swing? true / false / nil (the
@@ -573,11 +555,18 @@ function API.inMeleeRange()
   return v
 end
 
--- Is a temporary buff on your main-hand weapon (a Shaman imbue, a stone, an oil)?
--- true / false / nil (unknown). Forever answers with a list, one entry per enchant
+-- Is a temporary buff on a weapon (a Shaman imbue, a poison, a stone, an oil)?
+-- hand: 0 = main hand, 1 = off hand. true / false / nil (unknown, or no weapon in the off
+-- hand: a shield cannot be missing one). Forever answers with a list, one entry per enchant
 -- layer: { hasEnchant, enchantType (1 = the permanent enchant, which does not count) }.
-function API.mainHandBuff()
-  local list = plain(try(C_Item.GetWeaponEnchantInfo, 0))   -- 0 = main hand
+-- The game's documentation does not call it hidden, also not in a fight.
+function API.weaponBuff(hand)
+  if hand == 1 then
+    local item = plain(try(GetInventoryItemID, "player", 17))
+    local _, _, _, _, _, class = try(C_Item.GetItemInfoInstant, item or 0)
+    if plain(class) ~= 2 then return nil end   -- 2 = a weapon
+  end
+  local list = plain(try(C_Item.GetWeaponEnchantInfo, hand))
   if type(list) ~= "table" then return nil end
   local found, readable = false, true
   pcall(function()
@@ -1150,8 +1139,7 @@ function API.barState()
   for i, w in ipairs(WATCHED) do bars[i] = lookAt(w[1], w[2]) end
   local flags = {}
   for _, name in ipairs({ "HasOverrideActionBar", "HasVehicleActionBar", "HasTempShapeshiftActionBar", "HasBonusActionBar" }) do
-    local fn = _G[name]
-    if type(fn) == "function" and plain(try(fn)) == true then flags[#flags + 1] = name end
+    if plain(try(C_ActionBar[name])) == true then flags[#flags + 1] = name end
   end
   return { bars = bars, flags = flags, page = API.barPage(), combat = API.inCombat() }
 end

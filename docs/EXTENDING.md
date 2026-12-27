@@ -104,16 +104,16 @@ Unknown values (the game hiding something) count as "fine", so advice never free
 | `s.swingSpeed` | Seconds between your main-hand swings, read out of combat; nil when unknown |
 | `s:swingsSince(key)` | Main-hand swings since your last cast of that spell, from Forever's swing timer (`PLAYER_SWING`); nil when no swing was ever seen |
 | `s.inMelee` | Your target is within reach of your main-hand swing (Forever's swing timer); nil when the game can't say |
-| `s:buffDropped(key)` | The game reported this buff of yours removed in a fight since you last cast it (aura ids seen before the fight); nil when not seen |
 | `s.hasWand` | Something in the ranged slot |
 | `s.demon` | Which pet is out, when known (`"Imp"`, `"Voidwalker"`, ...) |
 | `s:debuffLeft(key)`, `s:timeOnTarget()`, `s.killTime` | Seconds left on your spell on this enemy; seconds on this enemy; your usual kill time |
 | `s.hasPet` | Pet out (`nil` = unknown). In combat: what it was at the pull |
-| `s.healthPct` | Your health %, out of combat only |
+| `s.healthPct` | Your health %. By the game's documentation always hidden, so probably always `nil`: never lean on it |
 | `s:known(key)`, `s:ready(key)`, `s:usable(key)` | Spell checks (`nil` = unknown) |
 | `s:debuffUp(key)`, `s:totemUp(element)` | Own timers from your casts |
 | `s:sinceCast(key)`, `s:castsOnTarget(key)` | Seconds since last cast; casts on this enemy this fight |
-| `s:buff(keyOrName)` | Out of combat only; `nil` when hidden |
+| `s:buff(keyOrName)`, `s:buffLeft(keyOrName)` | Is it up; seconds left (0 = not up, `math.huge` = no end). In a fight the game hides your buffs: then by the end time read just before it and your own recasts, `nil` when it was never seen. A dispelled buff is not noticed |
+| `s.mainHandBuff`, `s.offHandBuff` | A temporary buff on that weapon: true / false / nil (unknown, or no weapon in the off hand) |
 
 Never read game functions inside a profile: use `s`. That keeps profiles safe
 from Forever's hidden values and lets the tests run them.

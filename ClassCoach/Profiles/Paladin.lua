@@ -14,7 +14,7 @@
 -- What the coach CANNOT see: Forever hides your buffs in a fight, so your
 -- active Seal, the Echo stacks of Unsealed Wrath and the enemy's health are
 -- invisible to the addon. The Seal is counted from your own casts (the last one
--- you cast, for 30 seconds), and dropped early when the game reports it removed.
+-- you cast, for 30 seconds): one that is dispelled or replaced early is not noticed.
 -- The Echo stacks are counted from Forever's swing timer (three swings, then
 -- switch), or from your weapon speed when no swing was seen. Hammer of Wrath
 -- shows only when the game says it is usable (the enemy is below 20% health).
@@ -103,10 +103,8 @@ local function sealNow(s)
     local t = s:sinceCast(key)
     if t < age then best, age = key, t end
   end
-  -- the game reported it gone (a fight's aura update): no Seal, whatever the clock says
-  if best and s:buffDropped(best) then return nil end
   if best then return best, age end
-  if s.buffs then
+  if s.buffsNow then
     for _, key in ipairs(SEALS) do
       if s:known(key) and s:buff(key) then return key, nil end
     end

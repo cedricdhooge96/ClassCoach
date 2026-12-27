@@ -7,7 +7,7 @@ local API, Mana, Tracker, Engine, Profiles = ns.API, ns.Mana, ns.Tracker, ns.Eng
 local KILL_SAMPLES = 5   -- fights needed before the "enemy nearly dead" guess is used
 local KILL_KEEP = 7      -- the usual kill time is the middle one of your last this many
 
-local C = { dropped = {} }   -- runtime state
+local C = {}   -- runtime state
 ns.C = C
 
 local function say(text) print("|cff8fc7ffClassCoach:|r " .. text) end
@@ -423,19 +423,11 @@ local function buildState(now)
   else
     C.fightMana = inCombat and C.manaLevel or nil
   end
-  local buffs, mainHand
-  if not inCombat then
-    if not C.buffsAt or now - C.buffsAt > 1 or C.aurasDirty then
-      C.buffsAt, C.aurasDirty = now, false
-      if API.aurasReadable(false) then
-        C.buffs, C.buffIds = API.playerBuffs()
-      else
-        C.buffs, C.buffIds = nil, nil
-      end
-      C.mainHand = API.mainHandBuff()
-      for element in pairs(API.TOTEM_SLOT) do C.tracker:setTotem(element, API.totemUp(element), now) end
-    end
-    buffs, mainHand = C.buffs, C.mainHand
+  if not inCombat and (not C.buffsAt or now - C.buffsAt > 1 or C.aurasDirty) then
+    C.buffsAt, C.aurasDirty = now, false
+    C.buffs = API.aurasReadable(false) and API.playerBuffs() or nil
+    C.mainHand, C.offHand = API.weaponBuff(0), API.weaponBuff(1)
+    for element in pairs(API.TOTEM_SLOT) do C.tracker:setTotem(element, API.totemUp(element), now) end
   end
   local hasPet = petState(inCombat)
   local demon
@@ -447,8 +439,8 @@ local function buildState(now)
     now = now, level = C.level or API.level(), inCombat = inCombat, inGroup = API.inGroup(),
     usesMana = C.usesMana, manaPct = manaPct, manaExact = exact, manaLevel = C.manaLevel, manaMax = C.manaMax,
     healthPct = (not inCombat) and API.healthPct() or nil, hasPet = hasPet,
-    target = currentTarget(), hasWand = C.hasWand, swingSpeed = C.swingSpeed, dropped = C.dropped,
-    inMelee = API.inMeleeRange(), buffs = buffs, mainHandBuff = mainHand,
+    target = currentTarget(), hasWand = C.hasWand, swingSpeed = C.swingSpeed,
+    inMelee = API.inMeleeRange(), buffs = C.buffs, buffsNow = not inCombat, mainHandBuff = C.mainHand, offHandBuff = C.offHand,
     keys = C.keys, spells = C.spells, bookReady = next(C.spells) ~= nil, tracker = C.tracker, fightTime = C.tracker:fightTime(now),
     check = { ready = API.ready, usable = API.usable, repeating = API.repeating }, barPage = API.barPage(),
     itemCount = API.itemCount, equipped = API.equipped, faction = C.faction, journey = (not inCombat) and C.journeyData(now) or nil,
@@ -738,6 +730,9 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
   if not C.tracker.fight and C.lastMana and cost and cost > 0 then C.lastMana = math.max(0, C.lastMana - cost) end
   Mana.spend(C.ledger, GetTime(), cost or 0, meta and meta.restores and C.manaMax and meta.restores * C.manaMax or 0)
   C.tracker:cast(GetTime(), key, cost or 0, meta, onKey, sp and sp.duration)
+  -- In a fight nobody reads your buffs again: a recast starts the time read before it anew.
+  local buff = C.buffs and C.buffs[sp and sp.name or key]
+  if buff and buff.lasts then buff.ends = GetTime() + buff.lasts end
   ns.Trace.add("cast", "%s on %s%s, cost %s, recorded on %s", key, ns.Trace.unit("target"), onKey ~= t.key and " (started on the one before)" or "",
     tostring(cost), onKey == Tracker.SELF and "not an enemy (a buff, heal, totem or demon)" or onKey and (onKey == t.key and "this enemy" or "the enemy it started on") or "no enemy")
 end
@@ -763,13 +758,16 @@ function handlers.PLAYER_TARGET_CHANGED()
 end
 -- Enemies told apart by nameplate: keep your target's key while it stays your
 -- target, so a plate that hides and comes back never forgets its timers. Only a
--- key from the fallback count is looked at again (its plate may just have appeared).
+-- key from the fallback count is looked at again: the plate that appears may be your
+-- target's. The target did not change then, so it is the same enemy under a better key.
 function handlers.NAME_PLATE_UNIT_ADDED(token)
   API.plateAdded(token)
-  if C.targetMode == "count" then C.targetKey = nil end
-end
-function handlers.NAME_PLATE_UNIT_REMOVED()
-  if C.targetMode == "count" then C.targetKey = nil end
+  if C.targetMode ~= "count" or not C.targetKey then return end
+  local key, mode = API.targetKey()
+  if mode == "count" then return end
+  C.tracker:rename(C.targetKey, key)
+  if C.castStart and C.castStart.key == C.targetKey then C.castStart.key = key end
+  C.targetKey, C.targetMode = key, mode
 end
 
 -- Forever's swing timer: (seconds to the next swing, which hand). Only main-hand
@@ -933,22 +931,12 @@ ns.Talents.onLearn = function(result, why)
   C.talentsStale = true
 end
 
--- Out of a fight the buffs are read whole (C.buffIds: aura id -> name). In a fight
--- Forever hides them, but an update may still name the ids that were removed:
--- a buff of yours that falls off (a Seal running out) is noted in C.dropped.
-function handlers.UNIT_AURA(unit, info)
-  if API.plain(unit) ~= "player" then return end
-  C.aurasDirty = true
-  if not (API.inCombat() and C.buffIds) then return end
-  for _, id in ipairs(API.removedAuras(info) or {}) do
-    local name = C.buffIds[id]
-    if name then
-      C.dropped[name] = GetTime()
-      C.buffIds[id] = nil
-      C.dropsSeen = (C.dropsSeen or 0) + 1
-    end
-  end
-end
+-- In a fight this event says nothing: the game hides who and what (its documentation, and why
+-- "a buff fell off" was taken out again). Out of a fight it means: read them now.
+function handlers.UNIT_AURA() C.aurasDirty = true end
+
+-- A weapon buff ran out or went on. Readable in a fight too, so this keeps it right there.
+function handlers.WEAPON_ENCHANT_CHANGED() C.mainHand, C.offHand = API.weaponBuff(0), API.weaponBuff(1) end
 
 local function talentsChanged()
   chooseProfile()

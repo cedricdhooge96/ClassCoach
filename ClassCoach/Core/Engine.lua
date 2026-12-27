@@ -19,7 +19,8 @@ State.__index = State
 
 -- fields: meta (the profile's spell table), killTime (average seconds per kill, or nil), demon,
 -- level, now, inCombat, inGroup, usesMana, manaPct, manaExact,
--- manaLevel, healthPct (nil in combat), hasPet, target, hasWand, buffs (set or nil), mainHandBuff, keys,
+-- manaLevel, healthPct (nil when hidden), hasPet, target, hasWand, buffs (API.playerBuffs, or nil),
+-- buffsNow (they were read just now, not before the fight), mainHandBuff, offHandBuff, keys,
 -- spells (resolved by key), tracker, fightTime, check (ready/usable functions)
 function Engine.newState(fields)
   return setmetatable(fields, State)
@@ -133,23 +134,23 @@ function State:swingsSince(key)
   return self.tracker:swingsSince(key, self.now)
 end
 
--- The game saw this buff of yours (a profile spell key) fall off since you last
--- cast it. Forever hides your buffs in a fight, but may still report a buff being
--- removed (UNIT_AURA's removed aura ids). true / nil (not seen).
-function State:buffDropped(key)
-  local sp = self.spells[key]
-  local name = sp and sp.name or key
-  local at = self.dropped and self.dropped[name]
-  if not at then return nil end
-  return at > (self.tracker and self.tracker.lastCast[key] or -math.huge) or nil
-end
-
--- Buff check by profile spell key or plain name. nil when buffs can't be read.
-function State:buff(keyOrName)
+-- Seconds left on a buff of yours, by profile spell key or plain name: 0 = not up, math.huge =
+-- no end, nil = unknown. In a fight the game hides your buffs: then it goes by the end time read
+-- just before it (and your own recasts). A buff dispelled or used up in the fight is not noticed.
+function State:buffLeft(keyOrName)
   if not self.buffs then return nil end
   local sp = self.spells[keyOrName]
-  local name = sp and sp.name or keyOrName
-  return self.buffs[name] == true or self.buffs[keyOrName] == true
+  local b = self.buffs[sp and sp.name or keyOrName] or self.buffs[keyOrName]
+  if b then return math.max(0, b.ends - self.now) end
+  if self.buffsNow then return 0 end
+  return nil
+end
+
+-- Is it up? true / false / nil when unknown.
+function State:buff(keyOrName)
+  local left = self:buffLeft(keyOrName)
+  if left == nil then return nil end
+  return left > 0
 end
 
 -- The names of the spells in `keys` you know, e.g. "Corruption and Immolate".
@@ -331,10 +332,13 @@ function Sim:timeOnTarget()
   local real = self.base:timeOnTarget()
   return real + (self.now - self.base.now)
 end
--- A buff on yourself pressed earlier in this plan is up from then on.
-function Sim:buff(keyOrName)
-  if (self.virtual[keyOrName] or 0) > 0 then return true end
-  return State.buff(self, keyOrName)
+-- A buff on yourself pressed earlier in this plan is up from then on, for as long as it lasted before the fight.
+function Sim:buffLeft(keyOrName)
+  local at = self.virtualAt[keyOrName]
+  if not at then return State.buffLeft(self, keyOrName) end
+  local sp = self.spells[keyOrName]
+  local b = self.buffs and self.buffs[sp and sp.name or keyOrName]
+  return b and b.lasts and math.max(0, at + b.lasts - self.now) or math.huge
 end
 function Sim:totemUp(element)
   if self.virtualTotems[element] then return true end
@@ -354,11 +358,6 @@ function Sim:swingsSince(key)
   local every = self.swingSpeed or 3.5
   if self.virtualAt[key] then return math.floor((self.now - self.virtualAt[key]) / every) end
   return base + math.floor((self.now - self.base.now) / every)
-end
--- A spell pressed in this plan is up again.
-function Sim:buffDropped(key)
-  if self.virtualAt[key] then return nil end
-  return self.base:buffDropped(key)
 end
 function Sim:usable(key, rank)
   local sp = self.spells[key]

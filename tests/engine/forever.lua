@@ -98,12 +98,17 @@ M.P.talentPoints = 3
 check("unspent talent points", ns.API.unspentTalents() == 3, tostring(ns.API.unspentTalents()))
 M.P.talentPoints = 0
 check("none to spend", ns.API.unspentTalents() == 0, tostring(ns.API.unspentTalents()))
-check("weapon buff: none", ns.API.mainHandBuff() == false)
+check("weapon buff: none", ns.API.weaponBuff(0) == false)
 M.P.mainHand = true
-check("weapon buff: Forever's imbue layer", ns.API.mainHandBuff() == true)
+check("weapon buff: Forever's imbue layer", ns.API.weaponBuff(0) == true)
+check("nothing in the off hand: nothing can be missing there", ns.API.weaponBuff(1) == nil)
+M.P.equipped[17], M.P.itemClass = 2210, { [2210] = 4, [2092] = 2 }
+check("a shield has no weapon buff to miss", ns.API.weaponBuff(1) == nil)
+M.P.equipped[17] = 2092
+check("a second weapon without one", ns.API.weaponBuff(1) == false)
 M.P.combat = true
-check("weapon buff hidden in combat reads as unknown", ns.API.mainHandBuff() == nil)
-M.P.combat = false
+check("weapon buffs are not hidden in a fight", ns.API.weaponBuff(0) == true and ns.API.weaponBuff(1) == false)
+M.P.combat, M.P.equipped[17] = false, nil
 M.P.page = 3
 check("bar page from C_ActionBar", ns.API.barPage() == 3)
 M.P.keyActions = { ["SHIFT-2"] = "ACTIONPAGE2" }

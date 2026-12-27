@@ -142,17 +142,6 @@ M.fire("PLAYER_SWING", 3.6, 0); M.advance(0.1); f = tick(ns)
 check("the third swing: switch to Righteousness", f.name.text == "Seal of Righteousness", f.name.text)
 M.fire("PLAYER_SWING", 2.0, 2); M.advance(0.1)
 check("a ranged swing does not count as a melee one", ns.C.tracker:swingsSince("Seal of Command", M.now) == 3)
--- the game reports the Seal removed (an aura update in the fight): cast it again
-cast(20289); M.advance(1); f = tick(ns)
-M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
-M.P.buffs = { ["Blessing of Kings"] = true, ["Devotion Aura"] = true, ["Seal of Righteousness"] = true }
-M.fire("UNIT_AURA", "player"); M.advance(1.5); tick(ns)
-M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true; M.advance(0.5); f = tick(ns)
-check("Seal of Righteousness up: not cast again yet", f.name.text ~= "Seal of Righteousness" or f.why.text:find("Switch", 1, true) ~= nil, f.name.text)
-M.fire("UNIT_AURA", "player", { removedAuraInstanceIDs = { M.auraId("Seal of Righteousness") } }); M.advance(0.1); f = tick(ns)
-check("the game says it fell off: a Seal again", f.name.text:find("^Seal of") ~= nil and f.why.text:find("Switch", 1, true) == nil,
-  f.name.text .. " / " .. f.why.text)
-check("/coach check counts the buff seen falling off", ns.C.dropsSeen == 1, tostring(ns.C.dropsSeen))
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
 target(nil)
 
