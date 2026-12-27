@@ -135,7 +135,7 @@ end
 table.sort(names)
 local tables = {}
 for _, tn in ipairs({ "C_Spell", "C_SpellBook", "C_Item", "C_Container", "C_UnitAuras", "C_Secrets", "C_NamePlate", "C_ActionBar",
-  "C_ClassTalents", "C_Traits", "C_CVar" }) do
+  "C_ClassTalents", "C_Traits", "C_CVar", "C_PetInfo", "C_SpellActivationOverlay" }) do
   if type(_G[tn]) == "table" then tables[#tables + 1] = tn end
 end
 local seed = 12345
@@ -169,7 +169,8 @@ table.sort(EVENTS)
 check("the storm knows the addon's events", listed.SPELL_UPDATE_COOLDOWN and listed.PLAYER_TOTEM_UPDATE and listed.PLAYER_LOGOUT and #EVENTS > 25, #EVENTS)
 local ARGS = { nil, SECRET, "player", "target", "RESIST", "IMMUNE", 980, 172, 5019, -1, 0 / 0, {}, true, "ClassCoach", 13, 60, 999 }
 local COMMANDS = { "macros", "bar", "bar replace", "bar preview", "smart", "smart next 1", "pages", "reset", "check", "errors", "last",
-  "set compact", "set scale 1.3", "spec auto", "hide", "show" }
+  "set compact", "set scale 1.3", "spec auto", "hide", "show", "use", "debug", "demo", "bar reset", "bar undo", "build", "build 2", "professions",
+  "bars", "layout", "setup", "share", "trace export", "talents", "smart 1" }
 local began, steps = os.clock(), 0
 for i = 1, 6000 do
   local r = rnd(100)
@@ -187,6 +188,10 @@ for i = 1, 6000 do
     M.P.target = rnd(3) > 0 and { name = "Thing", level = rnd(70) - 2, hostile = rnd(4) > 0, elite = rnd(5) == 0, guid = "Creature-" .. rnd(6),
       dead = rnd(5) == 0, yards = rnd(3) == 0 and rnd(50) or nil, fighting = rnd(2) == 0 } or nil
     M.P.group = rnd(3) == 0 or nil
+    M.P.party = rnd(3) == 0 and { { name = "Somebody", class = rnd(2) == 0 and "PRIEST" or nil, level = rnd(60), role = rnd(2) == 0 and "TANK" or nil,
+      guid = "Player-1", buffs = { ["Demon Skin"] = { left = rnd(99), from = false } }, away = rnd(3) == 0 } } or nil
+    if M.P.party and rnd(2) == 0 then M.P.target = M.P.party[1] end
+    M.P.stealthed, M.P.form = rnd(2) == 0, rnd(4) == 0 and rnd(4) or nil
     M.P.cast = rnd(4) == 0 and { id = 172, from = M.now, ends = M.now + rnd(4) } or nil
     M.P.channel = rnd(4) == 0 and { id = 746, name = "First Aid", from = M.now, ends = M.now + rnd(9) } or nil
     M.P.mana = rnd(400); M.P.level = rnd(62) + 1; M.P.pet = rnd(2) == 0 and { family = ({ "Imp", "Voidwalker", "Cat" })[rnd(3) + 1] } or nil
