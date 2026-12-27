@@ -224,6 +224,7 @@ local function record(class, spec)
       M.advance(n % 3 == 0 and 4 or 1.2)
       v = look(ns)
     end
+    M.P.target.dead = true
     M.P.combat, M.gcdUntil = false, nil
     M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
     recEach("report", ns.C.lastReport)

@@ -153,9 +153,11 @@ end
 -- and end of a fight, and with a pet fighting, and touching protected things
 -- in that moment is what makes the game block an addon.
 function API.inCombat()
-  if plain(try(InCombatLockdown)) == true then return true end
-  return plain(try(UnitAffectingCombat, "player")) == true
+  return API.locked() or plain(try(UnitAffectingCombat, "player")) == true
 end
+
+-- Only the lock on protected things: it goes on and off with the events that start and end a fight.
+function API.locked() return plain(try(InCombatLockdown)) == true end
 
 -- Every Forever function ClassCoach calls. /coach check lists the ones this
 -- client does not have, so a change in a Forever patch shows up by name.
@@ -227,7 +229,8 @@ end
 function API.target()
   local t = { exists = plain(try(UnitExists, "target")) == true }
   if not t.exists then return t end
-  t.hostile = plain(try(UnitCanAttack, "player", "target")) == true
+  local can = plain(try(UnitCanAttack, "player", "target"))
+  t.hostile, t.friend = can == true, can == false
   t.dead = plain(try(UnitIsDead, "target")) == true
   t.name = plain(try(UnitName, "target"))
   t.level = plain(try(UnitLevel, "target"))

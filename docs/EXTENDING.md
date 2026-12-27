@@ -112,6 +112,7 @@ Unknown values (the game hiding something) count as "fine", so advice never free
 | `s:known(key)`, `s:ready(key)`, `s:usable(key)` | Spell checks (`nil` = unknown) |
 | `s:debuffUp(key)`, `s:totemUp(element)` | Own timers from your casts |
 | `s:sinceCast(key)`, `s:castsOnTarget(key)` | Seconds since last cast; casts on this enemy this fight |
+| `s:enemies()` | Living enemies you cast at in this fight. Not the ones seen dead, nor one you did not touch for 15 seconds with nothing of yours ticking on it |
 | `s:buff(keyOrName)`, `s:buffLeft(keyOrName)` | Is it up; seconds left (0 = not up, `math.huge` = no end). In a fight the game hides your buffs: then by the end time read just before it and your own recasts, `nil` when it was never seen. A dispelled buff is not noticed |
 | `s.mainHandBuff`, `s.offHandBuff` | A temporary buff on that weapon: true / false / nil (unknown, or no weapon in the off hand) |
 

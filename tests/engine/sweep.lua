@@ -280,6 +280,7 @@ local function play(level)
           if f.name.text == "Melee" or f.name.text == "Shoot" then reachedFiller = true break end
           if not id then break end
         end
+        M.P.target.dead = true   -- a kill, so the coach learns how long yours take
         M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
         target(nil)
         ringOnBars(level, opts)

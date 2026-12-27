@@ -372,7 +372,7 @@ cast(324); cast(8075); M.advance(0.5); local fs = tick(ns)
 local shown = {}
 for _, d in ipairs(ns.C.lastView.done or {}) do shown[#shown + 1] = d.label end
 check("a buff and a totem cast with an enemy targeted are not 'already cast' on it", #shown == 0, table.concat(shown, ", "))
-check("...nor counted as an enemy of the fight", ns.C.tracker.fight and not ns.C.tracker.fight.onTarget[ns.Tracker.SELF] and ns.C.tracker.fight.targets == 0)
+check("...nor counted as an enemy of the fight", ns.C.tracker.fight and not ns.C.tracker.fight.enemies[ns.Tracker.SELF] and ns.C.tracker.fight.targets == 0)
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
 
 -- No shield before a pull: the plan, the pull macro and the smart key start with it

@@ -113,11 +113,10 @@ function State:totemUp(element)
   return self.tracker:totemUp(element, self.now)
 end
 
--- Enemies you have cast at in this fight (0 outside a fight). Counted from your
+-- Living enemies you have cast at in this fight (0 outside a fight). Counted from your
 -- own casts: an enemy you only swing at is not counted.
 function State:enemies()
-  local fight = self.tracker and self.tracker.fight
-  return fight and fight.targets or 0
+  return self.tracker:enemies(self.now, self.target and self.target.key)
 end
 
 function State:sinceCast(key)

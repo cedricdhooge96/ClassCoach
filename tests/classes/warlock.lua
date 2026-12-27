@@ -142,6 +142,7 @@ M.P.mana = 50; M.advance(3); f = tick(ns)
 check("low mana: Life Tap", f.name.text == "Life Tap", f.name.text)
 check("low mana advice", f.status.text:find("Life Tap") ~= nil, f.status.text)
 M.advance(10)
+M.P.target.dead = true   -- only a kill teaches a kill time
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
 local tips = table.concat(ns.C.lastReport.tips, " | ")
 check("no tip for casting together with the Voidwalker: that is how the pull key works now", not tips:find("Voidwalker", 1, true), tips)

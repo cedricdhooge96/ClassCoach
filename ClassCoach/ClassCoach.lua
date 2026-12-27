@@ -70,7 +70,7 @@ local function refreshIcons()
 end
 
 local function rescan()
-  if API.inCombat() then C.rescanDue = true return end
+  if API.inCombat() and C.spells then C.rescanDue = true return end   -- the first scan only reads: also after a /reload in a fight
   C.rescanDue = false
   local profile = C.profile
   local book = API.scanSpellbook()
@@ -450,8 +450,19 @@ function C.withOptions(options, more)
   return options
 end
 
+-- After a /reload in a fight no event says that a fight is on: start it when the game has been
+-- locked for a full second without one. (The other combat flag can stay on for a moment after
+-- a fight; starting on that one made a fight that never ended.)
+local handlers = {}
+local function unseenFight(now)
+  if C.tracker.fight or not API.locked() then C.lockedSince = nil return end
+  C.lockedSince = C.lockedSince or now
+  if now - C.lockedSince >= 1 then handlers.PLAYER_REGEN_DISABLED() end
+end
+
 local function tick()
   local now = GetTime()
+  unseenFight(now)
   -- the profile was changed on the settings screen
   if C.specSeen ~= ClassCoachCharDB.specChoice then
     chooseProfile()
@@ -460,6 +471,7 @@ local function tick()
   local profile = C.profile
   local s = buildState(now)
   C.lastState = s
+  if s.target.dead then C.tracker:enemyDied(s.target.key, now) end
   local view = {
     title = ("%s · %s · level %d"):format(profile.spec, profile.class == "ANY" and (C.class or "") or profile.class:sub(1, 1) .. profile.class:sub(2):lower(), s.level),
     usesMana = s.usesMana, manaPct = s.manaPct, manaExact = s.manaExact, manaLevel = s.manaLevel,
@@ -675,8 +687,6 @@ end
 -- Events
 ---------------------------------------------------------------------------
 
-local handlers = {}
-
 local function castKey(id)
   local key = C.idToKey[id]
   if key then return key end
@@ -688,13 +698,16 @@ local function castKey(id)
   return name
 end
 
+-- Whom a cast on your target is booked under: a friend, or nobody, is not an enemy.
+local function castOn(t) return t.exists and not t.friend and t.key or Tracker.SELF end
+
 -- A spell with a cast time lands on the enemy it was started on, also when you
 -- pick another one before it lands: remember who that was.
 function handlers.UNIT_SPELLCAST_START(unit, _, spellID)
   if API.plain(unit) ~= "player" then return end
   local id = API.plain(spellID)
   if not id then return end
-  C.castStart = { id = id, key = currentTarget().key, at = GetTime() }
+  C.castStart = { id = id, key = castOn(currentTarget()), at = GetTime() }
   API.noteCast(GetTime())
   ns.Trace.add("start", "%s on %s", tostring(castKey(id)), ns.Trace.unit("target"))
 end
@@ -711,7 +724,7 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
   local meta = C.profile.spells[key]
   if meta and meta.summons then ClassCoachCharDB.demon = meta.summons end
   local t = currentTarget()
-  local onKey = t.key
+  local onKey = castOn(t)
   local started = C.castStart
   if started and started.id == id and GetTime() - started.at < 10 then onKey = started.key end
   C.castStart = nil
@@ -724,8 +737,8 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
   -- In a fight nobody reads your buffs again: a recast starts the time read before it anew.
   local buff = C.buffs and C.buffs[sp and sp.name or key]
   if buff and buff.lasts then buff.ends = GetTime() + buff.lasts end
-  ns.Trace.add("cast", "%s on %s%s, cost %s, recorded on %s", key, ns.Trace.unit("target"), onKey ~= t.key and " (started on the one before)" or "",
-    tostring(cost), onKey == Tracker.SELF and "not an enemy (a buff, heal, totem or demon)" or onKey and (onKey == t.key and "this enemy" or "the enemy it started on") or "no enemy")
+  ns.Trace.add("cast", "%s on %s%s, cost %s, recorded on %s", key, ns.Trace.unit("target"), onKey ~= t.key and onKey ~= Tracker.SELF and " (started on the one before)" or "",
+    tostring(cost), onKey == Tracker.SELF and "not an enemy (a buff, heal, totem, demon or friend)" or onKey == t.key and "this enemy" or "the enemy it started on")
 end
 
 -- The game reports "something was resisted on your target" without saying
@@ -818,14 +831,14 @@ function C.traceView(view, s, smart)
     tostring(view.status or ""))
 end
 
-local function finishFight()
-  local cur, max = API.mana()
-  local summary = C.tracker:endFight(GetTime(), cur or C.ledger.known and C.ledger.mana or nil, max)
+local function finishFight(summary)
+  local cur, max = API.mana()   -- the true number, if the game shows it now and it is still the end of this fight
+  if summary and cur and not C.tracker.fight then summary.manaEnd, summary.endPct = cur, cur / max * 100 end
   ns.Trace.add("fight", "ended%s", summary and (", %.0fs, %d casts"):format(tonumber(summary.duration) or 0, type(summary.casts) == "table" and #summary.casts or 0) or "")
   if not summary or summary.duration < 3 then return end
   -- Learn how long your kills take: it decides when a new damage-over-time spell is wasted.
   -- Only fights against one enemy: with more, the time per enemy comes out far too short.
-  if not summary.elite and not API.inGroup() and summary.duration < 120 and summary.targets == 1 then
+  if summary.killed and not summary.elite and not API.inGroup() and summary.duration < 120 and summary.targets == 1 then
     local kill = ClassCoachCharDB.kill or { avg = 0, n = 0, v = 2 }
     -- the middle one of your last few kills: one odd fight (a runner, a mob someone
     -- else hit first) moves it little
@@ -840,7 +853,8 @@ local function finishFight()
     kill.n = (kill.n or 0) + 1
     ClassCoachCharDB.kill = kill
   end
-  local s = C.lastState or buildState(GetTime())
+  local s = buildState(GetTime())   -- not the last picture of the fight: the next plan would start from it
+  C.lastState = s
   C.syncMacros(true)
   local report = Engine.report(C.profile, summary, s)
   C.lastReport = report
@@ -858,10 +872,15 @@ local function finishFight()
   end
 end
 
+-- The fight is closed here, not with the report: what you cast from now on belongs to the next
+-- one. (It was closed 0.3 seconds later, and took the timers of a quick pull with it.)
 function handlers.PLAYER_REGEN_ENABLED()
   safely("settings window", ns.Window.combat, false)
-  C_Timer.After(0.3, function()
-    safely("fight report", finishFight)
+  local t = currentTarget()
+  if t.dead then C.tracker:enemyDied(t.key, GetTime()) end   -- it died since the last refresh: a kill all the same
+  local summary = C.tracker:endFight(GetTime(), C.ledger.known and C.ledger.mana or nil, C.manaMax)
+  C_Timer.After(0.3, function()   -- by then the game shows its numbers again
+    safely("fight report", finishFight, summary)
     if C.rescanDue then rescanSoon() end
   end)
 end

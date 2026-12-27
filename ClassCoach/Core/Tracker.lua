@@ -38,16 +38,17 @@ local function record(f, c)
   end
   -- a buff, a heal or a totem ("self") is not an enemy: it never counts as one
   if c.target == Tracker.SELF then return end
-  local on = f.onTarget[c.target]
-  if not on then
-    on = {}
-    f.onTarget[c.target] = on
+  local e = f.enemies[c.target]
+  if not e then
+    e = { casts = {} }
+    f.enemies[c.target] = e
     f.targets = f.targets + 1
   end
   -- How long you have been on an enemy counts from your first real spell on it:
   -- a few wand shots first must not make the coach think it is nearly dead.
-  if not f.engaged[c.target] and not REPEATS[c.name] then f.engaged[c.target] = c.at end
-  on[c.name] = (on[c.name] or 0) + 1
+  if not e.since and not REPEATS[c.name] then e.since = c.at end
+  e.casts[c.name] = (e.casts[c.name] or 0) + 1
+  e.last = c.at
 end
 
 -- info: target, targetLevel, elite, manaStart, manaMax, hasPet, demon
@@ -56,7 +57,9 @@ function Tracker:startFight(now, info)
   local f = {
     start = now, target = info.target, targetLevel = info.targetLevel, elite = info.elite,
     manaStart = info.manaStart, manaMax = info.manaMax, hadPet = info.hasPet, demon = info.demon,
-    casts = {}, spent = 0, spentBy = {}, swings = 0, onTarget = {}, engaged = {}, targets = 0,
+    casts = {}, spent = 0, spentBy = {}, swings = 0,
+    enemies = {},   -- key -> { casts = { [spell] = n }, since = your first real spell, last = your last cast, dead = when seen dead }
+    targets = 0,    -- how many you cast at, also the ones that died since
   }
   self.fight = f
   -- The spell you pulled with landed just before combat started: count it.
@@ -81,6 +84,8 @@ function Tracker:cast(now, name, cost, meta, targetKey, duration)
   local last = list[#list]
   if REPEATS[name] and last and last.name == name and last.target == targetKey then
     last.at, last.shots = now, (last.shots or 1) + 1
+    local e = self.fight and self.fight.enemies[targetKey]
+    if e then e.last = now end
     return
   end
   local lasts = meta.debuff and (duration or meta.debuff)
@@ -94,7 +99,7 @@ function Tracker:cast(now, name, cost, meta, targetKey, duration)
     if self.dotCount > 40 then
       self.dotCount = 0
       for key, d in pairs(self.dots) do if now >= d.expires then self.dots[key] = nil end end
-      for key in pairs(self.immune) do self.immune[key] = nil end
+      if not self.fight then self.immune = {} end
     end
   end
   if meta.totem then self.totems[meta.totem] = { name = name, expires = now + (meta.lasts or 60) } end
@@ -127,8 +132,8 @@ function Tracker:castMissed(now, immune, targetKey)
       if immune then self.immune[c.target .. "|" .. c.name] = true end
       local f = self.fight
       if f then
-        local on = f.onTarget[c.target]
-        if on and on[c.name] and on[c.name] > 0 then on[c.name] = on[c.name] - 1 end
+        local e = f.enemies[c.target]
+        if e and (e.casts[c.name] or 0) > 0 then e.casts[c.name] = e.casts[c.name] - 1 end
         f.missed = (f.missed or 0) + 1
         f.missedBy = f.missedBy or {}
         f.missedBy[c.name] = (f.missedBy[c.name] or 0) + 1
@@ -157,8 +162,29 @@ function Tracker:rename(from, to)
     end
   end
   if self.lastMiss and self.lastMiss.target == from then self.lastMiss.target = to end
+  local enemies = self.fight and self.fight.enemies or {}
+  enemies[to], enemies[from] = enemies[from], nil
+end
+
+-- Your target is seen dead: nothing ticks on it any more and it no longer counts.
+function Tracker:enemyDied(key, now)
+  for dotKey, d in pairs(self.dots) do if d.target == key then self.dots[dotKey] = nil end end
   local f = self.fight
-  for _, perEnemy in ipairs(f and { f.onTarget, f.engaged } or {}) do perEnemy[to], perEnemy[from] = perEnemy[from], nil end
+  if not f then return end
+  if f.targets == 0 and not f.enemies[key] then f.enemies[key] = { casts = {} } end   -- one you only swung at
+  local e = f.enemies[key]   -- nil: some corpse you clicked
+  if e and not e.dead then e.dead, f.lastDeath = now, now end
+end
+
+-- Living enemies you cast at in this fight. One that died to your damage over time while you
+-- were on another is never seen dead: after a while without a spell on it, it stops counting.
+local LOST = 15
+function Tracker:enemies(now, currentKey)
+  local n = 0
+  for key, e in pairs(self.fight and self.fight.enemies or {}) do
+    if not e.dead and (key == currentKey or now - e.last <= LOST or self:dotsOn(key, now)[1]) then n = n + 1 end
+  end
+  return n
 end
 
 -- A main-hand melee swing (the game's PLAYER_SWING, which Forever does not hide).
@@ -192,8 +218,8 @@ end
 function Tracker:timeOnTarget(targetKey, now)
   local f = self.fight
   if not f then return 0 end
-  local at = f.engaged[targetKey or "target"]
-  return at and (now - at) or 0
+  local e = f.enemies[targetKey or "target"]
+  return e and e.since and (now - e.since) or 0
 end
 
 -- Seconds left on your damage-over-time spell on that enemy (0 when gone).
@@ -265,8 +291,8 @@ end
 function Tracker:castsOnTarget(targetKey, name)
   local f = self.fight
   if not f then return 0 end
-  local on = f.onTarget[targetKey or "target"]
-  return on and on[name] or 0
+  local e = f.enemies[targetKey or "target"]
+  return e and e.casts[name] or 0
 end
 
 -- Ends the fight and returns its summary.
@@ -288,7 +314,7 @@ function Tracker:endFight(now, manaEnd, manaMax)
     casts = list, castCount = f.casts, spent = f.spent, spentBy = f.spentBy, swings = f.swings,
     manaStart = f.manaStart, manaEnd = manaEnd, manaMax = max, hadPet = f.hadPet, demon = f.demon,
     targets = math.max(1, f.targets), precast = f.precast == true,
-    missed = f.missed or 0, missedBy = f.missedBy or {},
+    missed = f.missed or 0, missedBy = f.missedBy or {}, killed = f.lastDeath ~= nil,
   }
   if max and max > 0 then
     if f.manaStart then summary.startPct = f.manaStart / max * 100 end
