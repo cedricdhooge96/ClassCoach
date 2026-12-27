@@ -285,8 +285,9 @@ function Engine.followKey(profile, s, chain, keySteps, at, fresh, max)
     if not canCast(K.key) then return chain, false end
     local left = leftOn(K.key)
     if left > 0.5 then
-      -- the key's next spell is still ticking: wait (the coach's filler), it is next
-      if not now.filler then return chain, false end
+      -- the key's next spell is still ticking: wait (the coach's filler), it is next. Unless another one
+      -- runs out before it: then you cast with the spells' own keys, and this one stayed behind.
+      if not now.filler or chain[2] and chain[2].key ~= K.key then return chain, false end
       first, from = now, at
     else
       -- the key's spell is due. The coach only overrides with a spell the key does not hold.

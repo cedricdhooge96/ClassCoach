@@ -10,7 +10,7 @@ local check, load, tick, cast, target, nextText = T.check, T.frozen, T.tick, T.c
 for _, noGcd in ipairs({ false, true }) do
 M.noGcdSpell = noGcd
 for _, kill in ipairs({ "none", 8, 12, 16, 25 }) do
-  for _, keyed in ipairs({ false, true }) do
+  for _, keyed in ipairs({ "unused", "pressed", "bound, but the spells cast with their own keys" }) do
     M.player({
       class = "WARLOCK", className = "Warlock", level = 13, mana = 300, maxMana = 300,
       spells = {
@@ -26,22 +26,22 @@ for _, kill in ipairs({ "none", 8, 12, 16, 25 }) do
     M.P.actions[2] = 5019; M.P.bindings.ACTIONBUTTON2 = "2"; M.fire("ACTIONBAR_SLOT_CHANGED", 2)
     ClassCoachCharDB.kill = kill ~= "none" and { avg = kill, n = 5 } or nil
     M.advance(3); tick(ns); M.advance(3); tick(ns)
-    if keyed then
+    if keyed ~= "unused" then
       SlashCmdList.CLASSCOACH("smart")
       M.P.bindings["CLICK ClassCoachSmartButton:LeftButton"] = "1"
       M.advance(2.5); tick(ns)
     end
-    target({ name = "Defias", level = 12, hostile = true, guid = "Creature-9" .. tostring(kill) .. tostring(keyed) })
+    target({ name = "Defias", level = 12, hostile = true, guid = "Creature-9" .. tostring(kill) .. keyed })
     M.advance(2.1); local f = tick(ns)
     local b = ns.Smart.button
-    local function go(id) if keyed then M.press(b) end cast(id) end
+    local function go(id) if keyed == "pressed" then M.press(b) end cast(id) end
     go(980); M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); M.advance(3)
     go(172); M.advance(1.5)
     go(348); M.advance(4.5)
     go(5019); M.advance(1)
     M.gcdUntil = M.now + 1   -- a wand shot just went off: the global cooldown runs
     f = tick(ns)
-    local tag = ("kill time %s, smart key %s%s"):format(tostring(kill), keyed and "bound" or "unused", noGcd and ", no global-cooldown spell on this client" or "")
+    local tag = ("kill time %s, smart key %s%s"):format(tostring(kill), keyed, noGcd and ", no global-cooldown spell on this client" or "")
     check(tag .. ": wand firing during the global cooldown, the next step still shows", f.name.text == "Shoot" and nextText(f):find("^Corruption in %d+s") ~= nil,
       f.name.text .. " / " .. nextText(f))
     M.gcdUntil = nil

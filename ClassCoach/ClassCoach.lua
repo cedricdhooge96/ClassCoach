@@ -614,7 +614,7 @@ local function tick()
   -- What you already did to this enemy, and what is still ticking on it.
   local key = s.target and s.target.key
   view.done, view.dots = {}, {}
-  if key then
+  if key and not s.target.dead then
     local recent = before > 0 and C.tracker:recent(key, before + 1, now, 30) or {}
     -- a wand that is still firing is not done yet: it moves to the left once you cast something else
     local last = recent[#recent]
@@ -650,6 +650,8 @@ local function tick()
       view.status = "Ready to pull."
       view.statusKind = "ok"
     end
+    -- the ring is about a friend: a line about your own Blessing right under it reads as his
+    if view.next and view.next.friend then view.status, view.statusKind = nil, nil end
     -- The journey panel is a separate thing: if it ever fails, the coach panel still draws.
     -- Its list is only built when its data was read again (every two seconds, or at once after
     -- C.journey = nil): the same list, five times over, was a quarter of the garbage of a refresh.
