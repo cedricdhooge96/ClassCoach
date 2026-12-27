@@ -607,7 +607,10 @@ end
 
 -- While the demo plays (which is when you place the coach) its plate also says how to move the
 -- coach and has a button that ends it. demo = { label, click }, or nil when it is over.
-function Panel.setDemo(demo) Panel.demo = demo end
+function Panel.setDemo(demo)
+  Panel.demo = demo
+  if not demo then Panel.msgUntil = nil end   -- its last line would stay above the ring for seconds
+end
 
 function Panel.resetPosition()
   if not Panel.frame then return end

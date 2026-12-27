@@ -63,6 +63,10 @@ end
 --   "preview"  only say what would go where
 local BAR_OF = { fight = 1, react = 2, prep = 3 }
 local BAR_TITLE = { fight = "Fight", react = "React", prep = "Prepare" }
+local function switchedOff(bars)
+  return ("Switched off, so left alone: %s. Turn %s on in Esc > Options > Action Bars, then do this again."):format(table.concat(bars, " and "),
+    #bars == 1 and "it" or "them")
+end
 -- The automatic pass (quiet) may put something on a button so often a minute, then it stops for the
 -- session: something else empties them again and again. A pass that finds nothing to do is free: one
 -- runs after every loot and every change of stance.
@@ -131,7 +135,7 @@ function C.setupBar(mode, quiet)
     local info = API.barInfo(bar)
     shown[group] = API.barShown(bar) ~= false
     if #entries > 0 and not shown[group] then
-      off[#off + 1] = ("%s (%d buttons for %s)"):format(info.name, #entries, BAR_TITLE[group]:lower())
+      off[#off + 1] = ("%s (%d button%s)"):format(info.name, #entries, #entries == 1 and "" or "s")
     elseif #entries > 0 then
       local r = { info = info, placed = {}, moved = {}, already = {}, full = {}, spilled = {} }
       results[group], homeless[group] = r, {}
@@ -225,7 +229,7 @@ function C.setupBar(mode, quiet)
     end
   end
   if #off > 0 then
-    report("Switched off: " .. table.concat(off, "; ") .. ". Turn it on in Esc > Options > Action Bars, then run /coach bar again.")
+    report(switchedOff(off))
     if quiet then noteOnce("automatic bar fill: switched off, so left out: " .. table.concat(off, "; ")) end
   end
   local others = otherBars(s)
@@ -287,7 +291,7 @@ function C.resetBars()
   end
   if next(backup.slots) then ClassCoachCharDB.barBackup = backup end
   if #failed > 0 then say("Could not be placed: " .. table.concat(failed, ", ") .. ".") end
-  if #off > 0 then say("Switched off, so left alone: " .. table.concat(off, ", ") .. ". Turn it on in Esc > Options > Action Bars, then run this again.") end
+  if #off > 0 then say(switchedOff(off)) end
   if lost > 0 then
     say(("%d button%s held something undo cannot put back (for example a mount): drag %s onto a bar again yourself."):format(lost,
       lost == 1 and "" or "s", lost == 1 and "it" or "those"))

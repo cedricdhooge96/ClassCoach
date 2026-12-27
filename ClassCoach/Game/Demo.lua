@@ -5,48 +5,58 @@ local C, API, Engine, say, safely = ns.C, ns.API, ns.Engine, ns.say, ns.safely
 -- so you can see and place it without fighting. It stops by itself when a
 -- fight starts.
 local function demoViews(real)
-  local s = C.lastState
+  local s, spells = C.lastState, C.profile.spells
   local plan = s and Engine.plan(C.profile, s, 6) or {}
-  local step, wait = {}, nil
+  -- A new character has one attack, not three: each spell once, and a view without what it shows is left out.
+  local step, wait, seen = {}, nil, {}
   for _, st in ipairs(plan) do
-    if st.filler then wait = wait or st elseif #step < 3 then step[#step + 1] = st end
+    if st.filler then wait = wait or st
+    elseif #step < 3 and not seen[st.label] then seen[st.label] = true; step[#step + 1] = st end
   end
-  local a = step[1] or wait
+  local a, b, c = step[1] or wait, step[2], step[3]
   if not a then return {} end
-  local b, c = step[2] or a, step[3] or step[2] or a
   wait = wait or { key = "attack", label = "Attack", icon = "Interface\\Icons\\INV_Sword_04", filler = true, melee = true, why = "Auto attack costs no mana." }
+  local function list(...)
+    local out = {}
+    for i = 1, select("#", ...) do
+      local v = select(i, ...)
+      if v then out[#out + 1] = v end
+    end
+    return out
+  end
   local function with(st, extra)
     local out = {}
     for k, v in pairs(st) do out[k] = v end
-    for k, v in pairs(extra or {}) do out[k] = v end
+    for k, v in pairs(extra) do out[k] = v end
     return out
   end
-  local function did(st, left, missed) return { label = st.label, icon = st.icon, left = left, missed = missed } end
-  -- a spell ticking on the enemy, for the icons above the ring
-  local function ticking(st, left, lasts) return { label = st.label, icon = st.icon, left = left, duration = lasts, start = GetTime() + left - lasts } end
-  local base = { usesMana = real.usesMana, drawMana = false, manaExact = true }
+  -- only what stays on the enemy has seconds left
+  local function lasts(st) return st and spells[st.key] and (spells[st.key].debuff or spells[st.key].mark) ~= nil end
+  local function did(st, left, missed) return st and { label = st.label, icon = st.icon, left = lasts(st) and left or nil, missed = missed } end
+  local function ticking(st, left, whole)
+    return lasts(st) and { label = st.label, icon = st.icon, left = left, duration = whole, start = GetTime() + left - whole }
+  end
+  local over = lasts(b) and b or lasts(a) and a or lasts(c) and c
+  local last = c or b or a
   local function view(fields)
-    local v = {}
-    for k, v0 in pairs(base) do v[k] = v0 end
-    for k, v0 in pairs(fields) do v[k] = v0 end
-    return v
+    fields.usesMana, fields.drawMana, fields.manaExact = real.usesMana, false, true
+    return fields
   end
   local drink = { text = "Mana 35%", hint = "Drink before the next pull.", icon = "Interface\\Icons\\INV_Drink_07", badge = "35" }
-  return {
-    { "Before a fight: what to fix first", view({ chain = { a, b, c }, planning = true, manaPct = 35, manaLevel = "medium",
+  return list(
+    real.usesMana and { "Before a fight: what to fix first", view({ chain = list(a, b, c), planning = true, manaPct = 35, manaLevel = "medium",
       missing = { drink }, status = drink.hint, statusKind = "warn" }) },
-    { "An enemy targeted: how to pull", view({ chain = { with(a, { why = a.why or "Pull with this." }), b, c }, manaPct = 100, manaLevel = "high" }) },
-    { "In the fight: next step", view({ inCombat = true, chain = { b, c, wait }, done = { did(a, 22) }, manaPct = 86, manaLevel = "high" }) },
-    { "The steady part of a fight", view({ inCombat = true, chain = { wait, with(b, { inSeconds = 6 }) }, done = { did(a, 14), did(b, 6), did(c, 9) },
-      dots = { ticking(a, 14, 24), ticking(b, 6, 12), ticking(c, 9, 15) },
+    { "An enemy targeted: how to pull", view({ chain = list(with(a, { why = a.why or "Pull with this." }), b, c), manaPct = 100, manaLevel = "high" }) },
+    b and { "In the fight: next step", view({ inCombat = true, chain = list(b, c, wait), done = list(did(a, 22)), manaPct = 86, manaLevel = "high" }) },
+    { "The steady part of a fight", view({ inCombat = true, chain = list(wait, a ~= wait and with(b or a, { inSeconds = 6 })), done = list(did(a, 14), did(b, 6), did(c, 9)),
+      dots = list(ticking(a, 14, 24), ticking(b, 6, 12), ticking(c, 9, 15)),
       manaPct = 62, manaLevel = "high" }) },
-    { "A spell ran out: the ring pulses", view({ inCombat = true, chain = { with(b, { why = b.label .. " ran out: cast it again." }), wait },
-      done = { did(a, 8), did(b, 0), did(c, 3) }, manaPct = 48, manaLevel = "medium" }) },
-    { "A spell was resisted", view({ inCombat = true, chain = { with(c, { retry = true, why = c.label .. " was resisted. Cast it again." }), wait },
-      done = { did(a, 5), did(b, 12), did(c, nil, "miss") }, manaPct = 40, manaLevel = "medium" }) },
-    { "Low mana: the advice changes", view({ inCombat = true, chain = { wait }, done = { did(b, 9), did(c, 4) }, manaPct = 14, manaLevel = "low",
-      status = "Mana is low: stop casting and finish with " .. wait.label .. ".", statusKind = "warn" }) },
-  }
+    over and { "A spell ran out: the ring pulses", view({ inCombat = true, chain = { with(over, { why = over.label .. " ran out: cast it again." }), wait },
+      done = list(over ~= a and did(a, 8), did(over, 0), over ~= c and did(c, 3)), manaPct = 48, manaLevel = "medium" }) },
+    last ~= wait and { "A spell was resisted", view({ inCombat = true, chain = { with(last, { retry = true, why = last.label .. " was resisted. Cast it again." }), wait },
+      done = list(last ~= a and did(a, 5), last ~= b and did(b, 12), did(last, nil, "miss")), manaPct = 40, manaLevel = "medium" }) },
+    real.usesMana and { "Low mana: the advice changes", view({ inCombat = true, chain = { wait }, done = list(did(a, 9), did(b, 4)), manaPct = 14, manaLevel = "low",
+      status = "Mana is low: stop casting and finish with " .. wait.label .. ".", statusKind = "warn" }) })
 end
 
 -- The demo is over. Returns the page of the settings window it was started from, if any.
