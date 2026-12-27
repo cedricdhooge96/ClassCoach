@@ -363,6 +363,7 @@ ClassCoachCharDB.kill = killKept
 -- pulled with the wand anyway: the time on the enemy starts with your first real spell
 local killBefore = ClassCoachCharDB.kill
 ClassCoachCharDB.kill = { n = 5, avg = 12 }   -- your enemies usually die in 12 seconds
+tick(ns)   -- the game refreshes between two fights: the coach reads your full mana then
 M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED")
 for _ = 1, 6 do cast(5019); M.advance(1.5) end
 f = tick(ns)

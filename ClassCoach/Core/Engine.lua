@@ -18,7 +18,8 @@ local State = {}
 State.__index = State
 
 -- fields: meta (the profile's spell table), killTime (average seconds per kill, or nil), demon,
--- level, now, inCombat, inGroup, usesMana, manaPct, manaExact,
+-- level, now, inCombat, inGroup, usesMana, manaPct (nil: unknown), manaExact, manaRegen (a second, or nil),
+-- manaPad (how far past a line the mana level has to be before it rises again),
 -- manaLevel, healthPct (nil when hidden), hasPet, target, hasWand, buffs (API.playerBuffs, or nil),
 -- buffsNow (they were read just now, not before the fight), mainHandBuff, offHandBuff, keys,
 -- spells (resolved by key), tracker, fightTime, check (ready/usable functions)
@@ -299,8 +300,7 @@ function Sim:pressed(key, cost)
     local sp = self.spells[key]
     self.mana = math.max(0, self.mana - (cost or sp and sp.cost or 0)) + (meta and meta.restores or 0) * self.manaMax
     if self.mana > self.manaMax then self.mana = self.manaMax end
-    self.manaPct = self.mana / self.manaMax * 100
-    self.manaLevel = ns.Mana.level(self.manaPct, self.profile.mana or {}, self.manaLevel)
+    self:newMana()
   end
   self.virtual[key] = (self.virtual[key] or 0) + 1
   self.virtualAt[key] = self.now
@@ -308,18 +308,21 @@ function Sim:pressed(key, cost)
   if meta and meta.cd then self.virtualCd[meta.cd == true and key or meta.cd] = self.now end
   self:advance(STEP)
 end
+-- The same width of line as the ring uses, or the plan promises a spell the ring does not give yet.
+function Sim:newMana()
+  self.manaPct = self.mana / self.manaMax * 100
+  self.manaLevel = ns.Mana.level(self.manaPct, self.profile.mana or {}, self.manaLevel, self.manaPad)
+end
 function Sim:advance(seconds)
   self.now = self.now + seconds
   self.fightTime = self.fightTime + seconds
 end
 -- Time passes with nothing cast (the wand, a melee swing): mana comes back
--- once five seconds have passed since the last spell, at the rate Core/Mana.lua
--- uses when the game gives none.
+-- once five seconds have passed since the last spell, at the rate the count uses.
 function Sim:wait(seconds)
   if self.mana and seconds > 5 then
-    self.mana = math.min(self.manaMax, self.mana + (seconds - 5) * ns.Mana.FALLBACK_REGEN * self.manaMax)
-    self.manaPct = self.mana / self.manaMax * 100
-    self.manaLevel = ns.Mana.level(self.manaPct, self.profile.mana or {}, self.manaLevel)
+    self.mana = math.min(self.manaMax, self.mana + (seconds - 5) * (self.manaRegen or ns.Mana.FALLBACK_REGEN * self.manaMax))
+    self:newMana()
   end
   self:advance(seconds)
 end

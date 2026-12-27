@@ -98,7 +98,7 @@ Unknown values (the game hiding something) count as "fine", so advice never free
 | Field / method | Meaning |
 |---|---|
 | `s.level`, `s.inCombat`, `s.inGroup`, `s.fightTime` | Basics |
-| `s.manaPct`, `s.manaLevel` (`"high"`/`"medium"`/`"low"`), `s.manaExact`, `s.usesMana` | Mana |
+| `s.manaPct`, `s.manaLevel` (`"high"`/`"medium"`/`"low"`), `s.manaExact`, `s.usesMana` | Mana. `s.manaPct` is `nil` while nobody can know it (after a login, until a rest, a drink or a spell you cannot pay for); the level is `"high"` then |
 | `s.target.exists`, `.hostile`, `.dead`, `.elite`, `.level` | Target (name may be hidden in combat) |
 | `s.target.kind` | The enemy's type (`"Undead"`, `"Demon"`, `"Beast"`...), kept from before the fight when the game hides it; nil when unknown |
 | `s.swingSpeed` | Seconds between your main-hand swings, read out of combat; nil when unknown |

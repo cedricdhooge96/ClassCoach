@@ -27,6 +27,7 @@ function issecretvalue(v) return rawequal(v, SECRET) end
 M.now = 1000
 function GetTime() return M.now end
 date = os.date
+function time() return 1766800000 + M.now end
 M.printed = {}
 function print(...)
   local parts = {}

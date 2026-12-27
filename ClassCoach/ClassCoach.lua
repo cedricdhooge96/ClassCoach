@@ -335,8 +335,6 @@ end
 -- Mana
 ---------------------------------------------------------------------------
 
-local RANK = { low = 1, medium = 2, high = 3 }   -- mana levels in order
-
 -- Exact when the game lets us read it; otherwise ClassCoach's own count (Core/Mana.lua).
 -- Returns a percentage (or nil) and whether it is exact.
 local DRINKS = { ["Drink"] = true, ["Refreshment"] = true, ["Food & Drink"] = true }
@@ -345,7 +343,6 @@ local function readMana(now, inCombat)
   local cur, max = API.mana()
   if max then C.manaMax = max end
   if cur and C.manaMax and C.manaMax > 0 then
-    C.lastMana = cur
     Mana.set(L, now, cur, C.manaMax)
     return math.max(0, math.min(100, cur / C.manaMax * 100)), true
   end
@@ -356,13 +353,18 @@ local function readMana(now, inCombat)
   end
   if C.manaAt and now - C.manaAt < 0.25 then return C.manaPct, false end
   C.manaAt = now
-  L.max = L.max or C.manaMax
-  local idle, casting = API.powerRegen()
-  local drinking = false
-  if not inCombat and C.buffs then
-    for name in pairs(DRINKS) do if C.buffs[name] then drinking = true end end
+  L.max = C.manaMax or L.max
+  local drink
+  for name in pairs(not inCombat and C.buffs and DRINKS or {}) do
+    local b = C.buffs[name]
+    if b then drink = API.drinkRate(b.id) or true end
   end
-  Mana.tick(L, now, { idle = idle, casting = casting, drinking = drinking })
+  -- The game hides your regen in a fight: go on with the last rate it gave. Not one read while
+  -- you drink: it may hold the drink, and would fill the count in ten seconds of the next fight.
+  local idle, casting = API.powerRegen()
+  if idle and C.buffs and not drink then C.regen = { idle = idle, casting = casting } end
+  local known = C.regen or (not drink and { idle = idle, casting = casting }) or {}
+  Mana.tick(L, now, { idle = known.idle, casting = known.casting, drink = drink })
   local probes = {}
   for _, p in ipairs(C.probes or {}) do
     local _, short = API.usable(p.id)
@@ -408,27 +410,15 @@ end
 
 local function buildState(now)
   local inCombat = API.inCombat() or C.tracker.fight ~= nil
-  local manaPct, exact = readMana(now, inCombat)
-  C.manaLevel = Mana.level(manaPct, C.profile.mana, C.manaLevel)
-  -- In a fight the estimate only goes down: the ledger adds regen between casts,
-  -- and a level climbing back over a line made a dropped spell come back (the
-  -- ring went back and forth). An exact reading from the game still counts.
-  local fight = C.tracker.fight
-  if fight ~= C.fightManaFor then C.fightMana, C.fightManaFor = nil, fight end   -- a new fight starts afresh
-  if inCombat and not exact then
-    if C.fightMana and RANK[C.manaLevel] and RANK[C.fightMana] and RANK[C.manaLevel] > RANK[C.fightMana] then
-      C.manaLevel = C.fightMana
-    end
-    C.fightMana = C.manaLevel
-  else
-    C.fightMana = inCombat and C.manaLevel or nil
-  end
   if not inCombat and (not C.buffsAt or now - C.buffsAt > 1 or C.aurasDirty) then
     C.buffsAt, C.aurasDirty = now, false
     C.buffs = API.aurasReadable(false) and API.playerBuffs() or nil
     C.mainHand, C.offHand = API.weaponBuff(0), API.weaponBuff(1)
     for element in pairs(API.TOTEM_SLOT) do C.tracker:setTotem(element, API.totemUp(element), now) end
   end
+  local manaPct, exact = readMana(now, inCombat)   -- after the buffs: a drink counts from its first second
+  local manaPad = inCombat and not exact and Mana.FIGHT_PAD or Mana.PAD
+  C.manaLevel = Mana.level(manaPct, C.profile.mana, C.manaLevel, manaPad)
   local hasPet = petState(inCombat)
   local demon
   if inCombat then demon = C.demonAtPull else demon = currentDemon(hasPet) end
@@ -438,6 +428,7 @@ local function buildState(now)
     killTime = ClassCoachDB.smartDots ~= false and kill and kill.n >= KILL_SAMPLES and kill.avg or nil,
     now = now, level = C.level or API.level(), inCombat = inCombat, inGroup = API.inGroup(),
     usesMana = C.usesMana, manaPct = manaPct, manaExact = exact, manaLevel = C.manaLevel, manaMax = C.manaMax,
+    manaPad = manaPad, manaRegen = C.regen and C.regen.idle,
     healthPct = (not inCombat) and API.healthPct() or nil, hasPet = hasPet,
     target = currentTarget(), hasWand = C.hasWand, swingSpeed = C.swingSpeed,
     inMelee = API.inMeleeRange(), buffs = C.buffs, buffsNow = not inCombat, mainHandBuff = C.mainHand, offHandBuff = C.offHand,
@@ -555,6 +546,8 @@ local function tick()
       -- the panel shows each as the icon of what fixes it; the line under them explains the first
       view.status = missing[1].hint
       view.statusKind = "warn"
+    elseif s.usesMana and not s.manaPct then
+      view.status = "Is your mana bar full? I can't read it yet. Then pull."
     else
       view.status = "Ready to pull."
       view.statusKind = "ok"
@@ -726,8 +719,6 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
   -- (seen in game: Lightning Shield under "already cast" with "You cast it on this enemy").
   if meta and (meta.self or meta.totem or meta.summons or meta.restores) then onKey = Tracker.SELF end
   local sp = C.spells[key]
-  -- Out of combat the next exact reading may come after combat starts: keep our own count right.
-  if not C.tracker.fight and C.lastMana and cost and cost > 0 then C.lastMana = math.max(0, C.lastMana - cost) end
   Mana.spend(C.ledger, GetTime(), cost or 0, meta and meta.restores and C.manaMax and meta.restores * C.manaMax or 0)
   C.tracker:cast(GetTime(), key, cost or 0, meta, onKey, sp and sp.duration)
   -- In a fight nobody reads your buffs again: a recast starts the time read before it anew.
@@ -789,7 +780,7 @@ function handlers.PLAYER_REGEN_DISABLED()
   C.demonAtPull = C.lastState and C.lastState.demon
   C.tracker:startFight(GetTime(), {
     target = t.hostile and t.name or nil, targetLevel = t.level, elite = t.elite,
-    manaStart = C.lastMana, manaMax = C.manaMax, hasPet = C.petAtPull, demon = C.demonAtPull,
+    manaStart = C.ledger.known and C.ledger.mana or nil, manaMax = C.manaMax, hasPet = C.petAtPull, demon = C.demonAtPull,
   })
   local pct = C.lastState and tonumber(C.lastState.manaPct)
   ns.Trace.add("fight", "started on %s, mana %s, demon %s", ns.Trace.unit("target"), pct and ("%.0f%%"):format(pct) or "?", tostring(C.demonAtPull))
@@ -829,7 +820,7 @@ end
 
 local function finishFight()
   local cur, max = API.mana()
-  local summary = C.tracker:endFight(GetTime(), cur, max)
+  local summary = C.tracker:endFight(GetTime(), cur or C.ledger.known and C.ledger.mana or nil, max)
   ns.Trace.add("fight", "ended%s", summary and (", %.0fs, %d casts"):format(tonumber(summary.duration) or 0, type(summary.casts) == "table" and #summary.casts or 0) or "")
   if not summary or summary.duration < 3 then return end
   -- Learn how long your kills take: it decides when a new damage-over-time spell is wasted.
@@ -900,6 +891,17 @@ function handlers.BAG_UPDATE_DELAYED() C.bagsChanged = true; C.suppliesStale = t
 -- At a vendor the journey panel checks your supplies.
 function handlers.MERCHANT_SHOW() C.atVendor = true; C.journey = nil end
 function handlers.MERCHANT_CLOSED() C.atVendor = false; C.journey = nil end
+
+-- Also at /reload: the count of your mana goes on there. Later than that it says nothing any more.
+local MANA_KEEPS = 600
+function handlers.PLAYER_LOGOUT()
+  ClassCoachCharDB.mana = C.ledger.known and { mana = C.ledger.mana, at = time() } or nil
+end
+local function savedMana()
+  local saved = ClassCoachCharDB.mana
+  if type(saved) ~= "table" or type(saved.mana) ~= "number" or type(saved.at) ~= "number" then return end
+  if math.abs(time() - saved.at) <= MANA_KEEPS then Mana.set(C.ledger, GetTime(), saved.mana) end
+end
 
 function handlers.PLAYER_LEVEL_UP(level)
   level = API.plain(level)
@@ -1010,8 +1012,7 @@ local function start()
   chooseProfile()
   local ok, err = pcall(rescan)
   if not ok then log("first scan error: %s", tostring(err)) end
-  local mana, max = API.mana()
-  C.lastMana, C.manaMax = mana, max
+  savedMana()
   C.fontsFrom = GetTime() + 3   -- ClassCoach's typefaces go on a few seconds after login, never while the addon loads
   ns.Panel.classTint = { API.classColor() }   -- the lantern light under the coach takes your class colour
   ns.Panel.create(ClassCoachCharDB, ClassCoachDB)

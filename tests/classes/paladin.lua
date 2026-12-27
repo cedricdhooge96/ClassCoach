@@ -99,7 +99,7 @@ M.player({ class = "PALADIN", className = "Paladin", level = 44, mana = 2000, ma
 M.P.swingSpeed = 3.6
 M.P.unusable = { [24275] = true }   -- the enemy is above 20% health
 M.P.buffs = { ["Blessing of Kings"] = true, ["Devotion Aura"] = true, ["Well Fed"] = true }
-M.fire("PLAYER_LEVEL_UP", 44); M.fire("SPELLS_CHANGED"); M.advance(31)
+M.fire("PLAYER_LEVEL_UP", 44); M.fire("SPELLS_CHANGED"); M.advance(31); tick(ns)
 target({ name = "Ogre", level = 43, hostile = true, guid = "Creature-44", kind = "Giant" })
 M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true
 for _, id in ipairs({ 20305, 20271 }) do cast(id); M.advance(1.5) end

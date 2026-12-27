@@ -160,7 +160,7 @@ end
 -- Every Forever function ClassCoach calls. /coach check lists the ones this
 -- client does not have, so a change in a Forever patch shows up by name.
 local NEEDS = {
-  "issecretvalue", "GetTime", "GetBuildInfo", "PlaySound", "GetProfessions", "GetProfessionInfo", "InCombatLockdown", "IsInGroup", "IsResting", "GetXPExhaustion", "GetTotemInfo",
+  "issecretvalue", "GetTime", "time", "GetBuildInfo", "PlaySound", "GetProfessions", "GetProfessionInfo", "InCombatLockdown", "IsInGroup", "IsResting", "GetXPExhaustion", "GetTotemInfo",
   "GetInventoryItemID", "GetInventoryItemDurability", "CanMerchantRepair", "GetActionInfo", "GetActionBarToggles", "PlaceAction", "PickupAction",
   "PickupMacro", "ClearCursor", "CreateMacro", "EditMacro", "GetMacroBody", "GetMacroIndexByName", "GetMacroInfo", "GetNumMacros",
   "GetBindingKey", "GetBindingAction", "SetBinding", "SetBindingClick", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
@@ -291,6 +291,15 @@ function API.dotDuration(id)
   local seconds = tonumber(text:match("over (%d+) sec"))
   if seconds and seconds >= 3 and seconds <= 120 then return seconds end
   return nil
+end
+
+-- Mana per second a drink gives, from its buff's text ("Restores 151 mana over 18 sec"). nil when the text says no such thing.
+function API.drinkRate(id)
+  local text = plain(try(C_Spell.GetSpellDescription, id))
+  if type(text) ~= "string" then return nil end
+  local mana, seconds = text:match("([%d,]+) mana over (%d+) sec")
+  mana, seconds = tonumber(mana and (mana:gsub(",", ""))), tonumber(seconds)
+  return mana and seconds and seconds > 0 and mana / seconds or nil
 end
 
 ---------------------------------------------------------------------------
