@@ -2,7 +2,7 @@
 
 ## 1.3.0
 
-**Shift+1 to 6 for your emergencies.** The game gives Action Bar 2 no keys, and in an emergency a click comes too late. One button (`/coach setup`, or the page Action bars) lets Shift with a number press the button above that number. A key you use for something else is left alone, and the same button undoes it. It replaces "Stop Shift+number from changing my main bar".
+**Shift+1 to 6 for your emergencies.** In an emergency a click on Action Bar 2 comes too late. One button (`/coach setup`, or the page Action bars) lets Shift with a number press the button above that number. A key you use for something else is left alone, and the same button undoes it. It replaces "Stop Shift+number from changing my main bar".
 
 **The same emergency on the same button for every class.** Action Bar 2 starts with what stops a cast, then your defence, what holds an enemy, what gets you away, your strongest save and the healing potion. **A Holy Priest** finds the heals on the main bar. Your own bars do not move: `/coach bar reset` gives the new order, `/coach bar undo` takes it back.
 
@@ -12,7 +12,7 @@
 
 **You see what goes where.** The page Action bars says which spells belong on which bar, and why. Is a bar switched off, hidden or too short? Then the coach says so and where to change it, in the words of your own game. It never switches a bar on for you: on Forever that can make your main bar disappear in fights.
 
-**Bartender4, Dominos and ElvUI.** The button to press lights up on their bars too.
+**Bartender4, Dominos and ElvUI.** The button to press should light up on their bars too. This was made from what these addons say about themselves, not yet tried in the game with each: tell us when it does not.
 
 **Less nagging.** A spell that you cast in fights with an addon like OPie, BindPad or Clique is no longer called missing.
 

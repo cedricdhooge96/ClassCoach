@@ -439,7 +439,7 @@ function C.undoBars()
   end
   if not next(backup.slots) then remember(nil) end
   say(("Put back: %d button%s as before the reset.%s"):format(restored, restored == 1 and "" or "s", failed > 0
-    and (" %d could not be put back now (a spell you do not have, a deleted macro, an item you do not carry). Type /coach bar undo again when you have it."):format(failed) or ""))
+    and (" %d could not be put back now (a spell you do not have, a deleted macro, an item you do not carry, or a bar of a stance or form you are not in). Type /coach bar undo again when that has changed."):format(failed) or ""))
   C.rescanKeysSoon()
   return true
 end

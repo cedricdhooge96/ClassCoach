@@ -1172,7 +1172,7 @@ local function rebind(key, did) if did then try(SetBinding, key, did) else try(S
 -- Do your key bindings belong to this character? Else to the account.
 function API.ownBindings() return plain(try(GetCurrentBindingSet)) == 2 end
 
--- Shift+1 to 6 for the first six buttons of Action Bar 2: the game gives that bar no keys, and an
+-- Shift+1 to 6 for the first six buttons of Action Bar 2: by the guides that bar starts without keys, and an
 -- emergency that has to be clicked comes too late. Only a key that still turns the pages of the main
 -- bar, or does nothing, and only for a button without a key. Out of combat only.
 -- Returns what each key it took did before, { ["SHIFT-1"] = "ACTIONPAGE1" or false }, and the keys that do something else.
