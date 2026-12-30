@@ -93,11 +93,14 @@ local function over() M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.adva
 local function fresh(more) M.P.mana = 2000; M.P.cooldowns = {}; look(1); return enemy(more) end
 -- In a fight the number is hidden: the coach sees that you cannot pay for a spell any more.
 local function dry() M.P.mana = 10; look(1) end
+local function line() return ns.Panel.frame.status.text end
+-- The tank has it: in a group the fight begins with that, not with your cast.
+local function tanked(t) t.fighting = true; look() end
 local function family(name)
   for _, f in ipairs(ns.Engine.choices(ns.C.profile, ns.C.lastState)) do if f.id == name then return f end end
 end
 local function tip(fight)
-  for k, v in pairs({ castCount = {}, spentBy = {}, duration = 20, endPct = 80 }) do if fight[k] == nil then fight[k] = v end end
+  for k, v in pairs({ castCount = {}, spentBy = {}, duration = 20, endPct = 80, targets = 1 }) do if fight[k] == nil then fight[k] = v end end
   for _, rule in ipairs(ns.C.profile.tips) do local said = rule(fight, ns.C.lastState); if said then return said end end
   return ""
 end
@@ -113,6 +116,10 @@ login("Frost", 8)
 fresh(); round("level 8: Frostbolt, Fire Blast to finish, the wand", 5, "Frostbolt > Frostbolt > Frostbolt > Fire Blast > Shoot"); over()
 M.P.mana = 700; M.P.cooldowns = {}; enemy()
 round("half your mana: one Frostbolt less, then the wand", 3, "Frostbolt > Frostbolt > Shoot"); over()
+
+M.P.group = true; fresh({ elite = true }); press("Frostbolt"); press("Frostbolt"); press("Frostbolt")
+check("a strong enemy is not called nearly dead", ring() == "Fire Blast" and why():find("dead", 1, true) == nil, ring() .. " " .. why())
+M.P.group = nil; over()
 
 login("Frost", 24)
 local foe = fresh()
@@ -134,6 +141,27 @@ check("never on an enemy that is not frozen", ring() ~= "Ice Lance", ring())
 M.P.lit = { [id["Ice Lance"]] = true }; look()
 check("unless the game lights it up", ring() == "Ice Lance", ring())
 M.P.lit = nil; look()
+over()
+-- both in one moment: the Frostbolt that ended as Frost Nova went off
+foe = fresh({ inMelee = true }); press("Frostbolt"); T.cast(id["Frostbolt"]); press("Frost Nova"); foe.inMelee = false; look()
+check("Frost Nova at the end of a Frostbolt: still in the ice", ring() == "Frostbolt" and why():find("stuck in the ice", 1, true) ~= nil, ring() .. " " .. why())
+over()
+foe = fresh({ inMelee = true }); press("Frostbolt"); dry()
+check("low mana, a normal enemy: no Frost Nova, the first wand shot would break it", ring() == "Shoot", ring())
+over()
+-- two enemies, alone
+fresh(); press("Frostbolt")
+check("one enemy: nothing about Polymorph", line():find("Polymorph", 1, true) == nil, line())
+enemy(); press("Frostbolt")
+check("two enemies: Polymorph for the other one", ns.C.lastState:enemies() == 2 and line():find("cast Polymorph on the other", 1, true) ~= nil, line())
+press("Polymorph"); check("...then leave the sheep alone", line():find("wakes the sheep", 1, true) ~= nil, line())
+enemy(); look(); check("...and nothing more about it", line():find("Polymorph", 1, true) == nil, line())
+over()
+fresh({ kind = "Undead" }); press("Frostbolt")
+M.P.plates = { nameplate1 = { name = "Ghoul", level = 24, hostile = true, guid = "Ghoul-1", threat = 3 }, nameplate2 = { name = "Ghoul", level = 24, hostile = true, guid = "Ghoul-2", threat = 3 } }
+for unit in pairs(M.P.plates) do M.fire("NAME_PLATE_UNIT_ADDED", unit) end
+look(1); check("an undead one: nothing about Polymorph", ns.C.lastState:enemies() == 2 and line():find("Polymorph", 1, true) == nil, ns.C.lastState:enemies() .. " " .. line())
+M.P.plates = nil; for i = 1, 2 do M.fire("NAME_PLATE_UNIT_REMOVED", "nameplate" .. i) end
 over()
 
 login("Frost", 33)
@@ -159,6 +187,16 @@ round("elite at 50: Ice Barrier, five Frostbolts, Cone of Cold", 8, "Ice Barrier
 dry()
 check("almost no mana on an elite: Evocation", ring() == "Evocation", ring())
 over()
+foe = fresh({ elite = true, inMelee = true }); press("Frostbolt"); press("Frost Nova"); look(9); M.P.cooldowns[id["Evocation"]] = nil; dry()
+check("low mana, next to you and no Frost Nova: no Evocation", ring() == "Shoot", ring())
+M.P.cooldowns[id["Frost Nova"]], M.P.mana = nil, 200; look(20)
+check("...with Frost Nova: freeze it for Evocation", ring() == "Frost Nova" and why():find("then cast Evocation", 1, true) ~= nil, ring() .. " " .. why())
+press("Frost Nova")
+check("...and then Evocation, from a few steps away", ring() == "Evocation" and why():find("walk back", 1, true) ~= nil, ring() .. " " .. why())
+over()
+M.P.group = true; foe = fresh({ elite = true }); tanked(foe); M.advance(60); M.P.mana = 800; look(1); press("Frostbolt")
+check("in a group at half mana: Frostbolt, not a new Ice Barrier", ring() == "Frostbolt", ring())
+M.P.group = nil; over()
 fresh(); look()
 look(60); check("Ice Barrier again before a pull once it runs out", ring() == "Ice Barrier", ring())
 press("Ice Barrier"); press("Frostbolt"); dry()
@@ -196,7 +234,15 @@ target(nil)
 -- the goals after a fight
 check("tip: Ice Lance on what is not frozen", tip({ castCount = { ["Ice Lance"] = 4, Frostbolt = 3 } }):find("weak on an enemy that is not frozen", 1, true) ~= nil)
 check("tip: frozen, but no Ice Lance", tip({ castCount = { ["Frost Nova"] = 1, Frostbolt = 5 } }):find("did not use Ice Lance", 1, true) ~= nil)
-check("tip: no Frost Nova in a long fight", tip({ castCount = { Frostbolt = 5 } }):find("freeze it with Frost Nova", 1, true) ~= nil)
+check("tip: no Frost Nova in a long fight", tip({ castCount = { Frostbolt = 5 } }):find("Freeze it with Frost Nova", 1, true) ~= nil)
+-- a goal only for what the ring did ask, and what was possible
+check("tip: Evocation, while it was ready", tip({ castCount = { ["Frost Nova"] = 1, ["Ice Lance"] = 1 }, elite = true, duration = 40, endPct = 5 }):find("cast Evocation", 1, true) ~= nil)
+check("...not for a normal enemy", tip({ castCount = { ["Frost Nova"] = 1, ["Ice Lance"] = 1, Shoot = 1 }, duration = 40, endPct = 5 }) == "")
+T.cast(id["Evocation"]); T.cast(id["Frost Nova"]); look(3)
+check("...nor two minutes after the last one", tip({ castCount = { ["Frost Nova"] = 1, ["Ice Lance"] = 1 }, elite = true, duration = 40, endPct = 5 }) == "")
+check("it died in the ice at once: no tip about Ice Lance", tip({ castCount = { ["Frost Nova"] = 1, Frostbolt = 5 } }) == "")
+check("the ring never asked for the wand: no tip about it", tip({ castCount = { ["Frost Nova"] = 1, ["Ice Lance"] = 1, Frostbolt = 5 }, endPct = 40 }) == "")
+check("tip: two enemies and no Polymorph", tip({ castCount = { ["Frost Nova"] = 1, ["Ice Lance"] = 1 }, targets = 2 }):find("Polymorph on one", 1, true) ~= nil)
 check("a good fight: no tip", tip({ castCount = { ["Frost Nova"] = 1, ["Ice Lance"] = 1, Frostbolt = 5, Shoot = 1 } }) == "")
 
 -- out of water and food: conjure, not buy
@@ -263,7 +309,18 @@ round("28: Frostbolt, Arcane Wrath, the round of three, Arcane Missiles, Fire Bl
   "Frostbolt > Arcane Wrath > Arcane Blast > Arcane Blast > Arcane Blast > Arcane Wrath > Arcane Missiles > Fire Blast > Shoot")
 over()
 
+login("Arcane", 16)
+foe = fresh(); for _ = 1, 4 do press("Frostbolt") end; press("Fire Blast"); foe.inMelee = true; look()
+check("16: it reached you, Frost Nova", ring() == "Frost Nova", ring())
+press("Frost Nova"); check("...then a cast, not the wand that breaks the ice", ring() == "Frostbolt", ring())
+press("Frostbolt"); foe.inMelee = false; check("...and then the wand", ring() == "Shoot", ring())
+over()
+
 login("Arcane", 22)
+M.P.group = true; foe = fresh(); look()
+check("in a group: Arcane Blast once the tank has it", why():find("Then Arcane Blast", 1, true) ~= nil, why())
+tanked(foe); check("...and that is what comes", ring() == "Arcane Blast", ring())
+M.P.group = nil; over(); look(20)
 foe = fresh(); press("Frostbolt")
 check("Arcane Blast counts the round", ring() == "Arcane Blast" and why():find("1 of 3", 1, true) ~= nil, why())
 press("Arcane Blast"); check("...the second", why():find("2 of 3", 1, true) ~= nil, why())
@@ -281,9 +338,14 @@ M.P.lit = nil; over()
 login("Arcane", 60, { build = 2 })
 M.P.group = true; foe = fresh({ elite = true }); look()
 check("60: pull with Pyroblast, after the tank", ring() == "Pyroblast" and why():find("let the tank", 1, true) ~= nil, ring() .. " " .. why())
-round("60 in a group: three stacks, Arcane Power, Pyroblast after two Fire Blasts, then Arcane Wrath without a cast time", 10,
-  "Pyroblast > Fire Blast > Arcane Blast > Arcane Blast > Arcane Blast > Arcane Power > Fire Blast > Pyroblast > Presence of Mind > Arcane Wrath")
+tanked(foe); check("...also at the moment the tank has it", ring() == "Pyroblast" and why():find("The tank has it", 1, true) ~= nil, ring() .. " " .. why())
+round("60 in a group: three stacks, Arcane Power, then Arcane Wrath without a cast time", 9,
+  "Pyroblast > Fire Blast > Arcane Blast > Arcane Blast > Arcane Blast > Arcane Power > Fire Blast > Presence of Mind > Arcane Wrath")
+look(3); check("two Fire Blasts: no Pyroblast yet", ring() == "Fire Blast", ring())
+press("Fire Blast"); check("three: Pyroblast", ring() == "Pyroblast", ring())
+press("Pyroblast")
 check("never two Pyroblasts in a row", ring() ~= "Pyroblast", ring())
+check("in a group at 60 the ring never stops the Blasts: no tip", tip({ castCount = { ["Arcane Blast"] = 12, ["Arcane Power"] = 1, ["Arcane Wrath"] = 1 }, endPct = 20 }) == "")
 M.P.group = nil; over()
 look(2); check("Arcane wears Mage Armor, also alone", family("armor").pick == "Mage Armor", family("armor").pick)
 check("tip: too many Arcane Blasts", tip({ castCount = { ["Arcane Blast"] = 7, ["Arcane Missiles"] = 1 }, endPct = 20 }):find("each one costs more", 1, true) == nil
@@ -296,15 +358,25 @@ login("Fire", 60, { build = 3 })
 M.P.group = true; fresh({ elite = true })
 round("60 in a group: Pyroblast, five Scorches, Combustion, Fire Blast, one Arcane Blast, Fireball", 10,
   "Pyroblast > Scorch > Scorch > Scorch > Scorch > Scorch > Combustion > Fire Blast > Arcane Blast > Fireball")
-look(6); press("Fire Blast")
-check("two Fire Blasts: Pyroblast", ring() == "Pyroblast", ring())
-press("Pyroblast"); look(12); check("Scorch again before the five run out", ring() == "Scorch" and why():find("Refresh", 1, true) ~= nil, ring() .. " " .. why())
+look(4); press("Fire Blast"); check("two Fire Blasts: not yet", ring() ~= "Pyroblast", ring())
+look(5); press("Fire Blast"); check("three Fire Blasts: Pyroblast", ring() == "Pyroblast", ring())
+press("Pyroblast"); look(5); press("Fire Blast"); check("one Fire Blast after it: not again", ring() ~= "Pyroblast", ring()); check("Scorch again before the five run out", ring() == "Scorch" and why():find("Refresh", 1, true) ~= nil, ring() .. " " .. why())
 M.P.group = nil; over()
+check("many enemies: no tip about Scorch or Fire Blast", tip({ castCount = { Flamestrike = 2, ["Arcane Explosion"] = 5, ["Frost Nova"] = 1 }, elite = true, targets = 3, duration = 40 }) == "")
 login("Fire", 60, { build = 4 })
 fresh({ elite = true }); for _ = 1, 6 do press("Scorch") end; press("Fire Blast")
-check("the build with Frost: Frostfire Bolt instead of Fireball", ring() == "Frostfire Bolt", ring())
+check("the build with Frost: Frostfire Bolt instead of Fireball", ring() == "Frostfire Bolt" and why():find("Fingers of Frost on you? Then press Ice Lance", 1, true) ~= nil, ring() .. " " .. why())
+local none = function() end
+local onBar = false
+for _, entry in ipairs(ns.Engine.bars(ns.C.profile, ns.C.lastState, { macro = none, book = none, item = none }).fight) do onBar = onBar or entry.label == "Ice Lance" end
+check("...and its Ice Lance is on the bar", onBar)
 over()
 login("Fire", 50)
+M.P.group = true; foe = fresh(); press("Pyroblast"); M.P.plates = {}
+for i = 1, 3 do M.P.plates["nameplate" .. i] = { name = "Rat", level = 50, hostile = true, guid = "Bat-" .. i, fighting = true }; M.fire("NAME_PLATE_UNIT_ADDED", "nameplate" .. i) end
+look(); round("a group against many: Flamestrike, Blast Wave, Cone of Cold, Arcane Explosion", 4, "Flamestrike > Blast Wave > Cone of Cold > Arcane Explosion")
+M.P.plates, M.P.group = nil, nil; for i = 1, 3 do M.fire("NAME_PLATE_UNIT_REMOVED", "nameplate" .. i) end
+over()
 foe = fresh(); look()
 check("a normal enemy: Frostfire Bolt, no slow Pyroblast", ring() == "Frostfire Bolt", ring())
 round("50: Frostfire Bolt, two Arcane Blasts, Arcane Missiles, Fire Blast, then Scorch when it is close", 5,
