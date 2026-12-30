@@ -11,10 +11,19 @@ ns.Journey = Journey
 local WIDTH, ROWS, ICON_SIZE, PAD = 244, 5, 20, 10
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 
+-- A right-click: `change` puts lines away or brings them back. Not in a fight: the list stands still then.
+local function redraw(change)
+  if ns.API.inCombat() then return end
+  change(Journey.charDB.putAway)
+  ns.Style.hideTooltip()   -- another line comes under the mouse
+  ns.C.journey = nil
+  ns.C.refreshNow()
+end
+
 -- One to-do: an icon like a spell button, its text, and the full advice on mouse-over.
 local function row(parent)
   local S = ns.Style
-  local r = CreateFrame("Frame", nil, parent)
+  local r = CreateFrame("Button", nil, parent)
   r:SetSize(WIDTH - 2 * PAD, ICON_SIZE)
   local icon = r:CreateTexture(nil, "ARTWORK")
   icon:SetSize(ICON_SIZE, ICON_SIZE)
@@ -45,6 +54,11 @@ local function row(parent)
   r:EnableMouse(true)
   r:SetScript("OnEnter", S.guard(function(self) self.lit:Show(); S.tooltip(self) end))
   r:SetScript("OnLeave", S.guard(function(self) self.lit:Hide(); S.hideTooltip(self) end))
+  r:RegisterForClicks("RightButtonUp")
+  r:SetScript("OnClick", S.guard(function(self)
+    local key = self.key
+    if key then redraw(function(putAway) putAway[key] = true end) end
+  end))
   -- dragging a row drags the panel
   r:RegisterForDrag("LeftButton")
   r:SetScript("OnDragStart", S.guard(function() local s = parent:GetScript("OnDragStart"); if s then s(parent) end end))
@@ -109,7 +123,10 @@ function Journey.create(charDB, db)
   f.more.icon:Hide()
   f.more.label:SetPoint("LEFT", 0, 0)
   f.more.label:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
-  f.more.title = "Also on your list"
+  f.more:SetScript("OnClick", S.guard(function(self)
+    local keys = self.away or {}
+    if #keys > 0 then redraw(function(putAway) for _, key in ipairs(keys) do putAway[key] = nil end end) end
+  end))
   f.allSet = S.text(f, "body", 12, C.ok)
   f.hint = S.text(f, "body", 11, C.muted)
   f.why = S.text(f, "body", 11, C.muted)
@@ -141,8 +158,9 @@ function Journey.makeRoom()
   if Journey.frame and Journey.charDB.journeyPos == nil and ns.API.inGroup() ~= Journey.grouped then Journey.place() end
 end
 
--- view = { title, inCombat, xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon, why } } }
--- lines as Engine.journey orders them: "where", then "do", then the rest; those after `shown` go behind "+N more".
+-- view = { title, inCombat, xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon, why, key } }, away = { key } }
+-- lines as Engine.journey orders them: "where", then "do", then the rest; those after `shown` go behind "+N more",
+-- and there the keys in `away` are brought back.
 function Journey.render(view)
   local f = Journey.frame
   if not f then return end
@@ -223,7 +241,8 @@ function Journey.render(view)
       r.stripe:SetShown(now and firstHint == nil)
       r.label:SetTextColor(c[1], c[2], c[3])
       ns.Style.set(r.label, item.text)
-      r.title, r.hint = item.text, item.hint
+      r.title, r.hint, r.key = item.text, item.hint, item.key
+      r.rightClick = item.key and "put this away for this character"
       r:SetPoint("TOPLEFT", PAD, y)
       r:Show()
       y = y - ICON_SIZE - 8
@@ -236,16 +255,22 @@ function Journey.render(view)
       end
     else
       r.label:SetText("")
-      r.title, r.hint = nil, nil
+      r.title, r.hint, r.key = nil, nil, nil
       r:Hide()
     end
   end
   f.more:ClearAllPoints()
-  if #lines > shown then
-    local rest = {}
+  local away = view.away or {}
+  if #lines > shown or #away > 0 then
+    local rest, says = {}, {}
     for i = shown + 1, #lines do rest[#rest + 1] = lines[i].text end
-    ns.Style.set(f.more.label, ("+%d more"):format(#rest))
+    if #rest > 0 then says[1] = ("+%d more"):format(#rest) end
+    if #away > 0 then says[#says + 1] = #away .. " put away" end
+    ns.Style.set(f.more.label, table.concat(says, " · "))
+    f.more.title = #rest > 0 and "Also on your list" or "Put away by you"
     f.more.hint = table.concat(rest, "\n")
+    f.more.away = away
+    f.more.rightClick = #away > 0 and (#away == 1 and "bring back the line you put away" or ("bring back the %d lines you put away"):format(#away))
     f.more:SetPoint("TOPLEFT", PAD, y)
     f.more:Show()
     y = y - 14 - 4

@@ -11,12 +11,6 @@ ns.Options = Options
 -- Each entry: a section header, or one setting.
 --   key      where it is stored (ClassCoachDB, or ClassCoachCharDB with perChar)
 --   kind     "check", "slider" (min, max, step, unit) or "choice" (choices = function)
-local function professionChoices()
-  local list = { { "auto", "Suggest one for my class" } }
-  for _, name in ipairs(ns.ProfessionPicks.primary) do list[#list + 1] = { name, name } end
-  return list
-end
-
 local function legacyChoices()
   local list = { { "auto", "Pick one for me" } }
   for _, goal in ipairs(ns.LegacyData.goals) do list[#list + 1] = { goal.id, goal.name } end
@@ -86,16 +80,8 @@ local function layout()
 
     { header = "Professions" },
     { key = "professionGoal", kind = "choice", fixed = true, name = "What I want from my professions", default = "gear",
-      tip = "Decides which two professions the coach suggests for your class, while you have a profession slot free.",
+      tip = "Decides which two professions the coach suggests for your class, while you have a profession slot free. A suggestion you do not want: right-click it in the journey list.",
       choices = function() return ns.ProfessionPicks.goals end },
-    { key = "professionA", perChar = true, kind = "choice", fixed = true, name = "My first profession", default = "auto",
-      tip = "Pick one yourself for this character, or leave it to the goal above.",
-      choices = professionChoices },
-    { key = "professionB", perChar = true, kind = "choice", fixed = true, name = "My second profession", default = "auto",
-      tip = "Pick one yourself for this character, or leave it to the goal above.",
-      choices = professionChoices },
-    { key = "remindSecondary", kind = "check", name = "Suggest First Aid, Cooking and Fishing", default = true,
-      tip = "In Forever these three use no profession slot, so every character can learn them all." },
 
     { header = "Legacy points" },   -- drawn by its own page, UI/Legacy.lua
     { key = "legacyGoal", perChar = true, kind = "choice", fixed = true, name = "What I want from them", default = "auto",
@@ -148,6 +134,7 @@ function Options.sanitize(db, charDB)
   if type(kill) ~= "table" or type(kill.avg) ~= "number" or type(kill.n) ~= "number" or kill.avg ~= kill.avg or kill.avg <= 0 or kill.avg > 600 then
     charDB.kill = nil
   end
+  if type(charDB.putAway) ~= "table" then charDB.putAway = {} end
   if type(charDB.demon) ~= "string" then charDB.demon = nil end
   if type(db.log) ~= "table" then db.log = nil end
 end
@@ -220,6 +207,8 @@ function Options.set(db, charDB, key, v)
   if value == nil then return false end
   local store = o.perChar and charDB or db
   store[o.key] = value
+  -- the two professions you once chose yourself would go over every goal, and have no setting any more
+  if key == "professionGoal" then charDB.professionA, charDB.professionB = nil, nil end
   if ns.C then ns.C.journey = nil end   -- the journey list is only drawn again when its data is read again
   return true
 end

@@ -20,7 +20,8 @@ ClassCoach/            the addon (this folder is what gets installed)
   Core/Engine.lua      advice in a fight; no game calls, no class knowledge
   Core/Choices.lua     the same engine: "which one now" (Blessing, armor, stance...), for you, a friend and your group
   Core/Keys.lua        the same engine: bars, macros
-  Core/Prepare.lua     the same engine: checklist, professions, the journey list
+  Core/Prepare.lua     the same engine: checklist, professions, the journey list (one function per subject; a line needs a lasting name, `what` plus `which`,
+                       because the player can put it away with a right-click: `ClassCoachCharDB.putAway`)
   Core/Builds.lua      the same engine: talent builds and level-up
   Core/Legacy.lua      the same engine: Legacy points, which perk next and what earns a point
   Core/Mana.lua        the coach's own count of your mana

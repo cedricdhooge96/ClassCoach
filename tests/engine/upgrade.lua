@@ -124,6 +124,25 @@ GetCurrentBindingSet = set
 login({ schema = 3, smartKeyTook = { G = "TOGGLEBACKPACK" } }, { schema = 3, smartKeyTook = { G = "TOGGLEWORLDMAP" } }, { [SMART] = "G" })
 check("back on the account's bindings: an old note of the character does not go over the account's", does("G") == "TOGGLEBACKPACK", does("G"))
 
+-- 6. What was a setting of the journey list before 1.4
+M.P.professions = {}
+local function lists() M.P.professions = {}; ns.C.journey = nil; M.advance(1); tick(ns); return T.journey(ns) end
+login({ schema = 3, remindSecondary = false }, { schema = 3, professionA = "Alchemy", professionB = "auto" })
+local text = lists()
+check("the professions you did not want suggested stay away", not text:find("Also learn", 1, true) and #ns.C.lastJourney.away == 1, text)
+check("the profession you picked is still the one suggested", text:find("Learn Alchemy and Tailoring", 1, true) ~= nil, text)
+check("...and /coach professions agrees", ns.Engine.professionReport({}, "Warlock", ns.C.journeyOptions())[2]:find("Alchemy and Tailoring. Your own choice", 1, true) ~= nil)
+ns.Options.set(ClassCoachDB, ClassCoachCharDB, "professionGoal", "gold")
+check("a new goal takes its place: there is no other way to change it now", lists():find("Learn Mining and Skinning", 1, true) ~= nil, lists())
+login(ClassCoachDB, nil)
+check("another character of the same player: the setting was for all of them", not lists():find("Also learn", 1, true), lists())
+ns.Journey.frame.more.scripts.OnClick(ns.Journey.frame.more)
+login(ClassCoachDB, ClassCoachCharDB)
+check("brought back is brought back, also at the next login", lists():find("Also learn First Aid", 1, true) ~= nil, lists())
+login({ schema = 3, remindSecondary = true }, { schema = 3 })
+check("who never touched them sees what he saw", lists():find("Also learn First Aid", 1, true) ~= nil and lists():find("Learn Tailoring and Enchanting", 1, true) ~= nil, lists())
+for _, key in ipairs({ "professionA", "professionB", "remindSecondary" }) do check(key .. " is no setting any more", ns.Options.find(key) == nil) end
+
 -- never in a fight, and not again and again when the game refuses
 local db = { schema = 3, smartKeyTook = { ["3"] = "ACTIONBUTTON3" } }
 login(db, nil, {}); M.P.bindings[SMART] = "3"; saves, M.printed = {}, {}

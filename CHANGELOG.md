@@ -1,5 +1,20 @@
 # ClassCoach: what is new
 
+## 1.4.0
+
+**The journey list says what matters now**
+
+- **One sentence under "Quest in"** says what to do first at your level, and why. For example: save your gold for riding, or run each dungeon once for its quests.
+- **Better places to quest.** About half of them were wrong. The list now names zones with many quests for your level, and up to level 17 the one next to your race's first zone. A Skyborne stays on Zephras Isle until level 13.
+- **When to leave a zone, and what to do before a dungeon:** put your mouse on "Quest in". City of Dalaran needs a quest first, and Dire Maul's east side is open from 56.
+- **Your first mount and Dual Specialization** stay on the list until you have them, up to level 50. They used to go away at 42, when most players can just pay for them.
+- **The Cozy Sleeping Bag** quests start at the Burned-Out Remains for both sides. The place it named for the Alliance was wrong.
+- **Professions** say who sells a recipe that no trainer teaches.
+
+**Do not want a line? Right-click it.** It goes away for this character. Right-click the last line to bring it back. Lines you need every time, such as "Bags full", stay.
+
+**Gone:** the settings "My first profession", "My second profession" and "Suggest First Aid, Cooking and Fishing". What you chose there still counts, until you pick another goal for your professions. Five tips in `/coach tips` that the list already says are gone too.
+
 ## 1.1.0
 
 **Close the game and start it again after this update:** files were removed.

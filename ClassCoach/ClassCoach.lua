@@ -582,7 +582,7 @@ end
 -- What the engine needs to know for the journey list and the professions: the data, your class, and your settings.
 function C.journeyOptions()
   return { data = ns.JourneyData, professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks, class = C.class, faction = C.faction, goal = ClassCoachDB.professionGoal,
-    first = ClassCoachCharDB.professionA, second = ClassCoachCharDB.professionB, secondary = ClassCoachDB.remindSecondary,
+    first = ClassCoachCharDB.professionA, second = ClassCoachCharDB.professionB, putAway = ClassCoachCharDB.putAway,
     readable = API.professionsReadable, legacyData = ns.LegacyData, legacyGoal = ClassCoachCharDB.legacyGoal }
 end
 
@@ -1280,6 +1280,10 @@ local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character
       char.focusPos = { "CENTER", ring[2], (ring[3] + corner(ring[1], "LEFT", "RIGHT")) * size, (ring[4] + corner(ring[1], "BOTTOM", "TOP")) * size }
     end
     if type(list) == "table" then char.journeyPos = { list[1], list[2], list[3] * listSize, list[4] * listSize } end
+  end,
+  function(char)   -- 1.4: "Suggest First Aid, Cooking and Fishing" was a setting; now you put the line away
+    -- It was the account's, and stays saved: a character that logs in next month, or is made then, may need it.
+    if ClassCoachDB.remindSecondary == false then char.putAway = { free = true } end
   end,
 }
 local function upgrade(saved, steps, what)

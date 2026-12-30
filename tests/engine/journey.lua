@@ -257,6 +257,47 @@ check("...with the names of all of them on mouse-over", hidden and #view.lines >
 -- the client's own Forever layout puts the chat's top edge 315 above the bottom of a 768 high screen
 local top = 768 / 2 + f.point[5]
 check("the longest list ends above the game's chat window", top - rawget(f, "height") - 24 > 315, top - rawget(f, "height"))
+-- Right-click puts a line away
+local function rowOf(text) for _, r in ipairs(f.rows) do if r.shown and r.label.text:find(text, 1, true) then return r end end end
+local function seen(text) for _, l in ipairs(ns.C.lastJourney.lines) do if l.text:find(text, 1, true) then return true end end return false end
+local function rightClick(r) r.scripts.OnClick(r, "RightButton"); tick(ns) end
+M.P.talentPoints, M.P.durability, M.P.freeSlots, M.P.level = 0, 90, 9, 14
+M.fire("PLAYER_LEVEL_UP", 14); ns.C.journey = nil; M.advance(3); tick(ns)
+local before14 = #ns.C.lastJourney.lines
+check("only the right button does it: the left one drags the list", rowOf("Cozy Sleeping Bag") ~= nil and rowOf("Cozy").clicks[1] == "RightButtonUp" and #rowOf("Cozy").clicks == 1)
+local tooltip = {}
+rawset(GameTooltip, "AddLine", function(_, text) tooltip[#tooltip + 1] = text end)
+rowOf("Cozy").scripts.OnEnter(rowOf("Cozy"))
+rawset(GameTooltip, "AddLine", nil)
+check("the tooltip says so", tooltip[#tooltip] == "Right-click to put this away for this character.", table.concat(tooltip, "|"))
+M.P.combat = true
+rightClick(rowOf("Cozy"))
+check("not in a fight", next(ClassCoachCharDB.putAway) == nil)
+M.P.combat = false
+rightClick(rowOf("Cozy"))
+check("the line is gone at once, and only that one", not seen("Cozy") and #ns.C.lastJourney.lines == before14 - 1 and rowOf("Cozy") == nil)
+check("the last line says that something is put away, and how to get it back", f.more.label.text:find("1 put away", 1, true) ~= nil
+  and f.more.rightClick == "bring back the line you put away", f.more.label.text)
+M.P.level = 15; M.fire("PLAYER_LEVEL_UP", 15); ns.C.journey = nil; M.advance(3); tick(ns)
+check("it stays away at the next level", not seen("Cozy"))
+rightClick(f.rows[1])
+check("where to quest can go too", rowOf("Quest in") == nil and f.more.label.text:find("2 put away", 1, true) ~= nil, f.more.label.text)
+M.P.level = 18; M.fire("PLAYER_LEVEL_UP", 18); ns.C.journey = nil; M.advance(3); tick(ns)
+check("...until you are ready for the next zone", rowOf("Quest in: The Barrens or Stonetalon") ~= nil)
+rightClick(f.more)
+check("right-click there brings back what you put away", seen("Cozy") and not f.more.label.text:find("put away", 1, true), f.more.label.text)
+M.P.talentPoints, M.P.durability = 1, 10; ns.C.journey = nil; M.advance(3); tick(ns)
+rightClick(rowOf("talent point")); rightClick(rowOf("Gear at 10%"))
+check("what needs you every time cannot be put away, and does not offer it", rowOf("talent point") ~= nil and rowOf("Gear at 10%") ~= nil and rowOf("Gear at 10%").rightClick == nil)
+local function keys(o) local out = {}; for _, l in ipairs(journey(o).lines) do if l.key then out[#out + 1] = l.key end end return out end
+for level = 1, 60 do
+  local had = {}
+  for _, key in ipairs(keys({ level = level, class = "WARRIOR", riding = false, twoSets = false, professions = busy.professions, supplies = supplies, hasItem = function() return false end })) do
+    if had[key] then check("level " .. level .. ": two lines never share a name", false, key) end
+    had[key] = true
+  end
+end
+
 ns.Journey.render({ title = "Level 15", shown = 1, lines = { { kind = "where", text = "Quest in: Durotar", hint = "x" } } })
 check("nothing to do: it says so, under where to be", f.allSet.shown and f.allSet.text == "All set. Go quest." and f.rows[1].shown and not f.more.shown
   and not f.doHead.shown and not f.laterHead.shown)

@@ -14,7 +14,7 @@ It works in Forever (patch 1.60.x) and in no other version of the game. There it
 - **What to use.** Which blessing, armor, aura or stance to use now, why, and when another one is better.
 - **Your talents.** In the game's talent window the next talent of your build is lit.
 - **Your Legacy points.** Which perk to take next for what you like to do, why, and which points are the least work to earn. ClassCoach never spends one for you.
-- **The journey list.** Everything outside the fight: where to go, what to train, food, repairs, professions.
+- **The journey list.** Everything outside the fight: where to go, what to train, food, repairs, professions, and what matters most at your level. Right-click a line to put it away; right-click the last line to bring it back.
 
 ## Install
 
