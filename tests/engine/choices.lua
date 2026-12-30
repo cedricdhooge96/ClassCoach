@@ -121,6 +121,13 @@ check("both on: fine", missing(ns) == "" and family(ns, "blessing").now == "Bles
 M.P.buffs["Blessing of Kings"].from = false; M.fire("UNIT_AURA", "player"); look(ns)
 check("the giver is out of sight: still not yours", ns.C.lastState:taken("Blessing of Kings") == true)
 
+local blessing = ns.C.profile.choices[1]
+local pick = blessing.pick
+blessing.pick = function() return "Blessing of Kings", "Always." end
+M.P.buffs = { ["Devotion Aura"] = { spell = 465 }, ["Blessing of Kings"] = { left = 200, from = "party1" } }; M.fire("UNIT_AURA", "player"); look(ns)
+check("the one to use is on you, from another: that is good enough", missing(ns) == "" and family(ns, "blessing").ok == true, missing(ns))
+blessing.pick = pick
+
 -- A friend: a Priest you target
 ns = login("Retribution", 24, with({ ["Blessing of Might"] = { left = 200 } }))
 local priest = { name = "Secretname", player = true, hostile = false, class = "PRIEST", level = 22, guid = "Player-1", role = "HEALER", buffs = {} }
@@ -136,6 +143,11 @@ check("he has it: back to your own plan", ns.C.lastView.planning == true, tick(n
 check("...and it did not become your own Blessing", ns.C.tracker.buffs["Blessing of Wisdom"] == nil and ns.C.tracker.one.blessing == nil)
 priest.buffs = { ["Blessing of Wisdom"] = { left = 300, from = "party2" } }; look(ns)
 check("another Paladin gave him that one: the next best", tick(ns).name.text == "Blessing of Kings", tick(ns).name.text)
+local choice, own = ns.C.profile.choices[1], ns.C.profile.choices[1].friend
+choice.friend = function() return "Blessing of Wisdom", "They live on mana." end   -- a guide that does not look at what he has
+look(ns)
+check("...also when the guide forgets to look: never the one he has from another", ns.C.lastView.planning == true, tick(ns).name.text)
+choice.friend = own
 priest.buffs = { ["Blessing of Kings"] = { left = 300 } }; look(ns)
 check("one from you is enough", ns.C.lastView.planning == true)
 priest.dead = true; priest.buffs = {}; look(ns)

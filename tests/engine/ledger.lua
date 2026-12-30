@@ -109,6 +109,14 @@ for _ = 1, 100 do M.advance(0.1); tick(ns) end
 check("pulled off a drink: the rate read while drinking is not used in the fight", ns.C.lastState.manaPct - before < 3, before .. " -> " .. tostring(ns.C.lastState.manaPct))
 leave()
 
+-- 6b. "Suggest drinking below" is yours to set
+target(nil); M.P.buffs = { ["Demon Skin"] = true }; M.fire("UNIT_AURA", "player")
+ns.C.ledger.mana = 600; ClassCoachDB.drinkAt = 60; M.advance(0.5); tick(ns)
+check("half your mana, and you want to hear it under 60%", missing(ns):find("Mana 5%d%%") ~= nil, missing(ns))
+ClassCoachDB.drinkAt = 40; M.advance(0.5); tick(ns)
+check("...under 40%: no word", not missing(ns):find("Mana", 1, true), missing(ns))
+ClassCoachDB.drinkAt = 60
+
 -- 7. A spell you cannot cast now for another reason says nothing about your mana
 ns = login({ mana = 300 }); target(nil)
 M.P.spells[697].cost = 200; M.P.unusable = { [697] = true }; M.fire("SPELLS_CHANGED"); M.advance(3); tick(ns)

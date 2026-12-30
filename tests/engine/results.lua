@@ -32,6 +32,10 @@ check("with a pet too", left() > 11, left())
 M.P.pet = nil; D.look(ns, 12)
 D.go("Jolt"); result("MISS"); D.look(ns, 0.3)
 check("a spell is not a strike", ns.C.lastState:castsOnTarget("Jolt") == 1)
+D.look(ns, 8); D.go("Jolt"); result("RESIST"); D.look(ns, 0.3)
+check("a resist is news", ns.C.lastState:justMissed() ~= nil)
+D.look(ns, 9)
+check("nine seconds later it is not: nothing is 'cast again' for it", ns.C.lastState:justMissed() == nil)
 -- 1b. A spell that is resisted, or an enemy that is immune: whose spell?
 local function immune() return ns.C.lastState:immune("Burn") end
 local function burn() return ns.C.tracker:debuffLeft(ns.C.targetKey, "Burn", M.now) end

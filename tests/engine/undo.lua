@@ -105,4 +105,26 @@ ns = start()
 check("buttons the game did not tell while the addon loaded are not filled a second time", barRow(1) == before, barRow(1) .. " not " .. before)
 M.fire, GetActionInfo, M.addon = unhooked, real, nil
 
+-- 8. What the game drops on a button is what was asked for, or nothing
+login({}); ns = start()
+M.cursor = { item = 6948 }
+check("a spell you do not have, while something else hangs on the mouse", ns.API.placeAction(5, { spell = 999999 }) == false and A[5] == nil, type(A[5]))
+
+-- 9. Something empties the bars again and again: the automatic fill gives up
+ClassCoachDB.autoBar = true
+local fills = 0
+for _ = 1, 20 do
+  for slot = 1, 72 do A[slot] = nil end
+  M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(2.1); ns.C.barPending = true; T.tick(ns)
+  if next(A) then fills = fills + 1 end
+end
+check("...after some tries, and it is findable", fills > 0 and fills <= 12 and ns.C.barPaused == true and table.concat(ClassCoachDB.log or {}, " "):find("filled too often", 1, true) ~= nil, fills)
+ClassCoachDB.log, ClassCoachDB.autoBar = nil, false
+
+-- 10. The game keeps 30 macros for a character
+M.macros = {}
+for i = 1, 29 do M.macros[i] = { name = "Mine " .. i, body = "x" } end
+check("room for one more", ns.API.saveMacro("CC One", "/cast One") == "created" and #M.macros == 30)
+check("then the list is full, and none of yours is touched", ns.API.saveMacro("CC Two", "/cast Two") == "full" and #M.macros == 30 and M.macros[1].name == "Mine 1", #M.macros)
+
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

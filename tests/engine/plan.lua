@@ -61,6 +61,37 @@ D.go("Guard"); M.P.buffs = { Guard = true }; M.fire("UNIT_AURA", "player"); f = 
 check("Guard is on: the ring goes on, though the key is still at Guard", f.name.text == "Jolt", f.name.text)
 target(nil)
 
+-- 4b. The key stands further on (you pressed it before you picked this enemy): not from there
+local steps, own, followed = ns.Smart.steps, ns.Engine.chain(ns.C.profile, ns.C.lastState, 3), 0
+target(D.enemy()); D.look(ns, 1)
+for at = 2, #steps do
+  if select(2, ns.Engine.followKey(ns.C.profile, ns.C.lastState, own, steps, at, false, 3)) then
+    followed = followed + 1
+    check("an enemy you did not touch yet, the key at step " .. at .. ": the coach's own steps", not select(2, ns.Engine.followKey(ns.C.profile, ns.C.lastState, own, steps, at, true, 3)))
+  end
+end
+check("(there is such a step)", followed > 0, #steps)
+target(nil)
+
+-- 4c. What does not fit in a macro is not written
+local profile, real = ns.C.profile, ns.C.lastState
+local function macros(length) return ns.Engine.macros(setmetatable({ macros = { { name = "CC Long", body = ("x"):rep(length) } } }, { __index = profile }), real) end
+check("a macro of 255 letters is made, one of 256 is left out", macros(255)[1].name == "CC Long" and (macros(256)[1] or {}).name ~= "CC Long")
+local long = {}
+for name, sp in pairs(real.spells) do long[name] = setmetatable({ name = name .. (" of the Very Long Name"):rep(4) }, { __index = sp }) end
+local puller = setmetatable({ smart = { pull = true, attack = true, combat = "Cut" } }, { __index = profile })
+check("a smart key that walks the pull", ns.Engine.smartSteps(puller, real, {}).macrotext ~= nil)
+local tooLong = ns.Engine.smartSteps(puller, setmetatable({ spells = long, buffs = {} }, { __index = real }), {})
+check("...too long for the game: no key, not half a one", tooLong.macrotext == nil and #tooLong.entries == 0, tooLong.macrotext and #tooLong.macrotext)
+
+-- 4d. Mana comes back five seconds after your last spell, not before
+ns = D.login("Archer", { "Burn", "Blast", "Shoot" }); target(D.enemy({ elite = true })); D.look(ns, 1); D.pull(); D.go("Burn"); D.go("Blast"); D.look(ns, 5)
+local empty = setmetatable({ manaPct = 0.5, manaMax = 2000, manaLevel = "low", manaRegen = 500 }, { __index = ns.C.lastState })
+local after = ns.Engine.chain(ns.C.profile, empty, 3)
+check("no mana, and Blast is back in three seconds: the plan does not count on it", after[1].key == "Shoot" and not (after[2] and after[2].key == "Blast" and after[2].inSeconds < 5),
+  after[2] and after[2].key .. " in " .. tostring(after[2].inSeconds))
+D.leave()
+
 -- 5. One refresh asks the game each question once
 ns = D.login("Archer"); target(D.enemy({ elite = true })); D.look(ns, 1); D.pull(); D.look(ns, 1)
 local asked, most, usable = {}, 0, C_Spell.IsSpellUsable

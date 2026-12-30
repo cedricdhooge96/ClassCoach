@@ -61,6 +61,18 @@ end
 check("five kills do, also when the enemy dies in the last moment", ClassCoachCharDB.kill and ClassCoachCharDB.kill.n == 5, ClassCoachCharDB.kill and ClassCoachCharDB.kill.n)
 check("the time is right", math.abs(ClassCoachCharDB.kill.avg - 9.6) < 0.5, ClassCoachCharDB.kill.avg)
 ClassCoachCharDB.kill = nil
+-- ...and only one that says something about the next: alone, one enemy, not an elite
+local function killed(more, other)
+  local e = enemy(more); target(e); run(ns, 1); pull(); cast(980); run(ns, 4)
+  if other then local second = enemy(); target(second); cast(980); run(ns, 4); second.dead = true; run(ns, 1); target(e) end
+  e.dead = true; leave(); run(ns, 3)
+  return ClassCoachCharDB.kill and ClassCoachCharDB.kill.n
+end
+check("two enemies in one fight teach nothing", killed(nil, true) == nil, ClassCoachCharDB.kill and ClassCoachCharDB.kill.avg)
+check("nor does an elite", killed({ elite = true }) == nil, ClassCoachCharDB.kill and ClassCoachCharDB.kill.avg)
+M.P.group = true; check("nor a kill with others", killed() == nil, ClassCoachCharDB.kill and ClassCoachCharDB.kill.avg); M.P.group = nil
+check("a plain one does", killed() == 1, ClassCoachCharDB.kill and ClassCoachCharDB.kill.n)
+ClassCoachCharDB.kill = nil
 
 -- 5. Who counts as an enemy
 local a, b = enemy(), enemy()
@@ -151,6 +163,13 @@ check("something else that is free still is", goal(false, "your melee swings"):f
 local function either(s) return s.hasWand and "your wand" or nil end
 check("a profile may decide by itself", goal(true, either):find("your wand", 1, true) ~= nil and not goal(false, either):find("Use it less", 1, true), goal(false, either))
 check("a profile that says nothing: your attacks", goal(true):find("your demon", 1, true) ~= nil or goal(true):find("your attacks", 1, true) ~= nil, goal(true))
+
+-- 6f. One resist in a fight is nothing to talk about, two are
+local function noted(missed)
+  return ns.Engine.report(ns.C.profile, setmetatable({ missed = missed, casts = { { name = "Corruption", count = 4, mana = 100 } } }, { __index = spent }), ns.C.lastState).note
+end
+check("one of four casts resisted: no word", noted(1) == nil, noted(1))
+check("two of four: bad luck, or a higher enemy", noted(2) ~= nil and noted(2):find("2 of your 4 casts were resisted", 1, true) ~= nil, noted(2))
 
 -- 7. /reload in a fight: no event says that a fight is on
 warlock(); M.P.combat = true; M.P.target = enemy({ elite = true })

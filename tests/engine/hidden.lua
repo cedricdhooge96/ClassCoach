@@ -39,6 +39,16 @@ check("cast again in the fight: up for its whole length", ns.C.lastState:buffLef
 leave(); tick(ns)
 check("after the fight the game's own answer counts again", ns.C.lastState:buff("Demon Skin") == false)
 
+-- Buffs are read once a second: one cast just before a reading may not be in it yet
+do
+  local t = ns.Tracker.new()
+  t:cast(10, "Ward", 0, { buff = 300 }, "self", { lasts = 300 })
+  local state = ns.Engine.newState({ now = 12, meta = { Ward = { buff = 300 } }, spells = { Ward = { name = "Ward" } }, buffs = { Ward = { ends = 15 } }, buffsAt = 10.3, tracker = t })
+  check("a buff renewed 0.3 seconds before the reading: the new one", state:buffLeft("Ward") == 298, state:buffLeft("Ward"))
+  state.buffsAt = 11.5
+  check("a reading well after the cast is right", state:buffLeft("Ward") == 3, state:buffLeft("Ward"))
+end
+
 -- Weapon buffs stay readable in a fight
 M.P.mainHand = true; M.fire("WEAPON_ENCHANT_CHANGED"); target(boar(2)); pull(); tick(ns)
 check("the weapon buff in a fight", ns.C.lastState.mainHandBuff == true)
@@ -65,7 +75,11 @@ local late = boar(5)
 target(late); tick(ns); cast(980); pull(); M.advance(1.5); cast(172); M.advance(0.5); f = tick(ns)
 check("no nameplate yet: counted by target changes", ns.C.targetMode == "count" and ns.C.lastState:debuffLeft("Bane of Agony") > 0, tostring(ns.C.targetMode))
 local casts = ns.C.lastState:castsOnTarget("Corruption")
-M.plate("nameplate3", late); M.advance(0.5); f = tick(ns); s = ns.C.lastState
+M.fire("UNIT_SPELLCAST_START", "player", "g", 686)
+M.plate("nameplate3", late); M.advance(0.5); cast(686)
+check("a cast under way when its nameplate appears lands on that enemy", ns.C.tracker:castsOnTarget(ns.C.targetKey, "Shadow Bolt", M.now) == 1 and ns.C.targetMode == "nameplate",
+  tostring(ns.C.targetMode))
+; f = tick(ns); s = ns.C.lastState
 check("its nameplate appears: the timers and the casts move along", ns.C.targetMode == "nameplate" and s:debuffLeft("Bane of Agony") > 0
   and s:debuffLeft("Corruption") > 0 and s:castsOnTarget("Corruption") == casts and s:timeOnTarget() > 1, timers(f))
 check("and it is not also 'another enemy'", s:enemies() == 1 and f.dots.text:find("other enem", 1, true) == nil, f.dots.text)
