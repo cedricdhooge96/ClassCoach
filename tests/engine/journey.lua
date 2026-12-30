@@ -33,7 +33,8 @@ for _, faction in ipairs({ "Alliance", "Horde" }) do
   for level = 10, 60 do
     local fits = 0
     for _, row in ipairs(data.zones[faction]) do if level >= row[1] and level <= row[2] then fits = fits + 1 end end
-    if fits ~= 1 then check(faction .. " level " .. level .. ": one row says where to quest", false, fits) end
+    if fits ~= (level < 18 and 0 or 1) then   -- below 18 it goes by race
+      check(faction .. " level " .. level .. ": one row says where to quest", false, fits) end
   end
   for level = 1, 60 do
     local w = where({ level = level, faction = faction })
@@ -41,8 +42,35 @@ for _, faction in ipairs({ "Alliance", "Horde" }) do
     if (level >= 13) ~= (w.hint:find("With a group: ", 1, true) ~= nil) then check(faction .. " level " .. level .. ": a dungeon from 13 on", false, w.hint) end
   end
 end
-check("level 15 is Westfall or Darkshore, not the Redridge Mountains", where({ level = 15 }).text == "Quest in: Westfall or Darkshore", where({ level = 15 }).text)
-check("the Horde has its own zones", where({ level = 15, faction = "Horde" }).text == "Quest in: Silverpine Forest", where({ level = 15, faction = "Horde" }).text)
+local function zone(level, faction, race) return (where({ level = level, faction = faction, race = race }).text:gsub("^Quest in: ", "")) end
+for race, to in pairs({ Human = "Westfall", Dwarf = "Loch Modan", Gnome = "Loch Modan", NightElf = "Darkshore", Skyborne = "Westfall" }) do
+  check(race .. " goes on in " .. to, zone(13, "Alliance", race) == to and zone(17, "Alliance", race) == to, zone(13, "Alliance", race))
+end
+for race, to in pairs({ Orc = "The Barrens", Troll = "The Barrens", Tauren = "The Barrens", Scourge = "Silverpine Forest", Skyborne = "The Barrens" }) do
+  check(race .. " of the Horde goes on in " .. to, zone(13, "Horde", race) == to and zone(17, "Horde", race) == to, zone(13, "Horde", race))
+end
+check("a race the game does not name: the zone of its side", zone(10) == "Westfall" and zone(10, "Horde") == "The Barrens", zone(10))
+check("the others leave their first zone at 10, a Skyborne at 13", zone(10, "Horde", "Orc") == "The Barrens" and zone(12, "Horde", "Skyborne") == "Zephras Isle"
+  and where({ level = 12, race = "Skyborne" }).hint:find("Stay here until about level 13.", 1, true) ~= nil, zone(12, "Horde", "Skyborne"))
+check("no zone with hardly any quests: 46 is not Searing Gorge, 49 not The Hinterlands, 32 not Arathi", zone(46) == "Tanaris or Feralas"
+  and zone(49) == "Tanaris or Searing Gorge" and zone(32) == "Wetlands or Stranglethorn Vale" and zone(32, "Horde") == "Thousand Needles or Desolace", zone(46))
+check("it says when to leave a zone, and not at 60", where({ level = 30 }).hint:find("Move on when most quests in your log are green or grey", 1, true) ~= nil
+  and not where({ level = 60 }).hint:find("Move on", 1, true), where({ level = 30 }).hint)
+
+-- What matters now, in sight under "Quest in", at every level of every class
+local function why(level, class, o) o = o or {}; o.level, o.class = level, class; return where(o).why or "" end
+for class in pairs(ns.ProfessionPicks.byClass) do
+  for level = 1, 60 do
+    local now = why(level, class)
+    if now == "" or #now > 85 then check(class .. " " .. level .. ": two short lines on what matters now", false, #now .. ": " .. now) end
+  end
+end
+check("before 40 a Warrior saves for riding; a Warlock and a Paladin get it from a quest", why(35, "WARRIOR"):find("Save your gold now", 1, true) ~= nil
+  and why(35, "WARLOCK"):find("two zones", 1, true) ~= nil and why(35, "PALADIN"):find("two zones", 1, true) ~= nil, why(35, "WARLOCK"))
+check("from 40 the mount first, until you can ride", why(43, "MAGE", { riding = false }):find("Your mount comes first", 1, true) ~= nil
+  and why(43, "MAGE", { riding = true }):find("Riverglades", 1, true) ~= nil and why(43, "MAGE"):find("Riverglades", 1, true) ~= nil, why(43, "MAGE"))
+check("at 60 nobody is told to eat for XP", why(60, "MAGE"):find("No more XP", 1, true) ~= nil and line(journey({ level = 60 }), "No food buff") == nil
+  and line(journey({ level = 59 }), "No food buff") ~= nil, why(60, "MAGE"))
 for race, zone in pairs({ Human = "Elwynn Forest", Dwarf = "Dun Morogh", Gnome = "Dun Morogh", NightElf = "Teldrassil", Orc = "Durotar", Troll = "Durotar",
   Tauren = "Mulgore", Scourge = "Tirisfal Glades", Skyborne = "Zephras Isle" }) do
   check(race .. " starts in " .. zone, where({ level = 4, race = race }).text == "Quest in: " .. zone, where({ level = 4, race = race }).text)
@@ -61,6 +89,15 @@ check("what else is in range comes after it", where({ level = 25, faction = "Hor
   where({ level = 25, faction = "Horde" }).hint)
 check("...three at most", select(2, where({ level = 47 }).hint:match("Also in range: (.-)%.\n?"):gsub("%(", "")) <= 3, where({ level = 47 }).hint)
 
+-- what has to be done before you can go in
+check("City of Dalaran: the quest that opens it, by side", where({ level = 32 }).hint:find("City of Dalaran: first do An Alarming Request in Southshore.", 1, true) ~= nil
+  and where({ level = 32, faction = "Horde" }).hint:find("City of Dalaran: first see Magus Wordeen Voidglare in Tarren Mill.", 1, true) ~= nil, where({ level = 32 }).hint)
+check("Ruins of Lordaeron: its quests turn grey", where({ level = 16, faction = "Horde" }).hint:find("Ruins of Lordaeron: start its quests in Undercity and Silverpine Forest soon", 1, true) ~= nil)
+check("Dire Maul from 56, the east side first", dungeon(56) == "Dire Maul, first the east side (Feralas)" and not where({ level = 55 }).hint:find("Dire Maul", 1, true), dungeon(56))
+local tips = table.concat(data.tips, "\n")
+check("the tip on dungeons says where the XP is, and when nobody gets any", tips:find("the XP is in the quests. If a friend is more than 12 levels above an enemy, nobody gets XP", 1, true) ~= nil)
+check("no tip repeats the journey list", not tips:find("cooked food", 1, true) and not tips:find("First Aid", 1, true) and not tips:find("bags", 1, true) and not tips:find("Legacy", 1, true), tips)
+
 -- 3. Mount and Dual Specialization are two lines, and a class that gets its mount from a quest sees its own
 local steed = { spells = {}, checklist = {}, trainer = {}, milestones = { { level = 40, text = "Felsteed quest" } } }
 local at40 = journey({ level = 40, class = "WARLOCK", profile = steed })
@@ -68,6 +105,27 @@ check("a Warlock at 40: the class quest and Dual Specialization, no mount to sav
   and not line(at40, "first mount"))
 at40 = journey({ level = 40, class = "WARRIOR" })
 check("a Warrior at 40: a mount and Dual Specialization", line(at40, "Your first mount") and line(at40, "Dual Specialization"))
+-- most can pay for the mount at 42 to 45: the two lines stay until they are done
+local function at(level, o) o.level, o.class = level, "WARRIOR"; return journey(o) end
+local poor = at(44, { riding = false, twoSets = false })
+check("at 44 without a mount: both are still there, the mount first", line(poor, "Your first mount") and line(poor, "Dual Specialization").hint:find("Buy the mount first.", 1, true) ~= nil)
+local rider = at(41, { riding = true, twoSets = false })
+check("you can ride: only the second set of talents is left", line(rider, "first mount") == nil and line(rider, "Dual Specialization") ~= nil and not line(rider, "Dual Specialization").hint:find("mount", 1, true))
+check("both done: nothing to say", line(at(41, { riding = true, twoSets = true }), "Dual Specialization") == nil)
+check("the game does not say: two levels, as a line that cannot be checked", line(at(41, {}), "Your first mount") and line(at(41, {}), "Dual Specialization")
+  and line(at(42, {}), "Your first mount") == nil and line(at(42, {}), "Dual Specialization") == nil)
+local spellKnown, sets = C_SpellBook.IsSpellKnown, GetNumSpecGroups
+check("what the game answers: not yet, yes, and the other spell of that name", ns.API.riding() == false and ns.API.twoTalentSets() == false)
+C_SpellBook.IsSpellKnown = function(id) return id == 33389 end
+GetNumSpecGroups = function() return 2 end
+check("...", ns.API.riding() == true and ns.API.twoTalentSets() == true)
+C_SpellBook.IsSpellKnown, GetNumSpecGroups = function() end, function() end
+check("...nothing: unknown, not \"no\"", ns.API.riding() == nil and ns.API.twoTalentSets() == nil)
+C_SpellBook.IsSpellKnown, GetNumSpecGroups = spellKnown, sets
+local function bag(faction) return line(journey({ level = 14, faction = faction }), "Cozy Sleeping Bag").hint end
+check("the sleeping bag starts at the Burned-Out Remains for both sides", bag("Alliance"):find("Burned-Out Remains, a farm in Westfall (37, 50)", 1, true) ~= nil
+  and bag("Horde"):find("Burned-Out Remains, south of Camp Taurajo in The Barrens (46, 74)", 1, true) ~= nil, bag("Alliance"))
+
 local before = journey({ level = 35, class = "WARLOCK", profile = steed })
 check("before 40 the class quest is not hidden behind the shared milestone", line(before, "At level 40: Felsteed quest") and line(before, "At level 40: Dual Specialization"))
 
@@ -181,7 +239,7 @@ M.fire("PLAYER_ENTERING_WORLD"); ns.C.faction = ns.API.faction(); ns.C.journey =
 local f = ns.Journey.frame
 local view, shown = ns.C.lastJourney, 0
 for _, r in ipairs(f.rows) do if r.shown then shown = shown + 1 end end
-check("the first row is where to be, without the gold stripe of what to do now", f.rows[1].label.text == "Quest in: Silverpine Forest"
+check("the first row is where to be, without the gold stripe of what to do now", f.rows[1].label.text == "Quest in: The Barrens" and f.why.shown and f.why.text:find("Quests first", 1, true) ~= nil
   and f.rows[1].stripe.shown == false and f.rows[2].stripe.shown == true and f.rows[3].stripe.shown == false, f.rows[1].label.text)
 check("five rows, then how many more", shown == 5 and f.more.shown and f.more.label.text == ("+%d more"):format(#view.lines - 5), shown .. " " .. tostring(f.more.label.text))
 local hidden = true

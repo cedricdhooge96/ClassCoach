@@ -350,7 +350,7 @@ Supplies: at a vendor "Buy Arcane Powder: 2 left" when you have fewer than `low`
 `function(s)`, for a reagent that changes with the rank. `items = { ids }`, or a function that gives them: several that count together (all kinds of arrows).
 `when`: `function(s)`, true when it matters. `needs` and `minLevel`: as in the checklist. `from`: who sells it (default "a reagent vendor"). `hint`: a sentence to add, what it is for.
 
-A milestone with `done` stays until it is done, the others for two levels. Keep a hint under 150 letters: the first one is drawn under the list. The fight racials (Blood Fury, Berserking...) are put in `priority` for every profile.
+A milestone with `done` stays until it is done, for ten levels at most; the others stay for two levels, and so does one whose `done` returns nil (the game will not say). Keep a hint under 150 letters: the first one is drawn under the list. The fight racials (Blood Fury, Berserking...) are put in `priority` for every profile.
 
 ## Testing
 

@@ -112,8 +112,11 @@ function Journey.create(charDB, db)
   f.more.title = "Also on your list"
   f.allSet = S.text(f, "body", 12, C.ok)
   f.hint = S.text(f, "body", 11, C.muted)
-  f.hint:SetWidth(WIDTH - 2 * PAD)
-  f.hint:SetWordWrap(true)
+  f.why = S.text(f, "body", 11, C.muted)
+  for _, long in ipairs({ f.hint, f.why }) do
+    long:SetWidth(WIDTH - 2 * PAD)
+    long:SetWordWrap(true)
+  end
 
   if db.journey == false then f:Hide() end
   return f
@@ -128,7 +131,7 @@ function Journey.place()
   Journey.repin = ns.Style.unpinned(pos)
   Journey.grouped = ns.API.inGroup()
   -- high enough that a full list ends above the game's default chat window (its top edge is at 315 of 768)
-  ns.Style.put(f, pos or { "TOPLEFT", "LEFT", Journey.grouped and GROUPED or ALONE, 240 })
+  ns.Style.put(f, pos or { "TOPLEFT", "LEFT", Journey.grouped and GROUPED or ALONE, 252 })
 end
 
 -- In a group the list would lie over your group's health, and take the clicks on them. Not beside
@@ -138,7 +141,7 @@ function Journey.makeRoom()
   if Journey.frame and Journey.charDB.journeyPos == nil and ns.API.inGroup() ~= Journey.grouped then Journey.place() end
 end
 
--- view = { title, inCombat, xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon } } }
+-- view = { title, inCombat, xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon, why } } }
 -- lines as Engine.journey orders them: "where", then "do", then the rest; those after `shown` go behind "+N more".
 function Journey.render(view)
   local f = Journey.frame
@@ -198,6 +201,8 @@ function Journey.render(view)
   local firstHint, busy
   local heads = { ["do"] = f.doHead, info = f.laterHead }
   for _, head in pairs(heads) do head:ClearAllPoints(); head:Hide() end
+  f.why:ClearAllPoints()
+  f.why:Hide()
   for i, r in ipairs(f.rows) do
     local item = i <= shown and lines[i] or nil
     r:ClearAllPoints()
@@ -223,6 +228,12 @@ function Journey.render(view)
       r:Show()
       y = y - ICON_SIZE - 8
       if now and firstHint == nil then firstHint = item.hint or false end
+      if item.why then
+        ns.Style.set(f.why, item.why)
+        f.why:SetPoint("TOPLEFT", PAD, y + 3)
+        f.why:Show()
+        y = y - (f.why:GetStringHeight() or 12) - 5
+      end
     else
       r.label:SetText("")
       r.title, r.hint = nil, nil

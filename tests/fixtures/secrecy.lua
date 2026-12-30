@@ -99,6 +99,7 @@ return { build = "1.60.1.71619", flags = {
   ["GetManaRegen"] = "SecretWhenUnitStatsRestricted",
   ["GetNumMacros"] = false,
   ["GetNumShapeshiftForms"] = false,
+  ["GetNumSpecGroups"] = false,
   ["GetProfessionInfo"] = false,
   ["GetProfessions"] = false,
   ["GetShapeshiftFormInfo"] = false,

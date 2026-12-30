@@ -377,7 +377,7 @@ end
 
 -- The dungeon for your level: the one that starts last of those you are high enough
 -- for (the first that fits is one you outgrew), then up to three before it.
-local function dungeonLine(rows, level)
+local function dungeonLine(rows, level, faction)
   local fits, best, others = {}, {}, {}
   for _, row in ipairs(rows or {}) do if level >= row[1] and level <= row[2] then fits[#fits + 1] = row end end
   if #fits == 0 then return nil end
@@ -386,7 +386,12 @@ local function dungeonLine(rows, level)
     local list = row[1] == fits[1][1] and best or others
     if #others < 3 then list[#list + 1] = row[3] end
   end
-  return ("With a group: %s.%s"):format(sentence(best, "or"), #others > 0 and (" Also in range: %s."):format(sentence(others)) or "")
+  local out = ("With a group: %s.%s"):format(sentence(best, "or"), #others > 0 and (" Also in range: %s."):format(sentence(others)) or "")
+  for _, row in ipairs(fits) do
+    local first = row[1] == fits[1][1] and row[4] and row[4][faction]
+    if first then out = ("%s\n%s: %s."):format(out, row[3]:gsub(" %(.*", ""), first) end
+  end
+  return out
 end
 
 -- What to add to a campfire: the most useful item your professions make that your
@@ -449,7 +454,7 @@ end
 
 -- XP: food, rested XP, the sleeping bag and the camp. Returns what the XP bar shows.
 local function xpLines(add, s, j, options)
-  if s.level >= 5 and buffWith(s, "Well Fed") == false then
+  if s.level >= 5 and s.level < 60 and buffWith(s, "Well Fed") == false then
     add("food", "do", "No food buff", "Eat cooked food (it says Nutritious) for 10 seconds: 5% more XP from kills for 15 minutes.", ICON.food)
   end
 
@@ -593,11 +598,9 @@ local function milestoneLines(add, profile, s, options)
       if m.level == nearest then upcoming[#upcoming + 1] = m end
       return
     end
-    local show = s.level - m.level <= 1
-    if m.done then
-      local fine, finished = pcall(m.done, s)
-      show = fine and not finished and s.level - m.level <= 10
-    end
+    local show, finished = s.level - m.level <= 1, nil
+    if m.done then finished = select(2, pcall(m.done, s)) end   -- after an error that is its message, which counts as done: no line
+    if finished ~= nil then show = not finished and s.level - m.level <= 10 end
     if show then add(m.done and "milestone" or "soon", m.done and "do" or "info", text(m.text, s), text(m.hint, s), m.icon or ICON.quest) end
   end
   for _, m in ipairs(profile.milestones or {}) do consider(m) end
@@ -607,12 +610,22 @@ local function milestoneLines(add, profile, s, options)
   end
 end
 
+-- What matters most at your level, and why (data.focus).
+local function focus(rows, s, class)
+  for _, row in ipairs(rows or {}) do
+    if s.level >= row[1] and s.level <= row[2] and not (row.skip and row.skip[class]) and (not row.when or row.when(s)) then return row[3] end
+  end
+end
+
 -- Where to be: the zone on the list, the dungeon and the next spells in its tooltip.
 local function whereLine(add, profile, s, j, options)
-  local data = options.data or {}
+  local data, race = options.data or {}, j.race or ""
   local zone
-  if s.level < 10 and data.startZones then
-    zone = data.startZones[j.race or ""] or "your starting zone"
+  local stay = data.startUntil and data.startUntil[race] or 9
+  if s.level <= stay and data.startZones then
+    zone = data.startZones[race] or "your starting zone"
+  elseif s.level < 18 and data.nextZones then
+    zone = data.nextZones[race] or data.nextZones[s.faction or ""]
   end
   for _, row in ipairs(data.zones and data.zones[s.faction or ""] or {}) do
     if s.level >= row[1] and s.level <= row[2] then zone = row[3] end
@@ -620,20 +633,22 @@ local function whereLine(add, profile, s, j, options)
   local nextLevel = Engine.nextTraining(profile, s.level)
   local spells = nextLevel and profile.trainer[nextLevel]
   if zone then
-    local more = { s.level < 10 and "Stay here until about level 10." or "The quests and enemies there fit your level." }
-    more[#more + 1] = dungeonLine(data.dungeons and data.dungeons[s.faction or ""], s.level)
+    local more = {}
+    if s.level <= stay then more[1] = ("Stay here until about level %d."):format(stay + 1)
+    elseif s.level < 60 then more[1] = "Move on when most quests in your log are green or grey: they give little XP." end
+    more[#more + 1] = dungeonLine(data.dungeons and data.dungeons[s.faction or ""], s.level, s.faction)
     if spells then more[#more + 1] = ("New spells at level %d: %s."):format(nextLevel, spells) end
-    return { kind = "where", text = "Quest in: " .. zone, hint = table.concat(more, "\n"), icon = ICON.map }
+    return { kind = "where", text = "Quest in: " .. zone, why = focus(data.focus, s, options.class), hint = table.concat(more, "\n"), icon = ICON.map }
   elseif spells then
     add("later", "info", ("New spells at level %d"):format(nextLevel), "Your trainer will teach: " .. spells .. ".", ICON.trainer)
   end
 end
 
 -- s.journey = { xp = { cur, max, rested, resting }, talentPoints, durability (lowest %),
---   freeSlots, hasItem(name), race }. Every field may be nil when the game won't say.
--- Returns { xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon } } }:
+--   freeSlots, hasItem(name), race, riding (you can ride), twoSets (you have a second set of talents) }. Every field may be nil when the game won't say.
+-- Returns { xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon, why } } }:
 -- show the first n lines, and offer the others.
--- kind: "where" (always the first: where to be), "do" (worth acting on now), "info" (good to know).
+-- kind: "where" (always the first: where to be; its `why` says what matters most now), "do" (worth acting on now), "info" (good to know).
 function Engine.journey(profile, s, options)
   options = options or {}
   local j, lines = s.journey or {}, {}
