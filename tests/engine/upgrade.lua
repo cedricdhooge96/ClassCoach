@@ -7,7 +7,7 @@ local ns
 local function login(db, char, bindings)
   M.player({ class = "WARLOCK", className = "Warlock", level = 30, mana = 900, maxMana = 900,
     spells = { [686] = { name = "Shadow Bolt", cost = 25 }, [172] = { name = "Corruption", cost = 35 } }, book = { 686, 172 }, bindings = bindings or {} })
-  M.frames, M.timers, M.printed = {}, {}, {}
+  M.printed = {}
   ClassCoachDB, ClassCoachCharDB = db, char
   ns = load()
   for _ = 1, 16 do M.advance(0.5); tick(ns) end

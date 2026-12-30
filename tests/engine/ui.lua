@@ -329,7 +329,6 @@ ns.Engine.journey = make
 -- 10. Who sees the setup: every new character, nobody twice
 local function login(char)
   ClassCoachCharDB = char
-  M.timers, M.frames = {}, {}   -- the addon of the login before is gone
   local again = T.frozen()
   M.advance(7)
   return again.Window.isOpen()
@@ -339,7 +338,7 @@ check("a second character on the account gets the setup too", login(nil) == true
 check("...the settings that are gone are cleared, and the size of the journey list is kept", ClassCoachDB.welcomed == nil and ClassCoachDB.lantern == nil and ClassCoachDB.journeyScale == 0.7)
 check("its next login is quiet", login(ClassCoachCharDB) == false)
 check("a character that played an older version is not asked", login({ schema = 1, specChoice = "auto" }) == false and ClassCoachCharDB.welcomed == true)
-ClassCoachCharDB, M.timers, M.frames = nil, {}, {}
+ClassCoachCharDB = nil
 ns = T.frozen(); ns.Window.show("use"); M.advance(7)
 check("a page you opened yourself is not taken away; the setup comes at the next login", ns.Window.current == "use" and not ClassCoachCharDB.welcomed, ns.Window.current)
 check("no errors logged", errors() == 0, table.concat(ClassCoachDB.log or {}, " | "))

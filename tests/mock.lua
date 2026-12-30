@@ -38,25 +38,28 @@ end
 local SECRET, SECRET_TEXT, SECRET_FLAG = secret("number"), secret("string"), secret("boolean")
 local SECRETS = { number = SECRET, string = SECRET_TEXT, boolean = SECRET_FLAG }
 M.SECRET, M.SECRETS = SECRET, SECRETS
-local function isSecret(v) return v ~= nil and TYPES[v] ~= nil end   -- STRICT's own: a test may take the global away
+local function isSecret(v) return TYPES[v] ~= nil end   -- STRICT's own: a test may take the global away
 issecretvalue = isSecret
 local luaType = type
 function type(...)
-  if select("#", ...) == 0 then return luaType() end
   local v = ...
-  return v ~= nil and TYPES[v] or luaType(v)
+  return TYPES[v] or luaType(...)
 end
+-- The addon's code calls these on nearly every line, so they were half of the time of the whole suite:
+-- they look a value up once and call nothing. (Reading a table at nil is fine in Lua and gives nil.)
 STRICT = {}
 function STRICT.eq(a, b)
-  if (isSecret(a) or isSecret(b)) and type(a) == type(b) then breach("compared") end
+  local hiddenA, hiddenB = TYPES[a], TYPES[b]
+  if (hiddenA or hiddenB) and (hiddenA or luaType(a)) == (hiddenB or luaType(b)) then breach("compared") end
   return a == b
 end
 function STRICT.ne(a, b)
-  if (isSecret(a) or isSecret(b)) and type(a) == type(b) then breach("compared") end
+  local hiddenA, hiddenB = TYPES[a], TYPES[b]
+  if (hiddenA or hiddenB) and (hiddenA or luaType(a)) == (hiddenB or luaType(b)) then breach("compared") end
   return a ~= b
 end
-function STRICT.key(v) if isSecret(v) then breach("used as a table key") end return v end
-function STRICT.truth(v) if v ~= nil and TYPES[v] == "boolean" then breach("tested") end return v end
+function STRICT.key(v) if TYPES[v] then breach("used as a table key") end return v end
+function STRICT.truth(v) if v == SECRET_FLAG then breach("tested") end return v end
 
 M.now = 1000
 function GetTime() return M.now end
@@ -721,79 +724,84 @@ end
 for _, name in ipairs({ "SetOwner", "SetText", "AddLine" }) do HAS.GameTooltip[name] = true end
 local function nothing() end
 
-local function widget(kind)
-  local has = assert(HAS[kind], "the fake client has no such object yet")
-  local w = { scripts = {}, events = {}, shown = true, text = "" }
-  local methods = {
-    SetScript = function(self, name, fn) self.scripts[name] = fn end,
-    GetScript = function(self, name) return self.scripts[name] end,
-    RegisterEvent = function(self, e) self.events[e] = true end,
-    RegisterUnitEvent = function(self, e) self.events[e] = true end,
-    UnregisterEvent = function(self, e) self.events[e] = nil end,
-    CreateTexture = function() return widget("Texture") end,
-    CreateFontString = function(self, name, layer, template)
-      local fs = widget("FontString")
-      rawset(fs, "template", template)
-      return fs
-    end,
-    SetFontObject = function(self, object) rawset(self, "fontObject", object); rawset(self, "font", nil) end,
-    GetFont = function(self) local f = rawget(self, "font"); if f then return f[1], f[2], f[3] end end,
-    CreateMaskTexture = function() return widget("MaskTexture") end,
-    CreateLine = function() return widget("Line") end,
-    SetFrameLevel = function(self, l) rawset(self, "frameLevel", l) end,
-    GetFrameLevel = function(self) return rawget(self, "frameLevel") end,
-    GetFrameStrata = function(self) return rawget(self, "strata") end,
-    GetThumbTexture = function(self) local t = rawget(self, "thumb") or widget("Texture"); rawset(self, "thumb", t); return t end,
-    AddMaskTexture = function(self, mask) rawset(self, "mask", mask) end,
-    SetShown = function(self, on) self.shown = on and true or false end,
-    SetSize = function(self, w, h) rawset(self, "width", w); rawset(self, "height", h) end,
-    SetWidth = function(self, w) rawset(self, "width", w) end,
-    SetHeight = function(self, h) rawset(self, "height", h) end,
-    GetWidth = function(self) return rawget(self, "width") end,
-    GetCenter = function(self) return rawget(self, "cx") or 683, rawget(self, "cy") or 240 end,
-    IsVisible = function(self) return self.shown end,
-    SetAlpha = function(self, a) rawset(self, "alpha", a) end,
-    SetStatusBarColor = function(self, r, g, b) rawset(self, "barColor", { r, g, b }) end,
-    SetVertexColor = function(self, r, g, b, a) rawset(self, "color", { r, g, b, a }) end,
-    SetFont = function(self, path, size, flags)
-      if M.refuseFonts and path:find("AddOns") then return false end
-      rawset(self, "font", { path, size, flags })
-      return true
-    end,
-    SetText = function(self, t) self.text = t end,
-    SetFormattedText = function(self, fmt, v)
-      if issecretvalue(v) then self.text, self.secretText = fmt, true else self.text, self.secretText = fmt:format(v), false end
-    end,
-    SetMinMaxValues = function(self, lo, hi) self.min, self.max = lo, hi end,
-    GetText = function(self) return self.text end,
-    GetStringHeight = function() return 12 end,
-    IsShown = function(self) return self.shown end,
-    Show = function(self) self.shown = true end,
-    Hide = function(self) self.shown = false end,
-    GetPoint = function() return "CENTER", nil, "CENTER", 0, 0 end,
-    SetValue = function(self, v) self.value = v end,
-    SetTexture = function(self, t) self.texture = t end,
-    -- geometry, for panel placement: a test sets .left / .bottom / .top
-    GetLeft = function(self) return rawget(self, "left") end,
-    GetBottom = function(self) return rawget(self, "bottom") end,
-    GetTop = function(self) return rawget(self, "top") end,
-    GetHeight = function(self) return rawget(self, "height") end,
-    GetScale = function(self) return rawget(self, "scale") or 1 end,
-    SetScale = function(self, v) rawset(self, "scale", v) end,
-    SetFrameStrata = function(self, v) rawset(self, "strata", v) end,
-    EnableMouse = function(self, v) rawset(self, "mouse", v); rawset(self, "mouseClicks", v) end,
-    SetMouseClickEnabled = function(self, v) rawset(self, "mouseClicks", v) end,
-    SetPoint = function(self, ...) rawset(self, "point", { ... }) end,
-    -- secure buttons: attributes may not change in combat, like the real thing
-    SetAttribute = function(self, k, v)
-      assert(not P.combat, "attributes cannot change in combat")
-      if not rawget(self, "attrs") then rawset(self, "attrs", {}) end
-      self.attrs[k] = v
-    end,
-    RegisterForClicks = function(self, ...) rawset(self, "clicks", { ... }) end,
-    GetAttribute = function(self, k) local a = rawget(self, "attrs"); return a and a[k] end,
-  }
-  return setmetatable(w, { __index = function(_, k) if has[k] then return methods[k] or nothing end end })
+-- One table for every widget: a login makes about eighty, and a set of functions for each was most of its cost.
+local widget
+local METHODS = {
+  SetScript = function(self, name, fn) self.scripts[name] = fn end,
+  GetScript = function(self, name) return self.scripts[name] end,
+  RegisterEvent = function(self, e) self.events[e] = true end,
+  RegisterUnitEvent = function(self, e) self.events[e] = true end,
+  UnregisterEvent = function(self, e) self.events[e] = nil end,
+  CreateTexture = function() return widget("Texture") end,
+  CreateFontString = function(self, name, layer, template)
+    local fs = widget("FontString")
+    rawset(fs, "template", template)
+    return fs
+  end,
+  SetFontObject = function(self, object) rawset(self, "fontObject", object); rawset(self, "font", nil) end,
+  GetFont = function(self) local f = rawget(self, "font"); if f then return f[1], f[2], f[3] end end,
+  CreateMaskTexture = function() return widget("MaskTexture") end,
+  CreateLine = function() return widget("Line") end,
+  SetFrameLevel = function(self, l) rawset(self, "frameLevel", l) end,
+  GetFrameLevel = function(self) return rawget(self, "frameLevel") end,
+  GetFrameStrata = function(self) return rawget(self, "strata") end,
+  GetThumbTexture = function(self) local t = rawget(self, "thumb") or widget("Texture"); rawset(self, "thumb", t); return t end,
+  AddMaskTexture = function(self, mask) rawset(self, "mask", mask) end,
+  SetShown = function(self, on) self.shown = on and true or false end,
+  SetSize = function(self, w, h) rawset(self, "width", w); rawset(self, "height", h) end,
+  SetWidth = function(self, w) rawset(self, "width", w) end,
+  SetHeight = function(self, h) rawset(self, "height", h) end,
+  GetWidth = function(self) return rawget(self, "width") end,
+  GetCenter = function(self) return rawget(self, "cx") or 683, rawget(self, "cy") or 240 end,
+  IsVisible = function(self) return self.shown end,
+  SetAlpha = function(self, a) rawset(self, "alpha", a) end,
+  SetStatusBarColor = function(self, r, g, b) rawset(self, "barColor", { r, g, b }) end,
+  SetVertexColor = function(self, r, g, b, a) rawset(self, "color", { r, g, b, a }) end,
+  SetFont = function(self, path, size, flags)
+    if M.refuseFonts and path:find("AddOns") then return false end
+    rawset(self, "font", { path, size, flags })
+    return true
+  end,
+  SetText = function(self, t) self.text = t end,
+  SetFormattedText = function(self, fmt, v)
+    if issecretvalue(v) then self.text, self.secretText = fmt, true else self.text, self.secretText = fmt:format(v), false end
+  end,
+  SetMinMaxValues = function(self, lo, hi) self.min, self.max = lo, hi end,
+  GetText = function(self) return self.text end,
+  GetStringHeight = function() return 12 end,
+  IsShown = function(self) return self.shown end,
+  Show = function(self) self.shown = true end,
+  Hide = function(self) self.shown = false end,
+  GetPoint = function() return "CENTER", nil, "CENTER", 0, 0 end,
+  SetValue = function(self, v) self.value = v end,
+  SetTexture = function(self, t) self.texture = t end,
+  -- geometry, for panel placement: a test sets .left / .bottom / .top
+  GetLeft = function(self) return rawget(self, "left") end,
+  GetBottom = function(self) return rawget(self, "bottom") end,
+  GetTop = function(self) return rawget(self, "top") end,
+  GetHeight = function(self) return rawget(self, "height") end,
+  GetScale = function(self) return rawget(self, "scale") or 1 end,
+  SetScale = function(self, v) rawset(self, "scale", v) end,
+  SetFrameStrata = function(self, v) rawset(self, "strata", v) end,
+  EnableMouse = function(self, v) rawset(self, "mouse", v); rawset(self, "mouseClicks", v) end,
+  SetMouseClickEnabled = function(self, v) rawset(self, "mouseClicks", v) end,
+  SetPoint = function(self, ...) rawset(self, "point", { ... }) end,
+  -- secure buttons: attributes may not change in combat, like the real thing
+  SetAttribute = function(self, k, v)
+    assert(not P.combat, "attributes cannot change in combat")
+    if not rawget(self, "attrs") then rawset(self, "attrs", {}) end
+    self.attrs[k] = v
+  end,
+  RegisterForClicks = function(self, ...) rawset(self, "clicks", { ... }) end,
+  GetAttribute = function(self, k) local a = rawget(self, "attrs"); return a and a[k] end,
+}
+local META = {}
+for kind, has in pairs(HAS) do
+  META[kind] = { __index = function(_, k) if has[k] then return METHODS[k] or nothing end end }
+end
+function widget(kind)
+  local meta = assert(META[kind], "the fake client has no such object yet")
+  return setmetatable({ scripts = {}, events = {}, shown = true, text = "" }, meta)
 end
 M.violations = {}
 UIParent = widget("Frame")

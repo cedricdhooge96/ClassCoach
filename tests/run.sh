@@ -17,7 +17,7 @@ cd "$(dirname "$0")/.." || exit 1
 # KNOWN FAULTS: "sweep:CLASS/Spec=number", one a line: sweeps that fail on the profile itself, and
 # how many checks fail. They are shown and do not fail the run; one failure more does. Empty is right.
 export KNOWN_FAULTS=""
-export LUA="${LUA:-lua5.1}" LIMIT="${LIMIT:-300}" SWEEP_PRINT="" FAULTS=""
+export LUA="${LUA:-lua5.1}" LIMIT="${LIMIT:-60}" SWEEP_PRINT="" FAULTS=""
 if ! command -v "$LUA" >/dev/null 2>&1; then
   echo "No $LUA found: install Lua 5.1 (apt install lua5.1) or set LUA=..." >&2
   exit 2
@@ -55,6 +55,11 @@ while IFS= read -r line; do
   echo "$n|$line"
 done <"$OUT/all" >"$OUT/list"
 [ -s "$OUT/list" ] || { echo "No scenario matched:$ONLY" >&2; exit 2; }
+
+# Preparing the addon's source for the tests takes half a second: once, not in every process. When it fails, each scenario says why.
+mkdir "$OUT/addon"
+export COMPILED="$OUT/addon"
+"$LUA" -e 'print_real = print; dofile("tests/lib.lua").compile()' 2>/dev/null
 
 cat >"$OUT/one.sh" <<'ONE'
 IFS='|' read -r n name file what <<LINE

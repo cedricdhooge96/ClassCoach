@@ -238,14 +238,17 @@ near(1)
 check("your pet has it and you stand next to it: no strikes, step back", ring() == "Step back", ring())
 over()
 
--- too close, too far, or it runs at you
+-- too close, too far, or it runs at you (your enemies die too fast for a hawk, which would come first: it needs no distance)
+foe(); fight(); press("Serpent Sting"); M.P.target.threat = 3; press("Concussive Shot"); M.P.target.yards = 6; look(ns)
+check("it runs at you and lives long enough: a hawk, which also works this close", ring() == "Summon Hawk", ring())
+over(); ClassCoachCharDB.kill = { n = 10, avg = 8 }; look(ns)
 foe(); fight(); press("Serpent Sting"); M.P.target.threat = 3; look(ns)
 check("your pet lost it: slow it", ring() == "Concussive Shot", ring())
 press("Concussive Shot"); M.P.target.yards = 6; look(ns)
 check("...it runs at you: no word about stepping closer to shoot, or back", ring() == "Melee", ring() .. " " .. why())
 M.P.target.threat = 1; press("Disengage")
 check("...your pet has it again, you are still too close", ring() == "Step back" and why():find("Walk back a few steps", 1, true) ~= nil, ring() .. " " .. why())
-over()
+over(); ClassCoachCharDB.kill = nil
 
 -- a second enemy in a fight alone
 foe(); fight(); press("Hunter's Mark"); press("Serpent Sting"); look(ns, 10)

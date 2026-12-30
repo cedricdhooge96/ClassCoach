@@ -95,13 +95,10 @@ local function look(level, opts, spells, where)
   local tag = ("%s L%d %s wand=%s pet=%s mana=%d"):format(SPEC, level, where, tostring(opts.wand), tostring(opts.pet), opts.mana)
   local shown = { f.name.text, f.why.text, f.status.text, nextText(f), f.dots.text, journeyNow(ns), missing(ns) }
   for _, s in ipairs(f.missing) do if s.shown and rawget(s, "spell") then shown[#shown + 1] = rawget(s, "spell") end end
+  for _, t in ipairs(shown) do if type(t) ~= "string" then error(tag .. ": a shown value is a " .. type(t)) end end
+  local all = table.concat(shown, " | ")
   for key in pairs(profile.spells) do
-    if not spells[idOf[key]] then
-      for _, t in ipairs(shown) do
-        if type(t) ~= "string" then error(tag .. ": a shown value is a " .. type(t)) end
-        if t:find(key, 1, true) then check(tag .. ": mentions " .. key .. " before it is learned", false, t) end
-      end
-    end
+    if not spells[idOf[key]] and all:find(key, 1, true) then check(tag .. ": mentions " .. key .. " before it is learned", false, all) end
   end
   if not opts.pet and hasPet then
     check(tag .. ": no demon talk without one", not (f.why.text:find("demon") or nextText(f):find("demon")), f.why.text)

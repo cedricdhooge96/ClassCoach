@@ -28,6 +28,9 @@ raises("...in and, or, not, while", "return v and 1", B)
 raises("...", "return v or 1", B)
 raises("...", "return not v", B)
 raises("...", "while v do return 1 end", B)
+raises("...behind a comparison with nil", "if v ~= nil and v then return 1 end", B)
+raises("...in brackets", "if (v) then return 1 end", B)
+raises("a comparison with a nil inside one side", 'local f = function() end return v == (f(nil) or 0)', N)
 raises("...after a comparison that is fine", "local t = 1 return t == 1 and not v", B)
 gives("compared with nil: no error, and it is not nil", "return v == nil", N, nil, false)
 gives("compared with another type: not the same", 'return v ~= "x"', N, nil, true)
@@ -43,7 +46,7 @@ gives("ordinary code gives the same answers", [=[
 local where = select(2, pcall(assert(loadstring(T.strict("local v = ...\n\nreturn v ==\n 1", "x"), "@x")), N))
 check("an error names the line of the source", tostring(where):find("secret", 1, true) ~= nil)
 -- (all but "smaller, bigger": to that one Lua itself objects)
-check("each breach was written down, for the check at the end of every scenario", #M.breaches == 16, #M.breaches)
+check("each breach was written down, for the check at the end of every scenario", #M.breaches == 19, #M.breaches)
 M.breaches = {}
 
 -- Frames, textures and texts

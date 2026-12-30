@@ -8,6 +8,8 @@
 -- The other way was a patched Lua, which everybody who runs the tests would have to build.
 -- The rules (warcraft.wiki.gg: Secret_Values, and Blizzard's notes to patch 12.0): comparing with nil
 -- or another type is false without an error; with the same type it raises. A hidden boolean cannot be tested.
+-- What can never raise is left alone, because these calls are a third of the time of a sweep: a comparison
+-- with the word nil, a key that is written out, and a test of what a comparison or `not` just answered.
 local OPENS = { ["("] = ")", ["["] = "]", ["{"] = "}" }
 local CLOSES = { [")"] = "(", ["]"] = "[", ["}"] = "{" }
 local function set(text) local out = {} for word in text:gmatch("%S+") do out[word] = true end return out end
@@ -82,21 +84,36 @@ local function strict(source, name)
     after[to] = (after[to] or "") .. ")"
   end
   local LOGIC = set("and or")
+  local function written(from, to) return from == to and list[from].value and list[from].text ~= "..." end
+  -- Is this operand sure to be a plain true or false?
+  local function answered(from, to)
+    local k, sure = from, list[from].text == "not"
+    while k <= to do
+      local t = list[k]
+      if LOGIC[t.text] or t.text == "function" then return false end
+      if COMPARES[t.text] then sure = true end
+      k = (OPENS[t.text] and t.pair or k) + 1
+    end
+    return sure
+  end
+  local function test(from, to) if not answered(from, to) then wrap(from, to, "truth") end end
   local TIGHT = set("and or == ~= < > <= >= + - * / % ^ ..")
   for i, t in ipairs(list) do
     if t.text == "==" or t.text == "~=" then
       for word in pairs(COMPARES) do LOGIC[word] = true end
       local from, to = leftOf(i, LOGIC), rightOf(i, LOGIC)
-      wrap(from, to, t.text == "==" and "eq" or "ne")
-      instead[i] = ","
+      if not (from == i - 1 and list[from].text == "nil" or to == i + 1 and list[to].text == "nil") then
+        wrap(from, to, t.text == "==" and "eq" or "ne")
+        instead[i] = ","
+      end
       for word in pairs(COMPARES) do LOGIC[word] = nil end
     end
   end
   -- Around the comparisons, so after them.
   for i, t in ipairs(list) do
-    if t.text == "and" then wrap(leftOf(i, LOGIC), i - 1, "truth")
-    elseif t.text == "or" then wrap(leftOf(i, set("or")), i - 1, "truth")
-    elseif t.text == "not" then wrap(i + 1, rightOf(i, TIGHT), "truth")
+    if t.text == "and" then test(leftOf(i, LOGIC), i - 1)
+    elseif t.text == "or" then test(leftOf(i, set("or")), i - 1)
+    elseif t.text == "not" then test(i + 1, rightOf(i, TIGHT))
     elseif t.text == "if" or t.text == "elseif" or t.text == "while" then
       local last, depth = i + 1, 0
       while depth > 0 or list[last].text ~= "then" and list[last].text ~= "do" do
@@ -104,12 +121,12 @@ local function strict(source, name)
         if word == "function" or word == "if" then depth = depth + 1 elseif word == "end" then depth = depth - 1 end
         last = last + 1
       end
-      wrap(i + 1, last - 1, "truth")
-    elseif t.text == "until" then wrap(i + 1, rightOf(i, {}), "truth") end
+      test(i + 1, last - 1)
+    elseif t.text == "until" then test(i + 1, rightOf(i, {})) end
   end
   -- Last: a key is the whole of what is between its brackets.
   for i, t in ipairs(list) do
-    if t.text == "[" and t.pair then wrap(i + 1, t.pair - 1, "key") end
+    if t.text == "[" and t.pair and not written(i + 1, t.pair - 1) then wrap(i + 1, t.pair - 1, "key") end
   end
   local out, at = {}, 1
   for i, t in ipairs(list) do

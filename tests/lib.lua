@@ -18,16 +18,27 @@ local function tocFiles()
   return files
 end
 
--- A file of the addon, raising where the game raises on a hidden value (tests/strict.lua). The same source
--- is loaded many times over by the sweeps, so it is changed only once.
-local strict, changed = dofile(ROOT .. "/tests/strict.lua"), {}
+-- A file of the addon, raising where the game raises on a hidden value (tests/strict.lua). Read and compiled
+-- once, because a scenario logs in up to a hundred times; each call of the chunk still starts from nothing.
+-- COMPILED: a folder where tests/run.sh keeps the result of T.compile for all of its processes.
+local strict, chunks, COMPILED = dofile(ROOT .. "/tests/strict.lua"), {}, os.getenv("COMPILED")
+local function compiledName(path) return COMPILED .. "/" .. path:gsub("/", "-") end
 local function addonFile(path)
-  if not changed[path] then
+  chunks[path] = chunks[path] or COMPILED and loadfile(compiledName(path))
+  if not chunks[path] then
     local file = assert(io.open(ROOT .. "/" .. path))
-    changed[path] = strict(file:read("*a"), path)
+    chunks[path] = assert(loadstring(strict(file:read("*a"), path), "@" .. path))
     file:close()
   end
-  return assert(loadstring(changed[path], "@" .. path))
+  return chunks[path]
+end
+local function compile()
+  for _, path in ipairs(tocFiles()) do
+    local chunk = string.dump(addonFile(path))
+    local file = assert(io.open(compiledName(path), "wb"))
+    file:write(chunk)
+    file:close()
+  end
 end
 
 -- Loads the addon and logs in.
@@ -43,6 +54,9 @@ local function load(extra, only)
     if class then files.lastProfile = #files end
   end
   if extra then table.insert(files, files.lastProfile + 1, extra) end
+  -- A login starts a new client. Without this every earlier copy of the addon answers each event too:
+  -- they wrote into the same saved settings, and a scenario's time grew with the square of its logins.
+  M.frames, M.timers, M.tickers, M.drivers = {}, {}, nil, {}
   for _, path in ipairs(files) do addonFile(path)("ClassCoach", ns) end
   if not KEEP_LIMITS then ns.C.rescanGap, ns.C.macroGap = 0, 0 end   -- the rate limits have their own test
   M.fire("ADDON_LOADED", "ClassCoach")
@@ -204,6 +218,6 @@ local function hero(class, spec, level, spells, more)
   return frozen("tests/fixtures/" .. class:lower() .. ".lua"), id
 end
 
-return { M = M, ROOT = ROOT, strict = strict, duel = duel, hero = hero, count = count, check = check, tocFiles = tocFiles, load = load, frozen = frozen, tick = tick, cast = cast, target = target,
+return { M = M, ROOT = ROOT, strict = strict, compile = compile, duel = duel, hero = hero, count = count, check = check, tocFiles = tocFiles, load = load, frozen = frozen, tick = tick, cast = cast, target = target,
   missing = missing, journeyNow = journeyNow, journey = journey, errors = errors, nextText = nextText, dotIcons = dotIcons, timers = timers,
   keyOn = keyOn, barRow = barRow }

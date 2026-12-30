@@ -12,7 +12,7 @@ local function login(actions, more)
     book = { 686, 172, 980, 5782, 687, 5019 }, equipped = { [18] = 11287 }, actions = actions }
   M.player(p)
   for k, v in pairs(more or {}) do M.P[k] = v end
-  M.frames, M.timers, M.macros, M.cursor = {}, {}, {}, nil
+  M.macros, M.cursor = {}, nil
   A = M.P.actions
   ClassCoachDB, ClassCoachCharDB = nil, { welcomed = true }
 end
