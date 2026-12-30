@@ -158,6 +158,14 @@ PlaceAction = function(slot) if slot < 85 or slot > 96 then realPlace(slot) end 
 coach("bar")
 check("the game refuses a bar that is not on screen: said, and those spells do not fill another bar", holds(73, "Overpower") ~= nil and barRow(85) == id["Rend"] .. " 77001"
   and has("only while you see that bar: ") and holds(61, "Revenge") == nil and holds(49, "Revenge") == nil, said)
+check("...with what to do about it", has("Change to that stance or form and do this again."), said)
+coach("bar reset")
+check("...after a reset too", has("Revenge (your main bar in Defensive Stance)") and has("Change to that stance or form and do this again."), said)
+coach("bar undo")
+PlaceAction = function(slot) if slot < 73 or slot > 84 then realPlace(slot) end end
+ClassCoachDB.autoBar = true; M.shape(2); wait()
+check("...and the automatic fill does it when you get there", holds(85, "Revenge") ~= nil, barRow(85))
+ClassCoachDB.autoBar = false
 PlaceAction = realPlace
 M.gameFrames.StanceButton1.shown, M.gameFrames.StanceButton2.shown = false, false
 

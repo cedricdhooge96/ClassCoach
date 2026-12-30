@@ -1258,6 +1258,7 @@ local function mainBarChanged()
   C.slots = API.barSlots
   refreshIcons()
   C.lendMacroKeys()
+  C.barPending = C.barPending or C.barRefused   -- the game may take a button only while its bar is on screen
   C.refreshNow()
 end
 handlers.UPDATE_BONUS_ACTIONBAR, handlers.ACTIONBAR_PAGE_CHANGED = mainBarChanged, mainBarChanged

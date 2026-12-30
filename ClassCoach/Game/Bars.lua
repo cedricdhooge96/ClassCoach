@@ -36,6 +36,7 @@ function C.barPlan(s, making)
   }, ClassCoachDB.barFixed)
   return plan, full
 end
+local GO_THERE = "The game did not take everything for a bar you do not see now. Change to that stance or form and do this again."
 local FULL = "Your list of macros is full, so you get the plain spell where a CC macro would be. Delete one in /macro and do this again."
 
 local function sameAction(a, b)
@@ -283,6 +284,7 @@ function C.setupBar(mode, quiet)
           if not (free and put(info, e, free, fixed and t.moved or t.placed)) then
             -- nobody has seen yet that Forever takes a button of a bar that is not on screen
             local list = t.other and (free and t.refused or t.full)
+            if list == t.refused then C.barRefused = true end
             if list then list[#list + 1] = e.label else t.homeless[#t.homeless + 1] = e end
           end
         end
@@ -311,18 +313,20 @@ function C.setupBar(mode, quiet)
       if not done then t.full[#t.full + 1] = e.label end
     end
   end
+  local unseen = false
   for _, t in ipairs(shown) do
     local parts = {}
     if #t.placed > 0 then parts[#parts + 1] = table.concat(t.placed, ", ") end
     if #t.moved > 0 then parts[#parts + 1] = "moved to a free button: " .. table.concat(t.moved, ", ") end
     for _, line in ipairs(t.spilled) do parts[#parts + 1] = line end
     if #t.already > 0 then parts[#parts + 1] = "already on your bars: " .. table.concat(t.already, ", ") end
-    if #t.refused > 0 then parts[#parts + 1] = "only while you see that bar: " .. table.concat(t.refused, ", ") end
+    if #t.refused > 0 then parts[#parts + 1] = "only while you see that bar: " .. table.concat(t.refused, ", "); unseen = true end
     if #t.full > 0 then parts[#parts + 1] = "no room for: " .. table.concat(t.full, ", "); few[#few + 1] = fewButtons(t.info) end
     if mode ~= "preview" then total = total + #t.placed + #t.moved + #t.spilled end
     if #parts > 0 then report(("%s, %s: %s."):format(t.title, t.info.name, table.concat(parts, "; "))) end
     if quiet and #t.full > 0 then noteOnce(("automatic bar fill: %s, %s: no room for %s"):format(t.title, t.info.name, table.concat(t.full, ", "))) end
   end
+  if unseen then report(GO_THERE) end
   if total > 0 and addonLine() then report(addonLine()) end
   if #off > 0 then
     report(C.barsMissing(off) .. " Then do this again.")
@@ -352,7 +356,7 @@ function C.resetBars()
   if handsFull() then return false end
   local plan, full = C.barPlan(s, true)
   local backup = memory() or { slots = {}, placed = {} }
-  local off, few, lost, failed = {}, {}, 0, {}
+  local off, few, lost, failed, unseen = {}, {}, 0, {}, false
   for _, t in ipairs(targets(plan, s)) do
     local entries, info = t.entries, t.info
     if #entries > 0 and t.group ~= "fight" and API.barTrouble(PLACES[t.group].bar) then
@@ -383,7 +387,7 @@ function C.resetBars()
           kept = kept + 1
         elseif e then
           if had and had.other then lost = lost + 1 end
-          if place(slot, e) then set = set + 1 else fail(e) end
+          if place(slot, e) then set = set + 1 else fail(e); unseen = unseen or t.other end
         elseif had then
           if had.other then lost = lost + 1 end
           if API.clearAction(slot) then cleared = cleared + 1 end
@@ -395,6 +399,7 @@ function C.resetBars()
   end
   if next(backup.slots) then remember(backup) end
   if #failed > 0 then say("Could not be placed: " .. table.concat(failed, ", ") .. ".") end
+  if unseen then say(GO_THERE) end
   if few[1] then say(few[1]) end
   if addonLine() then say(addonLine()) end
   if #off > 0 then say(C.barsMissing(off) .. " Then do this again.") end
