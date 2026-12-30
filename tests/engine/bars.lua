@@ -380,7 +380,7 @@ ns.C.setupBar(nil, true)
 local logged = table.concat(ClassCoachDB.log or {}, " || ")
 check("automatic fill: nothing in chat", #M.printed == 0, table.concat(M.printed, " | "))
 check("automatic fill: no room and switched-off bars go to the log", logged:find("no room for CC Pull", 1, true) ~= nil
-  and logged:find("switched off, so left out", 1, true) ~= nil, logged)
+  and logged:find("not on screen, so left out: react, prep", 1, true) ~= nil, logged)
 M.P.bars = nil; ClassCoachDB.log = nil
 -- the main bar and Action Bar 2 both full: the fight entries go on to Action Bar 3
 SlashCmdList.CLASSCOACH("bar reset")

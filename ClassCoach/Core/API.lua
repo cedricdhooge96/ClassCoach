@@ -1061,12 +1061,33 @@ end
 -- Action bar (out of combat only)
 ---------------------------------------------------------------------------
 
--- Action slots of each bar, and the frame that shows it.
+-- The bars by the number the game's menu gives them. first: of its twelve action slots; keys: what the
+-- game calls its key bindings. Only the main bar moves to other slots (API.mainBar).
 local BARS = {
-  [1] = { name = "your main bar" },
-  [2] = { first = 61, name = "Action Bar 2", frame = "MultiBarBottomLeft" },
-  [3] = { first = 49, name = "Action Bar 3", frame = "MultiBarBottomRight" },
+  { frame = "MainActionBar", button = "ActionButton", keys = "ACTIONBUTTON" },
+  { frame = "MultiBarBottomLeft", first = 61, keys = "MULTIACTIONBAR1BUTTON" },
+  { frame = "MultiBarBottomRight", first = 49, keys = "MULTIACTIONBAR2BUTTON" },
+  { frame = "MultiBarRight", first = 25, keys = "MULTIACTIONBAR3BUTTON" },
+  { frame = "MultiBarLeft", first = 37, keys = "MULTIACTIONBAR4BUTTON" },
+  { frame = "MultiBar5", first = 145, keys = "MULTIACTIONBAR5BUTTON" },
+  { frame = "MultiBar6", first = 157, keys = "MULTIACTIONBAR6BUTTON" },
+  { frame = "MultiBar7", first = 169, keys = "MULTIACTIONBAR7BUTTON" },
 }
+for _, bar in ipairs(BARS) do bar.button = bar.button or bar.frame .. "Button" end
+
+-- The words of the game's own menus. In a German client "Action Bars" is on no screen, so the
+-- game's text is asked first.
+local WORDS = {
+  options = { "GAMEMENU_OPTIONS", "Options" }, bars = { "ACTIONBARS_LABEL", "Action Bars" }, bar = { "OPTION_SHOW_ACTION_BAR", "Action Bar %d" },
+  editMode = { "HUD_EDIT_MODE_MENU", "Edit Mode" }, icons = { "HUD_EDIT_MODE_SETTING_ACTION_BAR_NUM_ICONS", "# of Icons" },
+  visible = { "HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING", "Bar Visible" },
+  always = { "HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_ALWAYS", "Always Visible" },
+}
+function API.word(name)
+  local text = plain(_G[WORDS[name][1]])
+  return type(text) == "string" and text ~= "" and text or WORDS[name][2]
+end
+
 -- The first slot of the main bar. In a stance or a form, and in stealth, the game puts another set
 -- of twelve in its place; this is its own rule (ActionBarController_UpdateAll). Second answer: it did.
 function API.mainBar()
@@ -1076,25 +1097,23 @@ function API.mainBar()
   end
   return 1, false
 end
+-- One bar: its first slot, its name, and how many buttons it draws (Edit Mode can take that down to
+-- six; nobody sees a spell on a button after those).
 function API.barInfo(bar)
-  if bar == 1 then BARS[1].first = API.mainBar() end
-  return BARS[bar]
+  local size = plain(field(_G[BARS[bar].frame], "numButtonsShowable"))
+  return {
+    first = BARS[bar].first or (API.mainBar()),
+    name = bar == 1 and "your main bar" or (API.word("bar"):gsub("%%[%d$]*d", tostring(bar))),
+    size = type(size) == "number" and size >= 1 and size < 12 and math.floor(size) or 12,
+  }
 end
 
--- Is that bar switched on? true / false, nil when the game won't say.
-function API.barShown(bar)
-  if bar == 1 then return true end
-  local info = BARS[bar]
-  if not info then return false end
-  local toggles = { try(GetActionBarToggles) }
-  local v = plain(toggles[bar - 1])
-  if type(v) == "boolean" then return v end
-  local frame = _G[info.frame]
-  if frame and frame.IsShown then
-    local shown = plain(try(frame.IsShown, frame))
-    if type(shown) == "boolean" then return shown end
-  end
-  return nil
+-- Why nobody can see that bar: "off" in the game's options, "hidden" by its Edit Mode. nil: you can,
+-- or the game won't say. Never by IsShown: the game replaced it, and it says yes for a hidden bar.
+function API.barTrouble(bar)
+  if bar == 1 then return nil end
+  if plain((select(bar - 1, try(GetActionBarToggles)))) == false then return "off" end
+  if plain(field(_G[BARS[bar].frame], "visibility")) == "Hidden" then return "hidden" end
 end
 
 -- Which page your main bar shows (1 is the normal one). Shift+number and the
@@ -1117,7 +1136,7 @@ function API.freePageKeys()
     end
   end
   if #freed > 0 then try(SaveBindings, plain(try(GetCurrentBindingSet)) or 1) end
-  try(C_ActionBar.SetActionBarPage, 1)
+  if (API.barPage() or 1) ~= 1 then try(C_ActionBar.SetActionBarPage, 1) end
   return freed
 end
 
@@ -1412,17 +1431,13 @@ end
 -- Keybinds: which key each spell sits on
 ---------------------------------------------------------------------------
 
--- main: the first slot of the main bar now. The other sets of that bar are not on screen: no key.
-local function bindingForSlot(slot, main)
-  local i = (slot - 1) % 12 + 1
-  if slot >= main and slot < main + 12 then return "ACTIONBUTTON" .. i end
-  if slot >= 25 and slot <= 36 then return "MULTIACTIONBAR3BUTTON" .. i end
-  if slot >= 37 and slot <= 48 then return "MULTIACTIONBAR4BUTTON" .. i end
-  if slot >= 49 and slot <= 60 then return "MULTIACTIONBAR2BUTTON" .. i end
-  if slot >= 61 and slot <= 72 then return "MULTIACTIONBAR1BUTTON" .. i end
-  if slot >= 145 and slot <= 156 then return "MULTIACTIONBAR5BUTTON" .. i end
-  if slot >= 157 and slot <= 168 then return "MULTIACTIONBAR6BUTTON" .. i end
-  if slot >= 169 and slot <= 180 then return "MULTIACTIONBAR7BUTTON" .. i end
+-- The bar that shows this slot, and which of its buttons. main: the first slot of the main bar now. Its
+-- other sets are not on screen: nil.
+local function barOf(slot, main)
+  for i, bar in ipairs(BARS) do
+    local first = i == 1 and main or bar.first
+    if slot >= first and slot < first + 12 then return bar, slot - first + 1 end
+  end
 end
 
 -- A key as short as a bar button shows it: SHIFT-1 is S1, the mouse wheel WU and WD.
@@ -1466,8 +1481,9 @@ function API.keysNow()
     if not name:find("^item:") then slots[name] = where end
   end
   local function take(slot)
-    local binding = held[slot] and bindingForSlot(slot, main)
-    if binding then add(held[slot].name, binding, slot, held[slot].icon) end
+    if not held[slot] then return end
+    local bar, i = barOf(slot, main)
+    if bar then add(held[slot].name, bar.keys .. i, slot, held[slot].icon) end
   end
   for slot = main, main + 11 do take(slot) end   -- first: a key of the main bar wins over the same spell elsewhere
   for slot = 1, 180 do take(slot) end
@@ -1489,7 +1505,7 @@ end
 -- The spells on the bars you see now, each rank by its own id: { [id] = true }.
 function API.spellsOnBars()
   local out, main = {}, API.mainBar()
-  for slot, on in pairs(held) do if on.spell and bindingForSlot(slot, main) then out[on.spell] = true end end
+  for slot, on in pairs(held) do if on.spell and barOf(slot, main) then out[on.spell] = true end end
   return out
 end
 
@@ -1497,20 +1513,11 @@ function API.onScreen(frame) return type(frame) == "table" and plain(try(frame.I
 
 -- The game's own button for an action slot, when it is on screen right now.
 -- Only the game's standard bars are known; another bar addon's buttons are not.
-local BAR_BUTTONS = {
-  { 61, 72, "MultiBarBottomLeftButton" }, { 49, 60, "MultiBarBottomRightButton" },
-  { 25, 36, "MultiBarRightButton" }, { 37, 48, "MultiBarLeftButton" },
-  { 145, 156, "MultiBar5Button" }, { 157, 168, "MultiBar6Button" }, { 169, 180, "MultiBar7Button" },
-}
 function API.barButton(slot)
   if type(slot) == "string" then return API.onScreen(_G[slot]) and _G[slot] or nil end   -- of the stance bar
   if type(slot) ~= "number" then return nil end
-  local main = API.mainBar()
-  local name = slot >= main and slot < main + 12 and "ActionButton" .. (slot - main + 1)
-  for _, bar in ipairs(BAR_BUTTONS) do
-    if slot >= bar[1] and slot <= bar[2] then name = bar[3] .. (slot - bar[1] + 1) end
-  end
-  local button = name and _G[name]
+  local bar, i = barOf(slot, (API.mainBar()))
+  local button = bar and _G[bar.button .. i]
   -- the main bar shows another page's buttons while it is switched away from page 1
   if not API.onScreen(button) or slot <= 12 and (API.barPage() or 1) ~= 1 then return nil end
   -- a last look at the button itself: only light one that really shows this slot
@@ -1537,7 +1544,7 @@ end
 -- went and what the game was doing. Walks from a bar's first button up to
 -- the screen and names the first frame that is hidden, transparent or has
 -- lost its place.
-local WATCHED = { { "ActionButton1", "main bar" }, { "MultiBarBottomLeftButton1", "Action Bar 2" }, { "MultiBarBottomRightButton1", "Action Bar 3" } }
+local WATCHED = 3   -- the main bar and the two bars above it
 
 local function frameName(f)
   local name = f.GetName and plain(try(f.GetName, f))
@@ -1569,7 +1576,7 @@ end
 -- Every watched bar, plus what the game says about special bars. Safe in combat.
 function API.barState()
   local bars = {}
-  for i, w in ipairs(WATCHED) do bars[i] = lookAt(w[1], w[2]) end
+  for i = 1, WATCHED do bars[i] = lookAt(BARS[i].button .. 1, i == 1 and "main bar" or API.barInfo(i).name) end
   local flags = {}
   for _, name in ipairs({ "HasOverrideActionBar", "HasVehicleActionBar", "HasTempShapeshiftActionBar", "HasBonusActionBar" }) do
     if plain(try(C_ActionBar[name])) == true then flags[#flags + 1] = name end

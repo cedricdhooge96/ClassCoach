@@ -1,5 +1,9 @@
 # ClassCoach: what is new
 
+## 1.3.0
+
+**The coach says which bar is missing, and why.** "Turn on Action Bar 2 (emergencies): Esc > Options > Action Bars", in the words of your own game. It also sees a bar that Edit Mode hides or makes shorter. It never switches a bar on for you: on Forever an addon that does that can make your main bar disappear in fights.
+
 ## 1.2.0
 
 **Your own macros are safe.** If you changed a `CC` macro, ClassCoach put its own text back at your next login. Now it leaves every text that is not its own. Do you want the coach's text again? Type `/coach macros` and the name, for example `/coach macros CC Pull`. A macro from before 1.0 may keep its old text too: `/coach macros` says which ones are not the coach's.

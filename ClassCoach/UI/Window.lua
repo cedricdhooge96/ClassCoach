@@ -384,14 +384,6 @@ local function barsDone()
   return true
 end
 
--- "Action Bar 2 and Action Bar 3 are off...", or nil.
-local function barsOff()
-  local off = {}
-  for bar = 2, 3 do if ns.API.barShown(bar) == false then off[#off + 1] = ns.API.barInfo(bar).name end end
-  if #off == 0 then return nil end
-  return ("%s %s off: turn %s on under Esc > Options > Action Bars."):format(table.concat(off, " and "), #off == 1 and "is" or "are", #off == 1 and "it" or "them")
-end
-
 local function startPage(content)
   local page = newPage(content)
   page.flow, page.steps = {}, {}
@@ -436,7 +428,7 @@ local function startPage(content)
   page.controls[#page.controls + 1] = lock
 
   function page.update()
-    local off = barsOff()
+    local off = ns.C.barsMissing()
     local laid = ns.C.profile and ns.C.profile.bars and barsDone()
     answer(bars, not off and laid ~= false, off or laid and "Your fight spells are on your bars." or laid == false and "Not every fight spell is on your bars yet."
       or "There is no layout for this class yet.")

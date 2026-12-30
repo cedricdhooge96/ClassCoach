@@ -127,9 +127,26 @@ end
 -- To overwrite what is there: C.resetBars, which remembers it.
 local BAR_OF = { fight = 1, react = 2, prep = 3 }
 local BAR_TITLE = { fight = "Fight", react = "React", prep = "Prepare" }
-local function switchedOff(bars)
-  return ("Switched off, so left alone: %s. Turn %s on in Esc > Options > Action Bars, then do this again."):format(table.concat(bars, " and "),
-    #bars == 1 and "it" or "them")
+local HOLDS = { react = "emergencies", prep = "buffs" }
+
+-- What the player must do in the game's own menus before these groups have a bar he can see, or nil.
+-- Only words: on Forever an addon that switches a bar on makes the main bar vanish in every fight
+-- until /reload (WoWUIBugs 888).
+function C.barsMissing(groups)
+  local names = { off = {}, hidden = {} }
+  for _, group in ipairs(groups or { "react", "prep" }) do
+    local trouble = API.barTrouble(BAR_OF[group])
+    if trouble then table.insert(names[trouble], ("%s (%s)"):format(API.barInfo(BAR_OF[group]).name, HOLDS[group])) end
+  end
+  local out = {}
+  if #names.off > 0 then out[1] = ("Turn on %s: Esc > %s > %s."):format(table.concat(names.off, " and "), API.word("options"), API.word("bars")) end
+  if #names.hidden > 0 then
+    out[#out + 1] = ("%s: on, but hidden. Esc > %s, click the bar, %s: %s."):format(table.concat(names.hidden, " and "), API.word("editMode"), API.word("visible"), API.word("always"))
+  end
+  return #out > 0 and table.concat(out, " ") or nil
+end
+local function fewButtons(info)
+  return info.size < 12 and ("%s shows %d buttons. For more: Esc > %s, click the bar, %s."):format(info.name:gsub("^%l", string.upper), info.size, API.word("editMode"), API.word("icons")) or nil
 end
 -- The automatic pass (quiet) may put something on a button so often a minute, then it stops for the
 -- session: something else empties them again and again. A pass that finds nothing to do is free: one
@@ -168,13 +185,13 @@ function C.setupBar(mode, quiet)
   local function weaker(info, e)
     if not e.item then return nil end
     local kinds, used = supplies and supplies.kindOf or {}, ClassCoachCharDB.coachItems or {}
-    for i = 1, 12 do
+    for i = 1, info.size do
       local old = API.slotItem(info.first + i - 1)
       if old and old ~= e.item and (kinds[old] or used[old]) == e.kindOfItem then return i end
     end
   end
   local plan, full = C.barPlan(s, not quiet)
-  local total, off, unsorted = 0, {}, false
+  local total, off, few, unsorted = 0, {}, {}, false
   local shown, results, homeless = {}, {}, {}
   local function put(info, e, button, list)
     if not place(info.first + button - 1, e) then return false end
@@ -184,22 +201,22 @@ function C.setupBar(mode, quiet)
     return true
   end
   local function firstFree(info)
-    for i = 1, 12 do
+    for i = 1, info.size do
       if API.slotEmpty(info.first + i - 1) then return i end
     end
   end
   for _, group in ipairs(Engine.BAR_GROUPS) do
     local entries, bar = plan[group], BAR_OF[group]
     local info = API.barInfo(bar)
-    shown[group] = API.barShown(bar) ~= false
+    shown[group] = API.barTrouble(bar) == nil
     if #entries > 0 and not shown[group] then
-      off[#off + 1] = ("%s (%d button%s)"):format(info.name, #entries, #entries == 1 and "" or "s")
+      off[#off + 1] = group
     elseif #entries > 0 then
       local r = { info = info, placed = {}, moved = {}, already = {}, full = {}, spilled = {} }
       results[group], homeless[group] = r, {}
       if mode == "preview" then
         for _, e in ipairs(entries) do
-          if e.index then r.placed[#r.placed + 1] = ("%d %s"):format(e.index, e.label) else r.full[#r.full + 1] = e.label end
+          if e.index and e.index <= info.size then r.placed[#r.placed + 1] = ("%d %s"):format(e.index, e.label) else r.full[#r.full + 1] = e.label end
         end
       else
         local waiting = {}
@@ -210,7 +227,7 @@ function C.setupBar(mode, quiet)
             r.already[#r.already + 1] = e.label
           else
             -- with fixed buttons an entry goes to its own button when that is free
-            local button = weaker(info, e) or (fixed and e.index and API.slotEmpty(info.first + e.index - 1) and e.index)
+            local button = weaker(info, e) or (fixed and e.index and e.index <= info.size and API.slotEmpty(info.first + e.index - 1) and e.index)
             if button then put(info, e, button, r.placed) else waiting[#waiting + 1] = e end
           end
         end
@@ -265,16 +282,17 @@ function C.setupBar(mode, quiet)
         end
       end
       if #r.already > 0 then parts[#parts + 1] = "already on your bars: " .. table.concat(r.already, ", ") end
-      if #r.full > 0 then parts[#parts + 1] = "no room for: " .. table.concat(r.full, ", ") end
+      if #r.full > 0 then parts[#parts + 1] = "no room for: " .. table.concat(r.full, ", "); few[#few + 1] = fewButtons(r.info) end
       if mode ~= "preview" then total = total + #r.placed + #r.moved + spilled end
       if #parts > 0 then report(("%s, %s: %s."):format(BAR_TITLE[group], r.info.name, table.concat(parts, "; "))) end
       if quiet and #r.full > 0 then noteOnce(("automatic bar fill: %s, %s: no room for %s"):format(BAR_TITLE[group], r.info.name, table.concat(r.full, ", "))) end
     end
   end
   if #off > 0 then
-    report(switchedOff(off))
-    if quiet then noteOnce("automatic bar fill: switched off, so left out: " .. table.concat(off, "; ")) end
+    report(C.barsMissing(off) .. " Then do this again.")
+    if quiet then noteOnce("automatic bar fill: not on screen, so left out: " .. table.concat(off, ", ")) end
   end
+  for _, line in ipairs(few) do report(line) end
   if full then report(FULL) end
   local others = otherBars(s)
   if others then report(others) end
@@ -300,19 +318,19 @@ function C.resetBars()
   if handsFull() then return false end
   local plan, full = C.barPlan(s, true)
   local backup = memory() or { slots = {}, placed = {} }
-  local off, lost, failed = {}, 0, {}
+  local off, few, lost, failed = {}, {}, 0, {}
   for _, group in ipairs(Engine.BAR_GROUPS) do
     local entries, bar = plan[group], BAR_OF[group]
     local info = API.barInfo(bar)
-    if #entries > 0 and API.barShown(bar) == false then
-      off[#off + 1] = info.name
+    if #entries > 0 and API.barTrouble(bar) then
+      off[#off + 1] = group
     elseif #entries > 0 then
       local wanted = {}
       for _, e in ipairs(entries) do
-        if e.index then wanted[e.index] = e else failed[#failed + 1] = e.label end
+        if e.index and e.index <= info.size then wanted[e.index] = e else failed[#failed + 1] = e.label; few[1] = few[1] or fewButtons(info) end
       end
       local set, kept, cleared = 0, 0, 0
-      for i = 1, 12 do
+      for i = 1, info.size do
         local slot = info.first + i - 1
         local had = API.slotContent(slot)
         local e = wanted[i]
@@ -342,7 +360,8 @@ function C.resetBars()
   end
   if next(backup.slots) then remember(backup) end
   if #failed > 0 then say("Could not be placed: " .. table.concat(failed, ", ") .. ".") end
-  if #off > 0 then say(switchedOff(off)) end
+  if few[1] then say(few[1]) end
+  if #off > 0 then say(C.barsMissing(off) .. " Then do this again.") end
   if lost > 0 then
     say(("%d button%s held something undo cannot put back (for example a mount, or one of two macros with the same name): drag %s onto a bar again yourself."):format(lost,
       lost == 1 and "" or "s", lost == 1 and "it" or "those"))
