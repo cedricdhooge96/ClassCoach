@@ -709,7 +709,7 @@ function API.buffs(unit)
   pcall(function()
     for i = 1, 40 do
       local aura = C_UnitAuras.GetAuraDataByIndex(unit, i, "HELPFUL")
-      if not aura then break end
+      if type(aura) ~= "table" then break end
       local name = field(aura, "name")
       if name then
         local ends, lasts = field(aura, "expirationTime"), field(aura, "duration")
@@ -1296,6 +1296,7 @@ end
 
 -- A key as short as a bar button shows it: SHIFT-1 is S1, the mouse wheel WU and WD.
 local function shortKey(key)
+  key = plain(key)
   if type(key) ~= "string" or key == "" then return nil end
   key = key:gsub("SHIFT%-", "S"):gsub("CTRL%-", "C"):gsub("ALT%-", "A")
   key = key:gsub("NUMPAD", "N"):gsub("MOUSEWHEELUP", "WU"):gsub("MOUSEWHEELDOWN", "WD"):gsub("BUTTON", "M")

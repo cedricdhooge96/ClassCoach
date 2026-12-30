@@ -102,7 +102,7 @@ ClassCoachDB.journeyInCombat = false; tick(ns)
 check("unless you turn that off", journey(ns) == "(hidden)", journey(ns))
 ClassCoachDB.journeyInCombat = true; tick(ns)
 check("turned back on mid-fight it comes back", journey(ns) == beforePull, journey(ns))
-check("mana bar is handed the real hidden value", f.bar.value == M.SECRET)
+check("mana bar is handed the real hidden value", rawequal(f.bar.value, M.SECRET))
 check("mana text written by the game", f.barText.secretText == true and f.barText.text == "%.0f%%", f.barText.text)
 -- the shock cast, during the global cooldown (every spell reads "active", times hidden):
 -- melee from here, and the ring holds still (before 20 one shock per enemy)

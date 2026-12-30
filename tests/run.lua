@@ -8,6 +8,7 @@ local ran, result = xpcall(function()
   assert(loadfile(FILE))(T)
   -- in every scenario (see M.gameFrame in mock.lua)
   T.check("the game's own bars and buttons were looked at, never changed", #T.M.violations == 0, table.concat(T.M.violations, " | "))
+  T.check("no hidden value was compared, measured, tested or used as a key", #T.M.breaches == 0, table.concat(T.M.breaches, " | "))
   return T.count
 end, debug.traceback)
 if not ran then print_real(NAME .. ": CRASH " .. result); os.exit(1) end

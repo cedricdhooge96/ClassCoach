@@ -67,7 +67,7 @@ local function sorted(t)
   return keys
 end
 local function dump(v, depth)
-  if rawequal(v, M.SECRET) then return "SECRET" end
+  if issecretvalue(v) then return "SECRET" end
   if type(v) == "string" then return ("%q"):format(v):gsub("\\\n", "\\n") end
   if type(v) == "number" then return (v % 1 == 0 and "%d" or "%.6g"):format(v) end
   if type(v) ~= "table" then return type(v) == "function" and "fn" or tostring(v) end

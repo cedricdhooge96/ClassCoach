@@ -1,4 +1,5 @@
--- Writes tests/fixtures/secrecy.lua: what Blizzard's documentation says the client hides, for every
+-- Writes tests/fixtures/widgets.lua: which methods every kind of frame, texture and text has. And
+-- tests/fixtures/secrecy.lua: what Blizzard's documentation says the client hides, for every
 -- game function in NEEDS (Core/API.lua) and every event the addon listens to. The tests run
 -- offline, so they compare the fake client with this copy. Run it again after a client build:
 --   lua5.1 tools/secrecy.lua <wow-ui-source, branch "forever">     (github.com/Gethe/wow-ui-source)
@@ -20,9 +21,16 @@ local function hides(entry)
   return table.concat(flags, " ")
 end
 
-local documented = {}
+local documented, widgets = {}, {}   -- widgets: { [part of an object] = its methods }
 local anything = setmetatable({}, { __index = function() return setmetatable({}, { __index = function() return 0 end }) end })
 local env = setmetatable({ Enum = anything, Constants = anything, APIDocumentation = { AddDocumentationTable = function(_, t)
+  if t.Type == "ScriptObject" then
+    local list = {}
+    for _, f in ipairs(t.Functions or {}) do list[#list + 1] = f.Name end
+    table.sort(list)
+    widgets[t.Name] = table.concat(list, " ")
+    return
+  end
   for _, f in ipairs(t.Functions or {}) do
     local space = f.Namespace or t.Namespace
     documented[(space and space ~= "" and space .. "." or "") .. f.Name] = hides(f)
@@ -32,6 +40,17 @@ end } }, { __index = _G })
 for file in io.popen('ls "' .. DOCS .. '"'):lines() do
   if file:find("%.lua$") then pcall(setfenv(assert(loadstring(read(DOCS .. file), file)), env)) end
 end
+
+-- The methods of frames, textures and texts, for the fake client. All of them, not only those the addon calls
+-- today: a new call that the client knows should not need this tool. Written first: the fake client reads it.
+local parts, kinds = { "-- The methods each part of a frame, texture or text has, from Blizzard's own documentation. Written by tools/secrecy.lua; do not edit.", "return {" }, {}
+for name in pairs(widgets) do if name:find("^Simple") and not name:find("Anim[A-Z]") or name == "SimpleAnimatableObjectAPI" or name == "FrameAPITooltip" or name == "FrameAPICooldown" then kinds[#kinds + 1] = name end end
+table.sort(kinds)
+for _, name in ipairs(kinds) do parts[#parts + 1] = ("  %s = %q,"):format(name, widgets[name]) end
+parts[#parts + 1] = "}\n"
+local w = assert(io.open("tests/fixtures/widgets.lua", "w"))
+w:write(table.concat(parts, "\n")); w:close()
+print(#kinds .. " kinds of object written to tests/fixtures/widgets.lua")
 
 local names, seen = {}, {}
 local function add(name) if not seen[name] then seen[name] = true; names[#names + 1] = name end end
