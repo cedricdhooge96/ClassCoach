@@ -369,7 +369,15 @@ end
 
 -- Loads the smart key and notes which plan it holds. Nothing is noted when that failed or there is
 -- no key yet: tick then tries again, and a key bound in the game's own menu comes to life too.
+-- Not while your pull is on its way: loaded anew the key is back at its first step, and the fight that
+-- begins now locks it there. (A Hunter's key went back to the mark during his Sniper Shot.)
+local PULL_KEEPS = 60
+local function pulling(s)
+  local t = s.target
+  return s.casting ~= nil or t.exists and not t.dead and #C.tracker:recent(t.key, 1, s.now, PULL_KEEPS) > 0
+end
 function C.loadPlan(s)
+  if ns.Smart.signature and pulling(s) then C.planSeen = nil return end
   C.planSeen, C.planNext = C.syncSmart() and planLine(s) or nil, nil
 end
 

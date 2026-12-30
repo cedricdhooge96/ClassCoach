@@ -84,4 +84,20 @@ ns = login(); wait(ns, 5)
 check("no smart key: no button is made", ns.Smart.button == nil)
 SetBinding("1", SMART); M.fire("UPDATE_BINDINGS"); wait(ns, 5)
 check("bound in the game's own menu: it is loaded without a login", loaded(ns))
+
+-- 5. The plan changes while you pull: the key keeps its place until the fight is over
+local D = T.duel
+M.readable.mana = "rest"
+ns = D.login("Archer"); M.P.bindings[SMART] = "7"; SlashCmdList.CLASSCOACH("smart"); wait(ns, 6)
+local text = ns.Smart.button:GetAttribute("cc-text")
+T.target(D.enemy()); D.look(ns, 1); D.start("Dart", 9); M.P.mana = 300; wait(ns, 8)
+check("a long cast on its way, and less mana: the key does not start over", ns.Smart.button:GetAttribute("cc-text") == text)
+M.advance(1); D.go("Dart"); M.P.mana = 300; wait(ns, 8)
+check("...nor with an enemy you already cast at", ns.Smart.button:GetAttribute("cc-text") == text)
+M.fire("SPELLS_CHANGED"); M.advance(3); wait(ns, 3)
+check("...nor when your spells are read again", ns.Smart.button:GetAttribute("cc-text") == text)
+T.target(nil); wait(ns, 6)
+check("nobody targeted: now it follows", ns.Smart.button:GetAttribute("cc-text") ~= text)
+M.readable.mana = nil
+
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
