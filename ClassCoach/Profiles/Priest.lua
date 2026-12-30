@@ -12,6 +12,8 @@ local join = Kit.join
 
 local SHIELD, PAIN, DEATH, PLAGUE = "Power Word: Shield", "Shadow Word: Pain", "Shadow Word: Death", "Devouring Plague"
 
+-- Renewed Hope: a second a rank. A heal without a friend targeted lands on you.
+local SOONER = { spell = SHIELD, by = function(s) return s:talent("Renewed Hope") or 0 end }
 local PRIEST_SPELLS = {
   -- `core` on Smite and Shadow Word: Death: TIPS has its own, fairer word about too many of them.
   ["Smite"]              = { harm = true, core = true },
@@ -20,21 +22,21 @@ local PRIEST_SPELLS = {
   -- 8 seconds in Data/Spells.lua; the Shadow builds take it down to 6.
   ["Mind Blast"]         = { harm = true, core = true, cdTime = function(s) return 8 - 0.5 * (s:talent("Improved Mind Blast") or 0) end },
   ["Holy Fire"]          = { harm = true, debuff = 10 },
-  ["Penance"]            = { harm = true, channel = 2, core = true },
+  ["Penance"]            = { harm = true, channel = 2, core = true,
+    shortens = { spell = SHIELD, by = function(s) return s.target.hostile and 0 or SOONER.by(s) end } },   -- on an enemy it is no heal
   [DEATH]                = { harm = true, core = true },
   [PLAGUE]               = { harm = true, debuff = 24 },
   ["Starshards"]         = { harm = true, channel = 6 },
   ["Psychic Scream"]     = { harm = true },
   -- Not how long the shield holds: 15 seconds is Weakened Soul, which refuses a second one on the same
-  -- player. A function, because the client's own text says 30 seconds and would win from a number. With the
-  -- talent Renewed Hope heals end it sooner; a timer cannot be shortened, so the coach is late there and says so.
+  -- player. A function, because the client's own text says 30 seconds and would win from a number.
   [SHIELD]               = { hot = function() return 15 end, core = true, cdTime = function(s) return 4 - 4 * (s:talent("Soul Warding") or 0) end },
   ["Renew"]              = { hot = 15, core = true },
   -- A heal ends Shadowform by itself, so it needs no step to leave it.
-  ["Lesser Heal"]        = { form = "none", core = true },
-  ["Heal"]               = { form = "none", core = true },
-  ["Greater Heal"]       = { form = "none", core = true },
-  ["Flash Heal"]         = { form = "none" },
+  ["Lesser Heal"]        = { form = "none", core = true, shortens = SOONER },
+  ["Heal"]               = { form = "none", core = true, shortens = SOONER },
+  ["Greater Heal"]       = { form = "none", core = true, shortens = SOONER },
+  ["Flash Heal"]         = { form = "none", shortens = SOONER },
   ["Prayer of Healing"]  = { form = "none" },
   ["Inner Focus"]        = { self = true, offGcd = true },
   ["Fade"]               = { self = true },
