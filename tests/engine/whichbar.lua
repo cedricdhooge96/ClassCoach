@@ -256,6 +256,9 @@ M.P.addons = { ElvUI = true }; M.advance(2)
 for i = 1, 180 do M.gameFrames["BT4Button" .. i].shown = false end
 for bar = 1, 15 do for i = 1, 12 do M.gameFrame(("ElvUI_Bar%dButton%d"):format(bar, i), "UIParent", { attributes = { type = "action", action = (bar - 1) * 12 + i } }) end end
 check("ElvUI has other names", ns.API.barButton(62) == ElvUI_Bar6Button2)
+M.gameFrames.MainActionBar.shown = true   -- its action bars are an option of its own, and off here
+coach("bar")
+check("ElvUI, but the game draws the bars: a bar that is off is called so", ns.C.barsMissing() ~= nil and has("Turn on Action Bar 2") and not has("ElvUI"), said)
 M.P.addons = nil
 for _, name in ipairs({ "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight" }) do M.gameFrames[name].shown = true end
 

@@ -1135,6 +1135,7 @@ local DRAWN_BY = {
   { name = "ElvUI", button = function(i) return ("ElvUI_Bar%dButton%d"):format(math.ceil(i / 12), (i - 1) % 12 + 1) end },
 }
 local function drawnBy()
+  if API.onScreen(_G.MainActionBar) then return nil end   -- ElvUI runs with its bars switched off too: then the game draws them
   for _, addon in ipairs(DRAWN_BY) do if plain((try(C_AddOns.IsAddOnLoaded, addon.name))) == true then return addon end end
 end
 function API.barAddon() local addon = drawnBy(); return addon and addon.name end
