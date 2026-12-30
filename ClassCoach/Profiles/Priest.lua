@@ -300,12 +300,9 @@ local function milestones(own)
     Kit.wandMilestone(),
     { level = 4, text = "Your first Priest quest", hint = "Your first trainer starts it. Cast Lesser Heal, then Power Word: Fortitude on the wounded guard. You get a robe." },
     { level = 10, text = "Your race's Priest quest", hint = "Your class trainer starts it. It is only talking, and you get a spell that only your race has. At 20 there is a second one." },
-    { level = 13, text = "A better wand", icon = "Interface\\Icons\\INV_Wand_01", hint = "The Greater Magic Wand (level 13) does about half more damage. An enchanter makes it; look in the auction house too." },
     { level = 14, text = "Psychic Scream", icon = "Interface\\Icons\\Spell_Shadow_PsychicScream",
       hint = "Your panic button: enemies near you run away for 8 seconds. They can bring others, so only in an emergency." },
     { level = 20, text = "Second quest for your race", hint = "Your class trainer has the second spell of your race. Train too: this level brings many new spells." },
-    { level = 24, text = "A much better wand", icon = "Interface\\Icons\\INV_Wand_01",
-      hint = "The Gravestone Scepter, from the quest Blackfathom Villainy in the dungeon Blackfathom Deeps. It lasts you until about level 37." },
     { level = 32, text = "Shadow Word: Death", hint = "Only for the last blow: if the enemy lives, you lose 30% of your health." },
     -- foreverchanges.pro has no trainer price for it, and one article (29 November) names the book; Warcraft Tavern's older list says trainer.
     { level = 48, text = "Fortitude for the whole group", hint = "If your trainer does not teach it, a book does: look in the auction house." },

@@ -42,6 +42,7 @@ local ICON = {
   grey = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", map = "Interface\\Icons\\INV_Misc_Map_01",
   potion = "Interface\\Icons\\INV_Potion_51", manaPotion = "Interface\\Icons\\INV_Potion_72", bandage = "Interface\\Icons\\INV_Misc_Bandage_15",
   page = "Interface\\Icons\\INV_Misc_Book_11", quest = "Interface\\Icons\\INV_Misc_Note_01",
+  weapon = "Interface\\Icons\\INV_Sword_04", bare = "Interface\\Icons\\INV_Chest_Cloth_17",
   camp = "Interface\\Icons\\Spell_Fire_Fire",
 }
 
@@ -185,6 +186,7 @@ local function sentence(names, word)
   if #names <= 1 then return names[1] or "" end
   return ("%s %s %s"):format(table.concat(names, ", ", 1, #names - 1), word or "and", names[#names])
 end
+local function few(names) return #names <= 2 and sentence(names) or ("%s and %d more"):format(names[1], #names - 1) end
 
 -- The two primary professions to suggest for a class.
 --   picks   ns.ProfessionPicks (see Data/Professions.lua)
@@ -348,7 +350,7 @@ end
 -- old order of the code hid "Quest in" behind "Also learn First Aid".
 local ORDER = {}
 for i, what in ipairs({
-  "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "tip", "milestone", "cap", "bed", "tent", "food", "learn",
+  "vendor", "talents", "legacy", "gear", "weapon", "bare", "bags", "empty", "train", "tip", "milestone", "cap", "bed", "tent", "food", "learn",
   "soon", "camp", "slots", "potion", "rest", "step", "rested", "supply", "later", "free",
 }) do ORDER[what] = i end
 
@@ -380,17 +382,21 @@ local function arrange(lines, where)
   return out, shown
 end
 
--- The dungeon for your level: the one that starts last of those you are high enough
--- for (the first that fits is one you outgrew), then up to three before it.
-local function dungeonLine(rows, level, faction)
+-- The dungeons for your level: the ones that start last of those you are high enough
+-- for (the first that fits is one you outgrew), then up to three before them, and every row that fits.
+local function dungeonsFor(rows, level)
   local fits, best, others = {}, {}, {}
   for _, row in ipairs(rows or {}) do if level >= row[1] and level <= row[2] then fits[#fits + 1] = row end end
-  if #fits == 0 then return nil end
   table.sort(fits, function(a, b) if a[1] ~= b[1] then return a[1] > b[1] end return a[3] < b[3] end)
   for _, row in ipairs(fits) do
     local list = row[1] == fits[1][1] and best or others
     if #others < 3 then list[#list + 1] = row[3] end
   end
+  return best, others, fits
+end
+local function dungeonLine(rows, level, faction)
+  local best, others, fits = dungeonsFor(rows, level)
+  if #fits == 0 then return nil end
   local out = ("With a group: %s.%s"):format(sentence(best, "or"), #others > 0 and (" Also in range: %s."):format(sentence(others)) or "")
   for _, row in ipairs(fits) do
     local first = row[1] == fits[1][1] and row[4] and row[4][faction]
@@ -445,7 +451,7 @@ local function trainerLines(add, profile, s)
     end
     if #untrained > 0 then
       table.sort(untrained)
-      add("train", "do", "Not trained: " .. (#untrained <= 2 and sentence(untrained) or ("%s and %d more"):format(untrained[1], #untrained - 1)),
+      add("train", "do", "Not trained: " .. few(untrained),
         "Your class trainer can teach you now: " .. sentence(untrained) .. ".", { spell = untrained[1] })
     end
   end
@@ -500,25 +506,87 @@ local function xpLines(add, s, j, options)
   return bar
 end
 
-local SLOTS = { { 1, "head" }, { 3, "shoulders" }, { 5, "chest" }, { 6, "waist" }, { 7, "legs" }, { 8, "feet" }, { 9, "wrists" }, { 10, "hands" }, { 15, "back" },
-  { 17, "off hand" }, { 18, "ranged weapon" } }
+local SLOTS = { { 1, "head" }, { 3, "shoulders" }, { 5, "chest", true }, { 6, "waist", true }, { 7, "legs", true }, { 8, "feet", true }, { 9, "wrists", true },
+  { 10, "hands", true }, { 15, "back", true }, { 16, "main hand" }, { 17, "off hand" }, { 18, "ranged weapon" } }   -- true: a piece exists for everybody at BARE_FROM
+
+local OLD_FROM, BARE_FROM = 12, 12
+-- An item is made for the level five below its own number: true for 81% of the items up to level 55 (GearQuest's list, 30 December 2026).
+local MADE = 5
+-- A weapon made for less than this part of your level does about a quarter less damage, and a quest or a vendor has a better
+-- one at every level (measured in the same list; no guide gives a number). A fixed number of levels is much at 15 and little at 50.
+local OLD = 0.75
+local HEIRLOOM = 7
+
+-- Where your main weapon is: who shoots all day needs a better wand or bow, not a better staff.
+local function weaponSlot(profile, s)
+  for key, spell in pairs(profile.spells or {}) do if spell.auto and s:known(key) then return 18 end end
+  return 16
+end
+
+-- Your main weapon when it is old for your level, and the level it was made for. nil: it is not, or nobody knows.
+local function oldWeapon(profile, s)
+  local worn = s.journey and s.journey.worn and s.journey.worn[weaponSlot(profile, s)]
+  local weapon = worn and worn.weapon
+  if not weapon or s.level < OLD_FROM or weapon.quality == HEIRLOOM or weapon.kind == "fishing pole" then return nil end
+  local made = math.max(1, weapon.level - MADE)
+  if made < OLD * s.level then return weapon, made end
+end
+
+-- The best of the same kind in your bags: another kind can take a hand or a skill you do not have.
+local function carriedWeapon(weapon, s, j)
+  local best
+  for _, w in ipairs(j.supplies and j.supplies.weapons or {}) do
+    if w.sub == weapon.sub and w.minLevel <= s.level and w.level >= (best and best.level + 1 or weapon.level + 5) and not (j.refused and j.refused(w.link)) then best = w end
+  end
+  return best
+end
+
+local function weaponHint(weapon, made, s, j, data)
+  local carried = carriedWeapon(weapon, s, j)
+  if carried then return ("You carry a better one: %s. Right-click it to put it on."):format(carried.name) end
+  local list = j.gearQuest and "Type /gq log: GearQuest lists the best ones for you."
+  if weapon.kind == "wand" then
+    local where = list or "An enchanter makes them; look in the auction house too."
+    for _, row in ipairs(data.wands or {}) do
+      if row[1] <= s.level and row[1] > made and row[1] >= OLD * s.level then where = row[2] end
+    end
+    return "It is your free damage. " .. where
+  end
+  if list then return "A new one helps more than any other item. " .. list end
+  local dungeon = dungeonsFor(data.dungeons and data.dungeons[s.faction or ""], s.level)[1]
+  return "A new one helps more than any other item: from a quest, a weapon vendor in a city, "
+    .. (dungeon and ("the auction house, or %s."):format(dungeon:gsub("[,(].*", ""):gsub("%s+$", "")) or "or the auction house.")
+end
+
+local WORD = { wand = "Wand", bow = "Bow", gun = "Gun", crossbow = "Crossbow" }
 
 -- One line about gear at most: what helps soonest.
-local function gearLines(add, j)
-  local worn, broken = j.worn or {}, {}
+local function gearLines(add, profile, s, j, options)
+  local worn, broken, bare = j.worn or {}, {}, {}
   for _, slot in ipairs(SLOTS) do
-    if worn[slot[1]] and worn[slot[1]].broken then broken[#broken + 1] = slot[2] end
+    local item = worn[slot[1]]
+    if item and item.broken then broken[#broken + 1] = slot[2] end
+    if item == false and slot[3] then bare[#bare + 1] = slot[2] end
   end
-  local weapon = worn[16] and worn[16].broken
-  if j.canRepair and (weapon or #broken > 0 or j.durability and j.durability < 90) then
+  local mine = worn[weaponSlot(profile, s)]
+  if j.canRepair and (#broken > 0 or j.durability and j.durability < 90) then
     add("vendor", "do", "Repair here" .. (j.durability and (" (gear at %d%%)"):format(math.floor(j.durability)) or ""), "This vendor repairs: click the anvil button.", ICON.repair)
-  elseif weapon then
+  elseif mine and mine.broken then
     add("gear", "do", "Your weapon is broken", "It does not help you until you repair it, at any vendor with an anvil icon.", ICON.repair)
   elseif #broken > 0 then
-    add("gear", "do", "Broken: " .. (#broken <= 2 and sentence(broken) or ("%s and %d more"):format(broken[1], #broken - 1)),
-      ("Repair at any vendor with an anvil icon: until then your %s gives you nothing."):format(sentence(broken)), ICON.repair)
+    add("gear", "do", "Broken: " .. few(broken), ("Repair at any vendor with an anvil icon. Until then it does not help you: %s."):format(sentence(broken)), ICON.repair)
   elseif j.durability and j.durability < 25 then
     add("gear", "do", ("Gear at %d%% durability"):format(math.floor(j.durability)), "Repair at any vendor with an anvil icon before it breaks.", ICON.repair)
+  else
+    local weapon, made = oldWeapon(profile, s)
+    if weapon then
+      add("weapon", "do", ("%s made for level %d: you are %d"):format(WORD[weapon.kind] or "Weapon", made, s.level), weaponHint(weapon, made, s, j, options.data or {}),
+        ICON.weapon, tostring(weapon.id))
+      if not (options.putAway or {})["weapon " .. weapon.id] then return end
+    end
+    if #bare > 0 and s.level >= BARE_FROM then
+      add("bare", "do", "Nothing on: " .. few(bare), ("Any piece helps, and vendors sell plain ones. Empty: %s."):format(sentence(bare)), ICON.bare)
+    end
   end
 end
 
@@ -669,7 +737,7 @@ local function whereLine(add, profile, s, j, options)
   end
 end
 
--- s.journey = { xp = { cur, max, rested, resting }, talentPoints, durability (lowest %), worn (API.worn),
+-- s.journey = { xp = { cur, max, rested, resting }, talentPoints, durability (lowest %), worn (API.worn), refused(link), gearQuest,
 --   freeSlots, hasItem(name), race, riding (you can ride), twoSets (you have a second set of talents) }. Every field may be nil when the game won't say.
 -- options.putAway = { [key of a line] = true }: what the player does not want to see any more.
 -- Returns { xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon, why, key } }, away = { key } }:
@@ -684,7 +752,7 @@ function Engine.journey(profile, s, options)
   pointLines(add, s, j, options)
   trainerLines(add, profile, s)
   local xp = xpLines(add, s, j, options)
-  gearLines(add, j)
+  gearLines(add, profile, s, j, options)
   bagLines(add, j)
   if j.supplies and s.level >= 5 then
     foodLines(add, profile, s, j, options)

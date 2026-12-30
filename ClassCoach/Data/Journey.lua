@@ -119,6 +119,12 @@ ns.JourneyData = {
     }),
   },
 
+  -- For who shoots an old wand, the best one by name: { from, where }.
+  wands = {
+    { 13, "The Greater Magic Wand (level 13): an enchanter makes it; look in the auction house too." },
+    { 24, "The Gravestone Scepter comes from the quest Blackfathom Villainy, in Blackfathom Deeps." },
+  },
+
   -- What innkeepers and food vendors sell, by the level you can use it: { level, name }.
   -- Forever's vendors sell the original game's bread and drinks at the same levels.
   drinks = {
