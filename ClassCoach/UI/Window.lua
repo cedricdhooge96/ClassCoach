@@ -481,7 +481,7 @@ local function sharePage(content)
   page.result:SetPoint("TOPLEFT", 162, y - 6)
   page.result:SetWidth(BODY_W - 162)
   button(page, "Use these settings", 0, y, function()
-    local taken, skipped = ns.Options.import(page.inBox:GetText(), db(), charDB())
+    local taken, skipped = ns.Options.import(page.inBox:GetText(), db())
     local more = #skipped - 5   -- a line of an older version can name twenty settings that are gone
     if more > 0 then skipped = { skipped[1], skipped[2], skipped[3], skipped[4], ("%s and %d more"):format(skipped[5], more) } end
     if not taken then

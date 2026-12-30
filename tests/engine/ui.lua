@@ -225,7 +225,7 @@ page.inBox:SetText("hello there"); use.scripts.OnClick(use)
 check("anything else is refused", page.result.text == "That is not a ClassCoach settings line.")
 local now = ns.Options.export(ClassCoachDB)
 local copy = {}
-local taken = ns.Options.import(now, copy, {})
+local taken = ns.Options.import(now, copy)
 check("a line read back gives the same settings", taken == select(2, now:gsub("=", "")) and copy.scale == 1.3 and copy.cue == false and ns.Options.export(copy) == now, now)
 ClassCoachDB.scale, ClassCoachDB.cue, ClassCoachDB.drinkAt = 1, true, 60
 W.close()

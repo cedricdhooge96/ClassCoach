@@ -234,14 +234,15 @@ end
 
 -- Reads a line made by Options.export. Returns how many settings were taken,
 -- and the names it could not use (unknown, or a value that does not fit).
-function Options.import(text, db, charDB)
+-- It gets nothing of this character: a goal in the line would clear the professions he picked.
+function Options.import(text, db)
   text = tostring(text or "")
   if not text:find("^%s*" .. EXPORT_TAG) then return nil, {} end
   local taken, skipped = 0, {}
   for key, raw in text:gmatch("([%w_]+)=(%S+)") do
     local o = Options.find(key)
     local v = o and Options.read(o, raw)
-    if v ~= nil and not o.perChar and Options.set(db, charDB, o.key, v) then taken = taken + 1 else skipped[#skipped + 1] = key end
+    if v ~= nil and not o.perChar and Options.set(db, {}, o.key, v) then taken = taken + 1 else skipped[#skipped + 1] = key end
     if taken + #skipped >= 100 then break end
   end
   return taken, skipped
