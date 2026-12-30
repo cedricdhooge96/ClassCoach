@@ -154,4 +154,25 @@ check("the game refuses a bar that is not on screen: said, and those spells do n
 PlaceAction = realPlace
 M.gameFrames.StanceButton1.shown, M.gameFrames.StanceButton2.shown = false, false
 
+-- 6. A spell on no bar: is it missing, or does another addon have its key?
+login("MAGE", 30, { "Frostbolt" }, { mana = 1000, maxMana = 1000 })
+local enemy = 0
+local function nagged(castIt)   -- a fight against somebody new; the line under the ring when it starts
+  enemy = enemy + 1
+  T.target({ name = "Boar", level = 30, hostile = true, guid = "Creature-" .. enemy }); wait(1)
+  M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); M.advance(1)
+  local text = tick(ns).status.text
+  if castIt then T.cast(id["Frostbolt"]) end
+  M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1); T.target(nil); M.P.mana = 1000; wait(6)
+  return text:find("Frostbolt is not on your action bars", 1, true) ~= nil, text
+end
+check("on no bar: the coach says so", nagged())
+T.cast(id["Frostbolt"]); M.P.mana = 1000; wait(8)
+check("...also when you cast it before the fight: that may be a click on the ring", nagged(true))
+local still, text = nagged()
+check("cast in a fight: you have a key for it elsewhere, and it is quiet", not still, text)
+A[1] = id["Frostbolt"]; M.fire("ACTIONBAR_SLOT_CHANGED", 1); wait()
+ns.C.keyElsewhere = {}; nagged(true); A[1] = nil; M.fire("ACTIONBAR_SLOT_CHANGED", 1); wait()
+check("cast from your bar, and then it fell off: said", nagged())
+
 check("no errors", T.errors() == 0 and ns.C.lastError == nil, (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. tostring(ns.C.lastError))
