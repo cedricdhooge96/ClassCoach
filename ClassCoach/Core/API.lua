@@ -1408,7 +1408,7 @@ local function shortKey(key)
   return key
 end
 
--- What every button holds, all the sets of the main bar included: { [slot] = { name, icon } }, with
+-- What every button holds, all the sets of the main bar included: { [slot] = { name, icon, spell = id } }, with
 -- "item:<id>" and "macro:<name>" (so its key can stand in for the spells inside it) as names.
 -- Read out of a fight. A change of stance in a fight then only looks at another part of it.
 local held = {}
@@ -1424,7 +1424,7 @@ function API.scanKeys()
       name = plain(try(C_ActionBar.GetActionText, slot)) or id and plain(try(GetMacroInfo, id))
       name = name and "macro:" .. name
     end
-    if name then held[slot] = { name = name, icon = kind == "spell" and picture(try(C_ActionBar.GetActionTexture, slot)) or nil } end
+    if name then held[slot] = { name = name, spell = kind == "spell" and id or nil, icon = kind == "spell" and picture(try(C_ActionBar.GetActionTexture, slot)) or nil } end
   end
   return API.keysNow()
 end
@@ -1452,6 +1452,13 @@ function API.keysNow()
     if name and API.onScreen(_G[button]) then add(name, "SHAPESHIFTBUTTON" .. i, button) end
   end
   return keys
+end
+
+-- The spells on the bars you see now, each rank by its own id: { [id] = true }.
+function API.spellsOnBars()
+  local out, main = {}, API.mainBar()
+  for slot, on in pairs(held) do if on.spell and bindingForSlot(slot, main) then out[on.spell] = true end end
+  return out
 end
 
 function API.onScreen(frame) return type(frame) == "table" and plain(try(frame.IsVisible, frame)) == true end

@@ -16,6 +16,27 @@ local function sameAction(a, b)
   return a ~= nil and b ~= nil and ((a.spell ~= nil and a.spell == b.spell) or (a.macro ~= nil and a.macro == b.macro) or (a.item ~= nil and a.item == b.item))
 end
 
+-- The spells of which a button you see casts an old rank, while the rank you know now is on no button.
+-- Two Forever sites say that a class with mana has to drag a new rank to its bar; the game does it for
+-- the others. A rank 1 that a CC macro casts too is low on purpose.
+function C.oldRanks()
+  local on, cheap, names = API.spellsOnBars(), {}, {}
+  if not C.lastState then return names end
+  for _, m in ipairs(Engine.macros(C.profile, C.lastState)) do
+    for name, how in pairs(Engine.macroCasts(m.body)) do if how == 1 then cheap[name] = true end end
+  end
+  for key, sp in pairs(C.spells or {}) do
+    local ids = C.profile.spells[key].ids or {}
+    local best
+    for i, id in ipairs(ids) do if id == sp.id then best = i end end
+    if best and not on[sp.id] then
+      for i = cheap[sp.name] and 2 or 1, best - 1 do if on[ids[i]] then names[#names + 1] = sp.name break end end
+    end
+  end
+  table.sort(names)
+  return names
+end
+
 -- Your own buttons, for /coach bar undo: ClassCoachCharDB.barBackup[talent set, 1 or 2] = {
 --   slots  = { [slot] = what was there before the coach, or false for an empty button },
 --   placed = { [slot] = what the coach left there, or false } }
@@ -62,8 +83,8 @@ local function handsFull()
   say("Put down what is on your mouse first, then do this again.")
   return true
 end
--- Does the button still hold what the coach left there? The game puts a new rank on the button
--- by itself, so a spell counts by its name. A CC macro you also have a second one of is read as
+-- Does the button still hold what the coach left there? A new rank may be on it since, put there by
+-- you or by the game, so a spell counts by its name. A CC macro you also have a second one of is read as
 -- "one of two macros": not yours either, or a second reset would forget your real button.
 local function untouched(had, placed)
   if not had or not placed then return not had and not placed end

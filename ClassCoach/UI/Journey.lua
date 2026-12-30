@@ -45,6 +45,13 @@ local function row(parent)
   r:EnableMouse(true)
   r:SetScript("OnEnter", S.guard(function(self) self.lit:Show(); S.tooltip(self) end))
   r:SetScript("OnLeave", S.guard(function(self) self.lit:Hide(); S.hideTooltip(self) end))
+  r:SetScript("OnMouseUp", S.guard(function(self, button)
+    if button ~= "RightButton" or not self.quiet then return end
+    local charDB = Journey.charDB
+    if type(charDB.quiet) ~= "table" then charDB.quiet = {} end
+    for _, name in ipairs(self.quiet) do charDB.quiet[name] = true end
+    ns.C.journey = nil   -- drawn again at once, not at the next reading
+  end))
   -- dragging a row drags the panel
   r:RegisterForDrag("LeftButton")
   r:SetScript("OnDragStart", S.guard(function() local s = parent:GetScript("OnDragStart"); if s then s(parent) end end))
@@ -218,14 +225,15 @@ function Journey.render(view)
       r.stripe:SetShown(now and firstHint == nil)
       r.label:SetTextColor(c[1], c[2], c[3])
       ns.Style.set(r.label, item.text)
-      r.title, r.hint = item.text, item.hint
+      r.title, r.quiet = item.text, item.quiet
+      r.hint = item.quiet and item.hint .. " Right-click: do not show this again." or item.hint
       r:SetPoint("TOPLEFT", PAD, y)
       r:Show()
       y = y - ICON_SIZE - 8
       if now and firstHint == nil then firstHint = item.hint or false end
     else
       r.label:SetText("")
-      r.title, r.hint = nil, nil
+      r.title, r.hint, r.quiet = nil, nil, nil
       r:Hide()
     end
   end

@@ -348,7 +348,7 @@ end
 -- old order of the code hid "Quest in" behind "Also learn First Aid".
 local ORDER = {}
 for i, what in ipairs({
-  "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "tip", "milestone", "cap", "bed", "tent", "food", "learn",
+  "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "rank", "tip", "milestone", "cap", "bed", "tent", "food", "learn",
   "soon", "camp", "slots", "potion", "rest", "step", "rested", "supply", "later", "free",
 }) do ORDER[what] = i end
 
@@ -407,13 +407,17 @@ end
 --   freeSlots, hasItem(name), race }. Every field may be nil when the game won't say.
 -- Returns { xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon } } }:
 -- show the first n lines, and offer the others.
+-- A line with `quiet` = { names } is put away for good by a right-click: the names go to options.quiet.
 -- kind: "where" (always the first: where to be), "do" (worth acting on now), "info" (good to know).
 function Engine.journey(profile, s, options)
   options = options or {}
   local j = s.journey or {}
   local data, out, lines = options.data or {}, {}, {}
   -- icon: a texture path, or { spell = key } for that spell's own icon
-  local function add(what, kind, line, hint, icon) lines[#lines + 1] = { what = what, kind = kind, text = line, hint = hint, icon = icon } end
+  local function add(what, kind, line, hint, icon, quiet)
+    lines[#lines + 1] = { what = what, kind = kind, text = line, hint = hint, icon = icon, quiet = quiet }
+  end
+  local hushed = type(options.quiet) == "table" and options.quiet or {}
 
   -- a number, or true when the game says "some" without a count
   local unspent = j.talentPoints
@@ -443,6 +447,15 @@ function Engine.journey(profile, s, options)
       add("train", "do", "Not trained: " .. (#untrained <= 2 and sentence(untrained) or ("%s and %d more"):format(untrained[1], #untrained - 1)),
         "Your class trainer can teach you now: " .. sentence(untrained) .. ".", { spell = untrained[1] })
     end
+  end
+
+  local old, quiet = {}, {}
+  for _, name in ipairs(j.oldRanks or {}) do
+    if not hushed["rank:" .. name] then old[#old + 1], quiet[#quiet + 1] = name, "rank:" .. name end
+  end
+  if #old > 0 then
+    add("rank", "do", #old == 1 and ("Your %s button casts an old rank"):format(old[1]) or "Old ranks on your bars: " .. sentence(old),
+      ("Drag %s from your spellbook onto your bar: the new rank does more."):format(sentence(old)), ICON.trainer, quiet)
   end
 
   for _, entry in ipairs(profile.checklist) do

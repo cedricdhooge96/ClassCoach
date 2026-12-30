@@ -486,7 +486,7 @@ function C.journeyData(now)
   j = { at = now, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(),
     talentsSpent = talents and talents.have and talents.have.spent or nil, professions = API.professions(),
     race = API.race(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
-    legacy = C.legacyNow(now), atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false }
+    legacy = C.legacyNow(now), oldRanks = C.oldRanks(), atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false }
   C.journey = j
   return j
 end
@@ -614,7 +614,8 @@ end
 function C.journeyOptions()
   return { data = ns.JourneyData, professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks, class = C.class, faction = C.faction, goal = ClassCoachDB.professionGoal,
     first = ClassCoachCharDB.professionA, second = ClassCoachCharDB.professionB, secondary = ClassCoachDB.remindSecondary,
-    readable = API.professionsReadable, legacyData = ns.LegacyData, legacyGoal = ClassCoachCharDB.legacyGoal }
+    readable = API.professionsReadable, legacyData = ns.LegacyData, legacyGoal = ClassCoachCharDB.legacyGoal,
+    quiet = ClassCoachCharDB.quiet }
 end
 
 -- After a /reload in a fight no event says that a fight is on: start it when the game has been

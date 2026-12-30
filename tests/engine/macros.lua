@@ -65,4 +65,31 @@ end
 check("CC Rest with only the coach's own lines is the coach's", rest("#showtooltip\n/use item:159\n/use item:4540") == "#showtooltip\n/use item:1179", text("CC Rest"))
 local mine = "#showtooltip\n/use item:159\n/sit"
 check("a CC Rest the player made is his", rest(mine) == mine, text("CC Rest"))
+
+-- 4. A button that still casts an old rank
+local T1, T2, T3 = 686, 695, 705   -- Shadow Bolt, ranks 1 to 3
+local function ranks(actions, book)
+  M.macros = {}
+  local spells = {}
+  for id, spell in pairs(BOOK) do spells[id] = spell end
+  spells[T2], spells[T3], spells[1120], spells[8288] = { name = "Shadow Bolt", cost = 40 }, { name = "Shadow Bolt", cost = 70 }, { name = "Drain Soul", cost = 20 }, { name = "Drain Soul", cost = 60 }
+  login({ schema = 99, welcomed = true }, T.load, { spells = spells, book = book or { T1, T2, T3, 172, 5019 }, actions = actions })
+  return T.journey(ns)
+end
+local OLD = "Your Shadow Bolt button casts an old rank"
+local list = ranks({ [1] = T2, [2] = 172 })
+check("an old rank on a button is said", list:find(OLD, 1, true) ~= nil, list)
+local row
+for _, r in ipairs(ns.Journey.frame.rows) do if r.shown and r.label.text == OLD then row = r end end
+check("its tooltip says what to do, and how to put it away", row ~= nil and row.hint:find("Drag Shadow Bolt from your spellbook", 1, true) ~= nil and row.hint:find("Right-click", 1, true) ~= nil)
+row.scripts.OnMouseUp(row, "LeftButton"); wait(3)
+check("a left click does nothing", T.journey(ns):find(OLD, 1, true) ~= nil)
+row.scripts.OnMouseUp(row, "RightButton"); wait(1)
+check("a right-click puts it away", not T.journey(ns):find(OLD, 1, true), T.journey(ns))
+login(ClassCoachCharDB, T.load, { spells = M.P.spells, book = { T1, T2, T3 }, actions = { [1] = T2 } })
+check("...for good", not T.journey(ns):find(OLD, 1, true), T.journey(ns))
+check("the newest rank: nothing to say", not ranks({ [1] = T3 }):find("old rank", 1, true))
+check("the newest is also on a button: the low one is there on purpose", not ranks({ [1] = T1, [2] = T3 }):find("old rank", 1, true))
+check("on a bar nobody sees: nothing", not ranks({ [100] = T1 }):find("old rank", 1, true))
+check("the cheapest Drain Soul is for the Soul Shard", not ranks({ [1] = 1120 }, { 686, 1120, 8288 }):find("old rank", 1, true))
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
