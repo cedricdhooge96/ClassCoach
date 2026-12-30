@@ -92,6 +92,21 @@ check("no mana, and Blast is back in three seconds: the plan does not count on i
   after[2] and after[2].key .. " in " .. tostring(after[2].inSeconds))
 D.leave()
 
+-- 4e. "Next" is what you will press soon, not what runs out in ten minutes
+ns = D.login("Blade", { "Guard", "Banner" })
+ns.C.profile.spells.Guard.buff = 600
+local mine = ns.C.profile.priority
+ns.C.profile.priority = { { spell = "Guard", when = function(s) return s:buffLeft("Guard") == 0 end, why = "Guard." } }
+target(D.enemy()); D.look(ns, 1); D.pull(); D.go("Guard"); f = D.look(ns, 1.6)
+check("a buff of ten minutes: nothing is said to be next", f.name.text == "Melee" and nextText(f) == "", nextText(f))
+D.look(ns, 575); f = D.look(ns)
+check("...until it is nearly gone", nextText(f):find("^Guard in 2") ~= nil, nextText(f))
+ns.C.profile.priority = { { spell = "Banner", when = function(s) return not s:totemUp("earth") end, why = "Banner." } }
+D.go("Banner"); D.look(ns, 100); f = D.look(ns)
+check("a totem that ends soon is next", f.name.text == "Melee" and nextText(f):find("^Banner in [12]%d?s") ~= nil, nextText(f))
+ns.C.profile.priority, ns.C.profile.spells.Guard.buff = mine, nil
+D.leave()
+
 -- 5. One refresh asks the game each question once
 ns = D.login("Archer"); target(D.enemy({ elite = true })); D.look(ns, 1); D.pull(); D.look(ns, 1)
 local asked, most, usable = {}, 0, C_Spell.IsSpellUsable

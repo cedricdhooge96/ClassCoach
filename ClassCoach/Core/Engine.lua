@@ -527,8 +527,9 @@ function Engine.next(profile, s)
   local enemy, c = foe(s), s.casting
   if not (s.inCombat or enemy or s.friend) then return nil end
   if c and c.channel then
+    local meta = profile.spells[c.key]
     return { key = c.key, label = c.name, icon = c.icon, running = true, channel = true,
-      why = "Channelling: let it finish. Another spell now cuts it off." }
+      why = text(meta and meta.channelWhy, s) or "Channelling: let it finish. Another spell now cuts it off." }
   end
   local at = c and simulate(profile, s) or s
   if s.friend then
@@ -716,8 +717,10 @@ local SIM_META = { __index = function(sim, k)
 end }
 
 function simulate(profile, s)
+  local c = s.casting
+  local casts = c and profile.spells[c.key] or {}
   local sim = { base = s, profile = profile, virtual = {}, virtualAt = {}, virtualEnds = {}, virtualTotems = {}, virtualCd = {},
-    now = s.now, inCombat = true, fightTime = s.inCombat and (s.fightTime or 0) or 0, manaLevel = s.manaLevel, manaPct = s.manaPct,
+    now = s.now, inCombat = s.inCombat or casts.harm or casts.debuff ~= nil, fightTime = s.inCombat and (s.fightTime or 0) or 0, manaLevel = s.manaLevel, manaPct = s.manaPct,
     points = s:comboPoints(), power = s.powerKind == "energy" and s.power or false, targetCasting = false }
   if s.usesMana and s.manaPct and s.manaMax and s.manaMax > 0 then
     sim.manaMax = s.manaMax
@@ -725,9 +728,14 @@ function simulate(profile, s)
   end
   setmetatable(sim, SIM_META)
   -- a channel was counted when it began; a cast counts when it goes off
-  local c = s.casting
-  if c and c.channel then sim:advance(c.left or 0)
-  elseif c then sim:pressed(c.key, nil, c.left or 0, elsewhere(s, profile.spells[c.key] or {})) end
+  if c and c.channel then
+    -- the count only has what this channel gave so far: the rest comes too
+    if sim.mana and casts.restores and casts.channel then
+      sim.mana = math.min(s.manaMax, sim.mana + casts.restores * s.manaMax * math.min(1, (c.left or 0) / casts.channel))
+      sim:newMana()
+    end
+    sim:advance(c.left or 0)
+  elseif c then sim:pressed(c.key, nil, c.left or 0, elsewhere(s, casts)) end
   return sim
 end
 
@@ -752,6 +760,9 @@ local function later(profile, s, sim)
     -- a buff of before this plan runs out
     left = meta.buff and sp and not sim.virtualEnds[key] and sim:buffLeft(key)
     if left and left > 0 and left < math.huge then times[#times + 1] = sim.now + left end
+    -- a totem of before this plan ends
+    local totem = meta.totem and not sim.virtualTotems[meta.totem] and s.tracker.totems[meta.totem]
+    if totem and totem.expires > sim.now then times[#times + 1] = totem.expires end
     -- there is energy enough again
     local short = sim.power and sp and sp.power and sp.power - sim.power or 0
     if short > 0 then times[#times + 1] = sim.now + short / ENERGY end
@@ -779,18 +790,20 @@ local IN_A_ROW, IN_A_ROW_SHOWN = 4, 2
 -- Up to `max` steps. Step 1 is what Engine.next shows; with nothing targeted
 -- out of combat it is the plan for your next pull. A step with `inSeconds`
 -- is not due yet: it comes up again in that many seconds. A spell you cast twice in a row is
--- one step for the ring, and two for the smart key, where every press counts.
+-- one step for the ring, and two for the smart key, where every press counts. A step more than SOON
+-- away is left out for the ring: "Searing Totem in 591s" is nothing to get ready for.
 -- With `fight` (seconds) the chain plays a whole fight that long: after the
 -- filler, each spell that comes back as it runs out, then the filler again.
 -- Only when the filler repeats by itself (a wand: one press, it keeps firing).
 -- A filler spell you cast again and again cannot be one step of a fixed key.
 -- `known` is Engine.next(profile, s) when the caller already has it (it is not worked out twice).
+local SOON = 30
 function Engine.chain(profile, s, max, fight, known)
   max = max or 3
   local steps = {}
   local first = known or Engine.next(profile, s) or opening(profile, s)
   local sim = simulate(profile, s)
-  sim.planned = true
+  sim.planned, sim.inCombat = true, true   -- a plan plays the fight, also the one for your next pull
   if fight then sim.power = false end   -- a sequence of the game waits by itself until you can pay
   local current = first
   local opening = not s.inCombat and not (foe(s) and begun(profile, s))
@@ -803,7 +816,7 @@ function Engine.chain(profile, s, max, fight, known)
       if not again then break end
       local meta = profile.spells[current.key]
       if not fight or not (meta and meta.auto) then
-        if s.inCombat then steps[#steps + 1] = again end
+        if s.inCombat and again.inSeconds <= SOON then steps[#steps + 1] = again end
         break
       end
       if sim.fightTime > fight then break end
@@ -969,7 +982,7 @@ function Engine.report(profile, summary, s)
         end
       end
     end
-    if summary.endPct and summary.endPct < 30 then add("Drink before the next pull.") end
+    if summary.endPct and summary.endPct < 30 then add(text(profile.restHint, s) or "Drink before the next pull.") end
   end
   -- the goal: the first tip about your play (a resist note is about the enemy, not a habit)
   for _, tip in ipairs(out.tips) do

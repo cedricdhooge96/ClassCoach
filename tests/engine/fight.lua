@@ -184,6 +184,23 @@ local function either(s) return s.hasWand and "your wand" or nil end
 check("a profile may decide by itself", goal(true, either):find("your wand", 1, true) ~= nil and not goal(false, either):find("Use it less", 1, true), goal(false, either))
 check("a profile that says nothing: your attacks", goal(true):find("your demon", 1, true) ~= nil or goal(true):find("your attacks", 1, true) ~= nil, goal(true))
 
+local function tips(hint)
+  local p = setmetatable({ tips = {}, restHint = hint }, { __index = ns.C.profile })
+  return table.concat(ns.Engine.report(p, spent, ns.C.lastState).tips, " | ")
+end
+check("little mana left: the report says the same as the checklist", tips(function() return "Life Tap, then eat." end):find("Life Tap, then eat.", 1, true) ~= nil
+  and not tips("Life Tap, then eat."):find("Drink before", 1, true), tips("Life Tap, then eat."))
+
+-- 6g. A skull: alone it is far too strong, in a group it is mostly the boss you came for
+local function skull(inGroup)
+  local s = setmetatable({ inGroup = inGroup, inCombat = false, target = { exists = true, hostile = true, level = -1, elite = true } }, { __index = ns.C.lastState })
+  local list = ns.Engine.checklist(ns.C.profile, s)
+  return list[1], list[#list]
+end
+local alone, _, last = (skull(false)), skull(true)
+check("alone: walk away", alone.kind == "danger" and alone.hint:find("Walk away", 1, true) ~= nil, alone.hint)
+check("in a group: good to know, after what you can do about it", last.soft == true and last.kind == "info" and not last.hint:find("Walk away", 1, true), last.hint)
+
 -- 6f. One resist in a fight is nothing to talk about, two are
 local function noted(missed)
   return ns.Engine.report(ns.C.profile, setmetatable({ missed = missed, casts = { { name = "Corruption", count = 4, mana = 100 } } }, { __index = spent }), ns.C.lastState).note

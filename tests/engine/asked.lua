@@ -37,6 +37,9 @@ check("and shows what comes after it", nextText(f):find("^Dart") ~= nil, nextTex
 check("the button is not lit: nothing to press", ns.BarGlow.slot == nil)
 f = look(ns, 0.5)
 check("it is done: on with the fight", f.name.text == "Dart", f.name.text)
+channel("Volley", 5); ns.C.profile.spells.Volley.channelWhy = function(st) return st.inCombat and "It burns you too: stop when you are hurt." end; f = look(ns, 0.5)
+check("a channel that is not harmless has its own words", f.name.text == "Volley" and f.why.text == "It burns you too: stop when you are hurt.", f.why.text)
+ns.C.profile.spells.Volley.channelWhy = nil; look(ns, 6)
 M.P.channel = { id = 746, name = "First Aid", from = M.now, ends = M.now + 6 }; f = look(ns, 1)
 check("a channel the coach does not know is left alone too", f.name.text == "First Aid", f.name.text)
 M.P.channel = nil; leave()
@@ -114,6 +117,17 @@ pull(); go("Mend"); target({ name = "Friend", level = 20, hostile = false, playe
 check("with a friend targeted: healing, not 'pick an enemy'", f.name.text == "Heal", f.name.text)
 leave()
 check("his key holds nothing against an enemy, so it need not wait", not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).waits)
+
+-- 5b. A heal before the fight starts none: what follows it is not the list of a fight
+local p = ns.C.profile
+p.support, p.spells.Mend.self = { { spell = "Blast", when = function(s) return s.inCombat end, why = "In a fight." }, { spell = "Guard", why = "Before one." } }, nil
+target({ name = "Friend", level = 20, hostile = false, player = true, guid = "Player-7" }); f = look(ns, 1)
+check("a hurt friend, no fight", f.name.text == "Guard", f.name.text)
+start("Mend", 2.5); f = look(ns, 1)
+check("while you heal him: still no fight", f.name.text == "Guard" and not ns.C.lastState.inCombat, f.name.text)
+M.P.cast = nil; pull(); start("Mend", 2.5); f = look(ns, 1)
+check("in a fight it is one", f.name.text == "Blast", f.name.text)
+M.P.cast = nil; leave(); p.support, p.spells.Mend.self = {}, true
 
 -- 6. Dead, or on a flight path: nothing can be cast, so nothing is asked for
 ns = login("Blade"); M.P.group, M.readable.health, M.P.health = nil, true, 40

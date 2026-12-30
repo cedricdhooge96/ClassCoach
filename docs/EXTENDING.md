@@ -31,7 +31,7 @@ A profile never calls the game: it reads `s` (below). Many values are hidden in 
 | `sources` | the pages you really read: `{ site, url, for_ = "rotation", read = "2026-12-27", updated = "2026-12-20" }`, from at least two sites |
 | `freeDamage` | what does damage for free, for the tips: `"your melee swings"`, `"your wand"`. A name with "wand" in it is left out for a player without one. May be a `function(s)`; nil: no such tip now |
 | `mana` | `{ low = 25, medium = 55 }`: under this many % the level is low or medium |
-| `restHint`, `restFix` | the hint at low mana; the spell that gives mana back without a drink (`"Life Tap"`) |
+| `restHint`, `restFix` | the hint at low mana, before a pull and in the report after a fight; the spell that gives mana back without a drink (`"Life Tap"`) |
 | `conjure` | `{ drink = "Conjure Water", food = "Conjure Food" }`: spells instead of a shop |
 | `advice`, `tips`, `macros`, `smart`, `bars`, `supplies`, `milestones` | below |
 
@@ -64,11 +64,12 @@ What the trainer teaches at each level, whether to buy mana potions, and which L
 | `interrupt = true` | stops a cast. The engine offers it by itself, before everything else |
 | `melee = true` | a strike: needs melee reach, and can be dodged |
 | `channel = 5`, `cast = 2.5` | seconds; `cast` only when the game's own number is wrong for the plan |
+| `channelWhy` | the line while its `channel` runs, for one that is not safe to let finish. Text or `function(s)`. Without it: "let it finish" |
 | `offGcd = true` | takes no time in the plan |
 | `auto = true` | repeats by itself once started (a wand, Auto Shot) |
 | `needsPet = true` | needs a living pet. `summons = "Imp"`: brings that one (`s.demon`) |
 | `totem = "fire"`, `lasts = 55` | a totem: `s:totemUp("fire")` |
-| `restores = 0.15` | gives back that part of your mana |
+| `restores = 0.15` | gives back that part of your mana; with `channel`: bit by bit while it runs |
 | `core = true` | a main spell: no tip says you used it too much |
 | `worth = 0.25` | with `debuff`: cast it when this part of it still has time to tick (default 0.4) |
 

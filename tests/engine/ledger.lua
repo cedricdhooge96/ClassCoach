@@ -143,6 +143,12 @@ ns.C.ledger.mana, ns.C.ledger.known = 300, true; M.fire("PLAYER_UNGHOST"); M.adv
 check("also when you walked back to your body", ns.C.lastState.manaPct == nil, tostring(ns.C.lastState.manaPct))
 target(nil)
 
+-- 8b. The ring that answers your cast already knows what it cost
+ns = login({ mana = 300 }); ns.C.ledger.mana, ns.C.ledger.known = 300, true; M.advance(0.5); tick(ns)
+local full = ns.C.lastState.manaPct
+press(ns, 686)
+check("right after a cast: the new count, not the one of a quarter second ago", ns.C.lastState.manaPct < full, full .. " -> " .. ns.C.lastState.manaPct)
+
 -- 9. A Druid rests in his form: his mana comes back, not his energy or rage
 for _, form in ipairs({ { "a cat", 3 }, { "a bear", 1 } }) do
   ns = login({ powerType = 0, manaToo = true, mana = 100, maxMana = 1000 })
@@ -151,5 +157,26 @@ for _, form in ipairs({ { "a cat", 3 }, { "a bear", 1 } }) do
   M.P.regenIdle = 4; tick(ns); f = pass(ns, 60)
   check(form[1] .. " rests: the count stays with his real mana", math.abs(ns.C.ledger.mana / 10 - M.P.mana / 10) < 5, ns.C.ledger.mana .. ", really " .. M.P.mana)
 end
+
+-- 10. A channel that gives mana back does so bit by bit
+local D = T.duel
+ns = D.login("Archer"); M.readable.mana = nil
+ns.C.profile.spells.Volley.restores = 0.5
+T.target(D.enemy({ elite = true })); D.look(ns, 1); D.pull()
+local function pct() return ns.C.lastState.manaPct end
+local function begin()
+  ns.C.ledger.mana, ns.C.ledger.known, M.P.mana = 200, true, 200; ns.C.manaAt = nil; D.look(ns); D.channel("Volley", 5); M.P.mana = 200; D.look(ns)
+end
+begin()
+check("its first moment: hardly anything yet", pct() < 15, pct())
+D.look(ns, 2.5)
+local chain = ns.C.lastView.chain
+check("the plan behind it counts on the whole of it: no Tonic for low mana", ns.C.lastState.manaLevel == "low" and chain[1].key == "Volley" and chain[2].key ~= "Tonic", chain[2] and chain[2].key)
+M.P.mana = 700; D.look(ns, 0.1)
+check("halfway: half of it", pct() > 30 and pct() < 45, pct())
+M.P.mana = 1200; for _ = 1, 30 do D.look(ns, 0.1) end
+check("done: all of it, once", pct() > 55 and pct() < 65, pct())
+begin(); D.look(ns, 1); M.P.channel, M.P.mana = nil, 450; for _ = 1, 10 do D.look(ns, 0.4) end
+check("cut short: only what it gave", pct() < 30, pct())
 
 check("no errors logged", T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

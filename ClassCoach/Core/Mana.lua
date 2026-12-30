@@ -61,8 +61,13 @@ function Mana.spend(L, now, cost, given)
   if L.max and L.mana > L.max then L.mana = L.max end
 end
 
+-- A channel that gives `amount` over `seconds` (Evocation). Counted all at once at its start, the
+-- game still said that dear spells cannot be paid, the fence pulled the count down again, and at the
+-- end of the channel the ring sent a Mage with full mana to his wand.
+function Mana.pour(L, now, amount, seconds) L.pour = { rate = amount / seconds, from = now, ends = now + seconds } end
+
 -- Brings the count up to `now`. rates = { idle = per second outside the rule, casting = per
--- second inside it, drink = per second from drinking (true: the amount is unknown) }.
+-- second inside it, drink = per second from drinking (true: the amount is unknown), channelling }.
 function Mana.tick(L, now, rates)
   rates = rates or {}
   local from = L.at or now
@@ -76,6 +81,13 @@ function Mana.tick(L, now, rates)
   local inside = math.max(0, math.min(now, quietFrom) - from)
   local gain = inside * casting + (dt - inside) * idle
   if rates.drink then gain = gain + dt * (type(rates.drink) == "number" and rates.drink or L.max / DRINK_SECONDS) end
+  local pour = L.pour
+  if pour then
+    -- The channel is gone before its time: you moved or were stopped. A moment before is its normal end.
+    local cut = not rates.channelling and now < pour.ends - 0.5
+    if not cut then gain = gain + math.max(0, math.min(now, pour.ends) - math.max(from, pour.from)) * pour.rate end
+    if cut or now >= pour.ends or not rates.channelling then L.pour = nil end
+  end
   L.mana = math.min(L.max, L.mana + gain)
   if L.mana == L.max then L.known = true end
 end

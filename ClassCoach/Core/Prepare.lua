@@ -110,6 +110,11 @@ function Engine.threat(s)
   local t = s.target
   if not t or not t.exists or not t.hostile or t.dead or type(t.level) ~= "number" then return nil end
   local diff = t.level - s.level
+  -- A skull is any enemy more than ten levels above you, and every boss. The game does not say which.
+  if t.level < 0 and s.inGroup then
+    return { kind = "info", soft = true, text = "A boss, or far above you", badge = "??", icon = ICON.skull,
+      hint = "A skull: a boss, or an enemy far above your level. Only start when your whole group is ready." }
+  end
   if t.level < 0 or diff >= 5 then
     return { kind = "danger", text = t.level < 0 and "Far above your level" or (diff .. " levels above you"),
       badge = t.level < 0 and "??" or ("+" .. diff), icon = ICON.skull,
@@ -141,7 +146,7 @@ function Engine.checklist(profile, s, options)
       hint = "Your spells are on page 1. Press Shift+1 to go back. /coach pages stops Shift+number from switching pages." }
   end
   local threat = Engine.threat(s)
-  if threat then missing[#missing + 1] = threat end
+  if threat and not threat.soft then missing[#missing + 1] = threat end
   for _, entry in ipairs(profile.checklist) do
     if not entry.tip then
       local item = evaluate(entry, s)
@@ -162,6 +167,7 @@ function Engine.checklist(profile, s, options)
       badge = ("%d"):format(math.floor(s.manaPct)), use = not sp and "rest" or nil }
   end
   for _, item in ipairs(better) do missing[#missing + 1] = item end   -- last: you can pull without these
+  if threat and threat.soft then missing[#missing + 1] = threat end
   return missing
 end
 

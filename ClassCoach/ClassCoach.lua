@@ -370,7 +370,7 @@ end
 -- Exact when the game lets us read it; otherwise ClassCoach's own count (Core/Mana.lua).
 -- Returns a percentage (or nil) and whether it is exact.
 local DRINKS = { ["Drink"] = true, ["Refreshment"] = true, ["Food & Drink"] = true }
-local function readMana(now, inCombat)
+local function readMana(now, inCombat, channelling)
   local L = C.ledger
   local cur, max = API.mana()
   if max then C.manaMax = max end
@@ -396,7 +396,7 @@ local function readMana(now, inCombat)
   local idle, casting = API.manaRegen()
   if idle and C.buffs and not drink then C.regen = { idle = idle, casting = casting } end
   local known = C.regen or (not drink and { idle = idle, casting = casting }) or {}
-  Mana.tick(L, now, { idle = known.idle, casting = known.casting, drink = drink })
+  Mana.tick(L, now, { idle = known.idle, casting = known.casting, drink = drink, channelling = channelling })
   local probes = {}
   for _, p in ipairs(C.probes or {}) do
     -- "No, and not for lack of mana" (a resurrection in a fight, no reagent) says nothing about your
@@ -533,7 +533,7 @@ local function buildState(now)
     C.readWeapons()
     for element in pairs(API.TOTEM_SLOT) do C.tracker:setTotem(element, API.totemUp(element), now) end
   end
-  local manaPct, exact = readMana(now, inCombat)   -- after the buffs: a drink counts from its first second
+  local manaPct, exact = readMana(now, inCombat, casting ~= nil and casting.channel == true)   -- after the buffs: a drink counts from its first second
   local manaPad = inCombat and not exact and Mana.FIGHT_PAD or Mana.PAD
   C.manaLevel = Mana.level(manaPct, profile.mana, C.manaLevel, manaPad)
   local hasPet = API.hasPet()
@@ -891,7 +891,13 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
   -- (seen in game: Lightning Shield under "already cast" with "You cast it on this enemy").
   if meta and (meta.self or meta.totem or meta.summons or meta.restores or meta.hot) then onKey = Tracker.SELF end
   local sp = C.spells[key]
-  Mana.spend(C.ledger, GetTime(), cost or 0, meta and meta.restores and C.manaMax and meta.restores * C.manaMax or API.manaGift(id) or 0)
+  local gives = meta and meta.restores and C.manaMax and meta.restores * C.manaMax
+  if gives and meta.channel then
+    Mana.pour(C.ledger, GetTime(), gives, meta.channel)
+    gives = 0
+  end
+  Mana.spend(C.ledger, GetTime(), cost or 0, gives or API.manaGift(id) or 0)
+  C.manaAt = nil   -- count again at the next refresh: on the old number the ring went back a step for a moment
   -- With yourself targeted a heal is on you, which is where State:hotLeft looks for it.
   local friend = t.exists and t.friend and not t.you and t.key or nil
   local given = friend ~= nil and C.profile.gives[key] == true
