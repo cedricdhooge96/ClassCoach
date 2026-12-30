@@ -135,8 +135,7 @@ local function checkLines(quiet)
       add("  text %s: %s", t[1], ns.Style.describe(t[2]))
     end
   end
-  add("main bar page %s; Shift+1..6 switch pages: %s", tostring(API.barPage()),
-    tostring(API.plain(API.try(GetBindingAction, "SHIFT-2")) == "ACTIONPAGE2"))
+  add("main bar page %s; Shift+2 does: %s", tostring(API.barPage()), tostring(API.plain(API.try(GetBindingAction, "SHIFT-2"))))
   add("actions the game blocked this session: %s", C.blocked and table.concat(C.blocked, " | ") or "none")
   add("resists seen: %s matched to a cast, %s not", C.stats and C.stats.resists or 0, C.stats and C.stats.unmatched or 0)
   add("mana bar drawn by the game: %s; percent function %s, readable %s", tostring(not ns.Panel.manaRefused),
@@ -339,12 +338,7 @@ COMMANDS = {
       safely("settings window", ns.Window.refresh)
     end },
   { "pages",
-    run = function()
-      if API.inCombat() then say("Key bindings can only be changed out of combat.") return end
-      local freed = API.freePageKeys()
-      if #freed > 0 then say("Shift+number no longer switches bar pages (" .. table.concat(freed, ", ") .. "), and your main bar is back on page 1.")
-      else say("Shift+number was not switching pages (or you already changed those keys). Main bar set to page 1.") end
-    end },
+    run = function(arg) C.shiftKeys(arg:lower() == "undo") end },
   { "macros",
     run = function(arg)
       if not C.profile.macros then say("No macros for " .. C.profile.spec .. " yet.") return end

@@ -405,6 +405,35 @@ function C.undoBars()
   return true
 end
 
+-- What the Shift keys did before is kept with the bindings themselves: one set for the account, or one for this character.
+local function shiftNote() return API.ownBindings() and ClassCoachCharDB or ClassCoachDB end
+function C.shifted() return type(shiftNote().shiftTook) == "table" end
+-- Shift+1 to 6 for the emergencies on Action Bar 2, or (undo) what they did before.
+function C.shiftKeys(undo)
+  if API.inCombat() then say("Key bindings can only be changed out of combat.") return end
+  local note = shiftNote()
+  if undo then
+    if not C.shifted() then say("Shift+1 to 6 were not changed by the coach.") return end
+    API.unshiftKeys(note.shiftTook)
+    note.shiftTook = nil
+    say("Shift+1 to 6 do again what they did before.")
+    return
+  end
+  API.firstPage()
+  local missing = C.barsMissing({ "react" })
+  if missing then say(missing .. " Then do this again.") return end
+  local took, busy = API.shiftKeys()
+  for i, key in ipairs(busy) do busy[i] = key:gsub("SHIFT%-", "Shift+") end
+  local left = #busy > 0 and (" Left alone, because you use them for something else: %s."):format(table.concat(busy, ", ")) or ""
+  if not next(took) then
+    say(("Nothing to change: the buttons of %s have keys already."):format(API.barInfo(2).name) .. left)
+    return
+  end
+  note.shiftTook = C.shifted() and note.shiftTook or {}
+  for key, did in pairs(took) do note.shiftTook[key] = did end
+  say(("Shift with a number now presses the button of %s with that number.%s Changed your mind? /coach pages undo"):format(API.barInfo(2).name, left))
+end
+
 ---------------------------------------------------------------------------
 -- The game's action bars: watched, never touched
 ---------------------------------------------------------------------------

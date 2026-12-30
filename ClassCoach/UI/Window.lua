@@ -270,6 +270,15 @@ local function refreshPage(page)
   else for _, p in ipairs(page.previews) do p.refresh() end end
 end
 
+-- Gives Shift+1 to 6 to the emergencies, and takes it back.
+local function shiftButton(page)
+  local b = S.button(page, "", 250)
+  S.on(b, "OnClick", function() ns.C.run(ns.C.shifted() and "pages undo" or "pages"); b.refresh() end)
+  function b.refresh() S.set(b.label, ns.C.shifted() and "Undo Shift+1 to 6" or ("Use Shift+1 to 6 for %s"):format(ns.API.barInfo(2).name)) end
+  b.refresh()
+  return b
+end
+
 local function sectionPage(content, info)
   local page = newPage(content)
   local changed = function() refreshPage(page) end
@@ -304,8 +313,10 @@ local function sectionPage(content, info)
     y = y - 32
     button(page, "Undo the reset", 0, y, run("bar undo"), 150)
     y = y - 32
-    button(page, "Stop Shift+number from changing my main bar", 0, y, run("pages"), 372)
-    y = y - 32 - 6
+    page.shift = shiftButton(page)
+    page.shift:SetPoint("TOPLEFT", 0, y)
+    local _, h5 = para(page, 0, y - 30, "Emergencies sit above your fight spells: the same key, with Shift. A key you use for something else is left alone. Do you have a macro on these keys that does something else with Shift held? Then skip this.", 11, C.muted)
+    y = y - 30 - h5 - 16
     local _, h3 = para(page, 0, y, "Your macros", 13, C.ink)
     y = y - h3 - 8
     local list, top = para(page, 0, y, "", 11, C.muted), y
@@ -314,6 +325,7 @@ local function sectionPage(content, info)
     make:ClearAllPoints()
     make:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -10)
     function page.update()
+      page.shift.refresh()
       local lines = ns.C.macroList()
       S.set(list, #lines > 0 and table.concat(lines, "\n\n") or "None yet: you do not know the spells for them.")
       local h = list:GetStringHeight()
@@ -415,7 +427,8 @@ local function startPage(content)
     "The fight on your main bar, emergencies on Action Bar 2, buffs on Action Bar 3. Fill uses empty buttons only. Undo puts back what a reset replaced.")
   add(button(page, "Fill empty buttons", 0, 0, run("bar"), 144), 30, 0, { frame = true, beside = true })
   add(button(page, "Reset to the coach's layout", 0, 0, run("bar reset"), 196), 182, 0, { frame = true, beside = true })
-  add(button(page, "Undo", 0, 0, run("bar undo"), 62), 386, 15, { frame = true })
+  add(button(page, "Undo", 0, 0, run("bar undo"), 62), 386, 6, { frame = true })
+  page.shift = add(shiftButton(page), 30, 15, { frame = true })
   local build = step("Follow a talent build", "", 15)
   page.buildLine = build.body
   local spot = step("Place the coach", "Drag the ring, under this window, to where you like it, then lock it. The demo plays everything the coach can show.")
@@ -430,7 +443,10 @@ local function startPage(content)
   function page.update()
     local off = ns.C.barsMissing()
     local laid = ns.C.profile and ns.C.profile.bars and barsDone()
-    answer(bars, not off and laid ~= false, off or laid and "Your fight spells are on your bars." or laid == false and "Not every fight spell is on your bars yet."
+    local keys = laid and not ns.API.barHasKeys(2) and ("The emergencies on %s have no keys yet. Use the last button, or pick your own: Esc > %s > %s > %s."):format(ns.API.barInfo(2).name,
+      ns.API.word("options"), ns.API.word("keybindings"), ns.API.word("quickKeys"))
+    page.shift.refresh()
+    answer(bars, not off and laid ~= false and not keys, off or keys or laid and "Your fight spells are on your bars." or laid == false and "Not every fight spell is on your bars yet."
       or "There is no layout for this class yet.")
     local state = ns.C.talentState
     local text

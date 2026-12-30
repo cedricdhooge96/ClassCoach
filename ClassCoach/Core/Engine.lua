@@ -937,7 +937,7 @@ local GENERIC_ADVICE = {
 
 function Engine.advice(profile, s)
   if s.inCombat and s.barPage and s.barPage ~= 1 then
-    return ("Your main bar is on page %d, so your buttons look gone. Press Shift+1 to get them back."):format(s.barPage)
+    return ("Your main bar is on page %d, so your buttons look gone. Press the small arrow beside it until it says 1."):format(s.barPage)
   end
   local missed = s.inCombat and s:justMissed()
   if missed and missed.immune then

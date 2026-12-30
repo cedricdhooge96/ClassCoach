@@ -69,4 +69,50 @@ check("page 1 already: the game's bar is not asked to change", set == 0, set)
 M.P.page = 2; coach("pages")
 check("on page 2: back to 1", set == 1 and M.P.page == 1, set)
 
+-- 4. Shift+1 to 6 for the emergencies
+local function does(key) return GetBindingAction(key) end
+local function press(b) b.scripts.OnClick(b) end
+login("MAGE", 30, MAGE, { bindings = { ACTIONPAGE1 = "SHIFT-1", ACTIONPAGE2 = "SHIFT-2", TOGGLEBAG1 = "SHIFT-3", ACTIONPAGE4 = "SHIFT-4", MULTIACTIONBAR1BUTTON5 = "F" } })
+GetActionBarToggles = function() return true, true end
+SetBinding("SHIFT-5", "ACTIONPAGE5")
+local saved, realSave = 0, SaveBindings
+SaveBindings = function() saved = saved + 1 end
+check("nothing changes by itself", does("SHIFT-1") == "ACTIONPAGE1" and saved == 0)
+M.P.combat = true; SlashCmdList.CLASSCOACH("pages"); M.P.combat = false
+check("...nor in a fight", does("SHIFT-1") == "ACTIONPAGE1" and saved == 0)
+M.P.bars = nil; GetActionBarToggles = function() return false, true end; coach("pages")
+check("Action Bar 2 is off: that comes first", does("SHIFT-1") == "ACTIONPAGE1" and has("Turn on Action Bar 2 (emergencies)"), said)
+GetActionBarToggles = function() return true, true end
+local page = ns.Window.show("Action bars")
+check("the button says what it does", page.shift.label.text == "Use Shift+1 to 6 for Action Bar 2", page.shift.label.text)
+M.printed = {}; press(page.shift); said = table.concat(M.printed, " | ")
+check("a page key, and one that did nothing, go to the emergencies", does("SHIFT-1") == "MULTIACTIONBAR1BUTTON1" and does("SHIFT-2") == "MULTIACTIONBAR1BUTTON2"
+  and does("SHIFT-4") == "MULTIACTIONBAR1BUTTON4" and does("SHIFT-6") == "MULTIACTIONBAR1BUTTON6", does("SHIFT-1"))
+check("a key with another job is left alone, and named", does("SHIFT-3") == "TOGGLEBAG1" and has("something else: Shift+3."), said)
+check("a button that has a key keeps it", does("F") == "MULTIACTIONBAR1BUTTON5" and does("SHIFT-5") == "ACTIONPAGE5", does("SHIFT-5"))
+check("saved once", saved == 1, saved)
+SetBinding("SHIFT-4", "JUMP")
+check("the same button takes it back", page.shift.label.text == "Undo Shift+1 to 6", page.shift.label.text)
+press(page.shift)
+check("undo: each key does what it did", does("SHIFT-1") == "ACTIONPAGE1" and does("SHIFT-2") == "ACTIONPAGE2" and does("SHIFT-6") == "", does("SHIFT-1") .. " " .. does("SHIFT-6"))
+check("...but one you gave another job since keeps it", does("SHIFT-4") == "JUMP", does("SHIFT-4"))
+check("...and it can be done again", page.shift.label.text == "Use Shift+1 to 6 for Action Bar 2" and ClassCoachDB.shiftTook == nil, page.shift.label.text)
+coach("pages undo")
+check("nothing to undo: said", has("were not changed by the coach"), said)
+-- the setup page asks for keys once the spells are there
+M.P.bindings = {}; coach("bar"); wait()
+local start = ns.Window.show("start")
+check("the setup says that the emergencies have no keys", start.steps[1].line.text:find("The emergencies on Action Bar 2 have no keys yet.", 1, true) ~= nil
+  and start.steps[1].line.text:find("Esc > Options > Keybindings > Quick Keybind Mode", 1, true) ~= nil, start.steps[1].line.text)
+press(start.shift); start:update()
+check("...and is content when they have", start.steps[1].line.text == "Your fight spells are on your bars.", start.steps[1].line.text)
+-- your own set of bindings: noted with the character
+SlashCmdList.CLASSCOACH("pages undo")
+GetCurrentBindingSet = function() return 2 end
+coach("pages")
+check("bindings of this character only: noted there", ClassCoachCharDB.shiftTook ~= nil and ClassCoachDB.shiftTook == nil)
+coach("pages undo")
+GetCurrentBindingSet, SaveBindings = function() return 1 end, realSave
+ns.Window.close()
+
 check("no errors", T.errors() == 0 and ns.C.lastError == nil, (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. tostring(ns.C.lastError))

@@ -79,7 +79,7 @@ end
 -- a "/cast" clause without a [mod...] condition, and the #showtooltip spell.
 -- A /castsequence step is left out, since which step comes next depends on the
 -- presses before it. A modifier clause is left out because a key bound with Shift
--- (Shift+1, freed by /coach pages) would always cast that clause instead.
+-- (Shift+1, see C.shiftKeys) would always cast that clause instead.
 -- Returns { [spell name] = true, or 1 when it is only cast at rank 1 }, names exactly as written (case and all).
 function Engine.macroCasts(body)
   local casts = {}

@@ -1081,6 +1081,7 @@ local WORDS = {
   options = { "GAMEMENU_OPTIONS", "Options" }, bars = { "ACTIONBARS_LABEL", "Action Bars" }, bar = { "OPTION_SHOW_ACTION_BAR", "Action Bar %d" },
   editMode = { "HUD_EDIT_MODE_MENU", "Edit Mode" }, icons = { "HUD_EDIT_MODE_SETTING_ACTION_BAR_NUM_ICONS", "# of Icons" },
   visible = { "HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING", "Bar Visible" },
+  keybindings = { "SETTINGS_KEYBINDINGS_LABEL", "Keybindings" }, quickKeys = { "SETTINGS_QUICK_KEYBIND_BUTTON", "Quick Keybind Mode" },
   always = { "HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_ALWAYS", "Always Visible" },
 }
 function API.word(name)
@@ -1123,21 +1124,49 @@ function API.barPage()
   return type(page) == "number" and page or nil
 end
 
--- Stops Shift+1..6 from switching bar pages (only those still on the game's
--- default). Returns the keys it freed. Out of combat only.
-function API.freePageKeys()
-  local freed = {}
-  if API.inCombat() then return freed end
-  for i = 1, 6 do
-    local key = "SHIFT-" .. i
-    if plain(try(GetBindingAction, key)) == "ACTIONPAGE" .. i then
-      try(SetBinding, key)
-      freed[#freed + 1] = key
-    end
+local function saveBindings() try(SaveBindings, plain(try(GetCurrentBindingSet)) or 1) end
+local function rebind(key, did) if did then try(SetBinding, key, did) else try(SetBinding, key) end end
+-- Do your key bindings belong to this character? Else to the account.
+function API.ownBindings() return plain(try(GetCurrentBindingSet)) == 2 end
+
+-- Shift+1 to 6 for the first six buttons of Action Bar 2: the game gives that bar no keys, and an
+-- emergency that has to be clicked comes too late. Only a key that still turns the pages of the main
+-- bar, or does nothing, and only for a button without a key. Out of combat only.
+-- Returns what each key it took did before, { ["SHIFT-1"] = "ACTIONPAGE1" or false }, and the keys that do something else.
+local SHIFTED = 6
+function API.shiftKeys()
+  local took, busy = {}, {}
+  if API.inCombat() then return took, busy end
+  for i = 1, SHIFTED do
+    local key, wanted = "SHIFT-" .. i, BARS[2].keys .. i
+    local does = plain(try(GetBindingAction, key))
+    if does == "" or does == "ACTIONPAGE" .. i then
+      if plain((try(GetBindingKey, wanted))) == nil then
+        try(SetBinding, key, wanted)
+        if plain(try(GetBindingAction, key)) == wanted then took[key] = does ~= "" and does end
+      end
+    elseif does ~= wanted then busy[#busy + 1] = key end
   end
-  if #freed > 0 then try(SaveBindings, plain(try(GetCurrentBindingSet)) or 1) end
+  if next(took) then saveBindings() end
+  return took, busy
+end
+-- Gives them back what they did. A key you gave another job since keeps that.
+function API.unshiftKeys(took)
+  if API.inCombat() then return false end
+  for i = 1, SHIFTED do
+    local key = "SHIFT-" .. i
+    if took[key] ~= nil and plain(try(GetBindingAction, key)) == BARS[2].keys .. i then rebind(key, took[key]) end
+  end
+  saveBindings()
+  return true
+end
+-- Has one of the first six buttons of this bar a key?
+function API.barHasKeys(bar)
+  for i = 1, SHIFTED do if plain((try(GetBindingKey, BARS[bar].keys .. i))) ~= nil then return true end end
+  return false
+end
+function API.firstPage()
   if (API.barPage() or 1) ~= 1 then try(C_ActionBar.SetActionBarPage, 1) end
-  return freed
 end
 
 -- For a button of ClassCoach that is gone (named `button`): its keys would do nothing for ever, since
@@ -1165,14 +1194,14 @@ function API.giveBackKeys(button, took)
       local did = took[key]
       -- the game's own use of the key, and nearly always what was lost: only while no other key does it
       if did == nil and ofBar[key] and plain((try(GetBindingKey, ofBar[key]))) == nil then did = ofBar[key] end
-      if type(did) == "string" then try(SetBinding, key, did) else try(SetBinding, key) end
+      rebind(key, type(did) == "string" and did)
       if not bound(key) then
         local list = did and freed or did == false and unused or dead
         list[#list + 1] = key
       end
     end
   end
-  if #freed + #unused + #dead > 0 then try(SaveBindings, plain(try(GetCurrentBindingSet)) or 1) end
+  if #freed + #unused + #dead > 0 then saveBindings() end
   return freed, unused, dead
 end
 
