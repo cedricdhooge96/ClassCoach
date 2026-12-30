@@ -37,7 +37,7 @@ local C_Spell, C_SpellBook, C_Item, C_Container = group("C_Spell"), group("C_Spe
 local C_ActionBar, C_UnitAuras, C_Secrets = group("C_ActionBar"), group("C_UnitAuras"), group("C_Secrets")
 local C_ClassTalents, C_Traits, C_CVar = group("C_ClassTalents"), group("C_Traits"), group("C_CVar")
 local C_PetInfo, C_SpellActivationOverlay = group("C_PetInfo"), group("C_SpellActivationOverlay")
-local C_MajorFactions = group("C_MajorFactions")
+local C_MajorFactions, C_AddOns = group("C_MajorFactions"), group("C_AddOns")
 local C_SpecializationInfo = group("C_SpecializationInfo")
 
 local issecret = issecretvalue or function() return true end   -- never on Forever; elsewhere the addon is off
@@ -194,7 +194,7 @@ local NEEDS = {
   "GetBindingKey", "GetBindingAction", "SetBinding", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
   "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
   "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsDeadOrGhost", "UnitOnTaxi", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
-  "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata",
+  "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata", "C_AddOns.IsAddOnLoaded",
   "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetManaRegen", "GetComboPoints", "IsStealthed", "GetNumShapeshiftForms", "GetShapeshiftFormInfo",
   "UnitThreatSituation", "UnitGroupRolesAssigned", "UnitIsConnected", "UnitIsVisible", "C_PetInfo.GetPetHappiness", "C_SpellActivationOverlay.IsSpellOverlayed",
   "C_ActionBar.GetActionBarPage", "C_ActionBar.SetActionBarPage", "C_ActionBar.HasOverrideActionBar", "C_ActionBar.HasVehicleActionBar",
@@ -466,7 +466,7 @@ end
 
 -- ClassCoach's version, from its .toc.
 function API.addonVersion()
-  local v = plain(try(C_AddOns and C_AddOns.GetAddOnMetadata, "ClassCoach", "Version"))
+  local v = plain(try(C_AddOns.GetAddOnMetadata, "ClassCoach", "Version"))
   return type(v) == "string" and v or "?"
 end
 
@@ -746,7 +746,9 @@ function API.stealthed() return plain(try(IsStealthed)) end
 
 -- The two other signs the client gives of a form: the bar that stands in the main bar's place, and
 -- the resource you fight with. (The numbers are the client's own, SpellShapeshiftForm.)
-local SIGNS = { battle = { bar = 1 }, defensive = { bar = 2 }, berserker = { bar = 3 }, cat = { bar = 1, power = 3 }, bear = { bar = 3, power = 1 } }
+local FORM_BAR = { battle = 1, defensive = 2, berserker = 3, cat = 1, bear = 3, stealth = 1 }
+local FORM_POWER = { cat = 3, bear = 1 }
+local BY_SIGN = { "battle", "defensive", "berserker", "cat", "bear" }   -- not stealth: a cat that prowls keeps the cat's bar
 
 -- Your form or stance by the profile's name for it, "none", or nil when the game does not say.
 --   nameOf  function(spell id) -> the form that spell brings, or nil
@@ -764,10 +766,10 @@ function API.form(nameOf, forms)
   end
   if sure then return "none" end
   local bar, power = plain(try(C_ActionBar.GetBonusBarOffset)), plain(try(UnitPowerType, "player"))
-  for name, sign in pairs(SIGNS) do
+  for _, name in ipairs(BY_SIGN) do
     if forms[name] then
-      if sign.power then if sign.power == power then return name end
-      elseif sign.bar == bar then return name end
+      if FORM_POWER[name] then if FORM_POWER[name] == power then return name end
+      elseif FORM_BAR[name] == bar then return name end
     end
   end
 end
@@ -1061,12 +1063,34 @@ end
 -- Action bar (out of combat only)
 ---------------------------------------------------------------------------
 
--- Action slots of each bar, and the frame that shows it.
+-- The bars by the number the game's menu gives them. first: of its twelve action slots; keys: what the
+-- game calls its key bindings. Only the main bar moves to other slots (API.mainBar).
 local BARS = {
-  [1] = { name = "your main bar" },
-  [2] = { first = 61, name = "Action Bar 2", frame = "MultiBarBottomLeft" },
-  [3] = { first = 49, name = "Action Bar 3", frame = "MultiBarBottomRight" },
+  { frame = "MainActionBar", button = "ActionButton", keys = "ACTIONBUTTON" },
+  { frame = "MultiBarBottomLeft", first = 61, keys = "MULTIACTIONBAR1BUTTON" },
+  { frame = "MultiBarBottomRight", first = 49, keys = "MULTIACTIONBAR2BUTTON" },
+  { frame = "MultiBarRight", first = 25, keys = "MULTIACTIONBAR3BUTTON" },
+  { frame = "MultiBarLeft", first = 37, keys = "MULTIACTIONBAR4BUTTON" },
+  { frame = "MultiBar5", first = 145, keys = "MULTIACTIONBAR5BUTTON" },
+  { frame = "MultiBar6", first = 157, keys = "MULTIACTIONBAR6BUTTON" },
+  { frame = "MultiBar7", first = 169, keys = "MULTIACTIONBAR7BUTTON" },
 }
+for _, bar in ipairs(BARS) do bar.button = bar.button or bar.frame .. "Button" end
+
+-- The words of the game's own menus. In a German client "Action Bars" is on no screen, so the
+-- game's text is asked first.
+local WORDS = {
+  options = { "GAMEMENU_OPTIONS", "Options" }, bars = { "ACTIONBARS_LABEL", "Action Bars" }, bar = { "OPTION_SHOW_ACTION_BAR", "Action Bar %d" },
+  editMode = { "HUD_EDIT_MODE_MENU", "Edit Mode" }, icons = { "HUD_EDIT_MODE_SETTING_ACTION_BAR_NUM_ICONS", "# of Icons" },
+  visible = { "HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING", "Bar Visible" },
+  keybindings = { "SETTINGS_KEYBINDINGS_LABEL", "Keybindings" }, quickKeys = { "SETTINGS_QUICK_KEYBIND_BUTTON", "Quick Keybind Mode" },
+  always = { "HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_ALWAYS", "Always Visible" },
+}
+function API.word(name)
+  local text = plain(_G[WORDS[name][1]])
+  return type(text) == "string" and text ~= "" and text or WORDS[name][2]
+end
+
 -- The first slot of the main bar. In a stance or a form, and in stealth, the game puts another set
 -- of twelve in its place; this is its own rule (ActionBarController_UpdateAll). Second answer: it did.
 function API.mainBar()
@@ -1076,25 +1100,64 @@ function API.mainBar()
   end
   return 1, false
 end
+-- The first slot of the main bar of a form that you may not be in now ("none": without one). The six
+-- pages before it are the bars themselves. Bartender4's table for Forever has the same numbers.
+function API.formBar(form) return form == "none" and 1 or FORM_BAR[form] and (5 + FORM_BAR[form]) * 12 + 1 or nil end
+
+-- One bar: its first slot, its name, and how many buttons it draws (Edit Mode can take that down to
+-- six; nobody sees a spell on a button after those).
 function API.barInfo(bar)
-  if bar == 1 then BARS[1].first = API.mainBar() end
-  return BARS[bar]
+  local size = not API.barAddon() and plain(field(_G[BARS[bar].frame], "numButtonsShowable"))
+  return {
+    first = BARS[bar].first or (API.mainBar()),
+    name = bar == 1 and "your main bar" or (API.word("bar"):gsub("%%[%d$]*d", tostring(bar))),
+    size = type(size) == "number" and size >= 1 and size < 12 and math.floor(size) or 12,
+  }
 end
 
--- Is that bar switched on? true / false, nil when the game won't say.
-function API.barShown(bar)
-  if bar == 1 then return true end
-  local info = BARS[bar]
-  if not info then return false end
-  local toggles = { try(GetActionBarToggles) }
-  local v = plain(toggles[bar - 1])
-  if type(v) == "boolean" then return v end
-  local frame = _G[info.frame]
-  if frame and frame.IsShown then
-    local shown = plain(try(frame.IsShown, frame))
-    if type(shown) == "boolean" then return shown end
+-- Why nobody can see that bar: "off" in the game's options, "hidden" by its Edit Mode. nil: you can,
+-- or the game won't say. Second answer: the game says that it is on. Never by IsShown: the game replaced
+-- it, and it says yes for a hidden bar.
+function API.barTrouble(bar)
+  if bar == 1 then return nil, true end
+  if API.barAddon() then return nil end   -- the switch is of a bar that the addon hid
+  local on = plain((select(bar - 1, try(GetActionBarToggles))))
+  if on == false then return "off", false end
+  if plain(field(_G[BARS[bar].frame], "visibility")) == "Hidden" then return "hidden", false end
+  return nil, on == true
+end
+
+-- The addons that draw the bars themselves and hide the game's own: Bartender4, Dominos, ElvUI. All three keep the
+-- game's slots and the names of its key bindings. button: the name of their button number i, of 180 at most.
+local DRAWN_BY = {
+  { name = "Bartender4", button = function(i) return "BT4Button" .. i end },
+  { name = "Dominos", button = function(i) return "DominosActionButton" .. i end },
+  { name = "ElvUI", button = function(i) return ("ElvUI_Bar%dButton%d"):format(math.ceil(i / 12), (i - 1) % 12 + 1) end },
+}
+local function drawnBy()
+  if API.onScreen(_G.MainActionBar) then return nil end   -- ElvUI runs with its bars switched off too: then the game draws them
+  for _, addon in ipairs(DRAWN_BY) do if plain((try(C_AddOns.IsAddOnLoaded, addon.name))) == true then return addon end end
+end
+function API.barAddon() local addon = drawnBy(); return addon and addon.name end
+-- The slot such a button shows now, when it is on screen.
+local function slotOf(button)
+  if not API.onScreen(button) then return nil end
+  local kind, slot = plain(try(button.GetAttribute, button, "type")), plain(try(button.GetAttribute, button, "action"))
+  return (kind == nil or kind == "action") and tonumber(slot) or nil
+end
+-- Their button for a slot. A change of stance gives their buttons other slots: then all are read again, once a second at most.
+local others, othersAt = {}, -math.huge
+local function otherButton(slot)
+  if slotOf(others[slot]) == slot then return others[slot] end
+  local addon, now = drawnBy(), plain(try(GetTime)) or 0
+  if not addon or now - othersAt < 1 then return nil end
+  others, othersAt = {}, now
+  for i = 1, 180 do
+    local button = _G[addon.button(i)]
+    local shows = slotOf(button)
+    if shows then others[shows] = button end
   end
-  return nil
+  return others[slot]
 end
 
 -- Which page your main bar shows (1 is the normal one). Shift+number and the
@@ -1104,21 +1167,57 @@ function API.barPage()
   return type(page) == "number" and page or nil
 end
 
--- Stops Shift+1..6 from switching bar pages (only those still on the game's
--- default). Returns the keys it freed. Out of combat only.
-function API.freePageKeys()
-  local freed = {}
-  if API.inCombat() then return freed end
-  for i = 1, 6 do
-    local key = "SHIFT-" .. i
-    if plain(try(GetBindingAction, key)) == "ACTIONPAGE" .. i then
-      try(SetBinding, key)
-      freed[#freed + 1] = key
-    end
+local function saveBindings() try(SaveBindings, plain(try(GetCurrentBindingSet)) or 1) end
+local function rebind(key, did) if did then try(SetBinding, key, did) else try(SetBinding, key) end end
+-- Do your key bindings belong to this character? Else to the account.
+function API.ownBindings() return plain(try(GetCurrentBindingSet)) == 2 end
+
+-- Shift+1 to 6 for the first six buttons of Action Bar 2: by the guides that bar starts without keys, and an
+-- emergency that has to be clicked comes too late. Only a key that still turns the pages of the main
+-- bar, or does nothing, and only for a button without a key. Out of combat only.
+-- Returns what each key it took did before, { ["SHIFT-1"] = "ACTIONPAGE1" or false }, and the keys that do something else.
+local SHIFTED = 6
+function API.shiftKeys()
+  local took, busy = {}, {}
+  if API.inCombat() then return took, busy end
+  for i = 1, SHIFTED do
+    local key, wanted = "SHIFT-" .. i, BARS[2].keys .. i
+    local does = plain(try(GetBindingAction, key))
+    if does == "" or does == "ACTIONPAGE" .. i then
+      if plain((try(GetBindingKey, wanted))) == nil then
+        try(SetBinding, key, wanted)
+        if plain(try(GetBindingAction, key)) == wanted then took[key] = does ~= "" and does end
+      end
+    elseif does ~= wanted then busy[#busy + 1] = key end
   end
-  if #freed > 0 then try(SaveBindings, plain(try(GetCurrentBindingSet)) or 1) end
-  try(C_ActionBar.SetActionBarPage, 1)
-  return freed
+  if next(took) then saveBindings() end
+  return took, busy
+end
+-- Gives them back what they did. A key you gave another job since keeps that.
+function API.unshiftKeys(took)
+  if API.inCombat() then return false end
+  for i = 1, SHIFTED do
+    local key = "SHIFT-" .. i
+    if took[key] ~= nil and plain(try(GetBindingAction, key)) == BARS[2].keys .. i then rebind(key, took[key]) end
+  end
+  saveBindings()
+  return true
+end
+-- Does one of them still press an emergency? Not after a reset of all keys in the game's menu.
+function API.shiftKeysOn(took)
+  for i = 1, SHIFTED do
+    local key = "SHIFT-" .. i
+    if took[key] ~= nil and plain(try(GetBindingAction, key)) == BARS[2].keys .. i then return true end
+  end
+  return false
+end
+-- Has one of the first six buttons of this bar a key?
+function API.barHasKeys(bar)
+  for i = 1, SHIFTED do if plain((try(GetBindingKey, BARS[bar].keys .. i))) ~= nil then return true end end
+  return false
+end
+function API.firstPage()
+  if (API.barPage() or 1) ~= 1 then try(C_ActionBar.SetActionBarPage, 1) end
 end
 
 -- For a button of ClassCoach that is gone (named `button`): its keys would do nothing for ever, since
@@ -1146,14 +1245,14 @@ function API.giveBackKeys(button, took)
       local did = took[key]
       -- the game's own use of the key, and nearly always what was lost: only while no other key does it
       if did == nil and ofBar[key] and plain((try(GetBindingKey, ofBar[key]))) == nil then did = ofBar[key] end
-      if type(did) == "string" then try(SetBinding, key, did) else try(SetBinding, key) end
+      rebind(key, type(did) == "string" and did)
       if not bound(key) then
         local list = did and freed or did == false and unused or dead
         list[#list + 1] = key
       end
     end
   end
-  if #freed + #unused + #dead > 0 then try(SaveBindings, plain(try(GetCurrentBindingSet)) or 1) end
+  if #freed + #unused + #dead > 0 then saveBindings() end
   return freed, unused, dead
 end
 
@@ -1412,17 +1511,13 @@ end
 -- Keybinds: which key each spell sits on
 ---------------------------------------------------------------------------
 
--- main: the first slot of the main bar now. The other sets of that bar are not on screen: no key.
-local function bindingForSlot(slot, main)
-  local i = (slot - 1) % 12 + 1
-  if slot >= main and slot < main + 12 then return "ACTIONBUTTON" .. i end
-  if slot >= 25 and slot <= 36 then return "MULTIACTIONBAR3BUTTON" .. i end
-  if slot >= 37 and slot <= 48 then return "MULTIACTIONBAR4BUTTON" .. i end
-  if slot >= 49 and slot <= 60 then return "MULTIACTIONBAR2BUTTON" .. i end
-  if slot >= 61 and slot <= 72 then return "MULTIACTIONBAR1BUTTON" .. i end
-  if slot >= 145 and slot <= 156 then return "MULTIACTIONBAR5BUTTON" .. i end
-  if slot >= 157 and slot <= 168 then return "MULTIACTIONBAR6BUTTON" .. i end
-  if slot >= 169 and slot <= 180 then return "MULTIACTIONBAR7BUTTON" .. i end
+-- The bar that shows this slot, and which of its buttons. main: the first slot of the main bar now. Its
+-- other sets are not on screen: nil.
+local function barOf(slot, main)
+  for i, bar in ipairs(BARS) do
+    local first = i == 1 and main or bar.first
+    if slot >= first and slot < first + 12 then return bar, slot - first + 1 end
+  end
 end
 
 -- A key as short as a bar button shows it: SHIFT-1 is S1, the mouse wheel WU and WD.
@@ -1434,6 +1529,41 @@ local function shortKey(key)
   return key
 end
 
+-- What a button holds, as the coach calls it, and the id of its spell. Nil: nothing it has a name for.
+local function nameOn(slot)
+  local kind, id = try(GetActionInfo, slot)
+  kind, id = plain(kind), plain(id)
+  if kind == "spell" and id then return API.spellName(id), id end
+  if kind == "item" and id then return "item:" .. id end
+  if kind == "macro" then
+    local name = plain(try(C_ActionBar.GetActionText, slot)) or id and plain(try(GetMacroInfo, id))
+    return name and "macro:" .. name
+  end
+end
+local function eachStance(fn)
+  for i = 1, upTo(try(GetNumShapeshiftForms), 10) do
+    local _, _, _, id = try(GetShapeshiftFormInfo, i)
+    local name, button = plain(id) and API.spellName(plain(id)), "StanceButton" .. i
+    if name and API.onScreen(_G[button]) then fn(name, "SHAPESHIFTBUTTON" .. i, button) end
+  end
+end
+-- What stands on the twelve buttons from this slot on: { [name] = true }. Without one: on every bar that
+-- stays when your form changes, the game's stance bar too. Of a bar that is off or hidden only what has a
+-- key: whoever turns Action Bar 4 off again has no other way to reach what stood there.
+function API.namesOn(first)
+  local out = {}
+  local function take(from, keys)
+    for i = 1, 12 do
+      local name = nameOn(from + i - 1)
+      if name and (not keys or plain((try(GetBindingKey, keys .. i))) ~= nil) then out[name] = true end
+    end
+  end
+  if first then take(first) return out end
+  for i, bar in ipairs(BARS) do if bar.first then take(bar.first, API.barTrouble(i) and bar.keys) end end
+  eachStance(function(name) out[name] = true end)
+  return out
+end
+
 -- What every button holds, all the sets of the main bar included: { [slot] = { name, icon, spell = id } }, with
 -- "item:<id>" and "macro:<name>" (so its key can stand in for the spells inside it) as names.
 -- Read out of a fight. A change of stance in a fight then only looks at another part of it.
@@ -1441,16 +1571,8 @@ local held = {}
 function API.scanKeys()
   held = {}
   for slot = 1, 180 do
-    local kind, id = try(GetActionInfo, slot)
-    kind, id = plain(kind), plain(id)
-    local name
-    if kind == "spell" and id then name = API.spellName(id)
-    elseif kind == "item" and id then name = "item:" .. id
-    elseif kind == "macro" then
-      name = plain(try(C_ActionBar.GetActionText, slot)) or id and plain(try(GetMacroInfo, id))
-      name = name and "macro:" .. name
-    end
-    if name then held[slot] = { name = name, spell = kind == "spell" and id or nil, icon = kind == "spell" and picture(try(C_ActionBar.GetActionTexture, slot)) or nil } end
+    local name, spell = nameOn(slot)
+    if name then held[slot] = { name = name, spell = spell, icon = spell and picture(try(C_ActionBar.GetActionTexture, slot)) or nil } end
   end
   return API.keysNow()
 end
@@ -1466,17 +1588,14 @@ function API.keysNow()
     if not name:find("^item:") then slots[name] = where end
   end
   local function take(slot)
-    local binding = held[slot] and bindingForSlot(slot, main)
-    if binding then add(held[slot].name, binding, slot, held[slot].icon) end
+    if not held[slot] then return end
+    local bar, i = barOf(slot, main)
+    if bar then add(held[slot].name, bar.keys .. i, slot, held[slot].icon) end
   end
   for slot = main, main + 11 do take(slot) end   -- first: a key of the main bar wins over the same spell elsewhere
   for slot = 1, 180 do take(slot) end
   -- a stance or a form also sits on the game's own stance bar
-  for i = 1, upTo(try(GetNumShapeshiftForms), 10) do
-    local _, _, _, id = try(GetShapeshiftFormInfo, i)
-    local name, button = plain(id) and API.spellName(plain(id)), "StanceButton" .. i
-    if name and API.onScreen(_G[button]) then add(name, "SHAPESHIFTBUTTON" .. i, button) end
-  end
+  eachStance(add)
   return keys
 end
 
@@ -1489,30 +1608,21 @@ end
 -- The spells on the bars you see now, each rank by its own id: { [id] = true }.
 function API.spellsOnBars()
   local out, main = {}, API.mainBar()
-  for slot, on in pairs(held) do if on.spell and bindingForSlot(slot, main) then out[on.spell] = true end end
+  for slot, on in pairs(held) do if on.spell and barOf(slot, main) then out[on.spell] = true end end
   return out
 end
 
 function API.onScreen(frame) return type(frame) == "table" and plain(try(frame.IsVisible, frame)) == true end
 
--- The game's own button for an action slot, when it is on screen right now.
--- Only the game's standard bars are known; another bar addon's buttons are not.
-local BAR_BUTTONS = {
-  { 61, 72, "MultiBarBottomLeftButton" }, { 49, 60, "MultiBarBottomRightButton" },
-  { 25, 36, "MultiBarRightButton" }, { 37, 48, "MultiBarLeftButton" },
-  { 145, 156, "MultiBar5Button" }, { 157, 168, "MultiBar6Button" }, { 169, 180, "MultiBar7Button" },
-}
+-- The button for an action slot, when it is on screen right now: the game's own, or one of a bar addon.
 function API.barButton(slot)
   if type(slot) == "string" then return API.onScreen(_G[slot]) and _G[slot] or nil end   -- of the stance bar
   if type(slot) ~= "number" then return nil end
-  local main = API.mainBar()
-  local name = slot >= main and slot < main + 12 and "ActionButton" .. (slot - main + 1)
-  for _, bar in ipairs(BAR_BUTTONS) do
-    if slot >= bar[1] and slot <= bar[2] then name = bar[3] .. (slot - bar[1] + 1) end
-  end
-  local button = name and _G[name]
+  local bar, i = barOf(slot, (API.mainBar()))
+  local button = bar and _G[bar.button .. i]
   -- the main bar shows another page's buttons while it is switched away from page 1
-  if not API.onScreen(button) or slot <= 12 and (API.barPage() or 1) ~= 1 then return nil end
+  if not API.onScreen(button) then return otherButton(slot) end
+  if slot <= 12 and (API.barPage() or 1) ~= 1 then return nil end
   -- a last look at the button itself: only light one that really shows this slot
   local showing = plain(button.action)
   if type(showing) == "number" and showing ~= slot then return nil end
@@ -1537,7 +1647,7 @@ end
 -- went and what the game was doing. Walks from a bar's first button up to
 -- the screen and names the first frame that is hidden, transparent or has
 -- lost its place.
-local WATCHED = { { "ActionButton1", "main bar" }, { "MultiBarBottomLeftButton1", "Action Bar 2" }, { "MultiBarBottomRightButton1", "Action Bar 3" } }
+local WATCHED = 3   -- the main bar and the two bars above it
 
 local function frameName(f)
   local name = f.GetName and plain(try(f.GetName, f))
@@ -1569,7 +1679,7 @@ end
 -- Every watched bar, plus what the game says about special bars. Safe in combat.
 function API.barState()
   local bars = {}
-  for i, w in ipairs(WATCHED) do bars[i] = lookAt(w[1], w[2]) end
+  for i = 1, WATCHED do bars[i] = lookAt(BARS[i].button .. 1, i == 1 and "main bar" or API.barInfo(i).name) end
   local flags = {}
   for _, name in ipairs({ "HasOverrideActionBar", "HasVehicleActionBar", "HasTempShapeshiftActionBar", "HasBonusActionBar" }) do
     if plain(try(C_ActionBar[name])) == true then flags[#flags + 1] = name end

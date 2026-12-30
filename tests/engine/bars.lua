@@ -174,7 +174,7 @@ check("learning a spell changes no bar by itself", barRow(1) == fightBefore and 
 M.printed = {}
 SlashCmdList.CLASSCOACH("bar")
 check("/coach bar: the new spell takes the first free button, and nothing you already press moves", barRow(1) == fightBefore .. " 689", barRow(1))
-check("...and you are told how to sort the bars", table.concat(M.printed, " | "):find("/coach bar reset sorts all three bars", 1, true) ~= nil, table.concat(M.printed, " | "))
+check("...and you are told how to sort the bars", table.concat(M.printed, " | "):find("/coach bar reset sorts your bars", 1, true) ~= nil, table.concat(M.printed, " | "))
 M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
 SlashCmdList.CLASSCOACH("bar reset")
 check("/coach bar reset: Drain Life goes to its place in the order and the rest closes up", barRow(1) == "CC Pull CC Wand 686 980 1454 689 172 348", barRow(1))
@@ -380,7 +380,7 @@ ns.C.setupBar(nil, true)
 local logged = table.concat(ClassCoachDB.log or {}, " || ")
 check("automatic fill: nothing in chat", #M.printed == 0, table.concat(M.printed, " | "))
 check("automatic fill: no room and switched-off bars go to the log", logged:find("no room for CC Pull", 1, true) ~= nil
-  and logged:find("switched off, so left out", 1, true) ~= nil, logged)
+  and logged:find("not on screen, so left out: react, prep", 1, true) ~= nil, logged)
 M.P.bars = nil; ClassCoachDB.log = nil
 -- the main bar and Action Bar 2 both full: the fight entries go on to Action Bar 3
 SlashCmdList.CLASSCOACH("bar reset")

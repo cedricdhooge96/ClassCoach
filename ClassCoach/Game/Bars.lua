@@ -1,26 +1,42 @@
 -- The three coach bars: laying them out, reset and undo; and the watch on the game's own bars.
 local _, ns = ...
 local C, API, Engine, say, log = ns.C, ns.API, ns.Engine, ns.say, ns.API.log
+-- Which bar each group of spells is on, by the number of the game's menu, and why: the settings page shows it.
+C.PLACES = {
+  fight = { bar = 1, title = "Fight", holds = "the fight", why = "What you press all the time, so it has the keys your fingers rest on." },
+  react = { bar = 2, title = "React", holds = "emergencies",
+    why = "What stops a cast, protects you, gets you away or heals you. Right above the fight, so Shift with the same number can reach it." },
+  prep = { bar = 3, title = "Prepare", holds = "buffs", why = "Buffs, pets and stances. You use them before a fight, so they need no good key." },
+  bag = { bar = 4, title = "Travel", holds = "travel and supplies",
+    why = "Food, your hearthstone, travel: click them when you have time. You can do without this bar: then they stand behind the buffs." },
+}
+local PLACES = C.PLACES
 
--- What the coach would put on your three bars right now. making: a macro that is not there yet counts too,
+-- What the coach would put on your bars right now. making: a macro that is not there yet counts too,
 -- as long as there is room for one: `place` makes it. Second answer: there was no room for them all.
 function C.barPlan(s, making)
   local supplies = s.journey and s.journey.supplies
-  local offered, room, full = {}, making and API.macroRoom() or 0, false
+  local offered, room, full, given = {}, making and API.macroRoom() or 0, false, {}
   for _, m in ipairs(Engine.macros(C.profile, s)) do offered[m.name] = true end
+  local _, fourth = API.barTrouble(PLACES.bag.bar)
   local plan = Engine.bars(C.profile, s, {
+    bag = fourth,
     macro = function(name)
       if not offered[name] then return false end
       if API.macroExists(name) then return true end
-      full = full or making and room < 1
-      room = room - 1
-      return room >= 0
+      if given[name] == nil then   -- the bar of each form asks for it
+        full = full or making and room < 1
+        room = room - 1
+        given[name] = room >= 0
+      end
+      return given[name]
     end,
     book = function(name) local entry = C.book and C.book[name]; return entry and entry.ids[#entry.ids] or nil end,
     item = function(kind) return supplies and supplies.best[kind] end,
   }, ClassCoachDB.barFixed)
   return plan, full
 end
+local GO_THERE = "The game did not take everything for a bar you do not see now. Change to that stance or form and do this again."
 local FULL = "Your list of macros is full, so you get the plain spell where a CC macro would be. Delete one in /macro and do this again."
 
 local function sameAction(a, b)
@@ -103,33 +119,74 @@ local function untouched(had, placed)
   return sameAction(had, placed) or (had.other ~= nil and had.other == placed.other) or (had.spell and placed.spell and API.spellName(had.spell) == API.spellName(placed.spell)) or false
 end
 
--- In a stance or a form your main bar is another set of twelve buttons, and only the one you see can
--- be filled. How to get to the others, or nil.
-local function otherBars(s)
-  local names = {}
-  for form in pairs(C.profile.bars.forms or {}) do
-    for _, key in ipairs(form ~= s.barForm and C.profile.forms[form] or {}) do
-      if s.spells[key] then names[#names + 1] = s.spells[key].name break end
-    end
-  end
-  table.sort(names)
-  if #names > 0 then names = { "change to " .. table.concat(names, " or ") } end
-  if s.barForm and next(C.profile.bars.fight or {}) then names[#names + 1] = s.barForm == "stealth" and "leave stealth" or "leave your form" end
-  return #names > 0 and ("Your main bar is another one in each form or stance: %s, and type it again for that bar."):format(table.concat(names, " or ")) or nil
-end
-
--- Lays out the profile's suggested bars: the fight on your main bar, reactions
+-- Lays out the profile's suggested bars: the fight on your main bar (that of each stance or form too), reactions
 -- on Action Bar 2, preparation on Action Bar 3. mode:
 --   nil        fill only empty buttons; a taken spot sends the entry to the
 --              next free button of the same bar, so nothing you use moves,
 --              and a full bar to the first free button of another shown coach bar
 --   "preview"  only say what would go where
 -- To overwrite what is there: C.resetBars, which remembers it.
-local BAR_OF = { fight = 1, react = 2, prep = 3 }
-local BAR_TITLE = { fight = "Fight", react = "React", prep = "Prepare" }
-local function switchedOff(bars)
-  return ("Switched off, so left alone: %s. Turn %s on in Esc > Options > Action Bars, then do this again."):format(table.concat(bars, " and "),
-    #bars == 1 and "it" or "them")
+
+-- What the player must do in the game's own menus before these groups have a bar he can see, or nil.
+-- Only words: on Forever an addon that switches a bar on makes the main bar vanish in every fight
+-- until /reload (WoWUIBugs 888).
+function C.barsMissing(groups)
+  local names = { off = {}, hidden = {} }
+  for _, group in ipairs(groups or { "react", "prep" }) do
+    local trouble = API.barTrouble(PLACES[group].bar)
+    if trouble then table.insert(names[trouble], ("%s (%s)"):format(API.barInfo(PLACES[group].bar).name, PLACES[group].holds)) end
+  end
+  local out = {}
+  if #names.off > 0 then out[1] = ("Turn on %s: Esc > %s > %s."):format(table.concat(names.off, " and "), API.word("options"), API.word("bars")) end
+  if #names.hidden > 0 then
+    out[#out + 1] = ("%s: on, but hidden. Esc > %s, click the bar, %s: %s."):format(table.concat(names.hidden, " and "), API.word("editMode"), API.word("visible"), API.word("always"))
+  end
+  return #out > 0 and table.concat(out, " ") or nil
+end
+-- Every bar the plan fills: { group, title, info = its place (API.barInfo), entries, other = true for the main bar of a
+-- form you are not in }. Those can be filled as well: the game has a slot number for each of their buttons.
+local function targets(plan, s)
+  local out, main, taken = {}, API.barInfo(1), {}
+  local function add(group, info, other)
+    if taken[info.first] then return end   -- two forms that share a bar: the one you are in
+    taken[info.first] = true
+    out[#out + 1] = { group = group, title = PLACES[group].title, info = info, entries = other or plan[group] or {}, other = other ~= nil }
+  end
+  add("fight", main)
+  local forms = {}
+  for form in pairs(plan.forms or {}) do forms[#forms + 1] = form end
+  table.sort(forms)
+  for _, form in ipairs(forms) do
+    local name
+    for _, key in ipairs(C.profile.forms[form] or {}) do name = name or s.spells[key] and s.spells[key].name end
+    local first = API.formBar(form)
+    if first then add("fight", { first = first, size = main.size, name = name and "your main bar in " .. name or "your normal main bar" }, plan.forms[form]) end
+  end
+  for _, group in ipairs(Engine.BAR_GROUPS) do if group ~= "fight" then add(group, API.barInfo(PLACES[group].bar)) end end
+  return out
+end
+-- Action Bar 4 was the player's own before the coach had a use for it, and mounts stand there: undo cannot put a
+-- mount back. So a reset takes only what is free there, or the coach's: the entries for those buttons, by button.
+local function aroundYours(entries, info)
+  local wanted, yours, left = {}, {}, {}
+  for i, e in ipairs(entries) do left[i] = e end
+  for i = 1, info.size do
+    local had = API.slotContent(info.first + i - 1)
+    local own = had ~= nil and not (had.item and (ClassCoachCharDB.coachItems or {})[had.item])
+    for _, e in ipairs(entries) do
+      if had and (sameAction(had, e) or had.spell and e.spell and API.spellName(had.spell) == API.spellName(e.spell)) then own = false end
+    end
+    if own then yours[i] = true elseif left[1] then wanted[i] = table.remove(left, 1) end
+  end
+  return wanted, yours, left
+end
+-- Which bars such an addon shows cannot be told for sure (an empty button may be hidden), so this only asks.
+local function addonLine()
+  local addon = API.barAddon()
+  return addon and ("%s draws your bars. Do you miss the emergencies or the buffs on your screen? Turn on one more bar in %s for each."):format(addon, addon)
+end
+local function fewButtons(info)
+  return info.size < 12 and ("%s shows %d buttons. For more: Esc > %s, click the bar, %s."):format(info.name:gsub("^%l", string.upper), info.size, API.word("editMode"), API.word("icons")) or nil
 end
 -- The automatic pass (quiet) may put something on a button so often a minute, then it stops for the
 -- session: something else empties them again and again. A pass that finds nothing to do is free: one
@@ -168,14 +225,14 @@ function C.setupBar(mode, quiet)
   local function weaker(info, e)
     if not e.item then return nil end
     local kinds, used = supplies and supplies.kindOf or {}, ClassCoachCharDB.coachItems or {}
-    for i = 1, 12 do
+    for i = 1, info.size do
       local old = API.slotItem(info.first + i - 1)
       if old and old ~= e.item and (kinds[old] or used[old]) == e.kindOfItem then return i end
     end
   end
   local plan, full = C.barPlan(s, not quiet)
-  local total, off, unsorted = 0, {}, false
-  local shown, results, homeless = {}, {}, {}
+  local total, off, few, unsorted = 0, {}, {}, false
+  local shown, open = {}, {}   -- open: a bar you see, also for what has no room on its own
   local function put(info, e, button, list)
     if not place(info.first + button - 1, e) then return false end
     notePlaced(info.first + button - 1)
@@ -184,41 +241,52 @@ function C.setupBar(mode, quiet)
     return true
   end
   local function firstFree(info)
-    for i = 1, 12 do
+    for i = 1, info.size do
       if API.slotEmpty(info.first + i - 1) then return i end
     end
   end
-  for _, group in ipairs(Engine.BAR_GROUPS) do
-    local entries, bar = plan[group], BAR_OF[group]
-    local info = API.barInfo(bar)
-    shown[group] = API.barShown(bar) ~= false
-    if #entries > 0 and not shown[group] then
-      off[#off + 1] = ("%s (%d button%s)"):format(info.name, #entries, #entries == 1 and "" or "s")
+  -- Read before anything is placed: what this fill puts on the bar of one form says nothing about the others.
+  local all, beside, on = targets(plan, s), API.namesOn(), {}
+  for _, t in ipairs(all) do if t.group == "fight" then on[t] = API.namesOn(t.info.first) end end
+  local function already(t, name)
+    if beside[name] or on[t] and on[t][name] then return true end
+    for _, names in pairs(not on[t] and on or {}) do if names[name] then return true end end
+    return false
+  end
+  for _, t in ipairs(all) do
+    local entries, info = t.entries, t.info
+    local unseen = t.group ~= "fight" and API.barTrouble(PLACES[t.group].bar)
+    if not (unseen or t.other) then open[#open + 1] = t end
+    if #entries > 0 and unseen then
+      off[#off + 1] = t.group
     elseif #entries > 0 then
-      local r = { info = info, placed = {}, moved = {}, already = {}, full = {}, spilled = {} }
-      results[group], homeless[group] = r, {}
+      shown[#shown + 1] = t
+      t.placed, t.moved, t.already, t.full, t.spilled, t.refused, t.homeless = {}, {}, {}, {}, {}, {}, {}
       if mode == "preview" then
         for _, e in ipairs(entries) do
-          if e.index then r.placed[#r.placed + 1] = ("%d %s"):format(e.index, e.label) else r.full[#r.full + 1] = e.label end
+          if e.index and e.index <= info.size then t.placed[#t.placed + 1] = ("%d %s"):format(e.index, e.label) else t.full[#t.full + 1] = e.label end
         end
       else
         local waiting = {}
         for _, e in ipairs(entries) do
-          local keyName = e.item and ("item:" .. e.item) or e.macro and ("macro:" .. e.macro) or e.label
-          local onBar = C.keys and C.keys[keyName] ~= nil and not (C.lentFor == C.keys and C.lent[keyName])
-          if onBar then
-            r.already[#r.already + 1] = e.label
+          if already(t, e.item and "item:" .. e.item or e.macro and "macro:" .. e.macro or e.label) then
+            t.already[#t.already + 1] = e.label
           else
             -- with fixed buttons an entry goes to its own button when that is free
-            local button = weaker(info, e) or (fixed and e.index and API.slotEmpty(info.first + e.index - 1) and e.index)
-            if button then put(info, e, button, r.placed) else waiting[#waiting + 1] = e end
+            local button = weaker(info, e) or (fixed and e.index and e.index <= info.size and API.slotEmpty(info.first + e.index - 1) and e.index)
+            if not (button and put(info, e, button, t.placed)) then waiting[#waiting + 1] = e end
           end
         end
         -- the rest, in the layout's order: the first free button of the bar, so
         -- a gap is filled first and nothing you already use has to move
         for _, e in ipairs(waiting) do
           local free = firstFree(info)
-          if not (free and put(info, e, free, fixed and r.moved or r.placed)) then homeless[group][#homeless[group] + 1] = e end
+          if not (free and put(info, e, free, fixed and t.moved or t.placed)) then
+            -- nobody has seen yet that Forever takes a button of a bar that is not on screen
+            local list = t.other and (free and t.refused or t.full)
+            if list == t.refused then C.barRefused = true end
+            if list then list[#list + 1] = e.label else t.homeless[#t.homeless + 1] = e end
+          end
         end
       end
     end
@@ -227,66 +295,54 @@ function C.setupBar(mode, quiet)
   -- takes a free button on another coach bar (fight, react, prep order) rather
   -- than not being on any bar. The key then means a different kind of thing,
   -- which is the lesser harm; /coach bar reset sorts it out.
-  for _, group in ipairs(Engine.BAR_GROUPS) do
-    local r = results[group]
-    for _, e in ipairs(homeless[group] or {}) do
+  for _, t in ipairs(shown) do
+    for _, e in ipairs(t.homeless) do
       local done = false
-      if mode == nil then
-        for _, other in ipairs(Engine.BAR_GROUPS) do
-          local info = API.barInfo(BAR_OF[other])
-          -- an item that spilled before is upgraded where it is, or each upgrade
-          -- would take one more button
-          local free = other ~= group and shown[other] and (weaker(info, e) or firstFree(info))
-          if free and place(info.first + free - 1, e) then
-            notePlaced(info.first + free - 1)
-            r.spilled[info.name] = r.spilled[info.name] or {}
-            table.insert(r.spilled[info.name], e.label)
-            unsorted, done = true, true
-            break
-          end
+      for _, other in ipairs(open) do
+        local info = other.info
+        -- an item that spilled before is upgraded where it is, or each upgrade
+        -- would take one more button
+        local free = other ~= t and (weaker(info, e) or firstFree(info))
+        if free and place(info.first + free - 1, e) then
+          notePlaced(info.first + free - 1)
+          t.spilled[#t.spilled + 1] = ("moved to a free button on %s: %s"):format(info.name, e.label)
+          unsorted, done = true, true
+          break
         end
       end
-      if not done then r.full[#r.full + 1] = e.label end
+      if not done then t.full[#t.full + 1] = e.label end
     end
   end
-  for _, group in ipairs(Engine.BAR_GROUPS) do
-    local r = results[group]
-    if r then
-      local spilled = 0
-      local parts = {}
-      if #r.placed > 0 then parts[#parts + 1] = table.concat(r.placed, ", ") end
-      if #r.moved > 0 then parts[#parts + 1] = "moved to a free button: " .. table.concat(r.moved, ", ") end
-      for _, other in ipairs(Engine.BAR_GROUPS) do
-        local name = API.barInfo(BAR_OF[other]).name
-        local labels = r.spilled[name]
-        if labels then
-          spilled = spilled + #labels
-          parts[#parts + 1] = ("moved to a free button on %s: %s"):format(name, table.concat(labels, ", "))
-        end
-      end
-      if #r.already > 0 then parts[#parts + 1] = "already on your bars: " .. table.concat(r.already, ", ") end
-      if #r.full > 0 then parts[#parts + 1] = "no room for: " .. table.concat(r.full, ", ") end
-      if mode ~= "preview" then total = total + #r.placed + #r.moved + spilled end
-      if #parts > 0 then report(("%s, %s: %s."):format(BAR_TITLE[group], r.info.name, table.concat(parts, "; "))) end
-      if quiet and #r.full > 0 then noteOnce(("automatic bar fill: %s, %s: no room for %s"):format(BAR_TITLE[group], r.info.name, table.concat(r.full, ", "))) end
-    end
+  local unseen = false
+  for _, t in ipairs(shown) do
+    local parts = {}
+    if #t.placed > 0 then parts[#parts + 1] = table.concat(t.placed, ", ") end
+    if #t.moved > 0 then parts[#parts + 1] = "moved to a free button: " .. table.concat(t.moved, ", ") end
+    for _, line in ipairs(t.spilled) do parts[#parts + 1] = line end
+    if #t.already > 0 then parts[#parts + 1] = "already on your bars: " .. table.concat(t.already, ", ") end
+    if #t.refused > 0 then parts[#parts + 1] = "only while you see that bar: " .. table.concat(t.refused, ", "); unseen = true end
+    if #t.full > 0 then parts[#parts + 1] = "no room for: " .. table.concat(t.full, ", "); few[#few + 1] = fewButtons(t.info) end
+    if mode ~= "preview" then total = total + #t.placed + #t.moved + #t.spilled end
+    if #parts > 0 then report(("%s, %s: %s."):format(t.title, t.info.name, table.concat(parts, "; "))) end
+    if quiet and #t.full > 0 then noteOnce(("automatic bar fill: %s, %s: no room for %s"):format(t.title, t.info.name, table.concat(t.full, ", "))) end
   end
+  if unseen then report(GO_THERE) end
+  if total > 0 and addonLine() then report(addonLine()) end
   if #off > 0 then
-    report(switchedOff(off))
-    if quiet then noteOnce("automatic bar fill: switched off, so left out: " .. table.concat(off, "; ")) end
+    report(C.barsMissing(off) .. " Then do this again.")
+    if quiet then noteOnce("automatic bar fill: not on screen, so left out: " .. table.concat(off, ", ")) end
   end
+  for _, line in ipairs(few) do report(line) end
   if full then report(FULL) end
-  local others = otherBars(s)
-  if others then report(others) end
   if mode == "preview" then report("That is the plan. /coach bar fills empty buttons; /coach bar reset makes your bars exactly this.")
   elseif total == 0 and #off == 0 then report("Your bars already have everything.")
-  elseif unsorted then report("Nothing you already use was moved, so the order is not the coach's. /coach bar reset sorts all three bars.") end
+  elseif unsorted then report("Nothing you already use was moved, so the order is not the coach's. /coach bar reset sorts your bars.") end
   if quiet and total > 0 then autoFills = autoFills + 1 end
   if mode ~= "preview" and total > 0 then C.rescanKeysSoon() end
   return total
 end
 
--- /coach bar reset: makes the three bars exactly the coach's layout: what you
+-- /coach bar reset: makes the bars exactly the coach's layout: what you
 -- can use right now, side by side from button 1 (or each on its fixed button,
 -- with the "fixed buttons" setting). Every other button of those bars is emptied. What the bars
 -- held before is remembered, so /coach bar undo puts it back. Nothing is lost
@@ -300,19 +356,20 @@ function C.resetBars()
   if handsFull() then return false end
   local plan, full = C.barPlan(s, true)
   local backup = memory() or { slots = {}, placed = {} }
-  local off, lost, failed = {}, 0, {}
-  for _, group in ipairs(Engine.BAR_GROUPS) do
-    local entries, bar = plan[group], BAR_OF[group]
-    local info = API.barInfo(bar)
-    if #entries > 0 and API.barShown(bar) == false then
-      off[#off + 1] = info.name
+  local off, few, lost, failed, unseen = {}, {}, 0, {}, false
+  for _, t in ipairs(targets(plan, s)) do
+    local entries, info = t.entries, t.info
+    if #entries > 0 and t.group ~= "fight" and API.barTrouble(PLACES[t.group].bar) then
+      off[#off + 1] = t.group
     elseif #entries > 0 then
       local wanted = {}
-      for _, e in ipairs(entries) do
-        if e.index then wanted[e.index] = e else failed[#failed + 1] = e.label end
-      end
+      local function fail(e) failed[#failed + 1] = t.other and ("%s (%s)"):format(e.label, info.name) or e.label end
+      local yours, left = {}, {}
+      if t.group == "bag" then wanted, yours, left = aroundYours(entries, info)
+      else for _, e in ipairs(entries) do if e.index and e.index <= info.size then wanted[e.index] = e else left[#left + 1] = e end end end
+      for _, e in ipairs(left) do fail(e); few[1] = few[1] or fewButtons(info) end
       local set, kept, cleared = 0, 0, 0
-      for i = 1, 12 do
+      for i = 1, info.size do if not yours[i] then
         local slot = info.first + i - 1
         local had = API.slotContent(slot)
         local e = wanted[i]
@@ -330,26 +387,27 @@ function C.resetBars()
           kept = kept + 1
         elseif e then
           if had and had.other then lost = lost + 1 end
-          if place(slot, e) then set = set + 1 else failed[#failed + 1] = e.label end
+          if place(slot, e) then set = set + 1 else fail(e); unseen = unseen or t.other end
         elseif had then
           if had.other then lost = lost + 1 end
           if API.clearAction(slot) then cleared = cleared + 1 end
         end
         backup.placed[slot] = API.slotContent(slot) or false
-      end
-      say(("%s, %s: %d set, %d already right, %d emptied."):format(BAR_TITLE[group], info.name, set, kept, cleared))
+      end end
+      say(("%s, %s: %d set, %d already right, %d emptied."):format(t.title, info.name, set, kept, cleared))
     end
   end
   if next(backup.slots) then remember(backup) end
   if #failed > 0 then say("Could not be placed: " .. table.concat(failed, ", ") .. ".") end
-  if #off > 0 then say(switchedOff(off)) end
+  if unseen then say(GO_THERE) end
+  if few[1] then say(few[1]) end
+  if addonLine() then say(addonLine()) end
+  if #off > 0 then say(C.barsMissing(off) .. " Then do this again.") end
   if lost > 0 then
     say(("%d button%s held something undo cannot put back (for example a mount, or one of two macros with the same name): drag %s onto a bar again yourself."):format(lost,
       lost == 1 and "" or "s", lost == 1 and "it" or "those"))
   end
   if full then say(FULL) end
-  local others = otherBars(s)
-  if others then say(others) end
   say("Your bars are now the coach's layout. Changed your mind? /coach bar undo puts your own buttons back.")
   C.rescanKeysSoon()
   return true
@@ -381,9 +439,41 @@ function C.undoBars()
   end
   if not next(backup.slots) then remember(nil) end
   say(("Put back: %d button%s as before the reset.%s"):format(restored, restored == 1 and "" or "s", failed > 0
-    and (" %d could not be put back now (a spell you do not have, a deleted macro, an item you do not carry). Type /coach bar undo again when you have it."):format(failed) or ""))
+    and (" %d could not be put back now (a spell you do not have, a deleted macro, an item you do not carry, or a bar of a stance or form you are not in). Type /coach bar undo again when that has changed."):format(failed) or ""))
   C.rescanKeysSoon()
   return true
+end
+
+-- What the Shift keys did before is kept with the bindings themselves: one set for the account, or one for this character.
+local function shiftNote() return API.ownBindings() and ClassCoachCharDB or ClassCoachDB end
+function C.shifted()
+  local took = shiftNote().shiftTook
+  return type(took) == "table" and API.shiftKeysOn(took)
+end
+-- Shift+1 to 6 for the emergencies on Action Bar 2, or (undo) what they did before.
+function C.shiftKeys(undo)
+  if API.inCombat() then say("Key bindings can only be changed out of combat.") return end
+  local note = shiftNote()
+  if undo then
+    if not C.shifted() then say("Shift+1 to 6 were not changed by the coach.") return end
+    API.unshiftKeys(note.shiftTook)
+    note.shiftTook = nil
+    say("Shift+1 to 6 do again what they did before.")
+    return
+  end
+  API.firstPage()
+  local missing = C.barsMissing({ "react" })
+  if missing then say(missing .. " Then do this again.") return end
+  local took, busy = API.shiftKeys()
+  for i, key in ipairs(busy) do busy[i] = key:gsub("SHIFT%-", "Shift+") end
+  local left = #busy > 0 and (" Left alone, because you use them for something else: %s."):format(table.concat(busy, ", ")) or ""
+  if not next(took) then
+    say("Nothing changed." .. (API.barHasKeys(2) and (" The buttons of %s have keys already."):format(API.barInfo(2).name) or "") .. left)
+    return
+  end
+  note.shiftTook = C.shifted() and note.shiftTook or {}
+  for key, did in pairs(took) do note.shiftTook[key] = did end
+  say(("Shift with a number now presses the button of %s with that number.%s Changed your mind? /coach pages undo"):format(API.barInfo(2).name, left))
 end
 
 ---------------------------------------------------------------------------
@@ -400,6 +490,7 @@ function C.barLines(state)
   end
   lines[#lines + 1] = ("in combat %s; main bar page %s; special bar: %s"):format(tostring(state.combat), tostring(state.page),
     #state.flags > 0 and table.concat(state.flags, ", ") or "none")
+  if API.barAddon() then lines[#lines + 1] = "drawn by " .. API.barAddon() .. ", which hides the game's own" end
   local blocked = C.blocked or {}
   lines[#lines + 1] = "the game blocked: " .. (#blocked > 0 and table.concat(blocked, "; ") or "nothing this session")
   return lines
@@ -408,6 +499,7 @@ end
 function C.watchBars(now)
   if now < (C.nextBarLook or 0) then return end
   C.nextBarLook = now + 1
+  if API.barAddon() then return end   -- it hides the game's bars on purpose, a moment after the login
   if API.plain(API.try(UIParent.IsShown, UIParent)) == false then return end   -- you hid the whole interface yourself (Alt+Z)
   local state = API.barState()
   local main = state.bars[1]

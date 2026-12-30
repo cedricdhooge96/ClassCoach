@@ -471,7 +471,7 @@ for _, spec in ipairs({ "Protection", "Arms", "Fury" }) do
   check(spec .. ": the other bars fit", #p.bars.react <= 12 and #p.bars.prep <= 12, #p.bars.react .. " " .. #p.bars.prep)
   -- one of these on a stance bar too would leave the other bars when you change stance
   for form, bar in pairs(p.bars.forms) do
-    for _, entry in ipairs(bar) do for _, group in ipairs({ "react", "prep" }) do for _, other in ipairs(p.bars[group]) do
+    for _, entry in ipairs(bar) do for _, group in ipairs({ "react", "prep", "bag" }) do for _, other in ipairs(p.bars[group]) do
       check(("%s: %s is on one bar only (%s)"):format(spec, entry[#entry], form), entry[#entry] ~= other[#other])
     end end end
   end

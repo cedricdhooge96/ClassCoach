@@ -146,8 +146,11 @@ local TRAVEL = { name = "CC Travel", about = "The fast form for the water, for t
   end }
 
 local PREP = {
-  { "Mark of the Wild" }, { "Gift of the Wild" }, { "Thorns" }, { "macro:CC Travel", "Travel Form" }, { "Aquatic Form" }, { "book:Revive" },
-  { "book:Teleport: Moonglade" }, { "Rebirth" }, { "racial:prep" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" },
+  { "Mark of the Wild" }, { "Gift of the Wild" }, { "Thorns" }, { "Rebirth" },
+}
+local BAG = {
+  { "macro:CC Travel", "Travel Form" }, { "Aquatic Form" }, { "book:Revive" }, { "book:Teleport: Moonglade" }, { "racial:prep" }, { "macro:CC Rest" },
+  { "item:bandage" }, { "item:hearth" },
 }
 
 local MILESTONES = {
@@ -387,19 +390,19 @@ local BEAR_TIPS = {
 local CAT_BAR = { { "Claw" }, { "Rake" }, { "Ferocious Bite" }, { "Rip" }, { "Shred" }, { "Ravage" }, { "Shifting Power" }, { "Faerie Fire" },
   { "Prowl" }, { "Feral Charge" }, { "Pounce" }, { "racial:fight" } }
 local BEAR_BAR = { { "Maul" }, { "Swipe" }, { "Lacerate" }, { "Primal Bite" }, { "Faerie Fire" }, { "Demoralizing Roar" }, { "Enrage" },
-  { "Growl" }, { "Feral Charge" }, { "Bash" }, { "Frenzied Regeneration" }, { "Challenging Roar" } }
+  { "Feral Charge" }, { "Frenzied Regeneration" }, { "Challenging Roar" } }
 -- Your own main bar is gone while you are a bear, and the next pull may need Wrath: so it is the last of these.
-local FERAL_PREP = {
-  { "Mark of the Wild" }, { "Gift of the Wild" }, { "Thorns" }, { "macro:CC Travel", "Travel Form" }, { "Aquatic Form" }, { "book:Revive" },
-  { "book:Teleport: Moonglade" }, { "Rebirth" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" }, { "Wrath" },
+local FERAL_PREP = { { "Mark of the Wild" }, { "Gift of the Wild" }, { "Thorns" }, { "Rebirth" }, { "Wrath" } }
+local FERAL_BAG = {
+  { "macro:CC Travel", "Travel Form" }, { "Aquatic Form" }, { "book:Revive" }, { "book:Teleport: Moonglade" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" },
 }
 -- No bar of its own for stealth: hidden, a cat keeps the bar of the cat, so a second list would overwrite the first.
 local FERAL_BARS = {
   fight = { { "Wrath" }, { "Moonfire" }, { "Cat Form" }, { "Dire Bear Form", "Bear Form" }, { "Regrowth", "Healing Touch" },
     { "Rejuvenation" }, { "Healing Touch" }, { "Entangling Roots" }, { "Faerie Fire" }, { "racial:fight" } },
-  react = { { "Barkskin" }, { "Nature's Grasp" }, { "Growl" }, { "Bash" }, { "book:Dash" }, { "racial:react" }, { "item:healingpotion" },
-    { "Innervate" }, { "book:Abolish Poison", "book:Cure Poison" }, { "book:Remove Curse" }, { "book:Hibernate" }, { "book:Cower" } },
-  prep = FERAL_PREP,
+  react = { { "Bash" }, { "Barkskin" }, { "Nature's Grasp" }, { "book:Dash" }, { "Growl" }, { "item:healingpotion" }, { "Innervate" }, { "racial:react" },
+    { "book:Abolish Poison", "book:Cure Poison" }, { "book:Remove Curse" }, { "book:Hibernate" }, { "book:Cower" } },
+  prep = FERAL_PREP, bag = FERAL_BAG,
   forms = { cat = CAT_BAR, bear = BEAR_BAR },
 }
 
@@ -576,8 +579,8 @@ local function moonfireTip(f, s)
     return "Use Moonfire early on every enemy: it burns while you cast."
   end
 end
-local CASTER_REACT_BAR = { { "Barkskin" }, { "Nature's Grasp" }, { "Entangling Roots" }, { "Regrowth" }, { "Rejuvenation" },
-  { "Healing Touch" }, { "Innervate" }, { "racial:react" }, { "item:healingpotion" }, { "item:manapotion" }, { "Dire Bear Form", "Bear Form" } }
+local CASTER_REACT_BAR = { { "Barkskin" }, { "Nature's Grasp" }, { "Entangling Roots" }, { "Regrowth" }, { "item:healingpotion" },
+  { "Rejuvenation" }, { "Healing Touch" }, { "Innervate" }, { "racial:react" }, { "item:manapotion" }, { "Dire Bear Form", "Bear Form" } }
 
 ns.RegisterProfile({
   class = "DRUID", spec = "Balance",
@@ -630,7 +633,7 @@ ns.RegisterProfile({
   macros = { TRAVEL },
   bars = {
     fight = { { "Wrath" }, { "Insect Swarm" }, { "Moonfire" }, { "Starfire" }, { "Hurricane" }, { "Moonkin Form" }, { "Faerie Fire" }, { "racial:fight" } },
-    react = CASTER_REACT_BAR, prep = PREP,
+    react = CASTER_REACT_BAR, prep = PREP, bag = BAG,
   },
   milestones = join(MILESTONES, {
     { level = 40, text = "Hurricane", hint = "For three enemies or more, with much mana. Stand still while it rages.", icon = "Interface\\Icons\\Spell_Nature_Cyclone" },
@@ -736,9 +739,9 @@ ns.RegisterProfile({
   bars = {
     fight = { { "Rejuvenation" }, { "Regrowth" }, { "Swiftmend" }, { "Wild Growth" }, { "Healing Touch" }, { "Wrath" }, { "Moonfire" },
       { "Insect Swarm" }, { "Hurricane", "Faerie Fire" }, { "racial:fight" } },
-    react = { { "macro:CC Emergency", "Nature's Swiftness" }, { "Tranquility" }, { "Barkskin" }, { "Innervate" }, { "Nature's Grasp" }, { "Entangling Roots" },
-      { "book:Abolish Poison", "book:Cure Poison" }, { "book:Remove Curse" }, { "racial:react" }, { "item:manapotion" }, { "item:healingpotion" }, { "Dire Bear Form", "Bear Form" } },
-    prep = PREP,
+    react = { { "Barkskin" }, { "Nature's Grasp" }, { "Entangling Roots" }, { "macro:CC Emergency", "Nature's Swiftness" }, { "Tranquility" }, { "item:healingpotion" },
+      { "Innervate" }, { "book:Abolish Poison", "book:Cure Poison" }, { "book:Remove Curse" }, { "racial:react" }, { "item:manapotion" }, { "Dire Bear Form", "Bear Form" } },
+    prep = PREP, bag = BAG,
   },
   milestones = join(MILESTONES, {
     { level = 12, text = "Regrowth", hint = "Heals at once and goes on for a while. Better than your first heal: put it next to it.", icon = "Interface\\Icons\\Spell_Nature_ResistNature" },

@@ -272,11 +272,11 @@ local MACROS = {
 }
 
 local REACT = {
-  { "Lesser Healing Wave", "Healing Wave" }, { "macro:CC Interrupt" }, { "Healing Wave" }, { "Stoneclaw Totem" },
-  { "Earthbind Totem" }, { "Grounding Totem" }, { "Tremor Totem" }, { "book:Purge" }, { "book:Cure Poison" }, { "book:Cure Disease" },
-  { "racial:react" }, { "item:healingpotion" },
+  { "macro:CC Interrupt" }, { "Stoneclaw Totem" }, { "Earthbind Totem" }, { "Lesser Healing Wave", "Healing Wave" }, { "Healing Wave" }, { "item:healingpotion" },
+  { "Grounding Totem" }, { "Tremor Totem" }, { "book:Purge" }, { "book:Cure Poison" }, { "book:Cure Disease" }, { "racial:react" },
 }
-local TRAVEL = { { "Call of the Elements" }, { "Totemic Recall" }, { "Ghost Wolf" }, { "book:Ancestral Spirit" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } }
+local TOTEMS = { { "Call of the Elements" }, { "Totemic Recall" } }
+local BAG = { { "Ghost Wolf" }, { "book:Ancestral Spirit" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } }
 
 local function learned(key) return function(s) return s:known(key) end end
 -- The totem quests stay on the list until they are done. The one for Air teaches no spell, so nobody can see that it is.
@@ -447,7 +447,8 @@ ns.RegisterProfile({
     prep = join({
       { "Water Shield", "Lightning Shield" }, { "Windfury Weapon", "Rockbiter Weapon" }, { "Flametongue Weapon" }, { "Windfury Totem" },
       { "Mana Spring Totem", "Healing Stream Totem" },
-    }, TRAVEL),
+    }, TOTEMS),
+    bag = BAG,
   },
   supplies = SUPPLIES,
   milestones = join(MILESTONES, {
@@ -568,7 +569,8 @@ ns.RegisterProfile({
     prep = join({
       { "Water Shield", "Lightning Shield" }, { "Flametongue Weapon", "Rockbiter Weapon" }, { "Strength of Earth Totem" }, { "Windfury Totem" },
       { "Mana Spring Totem", "Healing Stream Totem" },
-    }, TRAVEL),
+    }, TOTEMS),
+    bag = BAG,
   },
   supplies = SUPPLIES,
   milestones = join(MILESTONES, {
@@ -720,15 +722,16 @@ ns.RegisterProfile({
     fight = {
       -- Earth Shock itself: alone before 10 it is an attack, and the macro casts its weakest rank
       { "Healing Wave" }, { "Riptide" }, { "Chain Heal", "Earth Shock" }, { "Lesser Healing Wave" }, { "macro:CC Swift Heal", "Nature's Swiftness" }, { "Mana Tide Totem" },
-      { "macro:CC Interrupt", "Earth Shock" }, { "Lightning Bolt" }, { "Flame Shock" }, { "Chain Lightning" }, { "Fire Nova" }, { "racial:fight" },
+      { "Lightning Bolt" }, { "Flame Shock" }, { "Chain Lightning" }, { "Searing Totem" }, { "Fire Nova" }, { "racial:fight" },
     },
     react = {
-      { "Mana Spring Totem", "Healing Stream Totem" }, { "Searing Totem" }, { "Grounding Totem" }, { "Tremor Totem" }, { "Stoneclaw Totem" }, { "Earthbind Totem" },
-      { "book:Purge" }, { "book:Cure Poison" }, { "book:Cure Disease" }, { "racial:react" }, { "item:healingpotion" }, { "item:manapotion" },
+      { "macro:CC Interrupt", "Earth Shock" }, { "Stoneclaw Totem" }, { "Earthbind Totem" }, { "Grounding Totem" }, { "item:healingpotion" }, { "Mana Spring Totem", "Healing Stream Totem" },
+      { "Tremor Totem" }, { "book:Purge" }, { "book:Cure Poison" }, { "book:Cure Disease" }, { "racial:react" }, { "item:manapotion" },
     },
     prep = join({
       { "Water Shield", "Lightning Shield" }, { "Flametongue Weapon", "Rockbiter Weapon" }, { "Strength of Earth Totem" }, { "Stoneskin Totem" }, { "Windfury Totem" },
-    }, TRAVEL),
+    }, TOTEMS),
+    bag = BAG,
   },
   supplies = SUPPLIES,
   milestones = join(MILESTONES, {

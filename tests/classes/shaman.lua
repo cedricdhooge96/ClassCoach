@@ -196,7 +196,7 @@ check("fight bar: what is new takes the free buttons in the layout's order, so n
 local bolts = 0
 for slot = 1, 12 do if M.P.actions[slot] == 529 then bolts = bolts + 1 end end
 check("fight bar: what is already on a bar is not doubled", bolts == 1, bolts)
-check("react bar (Action Bar 2): the heal first", M.P.actions[61] == 331, barRow(61))
+check("react bar (Action Bar 2): the heal right after what stops a cast", barRow(61) == "CC Interrupt 331", barRow(61))
 check("prepare bar (Action Bar 3): shield first", M.P.actions[49] == 324, tostring(M.P.actions[49]))
 check("prepare bar: a spell already on a bar is not doubled, and leaves no gap either", barRow(49) == "324 CC Rest", barRow(49))
 M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(1); tick(ns)
@@ -209,7 +209,7 @@ M.P.bars = nil
 SlashCmdList.CLASSCOACH("bar replace")
 check("bar replace: the pull macro takes button 1", type(M.P.actions[1]) == "table" and M.P.actions[1].macro == "CC Pull", tostring(M.P.actions[1]))
 check("bar replace: what you know, side by side in the layout's order", barRow(1) == "CC Pull 8044 8050 529 3599 8075" and barRow(49) == "324 8017 CC Rest"
-  and barRow(61) == "331 CC Interrupt", barRow(1) .. " / " .. barRow(49) .. " / " .. barRow(61))
+  and barRow(61) == "CC Interrupt 331", barRow(1) .. " / " .. barRow(49) .. " / " .. barRow(61))
 M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(1); tick(ns)
 -- Food, water, bandage and Hearthstone
 M.P.bag = {
@@ -284,10 +284,10 @@ SetBinding("SHIFT-2", "ACTIONPAGE2"); SetBinding("SHIFT-3", "ACTIONPAGE3")
 M.P.page = 2; M.advance(1); f = tick(ns)
 check("bar page: flagged before a pull", missing(ns):find("Main bar is on page 2") ~= nil, missing(ns))
 M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true; f = tick(ns)
-check("bar page: said in a fight too", f.status.text:find("page 2") ~= nil and f.status.text:find("Shift%+1") ~= nil, f.status.text)
+check("bar page: said in a fight too", f.status.text:find("page 2") ~= nil and f.status.text:find("the small arrow beside it", 1, true) ~= nil, f.status.text)
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
 SlashCmdList.CLASSCOACH("pages")
-check("/coach pages: Shift+number freed and back on page 1", M.P.page == 1 and GetBindingAction("SHIFT-2") == "" and GetBindingAction("SHIFT-3") == "")
+check("/coach pages: back on page 1, and Shift+2 presses the second emergency", M.P.page == 1 and GetBindingAction("SHIFT-2") == "MULTIACTIONBAR1BUTTON2", GetBindingAction("SHIFT-2"))
 -- the game blaming the addon is recorded
 M.fire("ADDON_ACTION_BLOCKED", "ClassCoach", "MultiBarBottomLeft:SetShown()")
 check("a blocked action blamed on us is kept for the report", ns.C.blocked[1] == "blocked: ClassCoach -> MultiBarBottomLeft:SetShown()", ns.C.blocked and ns.C.blocked[1])

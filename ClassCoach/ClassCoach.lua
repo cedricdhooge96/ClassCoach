@@ -787,6 +787,7 @@ local function tick()
   local slot = now1 and C.slots and C.slots[now1.text or now1.label] or nil
   local missingSpell = now1 and not now1.keybind and not slot and not now1.melee and now1.label or nil
   if missingSpell and now1.rank and C.slots and C.slots[missingSpell] then missingSpell = nil end   -- only its rank 1 has no button
+  if missingSpell and C.keyElsewhere[missingSpell] then missingSpell = nil end
   -- ...and it lights up in your spellbook when that is open, ready to drag onto a bar
   local _, book = safely("spellbook", ns.Spellbook.update, ClassCoachDB.showCoach ~= false and missingSpell or nil, ClassCoachDB, s.inCombat)
   if missingSpell and not view.planning and (view.status == nil or view.statusKind == "ok") then
@@ -940,6 +941,9 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
   -- (seen in game: Lightning Shield under "already cast" with "You cast it on this enemy").
   if meta and (meta.self or meta.totem or meta.summons or meta.restores or meta.hot) then onKey = Tracker.SELF end
   local sp = C.spells[key]
+  -- Cast in a fight and on no bar: he has a key for it in another addon (OPie, BindPad, Clique). Not one cast
+  -- before the fight: that can be a click on the ring, and then he still needs a button.
+  if sp and API.inCombat() and not C.slots[sp.name] then C.keyElsewhere[sp.name] = true end
   local gives = meta and meta.restores and C.manaMax and meta.restores * C.manaMax
   if gives and meta.channel then
     Mana.pour(C.ledger, GetTime(), gives, meta.channel)
@@ -1254,7 +1258,7 @@ local function mainBarChanged()
   C.slots = API.barSlots
   refreshIcons()
   C.lendMacroKeys()
-  C.barPending = true
+  C.barPending = C.barPending or C.barRefused   -- the game may take a button only while its bar is on screen
   C.refreshNow()
 end
 handlers.UPDATE_BONUS_ACTIONBAR, handlers.ACTIONBAR_PAGE_CHANGED = mainBarChanged, mainBarChanged
@@ -1449,6 +1453,7 @@ end
 
 local frame = CreateFrame("Frame")
 C.refused = {}
+C.keyElsewhere = {}   -- [spell name] = true: see UNIT_SPELLCAST_SUCCEEDED
 frame:RegisterEvent("ADDON_LOADED")
 frame:SetScript("OnEvent", function(self, event, ...)
   if event == "ADDON_LOADED" then

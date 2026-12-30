@@ -25,7 +25,7 @@ Window.PAGES = {
   { id = "start", name = "Start here" },
   { id = "use", name = "What to use" },
   { id = "Coach", name = "Coach", section = true, about = "The ring under your character: what to press now, what you already cast, what comes next." },
-  { id = "Action bars", name = "Action bars", section = true, about = "Your bars by purpose: the fight on the main bar, emergencies on Action Bar 2, buffs on Action Bar 3." },
+  { id = "Action bars", name = "Action bars", section = true, about = "Each bar has one job, so a key always means the same kind of thing." },
   { id = "Talents", name = "Talents", section = true, about = "Your build, followed inside the game's talent window." },
   { id = "legacy", name = "Legacy points" },
   { id = "Journey", name = "Journey", section = true, about = "The list beside the coach: XP, rested XP and what to do between fights." },
@@ -270,6 +270,40 @@ local function refreshPage(page)
   else for _, p in ipairs(page.previews) do p.refresh() end end
 end
 
+-- Gives Shift+1 to 6 to the emergencies, and takes it back.
+local function shiftButton(page)
+  local b = S.button(page, "", 250)
+  S.on(b, "OnClick", function() ns.C.run(ns.C.shifted() and "pages undo" or "pages"); b.refresh() end)
+  function b.refresh() S.set(b.label, ns.C.shifted() and "Undo Shift+1 to 6" or ("Use Shift+1 to 6 for %s"):format(ns.API.barInfo(2).name)) end
+  b.refresh()
+  return b
+end
+
+-- Which spells go on which bar, and why.
+local function whichBars(page, y)
+  page.places = {}
+  for i, group in ipairs(ns.Engine.BAR_GROUPS) do
+    local place = ns.C.PLACES[group]
+    local head, h = para(page, 0, y, " ", 13, C.ink)
+    local _, h2 = para(page, 0, y - h - 2, place.why, 11, C.muted)
+    page.places[i] = { head = head, place = place }
+    y = y - h - 2 - h2 - 8
+  end
+  local addon = ns.API.barAddon()
+  local _, h = para(page, 0, y, addon and ("%s draws your bars: turn bars on or off there."):format(addon)
+    or ("Is one switched off? Esc > %s > %s."):format(ns.API.word("options"), ns.API.word("bars")), 11, C.muted)
+  return y - h - 18
+end
+local TROUBLE = { off = " (switched off)", hidden = " (hidden by %s)" }
+local function markBars(page)
+  for _, row in ipairs(page.places) do
+    local trouble = ns.API.barTrouble(row.place.bar)
+    local name = ns.API.barInfo(row.place.bar).name:gsub("^%l", string.upper)
+    S.set(row.head, name .. ": " .. row.place.holds .. (TROUBLE[trouble] or ""):format(ns.API.word("editMode")))
+    color(row.head, trouble and row.place.bar < 4 and C.warn or C.ink)
+  end
+end
+
 local function sectionPage(content, info)
   local page = newPage(content)
   local changed = function() refreshPage(page) end
@@ -281,6 +315,7 @@ local function sectionPage(content, info)
     button(page, "Put the panels back", 162, y, run("reset"), 170)
     y = y - 24 - 18
   elseif info.id == "Action bars" then
+    y = whichBars(page, y)
     local icon = ns.C.lastView and ns.C.lastView.chain and ns.C.lastView.chain[1] and ns.C.lastView.chain[1].icon
     _, y = preview(page, y, icon or "Interface\\Icons\\Spell_Shadow_ShadowBolt",
       function(d) return d.barGlow end, "This is how the button to press looks on your action bars. Change the look or the colour below and watch it here.")
@@ -304,8 +339,10 @@ local function sectionPage(content, info)
     y = y - 32
     button(page, "Undo the reset", 0, y, run("bar undo"), 150)
     y = y - 32
-    button(page, "Stop Shift+number from changing my main bar", 0, y, run("pages"), 372)
-    y = y - 32 - 6
+    page.shift = shiftButton(page)
+    page.shift:SetPoint("TOPLEFT", 0, y)
+    local _, h5 = para(page, 0, y - 30, "Emergencies sit above your fight spells: the same key, with Shift. A key you use for something else is left alone. Do you have a macro on these keys that does something else with Shift held? Then skip this.", 11, C.muted)
+    y = y - 30 - h5 - 16
     local _, h3 = para(page, 0, y, "Your macros", 13, C.ink)
     y = y - h3 - 8
     local list, top = para(page, 0, y, "", 11, C.muted), y
@@ -314,6 +351,8 @@ local function sectionPage(content, info)
     make:ClearAllPoints()
     make:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -10)
     function page.update()
+      page.shift.refresh()
+      markBars(page)
       local lines = ns.C.macroList()
       S.set(list, #lines > 0 and table.concat(lines, "\n\n") or "None yet: you do not know the spells for them.")
       local h = list:GetStringHeight()
@@ -384,14 +423,6 @@ local function barsDone()
   return true
 end
 
--- "Action Bar 2 and Action Bar 3 are off...", or nil.
-local function barsOff()
-  local off = {}
-  for bar = 2, 3 do if ns.API.barShown(bar) == false then off[#off + 1] = ns.API.barInfo(bar).name end end
-  if #off == 0 then return nil end
-  return ("%s %s off: turn %s on under Esc > Options > Action Bars."):format(table.concat(off, " and "), #off == 1 and "is" or "are", #off == 1 and "it" or "them")
-end
-
 local function startPage(content)
   local page = newPage(content)
   page.flow, page.steps = {}, {}
@@ -420,10 +451,11 @@ local function startPage(content)
 
   add(para(page, 0, 0, "Three steps, once for each character. After that the coach looks after itself.", 12, C.muted), 0, 14)
   local bars = step("Lay out your action bars",
-    "The fight on your main bar, emergencies on Action Bar 2, buffs on Action Bar 3. Fill uses empty buttons only. Undo puts back what a reset replaced.")
+    ("The fight on your main bar, emergencies on %s, buffs on %s. Fill uses empty buttons only. Undo puts back what a reset replaced."):format(ns.API.barInfo(2).name, ns.API.barInfo(3).name))
   add(button(page, "Fill empty buttons", 0, 0, run("bar"), 144), 30, 0, { frame = true, beside = true })
   add(button(page, "Reset to the coach's layout", 0, 0, run("bar reset"), 196), 182, 0, { frame = true, beside = true })
-  add(button(page, "Undo", 0, 0, run("bar undo"), 62), 386, 15, { frame = true })
+  add(button(page, "Undo", 0, 0, run("bar undo"), 62), 386, 6, { frame = true })
+  page.shift = add(shiftButton(page), 30, 15, { frame = true })
   local build = step("Follow a talent build", "", 15)
   page.buildLine = build.body
   local spot = step("Place the coach", "Drag the ring, under this window, to where you like it, then lock it. The demo plays everything the coach can show.")
@@ -436,9 +468,12 @@ local function startPage(content)
   page.controls[#page.controls + 1] = lock
 
   function page.update()
-    local off = barsOff()
+    local off = ns.C.barsMissing()
     local laid = ns.C.profile and ns.C.profile.bars and barsDone()
-    answer(bars, not off and laid ~= false, off or laid and "Your fight spells are on your bars." or laid == false and "Not every fight spell is on your bars yet."
+    local keys = laid and not ns.API.barHasKeys(2) and ("The emergencies on %s have no keys yet. Use the last button, or pick your own: Esc > %s > %s > %s."):format(ns.API.barInfo(2).name,
+      ns.API.word("options"), ns.API.word("keybindings"), ns.API.word("quickKeys"))
+    page.shift.refresh()
+    answer(bars, not off and laid ~= false and not keys, off or keys or laid and "Your fight spells are on your bars." or laid == false and "Not every fight spell is on your bars yet."
       or "There is no layout for this class yet.")
     local state = ns.C.talentState
     local text

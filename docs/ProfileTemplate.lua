@@ -102,7 +102,8 @@ ns.RegisterProfile({
   bars = {
     fight = { { "Frostbolt" }, { "macro:CC Wand", "Shoot" }, { "Fireball" }, { "Fire Blast" }, { "racial:fight" } },
     react = { { "Frost Nova" }, { "book:Counterspell" }, { "Evocation" }, { "item:healingpotion" }, { "item:manapotion" }, { "racial:react" } },
-    prep = { { "Mage Armor" }, { "Ice Armor", "Frost Armor" }, { "Arcane Intellect" }, { "Conjure Water" }, { "Conjure Food" }, { "macro:CC Rest" }, { "item:hearth" } },
+    prep = { { "Mage Armor" }, { "Ice Armor", "Frost Armor" }, { "Arcane Intellect" } },
+    bag = { { "Conjure Water" }, { "Conjure Food" }, { "macro:CC Rest" }, { "item:hearth" } },
   },
   supplies = { { item = 17020, name = "Arcane Powder", needs = "Arcane Brilliance", low = 5 } },
   milestones = {

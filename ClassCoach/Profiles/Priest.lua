@@ -278,9 +278,9 @@ local WAND = { "macro:CC Wand", "Shoot" }
 
 local PREP = {
   { "Power Word: Fortitude" }, { "Inner Fire" }, { "Divine Spirit" }, { "book:Fear Ward" }, { "book:Shadow Protection" },
-  { "book:Abolish Disease", "book:Cure Disease" }, { "book:Resurrection" }, { "Touch of Weakness", "Shadowguard" }, { "Prayer of Fortitude" },
-  { "racial:prep" }, { "macro:CC Rest", "item:bandage" }, { "item:hearth" },
+  { "book:Abolish Disease", "book:Cure Disease" }, { "Touch of Weakness", "Shadowguard" }, { "Prayer of Fortitude" },
 }
+local BAG = { { "book:Resurrection" }, { "racial:prep" }, { "macro:CC Rest", "item:bandage" }, { "item:hearth" } }
 
 -- Rank 1 of Prayer of Fortitude wants another candle, whose number no Forever source confirms: so only at 60.
 local SUPPLIES = { { item = 17029, name = "Sacred Candle", needs = "Prayer of Spirit", low = 5 } }
@@ -411,9 +411,9 @@ ns.RegisterProfile({
   bars = {
     fight = { WAND, { PAIN }, { "Mind Blast" }, { "Smite" }, { "Penance" }, { "Holy Fire" }, { DEATH }, { PLAGUE }, RACE_FIGHT,
       { "Inner Focus" }, { "Power Infusion" }, { "racial:fight", "book:Shackle Undead" } },
-    react = { { SHIELD }, { "macro:CC Heal Me" }, { "Flash Heal" }, BIG_HEAL, { "Lesser Heal" }, { "Renew" }, { "Psychic Scream" }, RACE_REACT,
-      { "Prayer of Healing" }, { "Fade" }, { "book:Dispel Magic" }, { "item:manapotion" }, { "item:healingpotion", "racial:react" } },
-    prep = PREP,
+    react = { { SHIELD }, { "Psychic Scream" }, { "Fade" }, { "macro:CC Heal Me" }, { "Flash Heal" }, { "item:healingpotion", "racial:react" }, BIG_HEAL, { "Renew" },
+      { "Lesser Heal" }, RACE_REACT, { "book:Dispel Magic" }, { "Prayer of Healing" }, { "item:manapotion" } },
+    prep = PREP, bag = BAG,
   },
   supplies = SUPPLIES,
   milestones = milestones({
@@ -469,11 +469,11 @@ ns.RegisterProfile({
   tips = { TIPS.death, TIPS.mending, TIPS.mix, TIPS.wand, TIPS.flash, TIPS.shield },
   macros = { Kit.wandMacro() },
   bars = {
-    fight = { WAND, { PAIN }, { "Mind Blast" }, { "Smite" }, { "Holy Fire" }, { "Holy Nova" }, { "Penance" }, { DEATH }, { PLAGUE }, RACE_FIGHT,
-      { "Inner Focus" }, { "racial:fight", "book:Shackle Undead" } },
-    react = { { SHIELD }, { "Prayer of Mending" }, { "Flash Heal" }, BIG_HEAL, { "Lesser Heal" }, { "Renew" }, { "Prayer of Healing" },
-      { "Psychic Scream" }, RACE_REACT, { "Fade" }, { "book:Dispel Magic" }, { "item:manapotion" }, { "item:healingpotion", "racial:react" } },
-    prep = PREP,
+    fight = { { "Flash Heal" }, BIG_HEAL, { "Renew" }, { "Prayer of Mending" }, { "Prayer of Healing" }, { "Holy Nova" }, WAND, { PAIN }, { "Smite" }, { "Holy Fire" },
+      { "Mind Blast" }, { "Penance", "racial:fight" } },
+    react = { { SHIELD }, { "Psychic Scream" }, { "Fade" }, RACE_REACT, { "item:healingpotion", "racial:react" }, { "Lesser Heal" }, { "book:Dispel Magic" }, { "Inner Focus" },
+      { DEATH }, { PLAGUE }, RACE_FIGHT, { "item:manapotion" } },
+    prep = PREP, bag = BAG,
   },
   supplies = SUPPLIES,
   milestones = milestones({
@@ -611,11 +611,11 @@ ns.RegisterProfile({
   bars = {
     fight = { { PAIN }, { "Mind Blast" }, { "Mind Flay" }, { PLAGUE }, { DEATH }, { "Vampiric Embrace" }, WAND, { "Smite" }, RACE_FIGHT, { "Inner Focus" },
       { "racial:fight" }, { "book:Shackle Undead" } },
-    react = { { SHIELD }, { "Silence" }, { "Psychic Scream" }, { "Flash Heal" }, BIG_HEAL, { "Lesser Heal" }, { "Renew" }, { "Fade" }, RACE_REACT,
-      { "book:Dispel Magic" }, { "item:manapotion" }, { "item:healingpotion" }, { "racial:react" } },
+    react = { { "Silence" }, { SHIELD }, { "Psychic Scream" }, { "Fade" }, { "Flash Heal" }, { "item:healingpotion", "racial:react" }, BIG_HEAL, { "Renew" }, RACE_REACT,
+      { "book:Dispel Magic" }, { "item:manapotion" }, { "Lesser Heal" } },
     prep = { { "Shadowform" }, { "Power Word: Fortitude" }, { "Inner Fire" }, { "Divine Spirit" }, { "book:Fear Ward" }, { "book:Shadow Protection" },
-      { "book:Abolish Disease", "book:Cure Disease" }, { "book:Resurrection" }, { "Touch of Weakness", "Shadowguard" }, { "racial:prep" },
-      { "macro:CC Rest", "item:bandage" }, { "item:hearth" } },
+      { "book:Abolish Disease", "book:Cure Disease" }, { "Touch of Weakness", "Shadowguard" } },
+    bag = BAG,
   },
   supplies = SUPPLIES,
   milestones = milestones({

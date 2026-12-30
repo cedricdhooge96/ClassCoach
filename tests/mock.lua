@@ -178,6 +178,8 @@ end
 function UnitIsPlayer(u) local who = unitOf(u); return who ~= nil and (who == P or who.player == true or isMember(who)) end
 C_UI = { Reload = function() M.reloaded = (M.reloaded or 0) + 1 end }
 C_AddOns = C_AddOns or {}
+-- Other addons this player has: P.addons = { Bartender4 = true }
+C_AddOns.IsAddOnLoaded = function(name) local on = P.addons ~= nil and P.addons[name] == true; return on, on end
 C_AddOns.GetAddOnMetadata = function(addon, field) if addon == "ClassCoach" and field == "Version" then return "test" end end
 function UnitGUID(u)
   local who = unitOf(u)
@@ -680,10 +682,10 @@ function M.click(b, button, drag)
   moves(false)
   return cast
 end
--- Action Bars 2 and 3 are on unless a test switches one off: P.bars = { false, true }
+-- Seven switches, Action Bar 2 first. Bars 2 and 3 are on and the rest is off, unless a test says otherwise: P.bars = { false, true, true }
 function GetActionBarToggles()
   local b = P.bars or {}
-  return b[1] ~= false, b[2] ~= false, true, true
+  return b[1] ~= false, b[2] ~= false, b[3] == true, b[4] == true, b[5] == true, b[6] == true, b[7] == true
 end
 -- P.professions = { { name, skill, max } }: the first two are the primary ones, as GetProfessions returns them.
 function GetProfessions()
@@ -856,7 +858,7 @@ STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 -- M.violations and raises an error, in every scenario.
 M.gameFrames = {}
 local LOOKS = { IsShown = true, IsVisible = true, GetWidth = true, GetHeight = true, GetFrameStrata = true, GetFrameLevel = true,
-  GetName = true, GetParent = true, GetAlpha = true, GetNumPoints = true, GetScale = true, GetEffectiveScale = true, GetCenter = true }
+  GetName = true, GetParent = true, GetAlpha = true, GetNumPoints = true, GetScale = true, GetEffectiveScale = true, GetCenter = true, GetAttribute = true }
 local function violation(text)
   M.violations[#M.violations + 1] = text
   error(text, 3)
@@ -880,6 +882,7 @@ function M.gameFrame(name, parent, more)
     GetName = function() return state.name end, GetParent = function() return state.parent and _G[state.parent] or nil end,
     GetAlpha = function() return state.alpha end, GetNumPoints = function() return state.points end,
     GetScale = function() return 1 end, GetEffectiveScale = function() return 1 end, GetCenter = function() return 683, 384 end,
+    GetAttribute = function(_, name) return state.attributes and state.attributes[name] end,
   }
   proxy = setmetatable({}, {
     __index = function(_, k)
@@ -894,10 +897,12 @@ function M.gameFrame(name, parent, more)
   _G[name] = proxy
   return state
 end
-M.gameFrame("MainActionBar", "UIParent", { width = 600 })
+-- What Edit Mode made of a bar (EditModeSystemTemplates.lua): plain fields on its frame.
+local function editMode() return { visibility = "Always", numButtonsShowable = 12 } end
+M.gameFrame("MainActionBar", "UIParent", { width = 600, fields = editMode() })
 for bar, parent in pairs({ ActionButton = "MainActionBar", MultiBarBottomLeftButton = "MultiBarBottomLeft", MultiBarBottomRightButton = "MultiBarBottomRight",
-  MultiBarRightButton = "MultiBarRight", MultiBarLeftButton = "MultiBarLeft" }) do
-  if parent ~= "MainActionBar" then M.gameFrame(parent, "UIParent", { width = 600 }) end
+  MultiBarRightButton = "MultiBarRight", MultiBarLeftButton = "MultiBarLeft", MultiBar5Button = "MultiBar5", MultiBar6Button = "MultiBar6", MultiBar7Button = "MultiBar7" }) do
+  if parent ~= "MainActionBar" then M.gameFrame(parent, "UIParent", { width = 600, fields = editMode() }) end
   for i = 1, 12 do M.gameFrame(bar .. i, parent) end
 end
 M.gameFrame("StanceBar", "UIParent", { width = 300 })

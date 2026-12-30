@@ -143,7 +143,7 @@ function Engine.checklist(profile, s, options)
   if s.inCombat or s.dead or s.flying then return missing end   -- dead or on a flight path: none of it can be cast
   if s.barPage and s.barPage ~= 1 then
     missing[#missing + 1] = { kind = "danger", text = "Main bar is on page " .. s.barPage, badge = "P" .. s.barPage, icon = ICON.page,
-      hint = "Your spells are on page 1. Press Shift+1 to go back. /coach pages stops Shift+number from switching pages." }
+      hint = "Your spells are on page 1. Press the small arrow beside the bar until it says 1." }
   end
   local threat = Engine.threat(s)
   if threat and not threat.soft then missing[#missing + 1] = threat end

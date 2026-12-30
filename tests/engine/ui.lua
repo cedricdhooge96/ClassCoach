@@ -98,7 +98,7 @@ local start = W.frame.pages.start
 check("setup: the build you follow and its next talent", start.buildLine.text:find("You follow", 1, true) ~= nil, start.buildLine.text)
 check("setup: the fight spells are not on the bars yet", start.steps[1].line.text == "Not every fight spell is on your bars yet.", start.steps[1].line.text)
 M.P.bars = { false, true }; W.refresh()
-check("setup: a bar that is switched off is named, with where to turn it on", start.steps[1].line.text == "Action Bar 2 is off: turn it on under Esc > Options > Action Bars.", start.steps[1].line.text)
+check("setup: a bar that is switched off is named, with where to turn it on", start.steps[1].line.text == "Turn on Action Bar 2 (emergencies): Esc > Options > Action Bars.", start.steps[1].line.text)
 M.P.bars = nil
 press(button("Fill empty buttons")); M.advance(3); tick(ns); start.scripts.OnUpdate(start, 0.6)
 check("setup: filled, and the step is done", start.steps[1].line.text == "Your fight spells are on your bars.", start.steps[1].line.text)

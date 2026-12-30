@@ -361,13 +361,13 @@ local MACROS = {
   poisonMacro("CC Poison", "Instant Poison", 16), poisonMacro("CC Deadly", "Deadly Poison", 17),
 }
 
-local REACT = { { "Kick" }, { "Evasion" }, { "Gouge" }, { "Kidney Shot" }, { "Vanish" }, { "macro:CC Blind", "Blind" }, { "Sprint" }, { "Feint" },
-  { "item:tea" }, { "item:healingpotion" }, { "item:bandage" }, { "racial:react" } }
+local REACT = { { "Kick" }, { "Evasion" }, { "Gouge" }, { "Vanish" }, { "macro:CC Blind", "Blind" }, { "item:healingpotion" }, { "Kidney Shot" }, { "Sprint" },
+  { "Feint" }, { "item:tea" }, { "item:bandage" }, { "racial:react" } }
 local function bars(fight)
   return {
     fight = fight, react = REACT,
-    prep = { { "macro:CC Poison", "Instant Poison" }, { "macro:CC Deadly", "Deadly Poison" }, { "book:Pick Lock" }, { "book:Detect Traps" }, { "book:Disarm Trap" },
-      { "macro:CC Rest" }, { "item:hearth" }, { "racial:prep" } },
+    prep = { { "macro:CC Poison", "Instant Poison" }, { "macro:CC Deadly", "Deadly Poison" } },
+    bag = { { "book:Pick Lock" }, { "book:Detect Traps" }, { "book:Disarm Trap" }, { "macro:CC Rest" }, { "item:hearth" }, { "racial:prep" } },
     forms = { stealth = { { "Cheap Shot" }, { "Garrote" }, { "Ambush" }, { "Backstab" }, { "Sap" }, { "book:Pick Pocket" }, { "book:Distract" } } },
   }
 end
