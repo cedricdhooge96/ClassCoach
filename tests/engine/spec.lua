@@ -59,12 +59,16 @@ for _, p in ipairs(ns.Profiles.list) do
   for i, build in ipairs(builds) do
     local have, last, left, back = { list = {}, byName = {}, spent = 0 }, nil, {}, nil
     for _, q in ipairs(mine) do if q.default then last = q.spec end end
-    local function outside(q) return ns.Engine.pointsOutside(ns.C.buildsFor(q), have) end
+    local fits = {}   -- the same points are judged twice: with a profile in use, and without
+    local function outside(q)
+      if not fits[q] then fits[q] = { ns.Engine.pointsOutside(ns.C.buildsFor(q), have) } end
+      return fits[q][1], fits[q][2]
+    end
     local strays
     for k, step in ipairs(build.order) do
       local key = ns.API.talentKey(step.name)
       if not have.byName[key] then have.byName[key] = { name = step.name, rank = 0, max = 5 }; table.insert(have.list, have.byName[key]) end
-      have.byName[key].rank, have.spent = have.byName[key].rank + 1, k
+      have.byName[key].rank, have.spent, fits = have.byName[key].rank + 1, k, {}
       local now = ns.Profiles.choose(p.class, nil, outside, last).spec
       if now ~= last then
         if left[now] then back = k + 9 end

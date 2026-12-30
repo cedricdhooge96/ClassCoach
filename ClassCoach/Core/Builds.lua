@@ -61,6 +61,25 @@ function Engine.decodeBuild(link, class, tables)
   return order, site
 end
 
+-- Do your ranks in this talent hold the point that makes it rank `want`? Not when the build asks for more ranks than exist.
+local function holds(t, want) return t ~= nil and want <= t.max and t.rank >= want end
+
+-- How your points fit a build: how many it never asks for, and how many it only asks for later (taken out of
+-- its order). Apart from the plan because it runs for every build of every spec of your class, each time your
+-- talents are read, and a plan makes a table for each of its points.
+local function talentFit(order, have)
+  local wanted, extra, ahead, open = {}, 0, 0, false
+  for _, step in ipairs(order) do
+    local key = talentKey(step.name)
+    local want = (wanted[key] or 0) + 1
+    wanted[key] = want
+    if not holds(have.byName[key], want) then open = true
+    elseif open then ahead = ahead + 1 end
+  end
+  for _, t in ipairs(have.list) do extra = extra + math.max(0, t.rank - (wanted[talentKey(t.name)] or 0)) end
+  return extra, ahead
+end
+
 -- Where you are in a build. `have` is API.talents() or nil.
 --   steps[k] = { name, label, want (the rank this point gives), node, max, known, taken }
 --   next     = the first step you have not taken (nil when the build is done)
@@ -72,16 +91,13 @@ function Engine.talentPlan(order, have)
   local wanted, missing = {}, {}
   for k, step in ipairs(order or {}) do
     local key = talentKey(step.name)
-    wanted[key] = (wanted[key] or 0) + 1
+    local want = (wanted[key] or 0) + 1
+    wanted[key] = want
     local t = have and have.byName[key]
-    local s = { name = t and t.name or step.name, label = step.label or step.name, want = wanted[key], node = t and t.node, icon = t and t.icon,
-      max = t and t.max, known = t ~= nil, taken = t ~= nil and t.rank >= wanted[key] }
-    if t and wanted[key] > t.max then s.known, s.taken = false, false end   -- the build asks for more ranks than exist
+    local s = { name = t and t.name or step.name, label = step.label or step.name, want = want, node = t and t.node, icon = t and t.icon,
+      max = t and t.max, known = t ~= nil and want <= t.max, taken = holds(t, want) }
     plan.steps[k] = s
-    if s.taken then
-      plan.taken = plan.taken + 1
-      if plan.next then plan.ahead = plan.ahead + 1 end
-    end
+    if s.taken then plan.taken = plan.taken + 1 end
     if not plan.next and not s.taken then plan.next = k end
     if have and not s.known and not missing[key] then
       missing[key] = true
@@ -89,12 +105,10 @@ function Engine.talentPlan(order, have)
     end
   end
   if have then
+    plan.extra, plan.ahead = talentFit(order or {}, have)
     for _, t in ipairs(have.list) do
       local extra = t.rank - (wanted[talentKey(t.name)] or 0)
-      if extra > 0 then
-        plan.offPlan[#plan.offPlan + 1] = { name = t.name, extra = extra, node = t.node }
-        plan.extra = plan.extra + extra
-      end
+      if extra > 0 then plan.offPlan[#plan.offPlan + 1] = { name = t.name, extra = extra, node = t.node } end
     end
   end
   plan.readable = have ~= nil
@@ -190,12 +204,12 @@ end
 -- many it only asks for later. The second one parts a Mage's Fire build from Arcane while leveling: until level 45
 -- the finished Arcane build holds all of its points too, in another order.
 function Engine.pointsOutside(builds, have)
-  local extra, ahead
+  local fewest, least
   for _, b in ipairs(builds) do
-    local plan = Engine.talentPlan(b.order, have)
-    if not extra or plan.extra < extra or plan.extra == extra and plan.ahead < ahead then extra, ahead = plan.extra, plan.ahead end
+    local extra, ahead = talentFit(b.order, have)
+    if not fewest or extra < fewest or extra == fewest and ahead < least then fewest, least = extra, ahead end
   end
-  return extra or have.spent or 0, ahead or 0
+  return fewest or have.spent or 0, least or 0
 end
 
 -- What is saved of a build you picked: never its place in the list, which changes with every update
@@ -211,9 +225,9 @@ function Engine.pickBuild(builds, custom, have, choice)
   for _, b in ipairs(builds) do if Engine.buildId(b) == choice then return b, "chosen" end end
   local best, bestExtra
   for _, b in ipairs(builds) do
-    local plan = have and Engine.talentPlan(b.order, have)
-    local extra = plan and (plan.extra + plan.ahead) or 0
-    if not best or extra < bestExtra then best, bestExtra = b, extra end
+    local extra, ahead = 0, 0
+    if have then extra, ahead = talentFit(b.order, have) end
+    if not best or extra + ahead < bestExtra then best, bestExtra = b, extra + ahead end
   end
   if not best then return custom, custom and "yours" or nil end
   return best, "auto"

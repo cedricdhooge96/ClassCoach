@@ -771,7 +771,7 @@ end
 local SIM_META = { __index = function(sim, k)
   local own = Sim[k]
   if own ~= nil then return own end
-  return rawget(sim, "base")[k]
+  return sim.base[k]
 end }
 
 function simulate(profile, s)

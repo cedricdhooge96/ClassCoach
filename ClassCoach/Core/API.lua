@@ -1281,8 +1281,16 @@ end
 
 -- A talent name reduced to letters and digits, so "Improved Life Tap" from a
 -- guide and from the game compare equal whatever the spacing or punctuation.
+-- Remembered: the rules of a profile ask for the same few names on every refresh.
+local talentKeys = {}
 function API.talentKey(name)
-  return (tostring(name):lower():gsub("[^%a%d]", ""))
+  name = tostring(name)
+  local key = talentKeys[name]
+  if not key then
+    key = name:lower():gsub("[^%a%d]", "")
+    talentKeys[name] = key
+  end
+  return key
 end
 
 -- Every talent in your talent window, by name:
