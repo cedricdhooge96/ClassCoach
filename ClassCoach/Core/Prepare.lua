@@ -217,10 +217,10 @@ local function forSide(v, faction)
   return v
 end
 
--- The stretch of a guide your skill is in: from, to, what (nil past the last one).
+-- The stretch of a guide your skill is in: from, to, what (nil past the last one), and who sells the recipe when no trainer teaches it.
 function Engine.professionStep(guide, skill, faction)
   for _, step in ipairs(guide and guide.steps or {}) do
-    if skill >= step[1] and skill < step[2] then return step[1], step[2], forSide(step[3], faction) end
+    if skill >= step[1] and skill < step[2] then return step[1], step[2], forSide(step[3], faction), forSide(step[4], faction) end
   end
 end
 
@@ -240,9 +240,10 @@ function Engine.professionReport(mine, who, options)
   for _, p in ipairs(mine) do
     has[p.name] = true
     local guide = guides[p.name]
-    local _, to, what = Engine.professionStep(guide, p.skill, options.faction)
-    out[#out + 1] = ("  %s %d%s%s"):format(p.name, p.skill, p.max and (" of " .. p.max) or "",
-      what and (": %s %s (to %d)"):format(guide.verb, what, to) or (p.skill >= 300 and ": finished" or ""))
+    local _, to, what, seller = Engine.professionStep(guide, p.skill, options.faction)
+    out[#out + 1] = ("  %s %d%s%s%s"):format(p.name, p.skill, p.max and (" of " .. p.max) or "",
+      what and (": %s %s (to %d)"):format(guide.verb, what, to) or (p.skill >= 300 and ": finished" or ""),
+      seller and (". Buy the recipe from %s"):format(seller) or "")
     for _, st in ipairs(guide and guide.steps or {}) do
       if st[1] > p.skill and st[1] < p.skill + 60 then out[#out + 1] = ("    from %d: %s %s"):format(st[1], guide.verb, forSide(st[3], options.faction)) end
     end
@@ -304,11 +305,12 @@ function Engine.professionLines(professions, level, options)
       lines[#lines + 1] = { what = "cap", kind = "do", text = ("%s %d of %d: train the next rank"):format(p.name, p.skill, p.max), icon = p.icon,
         hint = tier and ("%s. You need %s."):format(forSide(tier.how, options.faction), tier.needs) or ("A %s trainer teaches it."):format(p.name) }
     elseif guide and nextLines < 2 then
-      local from, to, what = Engine.professionStep(guide, p.skill, options.faction)
+      local from, to, what, seller = Engine.professionStep(guide, p.skill, options.faction)
       if what then
         nextLines = nextLines + 1
         lines[#lines + 1] = { what = "step", kind = "info", text = ("%s %d: %s %s"):format(p.name, p.skill, guide.verb, what), icon = p.icon,
-          hint = ("From skill %d to %d. Recipes, materials and maps: the Forever guide on wow-professions.com."):format(from, to) }
+          hint = (seller and ("No trainer teaches it: buy the recipe from %s. "):format(seller) or "")
+            .. ("From skill %d to %d. Recipes, materials and maps: the Forever guide on wow-professions.com."):format(from, to) }
       end
     end
   end

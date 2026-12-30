@@ -217,6 +217,15 @@ for name, guide in pairs(ns.ProfessionData) do
   end
 end
 
+-- a recipe that no trainer teaches: who sells it, for your own side
+local function recipe(name, skill, faction) return profession(name, skill, 300, faction).hint:match("buy the recipe from (.-)%. From skill") or "" end
+check("Runecloth Gloves: the recipe is in Winterspring", recipe("Tailoring", 245):find("Qia in Winterspring", 1, true) ~= nil, profession("Tailoring", 245, 300).hint)
+check("by side", recipe("Engineering", 265) == "Gearcutter Cogspinner in Ironforge" and recipe("Engineering", 265, "Horde") == "Sovik in Orgrimmar"
+  and recipe("Enchanting", 296, "Horde") == "Daniel Bartlett in Undercity", recipe("Engineering", 265))
+check("what a trainer teaches: nothing about buying it", recipe("Tailoring", 230) == "")
+check("/coach professions says it too", table.concat(E.professionReport({ { name = "Alchemy", skill = 200, max = 225, primary = true } }, "Mage",
+  { class = "MAGE", faction = "Horde", professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks }), "\n"):find("Buy the recipe from Glyx Brewright in Booty Bay", 1, true) ~= nil)
+
 -- The hint of the first thing to do is drawn under the list, about 40 letters a line: three or four lines, not nine
 local function short(what, hint) if #hint > 150 then check(what .. " explains itself in a few lines", false, #hint .. ": " .. hint) end end
 for _, m in ipairs(data.milestones) do
