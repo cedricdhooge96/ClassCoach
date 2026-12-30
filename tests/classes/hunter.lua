@@ -400,8 +400,15 @@ check("CC Pet: revive, call or heal", bodies["CC Pet"] == "#showtooltip\n/cast [
 for _, spec in ipairs({ "Beast Mastery", "Marksmanship", "Survival" }) do
   login(spec, 60, { talents = { "Summon Hawk", "Sniper Shot", "Bestial Wrath", "Strider Kick" } })
   local built = ns.Engine.smartSteps(ns.C.profile, s(), {})
-  check(spec .. ": a plain Auto Shot on the smart key would stop your shots", built.macrotext ~= nil and not built.macrotext:find("Auto Shot", 1, true), built.macrotext)
+  check(spec .. ": a plain Auto Shot on the smart key would stop your shots", built.macrotext ~= nil and not built.macrotext:find("[^!]Auto Shot"), built.macrotext)
+  check(spec .. ": the smart key sends the pet", built.macrotext:find("^/petattack ") ~= nil, built.macrotext)
   for _, m in ipairs(ns.C.profile.milestones) do check(("%s: the hint of \"%s\" fits under the list"):format(spec, m.text), #m.hint < 150, #m.hint) end
+end
+
+for level, wants in pairs({ [2] = "/cast [@target,harm,nodead] !Auto Shot", [16] = "/cast [combat,@target,harm,nodead] !Auto Shot" }) do
+  login("Survival", level)
+  local body = ns.Engine.smartSteps(ns.C.profile, s(), {}).macrotext or ""
+  check(("Survival %d: the smart key shoots, it does not strike"):format(level), body:find(wants, 1, true) ~= nil and not body:find("Raptor Strike", 1, true), body)
 end
 
 -- Tips after a fight

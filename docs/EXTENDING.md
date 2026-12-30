@@ -325,7 +325,7 @@ macros = {
   { name = "CC Pull", about = "Starts the fight from far away.",
     body = function(s) return s:known("Frostbolt") and "#showtooltip\n/cast " .. s.spells["Frostbolt"].name or nil end },
 },
-smart = { attack = true, pull = true, combat = "Stormstrike", skip = { ["Frost Nova"] = true } },
+smart = { attack = true, pull = true, combat = { "Revenge", "Heroic Strike" }, skip = { ["Charge"] = true } },
 ```
 
 A macro holds 255 letters, does the same on every press and in every fight, and has no Shift or Ctrl variants. `keepOnly = true`: a macro that
@@ -335,7 +335,12 @@ The smart key is one key for a whole fight: a list of casts, made from the plan.
 
 - `skip` holds spells with their own key: what is right only sometimes, and what works only outside a fight (`Charge`).
 - `pull = true, combat = "Sinister Strike"`: before the fight the key walks the pull, in the fight it casts that one spell. The right form for melee classes.
-- `pet = true` sends the pet with every press, `attack = true` starts your swings (not from stealth).
+  `combat` may be a list: the first spell you know, so that the key is not empty before the best one is learned. Or a `function(s)` that gives either.
+- `with = "Judgement"`: goes off with the same press as `combat`. Only a spell that takes no time (`offGcd`) and is right whenever it is ready.
+- `pet = true` sends the pet with every press, `attack = true` starts your swings (not from stealth). `attack = "Auto Shot"` starts your shots, and
+  a second press does not stop them: for a key without `pull`.
+- `smart` itself may be a `function(s)`, for a spec that shoots at one level and strikes at another. The key is loaded between fights, never in one: go by
+  your level, spells, talents and group, not by the enemy.
 
 Forms, stealth and strikes from stealth are left out by the engine.
 

@@ -429,7 +429,8 @@ SlashCmdList.CLASSCOACH("bar"); look(ns, 3); enemy({ kind = "Humanoid" }); go("S
 check("Judgement lights its own button, no macro", ring() == "Judgement" and lit(ns) == ID["Judgement"], ring() .. " " .. tostring(type(lit(ns)) == "table" and lit(ns).macro or lit(ns)))
 target(nil); look(ns)
 check("CC Repent: both at once", macro("CC Repent"):find("/cast Repentance\n/cast Judgement", 1, true) ~= nil)
-check("the smart key holds nothing with a cooldown before the fight", not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).macrotext:find("Judgement", 1, true))
+check("the smart key holds nothing with a cooldown before the fight", not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).sequence:find("Judgement", 1, true))
+check("...and in it one press is Judgement and Holy Strike", ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).macrotext:find("/cast [combat] Judgement\n/cast [combat] Holy Strike", 1, true) ~= nil)
 local function taken(index)
   local at = {}
   for i, t in ipairs(ns.Engine.decodeBuild(ns.C.profile.builds[index].link, "PALADIN", ns.TalentLinks) or {}) do at[t.name] = at[t.name] or i + 9 end

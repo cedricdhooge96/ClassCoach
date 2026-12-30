@@ -2,6 +2,7 @@
 -- follows it, and the macros. Part of the engine: the same rules as Core/Engine.lua.
 local _, ns = ...
 local Engine = ns.Engine
+local text = Engine.text
 
 ---------------------------------------------------------------------------
 -- The action bar a profile suggests
@@ -84,8 +85,9 @@ end
 -- starts it over; the coach then shows when that first spell is due again.
 -- profile.smart may adjust it:
 --   pet    = true      every press also sends your demon at your target
---   attack = true      every press also starts your auto attack (melee classes)
+--   attack = true      every press also starts your auto attack (melee classes); "Auto Shot": your shots
 --   skip   = { ["Power Word: Shield"] = true }   spells that keep their own key
+-- It may be a function(s): asked each time the key is loaded, so never in a fight.
 -- has.shoot is how the wand is written in a sequence ("!Shoot" keeps it firing
 -- when the game accepts that).
 -- Returns { entries = { { key, label, text } }, sequence, macrotext, waits = does nothing before the fight }.
@@ -112,6 +114,16 @@ local function pullPart(profile, plan, s)
 end
 Engine.pullPart = pullPart
 
+local function smartOf(profile, s)
+  local smart = text(profile.smart, s)
+  return type(smart) == "table" and smart or {}
+end
+Engine.smartOf = smartOf
+-- A race's ability has a long cooldown, and a /castsequence would stand still on it.
+local function ownKey(profile, smart, key)
+  return smart.skip and smart.skip[key] or (profile.spells[key] or {}).racial
+end
+
 -- The line that starts your swings. A swing from hiding shows you to the enemy, and the strike that
 -- needs stealth is lost.
 local function swings(profile, s, when)
@@ -120,12 +132,22 @@ local function swings(profile, s, when)
   end
   return "/startattack [" .. when .. "@target,harm,nodead]"
 end
+-- What every press does besides its cast. In a group only in a fight: a swing or a pet would pull as
+-- surely as a spell.
+local function besides(profile, s, smart)
+  local gate, lines = Engine.pullsHere(profile, s) and "" or "combat,", {}
+  if smart.pet then lines[#lines + 1] = "/petattack [" .. gate .. "pet,@target,harm,nodead]" end
+  if smart.attack == true then lines[#lines + 1] = swings(profile, s, gate) end
+  return lines
+end
 
 -- `smart.pull` (a melee spec whose fight has more choices than one list can hold):
 -- out of a fight the key walks the pull plan (shield, totems, the pull spell);
 -- in a fight it only casts `smart.combat`, a spell that is always right to press
 -- when it is ready (Stormstrike), never a totem and never a step that could
--- block the rest. The coach shows the other spells with their own keys.
+-- block the rest. The coach shows the other spells with their own keys. Of a list the first one you
+-- know: with one name the key was empty for every level before that spell. `smart.with` goes off with the
+-- same press: a line of its own, since a spell that takes no time does not hold up the next line.
 --   /startattack [@target,harm,nodead]
 --   /castsequence [nocombat] reset=target/combat Lightning Shield, Searing Totem, Lightning Bolt, Stormstrike
 --   /cast [combat] Stormstrike
@@ -134,11 +156,13 @@ end
 local function pullSmartSteps(profile, s, smart)
   local entries = {}
   for _, st in ipairs(pullPart(profile, Engine.plan(profile, s), s)) do
-    if s.spells[st.key] and not st.melee and not (smart.skip and smart.skip[st.key]) then
+    if s.spells[st.key] and not st.melee and not ownKey(profile, smart, st.key) then
       entries[#entries + 1] = { key = st.key, label = st.label, text = st.text or st.label }
     end
   end
-  local combat = smart.combat and s.spells[smart.combat] and smart.combat
+  local combat
+  local wanted = text(smart.combat, s)
+  for _, key in ipairs(type(wanted) == "table" and wanted or { wanted }) do combat = combat or s.spells[key] and key end
   -- In a group the sequence ends on the last buff or totem: a fight spell as its
   -- last step would be cast at the enemy before the tank has it.
   local alone = Engine.pullsHere(profile, s)
@@ -150,9 +174,7 @@ local function pullSmartSteps(profile, s, smart)
     entries[#entries + 1] = { key = tail, label = s.spells[tail].name, text = text }
   end
   if #entries == 0 and not combat then return { entries = {} } end
-  local lines = {}
-  -- out of a fight in a group, a swing would pull as surely as a spell
-  if smart.attack then lines[#lines + 1] = swings(profile, s, alone and "" or "combat,") end
+  local lines = besides(profile, s, smart)
   local sequence
   if #entries > 0 then
     local texts = {}
@@ -163,6 +185,11 @@ local function pullSmartSteps(profile, s, smart)
   local fight
   if combat then
     fight = { key = combat, label = s.spells[combat].name, text = s.spells[combat].name }
+    local with = text(smart.with, s)
+    if with and with ~= combat and s.spells[with] then
+      fight.with = s.spells[with].name
+      lines[#lines + 1] = "/cast [combat] " .. fight.with
+    end
     lines[#lines + 1] = "/cast [combat] " .. fight.text
   end
   local macrotext = table.concat(lines, "\n")
@@ -173,7 +200,7 @@ local function pullSmartSteps(profile, s, smart)
 end
 
 function Engine.smartSteps(profile, s, has)
-  local smart = profile.smart or {}
+  local smart = smartOf(profile, s)
   if smart.pull then return pullSmartSteps(profile, s, smart) end
   local entries, filler = {}, nil
   local function entry(key, label)
@@ -186,7 +213,7 @@ function Engine.smartSteps(profile, s, has)
     -- Life Tap and the like are for when the fight needs them: the coach says so, with their own key
     -- A form, or a strike from stealth: the list starts over in the fight, and would stand still on it.
     local own = meta and (meta.isForm or meta.stealth or i > 1 and meta.restores)
-    if not st.melee and s.spells[st.key] and not (smart.skip and smart.skip[st.key]) and not own then
+    if not st.melee and s.spells[st.key] and st.key ~= smart.attack and not ownKey(profile, smart, st.key) and not own then
       local prev = entries[#entries]
       if not (prev and prev.key == st.key and st.filler) then entries[#entries + 1] = entry(st.key, st.label) end
       if st.filler then filler = st.key end
@@ -203,10 +230,20 @@ function Engine.smartSteps(profile, s, has)
   -- key, as the ring says; from then on this key walks the fight.
   local grouped, waits = not Engine.pullsHere(profile, s), false
   for _, e in ipairs(grouped and entries or {}) do waits = waits or not Engine.quiet(profile, e.key) end
-  local gate = grouped and "combat," or ""
-  local lines = {}
-  if smart.pet then lines[#lines + 1] = "/petattack [" .. gate .. "pet,@target,harm,nodead]" end
-  if smart.attack then lines[#lines + 1] = swings(profile, s, gate) end
+  local lines = besides(profile, s, smart)
+  -- Your shots go on beside your casts, so they are a line and no step: with the "!" a second press does not
+  -- stop them, but the game does not move a sequence on for it either. Last, so that it holds up nothing;
+  -- and not before a pull with something better (the pet needs its head start).
+  local shot, shots = s.spells[smart.attack], nil
+  if shot then
+    local pulls = false
+    for _, e in ipairs(entries) do pulls = pulls or not Engine.quiet(profile, e.key) end
+    shots = "/cast [" .. ((pulls or grouped) and "combat," or "") .. "@target,harm,nodead] !" .. shot.name
+  end
+  if #entries == 0 and shots then
+    lines[#lines + 1] = shots
+    return { entries = {}, macrotext = table.concat(lines, "\n"), combat = { key = smart.attack, label = shot.name, text = "!" .. shot.name } }
+  end
   local function build()
     local texts = {}
     for i, e in ipairs(entries) do texts[i] = e.text end
@@ -214,6 +251,7 @@ function Engine.smartSteps(profile, s, has)
     local all = {}
     for _, l in ipairs(lines) do all[#all + 1] = l end
     all[#all + 1] = "/castsequence " .. (waits and "[combat] " or "") .. sequence
+    all[#all + 1] = shots
     return sequence, table.concat(all, "\n")
   end
   local sequence, macrotext = build()

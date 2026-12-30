@@ -410,15 +410,16 @@ local MACROS = {
     end },
 }
 
--- The smart key walks a list and waits on each spell. Off it: what is only right at some moments, and
--- Auto Shot, which a second press without the "!" would switch off.
-local OWN_KEY = { "Auto Shot", "Rapid Fire", "Bestial Wrath", "Volley", "Multi-Shot", "Concussive Shot", "Raptor Strike", "Wing Clip", "Disengage", "Intimidation",
+-- The smart key walks a list and waits on each spell. Off it: what is only right at some moments.
+local OWN_KEY = { "Rapid Fire", "Bestial Wrath", "Volley", "Multi-Shot", "Concussive Shot", "Raptor Strike", "Wing Clip", "Disengage", "Intimidation",
   "Feign Death", "Explosive Trap", "Immolation Trap" }
 local function skip()
   local out = {}
   for _, key in ipairs(OWN_KEY) do out[key] = true end
   return out
 end
+
+local SHOOTER_SMART = { pet = true, attack = "Auto Shot", skip = skip() }
 
 local function react(...)
   return join({ { "macro:CC Pet Back" }, { "macro:CC Pet", "Mend Pet" }, { "Wing Clip" }, { "Concussive Shot" }, { "Disengage" }, { "Feign Death" },
@@ -489,7 +490,7 @@ ns.RegisterProfile({
   },
 
   macros = MACROS,
-  smart = { pet = true, skip = skip() },
+  smart = SHOOTER_SMART,
   bars = {
     fight = { { "macro:CC Pull", "Hunter's Mark" }, { "macro:CC Shoot", "Auto Shot" }, { "Serpent Sting" }, { "Summon Hawk" }, { "Aimed Shot" }, { "Arcane Shot" },
       { "Multi-Shot" }, { "Raptor Strike" }, { "Bestial Wrath" }, { "Rapid Fire" }, { "racial:fight" }, { "Volley" } },
@@ -557,7 +558,7 @@ ns.RegisterProfile({
   },
 
   macros = MACROS,
-  smart = { pet = true, skip = skip() },
+  smart = SHOOTER_SMART,
   bars = {
     fight = { { "macro:CC Pull", "Hunter's Mark" }, { "macro:CC Shoot", "Auto Shot" }, { "Serpent Sting" }, { "Aimed Shot" }, { "Sniper Shot" }, { "Arcane Shot" },
       { "Multi-Shot" }, { "Raptor Strike" }, { "Rapid Fire" }, { "racial:fight" }, { "Summon Hawk" }, { "Volley" } },
@@ -663,8 +664,10 @@ ns.RegisterProfile({
   },
 
   macros = MACROS,
-  -- Not a list for the whole fight: it would stand still on Serpent Sting, which cannot be cast in melee.
-  smart = { attack = true, pull = true, combat = "Raptor Strike", skip = skip() },
+  -- In melee not a list for the whole fight: it would stand still on Serpent Sting, which cannot be cast in melee.
+  smart = function(s)
+    return shooter(s) and SHOOTER_SMART or { pet = true, attack = true, pull = true, combat = "Raptor Strike", skip = skip() }
+  end,
   bars = {
     fight = { { "macro:CC Pull", "Hunter's Mark" }, { "Serpent Sting" }, { "Raptor Strike" }, { "Mongoose Bite" }, { "Strider Kick" }, { "Immolation Trap" }, { "Explosive Trap" },
       { "Summon Hawk", "Arcane Shot" }, { "Aimed Shot" }, { "Multi-Shot" }, { "Rapid Fire" }, { "racial:fight" } },

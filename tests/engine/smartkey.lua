@@ -100,4 +100,51 @@ T.target(nil); wait(ns, 6)
 check("nobody targeted: now it follows", ns.Smart.button:GetAttribute("cc-text") ~= text)
 M.readable.mana = nil
 
+-- 6. What `smart` may say for the moment the key is loaded
+local function key(smart, more)
+  local state = setmetatable(more or {}, { __index = ns.C.lastState })
+  local built = ns.Engine.smartSteps(setmetatable({ smart = smart }, { __index = ns.C.profile }), state, { shoot = "!Shoot" })
+  return built.macrotext or "", built
+end
+local function has(body, line) return ("\n" .. body .. "\n"):find("\n" .. line .. "\n", 1, true) ~= nil end
+ns = D.login("Blade", { "Cut", "Gash", "Jolt" }); D.look(ns)
+local body = key({ pull = true, combat = { "Blast", "Cut", "Jolt" } })
+check("of a list in `combat` the first spell you know", has(body, "/cast [combat] Cut"), body)
+body = key({ pull = true, combat = function(st) return st.level < 30 and { "Mend", "Jolt" } or "Cut" end })
+check("...or what a function says", has(body, "/cast [combat] Jolt"), body)
+body = key(function(st) return { pull = true, combat = st.inGroup and "Cut" or "Gash" } end)
+check("`smart` itself may be a function", has(body, "/cast [combat] Gash"), body)
+body = key(function(st) return { pull = true, combat = st.inGroup and "Cut" or "Gash" } end, { inGroup = true })
+check("...asked with the group you are in", has(body, "/cast [combat] Cut"), body)
+check("a function that stops with an error: the key still has the plan", select(2, key(function() error("x") end)).sequence ~= nil)
+local built
+body, built = key({ pull = true, combat = "Cut", with = "Jolt" })
+check("`with`: a line of its own, before the fight spell", body:find("/cast [combat] Jolt\n/cast [combat] Cut", 1, true) ~= nil and built.combat.with == "Jolt", body)
+body = key({ pull = true, combat = "Cut", with = "Cut" })
+check("...not twice the same", select(2, body:gsub("%[combat%] Cut", "")) == 1, body)
+body = key({ pull = true, pet = true, combat = "Cut" })
+check("a key that only pulls sends the pet too", body:find("/petattack [pet,@target,harm,nodead]\n", 1, true) == 1, body)
+body = key({ pull = true, pet = true, combat = "Cut" }, { inGroup = true })
+check("...in a group only once the fight is on", body:find("/petattack [combat,pet,@target,harm,nodead]\n", 1, true) == 1, body)
+
+-- the ring shows the key for both spells of that press
+ns.C.profile.smart = { pull = true, combat = "Cut", with = "Jolt" }
+M.P.bindings[SMART] = "7"; SlashCmdList.CLASSCOACH("smart"); wait(ns, 6)
+T.target(D.enemy()); D.pull(); local ring = D.look(ns)
+check("the ring on the fight spell: the smart key", ring.name.text == "Cut" and ring.key.text == "7", ring.name.text .. " " .. tostring(ring.key.text))
+D.go("Cut"); D.go("Gash"); ring = D.look(ns, 2)
+check("...and on the one that goes with it", ring.name.text == "Jolt" and ring.key.text == "7", ring.name.text .. " " .. tostring(ring.key.text))
+D.leave()
+
+-- shots that go on beside your casts are a line, not a step
+ns = D.login("Archer"); D.look(ns)
+body = key({ attack = "Shoot" })
+check("`attack` with a spell: never without the \"!\", and not in the list", body:find("\n/cast [combat,@target,harm,nodead] !Shoot", 1, true) ~= nil
+  and not body:find("/castsequence[^\n]*Shoot"), body)
+ns = D.login("Archer", { "Shoot" }); D.look(ns)
+body, built = key({ attack = "Shoot" })
+check("...and nothing else to cast: it starts the fight", body == "/cast [@target,harm,nodead] !Shoot" and built.combat.key == "Shoot", body)
+body = key({ attack = "Shoot" }, { inGroup = true })
+check("...not in a group", body == "/cast [combat,@target,harm,nodead] !Shoot", body)
+
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

@@ -742,6 +742,10 @@ SlashCmdList.CLASSCOACH("smart 9"); M.P.mana = M.P.maxMana; M.advance(3); tick(n
 check("Elemental: the smart key is Lightning Bolt in a fight, so it never stands still", (ns.Smart.button:GetAttribute("cc-text") or ""):find("/cast [combat] Lightning Bolt", 1, true) ~= nil,
   ns.Smart.button:GetAttribute("cc-text"))
 noErrors("Elemental 20")
+ns = shaman("Elemental", 5)
+local early = ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).macrotext or ""
+check("Elemental 5: the smart key pulls with the bolt, and then only swings", early:find("Lightning Bolt", 1, true) ~= nil and early:find("/startattack", 1, true) ~= nil
+  and not early:find("/cast [combat]", 1, true), early)
 
 ns = shaman("Elemental", 60, { talents = { ["Call of Flame"] = 3, ["Trial by Fire"] = 2, ["Call of Thunder"] = 1, ["Lightning Mastery"] = 1, ["Water Shield"] = 1 } })
 check("Elemental alone: Stoneskin, since you do not live off swings", use("earth") == "Stoneskin Totem" and use("shield") == "Water Shield")

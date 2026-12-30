@@ -698,7 +698,7 @@ local function tick()
   local now1 = view.chain[1]
   -- A wand that already fires is left alone: written plain "Shoot", a press would switch it off.
   local stopsWand = now1 and now1.running and smart and smart.nextText and smart.nextText:sub(1, 1) ~= "!"
-  if smart and smart.ready and smart.keys.next and smart.nextLabel == now1.label and not stopsWand then
+  if smart and smart.ready and smart.keys.next and (smart.nextLabel == now1.label or smart.nextWith == now1.label) and not stopsWand then
     now1.keybind = smart.keys.next
   end
   view.drawMana = API.drawMana

@@ -574,7 +574,10 @@ ns.RegisterProfile({
 
   macros = join({ OLD_PULL, burst("Lightning Mastery") }, MACROS),
   -- Not the whole fight: Flame Shock reaches less far than the bolt, and the key would stand still on it.
-  smart = { attack = true, pull = true, combat = "Lightning Bolt", skip = { ["Call of the Elements"] = true } },
+  -- Alone before level 10 the weapon does the work after the pull, as in `priority`: then the key only swings.
+  smart = function(s)
+    return { attack = true, pull = true, combat = (s.level >= 10 or s.inGroup) and "Lightning Bolt" or nil, skip = { ["Call of the Elements"] = true } }
+  end,
   bars = {
     fight = {
       { "Lightning Bolt" }, { "Flame Shock" }, { "Chain Lightning" }, { "Fire Nova" }, { "Searing Totem" }, { "Magma Totem" },

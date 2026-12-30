@@ -303,8 +303,11 @@ end
 
 local function calculator(code) return IV .. "paladin-talent-calculator#tc-" .. code .. "~70755-d1899b7d" end
 
--- In a fight the key only casts Holy Strike: a list of casts would stand still on the cooldown of Judgement.
-local function smartKey() return { attack = true, pull = true, combat = "Holy Strike" } end
+-- In a fight the key only casts Holy Strike, and Judgement with it, which takes no time: a list of casts would
+-- stand still on the cooldown of Judgement. Not for the one who heals the group: there it is once an enemy.
+local function smartKey(s)
+  return { attack = true, pull = true, combat = { "Holy Strike", "Judgement" }, with = not (s.inGroup and s.role == "heal") and "Judgement" or nil }
+end
 
 -- For somebody who does not heal the group. Only in a fight: before it, a friend is there for a Blessing.
 local function inFight(s) return s.inCombat end
@@ -483,7 +486,7 @@ do
         end },
       SELF_HEAL,
     },
-    smart = smartKey(),
+    smart = smartKey,
     bars = {
       -- Judgement has its own button: else the coach lights a macro that casts it, and CC Repent is one
       fight = { { COMMAND }, { RIGHTEOUSNESS }, { "macro:CC Pull" }, { "Judgement" }, { "macro:CC Strike", "Holy Strike" }, { "Consecration" }, { CRUSADER },
@@ -650,7 +653,7 @@ do
         body = function(s) return s:known("Divine Shield") and ("#showtooltip %s\n/cancelaura %s"):format(name(s, "Divine Shield"), name(s, "Divine Shield")) or nil end },
       SELF_HEAL,
     },
-    smart = smartKey(),
+    smart = smartKey,
     bars = {
       fight = { { FURY }, { "macro:CC Pull", "Judgement" }, { "Holy Strike" }, { "Consecration" }, { "Holy Shield" }, { "Swift Judgement" }, { "macro:CC Taunt" },
         { "Exorcism" }, { RIGHTEOUSNESS }, { "Hammer of Wrath" }, { WISDOM }, { "Holy Wrath" } },
@@ -828,7 +831,7 @@ do
         end },
       SELF_HEAL,
     },
-    smart = smartKey(),
+    smart = smartKey,
     bars = {
       fight = { { "macro:CC Flash", "Flash of Light" }, { "Holy Light" }, { SHOCK }, { VIGIL }, { "Divine Favor" }, { "macro:CC Pull", "Judgement" }, { RIGHTEOUSNESS },
         { WISDOM }, { LIGHT }, { "Holy Strike" }, { "Consecration" }, { "Exorcism" } },

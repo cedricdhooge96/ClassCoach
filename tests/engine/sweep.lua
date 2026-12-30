@@ -32,6 +32,7 @@ for _, list in ipairs({ "priority", "opener", "filler", "support", "checklist" }
 end
 for _, choice in ipairs(profile.choices) do for _, field in ipairs({ "pick", "also", "friend", "note" }) do watch(choice, field, "choice " .. choice.id) end end
 for key, spell in pairs(profile.spells) do for _, field in ipairs({ "cdTime", "debuff", "mark", "buff", "hot" }) do watch(spell, field, key) end end
+watch(profile, "smart", "the profile")
 
 local hasWand, hasPet = profile.spells["Shoot"] ~= nil, false
 for _, spell in pairs(profile.spells) do if spell.summons then hasPet = true end end
@@ -137,14 +138,15 @@ local function smartKey(level, opts, spells)
       check(tag .. ": step " .. i .. " is a spell you know", known, st.label)
     end
     local line = table.concat(names, " > ")
+    for field in pairs(ns.Engine.smartOf(profile, s)) do check(tag .. ": smart has a field " .. field, ns.Profiles.fields.smart[field]) end
     if built.macrotext then
       check(tag .. ": it fits one macro", #built.macrotext <= 255, #built.macrotext .. " " .. built.macrotext)
-      check(tag .. ": the coach reads the same sequence the key runs", built.macrotext:find("/castsequence " .. built.sequence, 1, true) ~= nil
+      check(tag .. ": the coach reads the same sequence the key runs", not built.sequence or built.macrotext:find("/castsequence " .. built.sequence, 1, true) ~= nil
         or built.macrotext:find("/castsequence [" .. (built.waits and "combat" or "nocombat") .. "] " .. built.sequence, 1, true) ~= nil, built.macrotext)
       if built.combat then
         -- a key that only walks the pull out of a fight: in a fight one spell, never a totem or a buff
         check(tag .. ": in a fight the key casts one spell that is not a totem or a buff", not ns.Engine.quiet(profile, built.combat.key)
-          and built.macrotext:find("/cast [combat] " .. built.combat.text, 1, true) ~= nil, built.macrotext)
+          and (not built.sequence or built.macrotext:find("/cast [combat] " .. built.combat.text, 1, true) ~= nil), built.macrotext)
       end
     end
     local last = steps[#steps]
@@ -235,7 +237,7 @@ local function macroRules(level, opts, variant)
       check(tag .. ": in a group the smart key does nothing to the enemy before the fight", harmless or line:find("[combat", 1, true) ~= nil, line)
     end
   end
-  local walksPull = (profile.smart or {}).pull
+  local walksPull = ns.Engine.smartOf(profile, s).pull
   for i, e in ipairs(walksPull and built.entries or {}) do
     local meta = profile.spells[e.key]
     local parks = i == #built.entries and built.combat and e.key == built.combat.key

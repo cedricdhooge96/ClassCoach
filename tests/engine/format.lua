@@ -43,6 +43,7 @@ check("no mana potion on the bars: nothing says to buy one", register({ bars = {
   and register({ bars = { fight = { { "Cut" } } } }).manaPotion == false)
 
 -- A mistake is named, and the profile stays
+check("smart may be a function", register({ smart = function() return {} end }) ~= nil)
 local function mistake(what, fields, expected)
   local got, said = register(fields)
   check(what, got ~= nil and said:find(expected, 1, true) ~= nil, said)

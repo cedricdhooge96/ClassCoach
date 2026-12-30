@@ -32,7 +32,7 @@ for what, names in pairs({
   entry = "spell label icon why when mana power points enemies stealth form minLevel maxLevel rank again always stay",
   choice = "id name of kind pick also rows friend note",
   check = "buff weapon item slot pet check needs minLevel min fix label hint icon tip",
-  smart = "pet attack skip pull combat",
+  smart = "pet attack skip pull combat with",
   bars = "fight react prep forms",
   build = "name link points",
   source = "site url read updated for_",
@@ -179,7 +179,7 @@ function ns.RegisterProfile(p)
   if type(p.class) ~= "string" then return fail(p, "needs class (e.g. \"SHAMAN\", or \"ANY\")") end
   if type(p.spec) ~= "string" then return fail(p, "needs spec (e.g. \"Enhancement\")") end
   if type(p.spells) ~= "table" then p.spells = {} end
-  if p.smart ~= nil and type(p.smart) ~= "table" then return fail(p, "smart must be a table") end
+  if p.smart ~= nil and type(p.smart) ~= "table" and type(p.smart) ~= "function" then return fail(p, "smart must be a table or a function") end
   known(p, "profile", p, "the profile")
   known(p, "smart", p.smart, "smart")
   known(p, "bars", p.bars, "bars")
@@ -216,8 +216,6 @@ function ns.RegisterProfile(p)
   -- itself keeps its own rules; profiles sharing one spells table each get the entry.
   local fight = ns.Racials and ns.Racials.fight or {}
   if #fight > 0 then
-    p.smart = p.smart or {}
-    p.smart.skip = p.smart.skip or {}
     for i = #fight, 1, -1 do
       local name = fight[i]
       if not p.spells[name] then
@@ -225,7 +223,6 @@ function ns.RegisterProfile(p)
           cdTime = ns.RacialCooldowns and ns.RacialCooldowns[name] or 120 }
       end
       if p.spells[name].racial then
-        p.smart.skip[name] = true
         table.insert(p.priority, 1, { spell = name,
           when = function(s)
             return s.target ~= nil and s.target.key ~= "plan" and (s.inGroup or s.target.elite == true)

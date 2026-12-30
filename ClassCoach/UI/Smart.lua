@@ -103,7 +103,7 @@ function Smart.status()
   local out = { ready = b ~= nil and (walks or Smart.combat ~= nil), count = steps and #steps or 0, keys = keys }
   if out.ready and Smart.combat and inCombat() then
     -- a key that walks the pull plan only out of a fight: in a fight it casts one spell
-    out.nextLabel, out.nextText = Smart.combat.label, Smart.combat.text
+    out.nextLabel, out.nextText, out.nextWith = Smart.combat.label, Smart.combat.text, Smart.combat.with
   elseif out.ready and not walks then
     out.ready = false   -- out of a fight this key does nothing: the coach shows each spell's own key
   elseif out.ready then
@@ -236,6 +236,6 @@ function Smart.describe()
     local last = i == #Smart.steps
     lines[#lines + 1] = ("%d %s%s"):format(i, st.label, last and (Smart.combat and " (before the fight)" or " (then it starts over)") or "")
   end
-  if Smart.combat then lines[#lines + 1] = "In a fight: " .. Smart.combat.label .. " when it is ready" end
+  if Smart.combat then lines[#lines + 1] = "In a fight: " .. (Smart.combat.with and Smart.combat.with .. " and " or "") .. Smart.combat.label .. " when ready" end
   return lines
 end
