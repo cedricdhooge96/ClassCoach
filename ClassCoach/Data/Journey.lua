@@ -25,7 +25,7 @@ end
 local ZONES = {
   { 34, 39, "Stranglethorn Vale or Desolace" }, { 40, 44, "Riverglades or Stranglethorn Vale" }, { 45, 47, "Tanaris or Feralas" },
   { 48, 50, "Tanaris or Searing Gorge" }, { 51, 54, "Un'Goro Crater or Felwood" }, { 55, 57, "Western Plaguelands or Felwood" },
-  { 58, 60, "Mount Hyjal or Winterspring" },
+  { 58, 59, "Mount Hyjal or Winterspring" },
 }
 
 -- { from, to, dungeon (where it is), what to do first by side }. It starts at the later of
@@ -84,8 +84,17 @@ ns.JourneyData = {
     { 40, 44, "Riverglades has nearly 200 quests: one zone can bring you to level 45." },
     { 45, 57, "Quests are far apart now: collect those of two zones, then do them in one trip." },
     { 58, 59, "Nearly 60. Do the quests of Mount Hyjal, and leave its elite enemies for a group." },
-    { 60, 60, "No more XP to earn: quests now give gold and gear, and dungeons better gear." },
   },
+
+  -- The same place on the list at 60, in this order; `item`: done when you carry it. Read on 30 December 2026 at OnlyFarms
+  -- and wow4ever, who agree on the raids and the amulet; the order and the weekly quests are OnlyFarms' alone.
+  at60 = {
+    { id = "hyjal", text = "the quests of Mount Hyjal", why = "They give gear and gold, and they lead you to the raid entrances." },
+    { id = "amulet", text = "the Drakefire Amulet", item = "Drakefire Amulet", why = "A long quest, partly with a group. You need it only for the raid Onyxia's Lair." },
+    { id = "dungeons", text = "dungeons, for better gear", why = "Take what is better in your weakest slot. Your mouse here: which dungeons." },
+    { id = "raid", text = "the raid Barrow Deeps", why = "Ten players, and nobody needs a key: the easiest first raid." },
+  },
+  week = "Every week you can do each raid again, and Dire Maul and Gadgetzan have quests that come back.",
 
   -- The first zone, by the race's file name in the client. A Skyborne picks a side but starts on the same island.
   startZones = {

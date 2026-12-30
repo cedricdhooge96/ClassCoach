@@ -219,11 +219,11 @@ ns.ProfessionPicks = {
   primary = { "Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Herbalism", "Leatherworking", "Mining", "Skinning", "Tailoring" },
   secondary = { "First Aid", "Cooking", "Fishing" },
   goals = {
-    { "gear", "Make my own gear while leveling" }, { "balanced", "Gear and some gold" },
+    { "gear", "Make my own gear" }, { "balanced", "Gear and some gold" },
     { "gold", "Gold: gather and sell" }, { "endgame", "Ready for level 60 dungeons and raids" },
   },
   why = {
-    gear = "You make armor for your class while you level.",
+    gear = "You make armor for your class.",
     balanced = "One makes gear for you, the other gathers things you can sell.",
     gold = "Both gather things that sell on the auction house, and cost you nothing.",
     endgame = "What guides advise for your class at level 60. It costs more to level.",

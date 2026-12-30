@@ -117,6 +117,7 @@ local function look(level, opts, spells, where)
   end
   check(tag .. ": one line about gear at most", #gear <= 1, table.concat(gear, " | "))
   gearSaid = gearSaid or #gear > 0
+  if level == 60 then check(tag .. ": nothing speaks of XP or leveling at 60", not journey(ns):find("XP", 1, true) and not journey(ns):find("leveling", 1, true), journey(ns)) end
   check(tag .. ": no error", ns.C.lastError == nil, ns.C.lastError)
   if ringNamed then
     ringNamed[f.name.text] = true

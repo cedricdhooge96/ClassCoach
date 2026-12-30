@@ -30,7 +30,7 @@ check("with a group it is what you came for", threat(true) == nil, threat(true) 
 
 -- 1. Where to quest: one row for each level, on both sides
 for _, faction in ipairs({ "Alliance", "Horde" }) do
-  for level = 10, 60 do
+  for level = 10, 59 do
     local fits = 0
     for _, row in ipairs(data.zones[faction]) do if level >= row[1] and level <= row[2] then fits = fits + 1 end end
     if fits ~= (level < 18 and 0 or 1) then   -- below 18 it goes by race
@@ -38,7 +38,7 @@ for _, faction in ipairs({ "Alliance", "Horde" }) do
   end
   for level = 1, 60 do
     local w = where({ level = level, faction = faction })
-    if not w.text:find("^Quest in: %S") then check(faction .. " level " .. level .. " says where to be", false, w.text) end
+    if not w.text:find(level == 60 and "^At 60: %S" or "^Quest in: %S") then check(faction .. " level " .. level .. " says where to be", false, w.text) end
     if (level >= 13) ~= (w.hint:find("With a group: ", 1, true) ~= nil) then check(faction .. " level " .. level .. ": a dungeon from 13 on", false, w.hint) end
   end
 end
@@ -57,6 +57,7 @@ check("no zone with hardly any quests: 46 is not Searing Gorge, 49 not The Hinte
 check("it says when to leave a zone, and not at 60", where({ level = 30 }).hint:find("Move on when most quests in your log are green or grey", 1, true) ~= nil
   and not where({ level = 60 }).hint:find("Move on", 1, true), where({ level = 30 }).hint)
 
+
 -- What matters now, in sight under "Quest in", at every level of every class
 local function why(level, class, o) o = o or {}; o.level, o.class = level, class; return where(o).why or "" end
 for class in pairs(ns.ProfessionPicks.byClass) do
@@ -69,8 +70,37 @@ check("before 40 a Warrior saves for riding; a Warlock and a Paladin get it from
   and why(35, "WARLOCK"):find("two zones", 1, true) ~= nil and why(35, "PALADIN"):find("two zones", 1, true) ~= nil, why(35, "WARLOCK"))
 check("from 40 the mount first, until you can ride", why(43, "MAGE", { riding = false }):find("Your mount comes first", 1, true) ~= nil
   and why(43, "MAGE", { riding = true }):find("Riverglades", 1, true) ~= nil and why(43, "MAGE"):find("Riverglades", 1, true) ~= nil, why(43, "MAGE"))
-check("at 60 nobody is told to eat for XP", why(60, "MAGE"):find("No more XP", 1, true) ~= nil and line(journey({ level = 60 }), "No food buff") == nil
-  and line(journey({ level = 59 }), "No food buff") ~= nil, why(60, "MAGE"))
+-- 60: a list of its own
+local function top(putAway, o)
+  o = o or {}
+  local s = E.newState({ level = 60, faction = "Horde", spells = {}, keys = {}, buffs = {}, check = {}, journey = o })
+  return E.journey(o.profile or BARE, s, { data = data, professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks, class = "WARRIOR", faction = "Horde", goal = "gear", putAway = putAway })
+end
+local off, order = {}, {}
+for i = 1, #data.at60 do
+  local l = top(off).lines[1]
+  order[i] = l.text
+  check("at 60, " .. l.text .. ": in two short lines", l.kind == "where" and #l.why <= 85 and #top(off).away == i - 1, #l.why)
+  off[l.key] = true
+end
+check("at 60: each one you put away gives its place to the next", order[1] == "At 60: the quests of Mount Hyjal" and order[2] == "At 60: the Drakefire Amulet"
+  and order[4] == "At 60: the raid Barrow Deeps", table.concat(order, " | "))
+check("...until nothing is left", top(off).lines[1].kind ~= "where" and #top(off).away == 4)
+off["at 60 amulet"] = nil
+check("the amulet is done when you carry it", top(off).lines[1].text == "At 60: the Drakefire Amulet"
+  and top(off, { hasItem = function(name) return name == "Drakefire Amulet" end }).lines[1].kind ~= "where")
+check("its tooltip: how to go on, the dungeons and what comes back every week", top({}).lines[1].hint:find("^Done, or not for you%?") ~= nil
+  and top({}).lines[1].hint:find("Scholomance", 1, true) ~= nil and top({}).lines[1].hint:find("Every week", 1, true) ~= nil, top({}).lines[1].hint)
+local function everything(j) local out = {}; for _, l in ipairs(j.lines) do out[#out + 1] = l.text .. " " .. (l.why or "") .. " " .. (l.hint or "") end return table.concat(out, "\n") end
+local bare60 = { xp = { cur = 0, max = 100, rested = 0 }, professions = {}, hasItem = function() return true end, atVendor = true,
+  supplies = { food = 0, drink = 0, best = {} } }
+check("nothing at 60 speaks of XP or of leveling", not everything(top({}, bare60)):find("XP", 1, true) and not everything(top({}, bare60)):find("level[ie]", 1), everything(top({}, bare60)))
+check("...and an enemy is not grey for it", E.threat({ level = 60, target = { exists = true, hostile = true, level = 20 } }, BARE) == nil
+  and E.threat({ level = 59, target = { exists = true, hostile = true, level = 20 } }, BARE) ~= nil)
+check("at 59 the food still counts", line(journey({ level = 59 }), "No food buff") ~= nil and line(journey({ level = 60 }), "No food buff") == nil)
+local last = { spells = {}, checklist = {}, trainer = {}, milestones = { { level = 60, text = "The best water", hint = "x" } } }
+local water = line(top({}, { profile = last }), "The best water")
+check("a milestone of 60 that nobody can see done stays until you put it away", water ~= nil and line(top({ [water.key] = true }, { profile = last }), "The best water") == nil)
 for race, zone in pairs({ Human = "Elwynn Forest", Dwarf = "Dun Morogh", Gnome = "Dun Morogh", NightElf = "Teldrassil", Orc = "Durotar", Troll = "Durotar",
   Tauren = "Mulgore", Scourge = "Tirisfal Glades", Skyborne = "Zephras Isle" }) do
   check(race .. " starts in " .. zone, where({ level = 4, race = race }).text == "Quest in: " .. zone, where({ level = 4, race = race }).text)
