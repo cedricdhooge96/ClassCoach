@@ -361,8 +361,8 @@ local MACROS = {
   poisonMacro("CC Poison", "Instant Poison", 16), poisonMacro("CC Deadly", "Deadly Poison", 17),
 }
 
-local REACT = { { "Kick" }, { "Evasion" }, { "Gouge" }, { "Kidney Shot" }, { "Vanish" }, { "macro:CC Blind", "Blind" }, { "Sprint" }, { "Feint" },
-  { "item:tea" }, { "item:healingpotion" }, { "item:bandage" }, { "racial:react" } }
+local REACT = { { "Kick" }, { "Evasion" }, { "Gouge" }, { "Vanish" }, { "macro:CC Blind", "Blind" }, { "item:healingpotion" }, { "Kidney Shot" }, { "Sprint" },
+  { "Feint" }, { "item:tea" }, { "item:bandage" }, { "racial:react" } }
 local function bars(fight)
   return {
     fight = fight, react = REACT,

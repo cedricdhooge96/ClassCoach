@@ -196,7 +196,7 @@ check("fight bar: what is new takes the free buttons in the layout's order, so n
 local bolts = 0
 for slot = 1, 12 do if M.P.actions[slot] == 529 then bolts = bolts + 1 end end
 check("fight bar: what is already on a bar is not doubled", bolts == 1, bolts)
-check("react bar (Action Bar 2): the heal first", M.P.actions[61] == 331, barRow(61))
+check("react bar (Action Bar 2): the heal right after what stops a cast", barRow(61) == "CC Interrupt 331", barRow(61))
 check("prepare bar (Action Bar 3): shield first", M.P.actions[49] == 324, tostring(M.P.actions[49]))
 check("prepare bar: a spell already on a bar is not doubled, and leaves no gap either", barRow(49) == "324 CC Rest", barRow(49))
 M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(1); tick(ns)
@@ -209,7 +209,7 @@ M.P.bars = nil
 SlashCmdList.CLASSCOACH("bar replace")
 check("bar replace: the pull macro takes button 1", type(M.P.actions[1]) == "table" and M.P.actions[1].macro == "CC Pull", tostring(M.P.actions[1]))
 check("bar replace: what you know, side by side in the layout's order", barRow(1) == "CC Pull 8044 8050 529 3599 8075" and barRow(49) == "324 8017 CC Rest"
-  and barRow(61) == "331 CC Interrupt", barRow(1) .. " / " .. barRow(49) .. " / " .. barRow(61))
+  and barRow(61) == "CC Interrupt 331", barRow(1) .. " / " .. barRow(49) .. " / " .. barRow(61))
 M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(1); tick(ns)
 -- Food, water, bandage and Hearthstone
 M.P.bag = {

@@ -319,6 +319,9 @@ bars = {
 },
 ```
 
+The first six of `react` get Shift+1 to 6, so put the urgent ones there, the same job in the same place as the other classes: what stops a cast, your
+defence, what holds or scares the enemy, what gets you away or saves the pet, the strongest save, the healing potion. Without one of them the rest moves up.
+
 At most twelve entries a bar. An entry is a list: the first one you can use gets the button, so give a spell its own entry when it must be on a bar.
 `book:` is a spell that is not in `spells`, `item:` the best `healingpotion`, `manapotion`, `healthstone`, `bandage`, `food`, `drink`, `tea` (Thistle Tea) or `hearth` you carry, `racial:` your race's ability.
 

@@ -53,3 +53,19 @@ for _, p in ipairs(ns.Profiles.list) do
     check(who .. " names two different sites that were read, with the date", first ~= nil and next(sites, first) ~= nil)
   end
 end
+-- The same job on the same button for every class (Core/Keys.lua): what stops a cast is the first
+-- emergency, and the healing potion is among the six that Shift with a number presses.
+local STOPS = { ["macro:CC Stop"] = true, ["macro:CC Interrupt"] = true }
+for _, p in ipairs(ns.Profiles.list) do
+  local stop, potion
+  for i, candidates in ipairs(p.bars and p.bars.react or {}) do
+    for _, c in ipairs(candidates) do
+      if STOPS[c] or p.spells[c] and p.spells[c].interrupt then stop = stop or i end
+      if c == "item:healingpotion" then potion = i end
+    end
+  end
+  if p.bars then
+    check(p.class .. "/" .. p.spec .. ": what stops a cast is the first emergency", stop == nil or stop == 1, stop)
+    check(p.class .. "/" .. p.spec .. ": the healing potion is among the first six", potion ~= nil and potion <= 6, potion)
+  end
+end

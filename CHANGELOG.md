@@ -4,6 +4,8 @@
 
 **Shift+1 to 6 for your emergencies.** The game gives Action Bar 2 no keys, and an emergency that has to be clicked comes too late. One button (page Action bars, or `/coach setup`) lets Shift with a number press the button right above that number. A key you use for something else is left alone, and the same button undoes it. It replaces "Stop Shift+number from changing my main bar".
 
+**The same emergency on the same button for every class.** Action Bar 2 now starts with what stops an enemy's cast, then your defence, what holds an enemy, what gets you away, your strongest save, and the healing potion. **A Holy Priest** finds the heals on the main bar, as the other healers do. Your own bars do not move: `/coach bar reset` gives you the new order, and `/coach bar undo` takes it back.
+
 **The coach says which bar is missing, and why.** "Turn on Action Bar 2 (emergencies): Esc > Options > Action Bars", in the words of your own game. It also sees a bar that Edit Mode hides or makes shorter. It never switches a bar on for you: on Forever an addon that does that can make your main bar disappear in fights.
 
 ## 1.2.0

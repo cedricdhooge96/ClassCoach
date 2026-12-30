@@ -470,8 +470,8 @@ do
       -- Judgement has its own button too: the ring asks for it when Holy Strike is not ready
       fight = { { COMMAND }, { RIGHTEOUSNESS }, { "Judgement" }, { "macro:CC Strike", "Holy Strike" }, { "Consecration" }, { CRUSADER },
         { "Exorcism" }, { "Hammer of Wrath" }, { "Holy Shock" }, { "Holy Wrath" }, { WISDOM } },
-      react = { { "Hammer of Justice" }, { "Repentance" }, { "Divine Shield", "Divine Protection" }, { "Lay on Hands" }, { "Blessing of Protection" },
-        { "Blessing of Freedom" }, { "Holy Light" }, { "Flash of Light" }, { "item:healingpotion" }, { "book:Cleanse", "book:Purify" }, { "racial:react" }, { "item:manapotion" } },
+      react = { { "Divine Shield", "Divine Protection" }, { "Hammer of Justice" }, { "Repentance" }, { "Blessing of Freedom" }, { "Lay on Hands" }, { "item:healingpotion" },
+        { "Blessing of Protection" }, { "Holy Light" }, { "Flash of Light" }, { "book:Cleanse", "book:Purify" }, { "racial:react" }, { "item:manapotion" } },
       prep = { { KINGS }, { MIGHT }, { WIS }, { THORNS }, { DEVOTION }, { CONCENTRATION }, { "book:Redemption" }, { "book:Summon Charger", "book:Summon Warhorse" },
         { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } },
     },
@@ -625,8 +625,8 @@ do
     bars = {
       fight = { { FURY }, { "Judgement" }, { "Holy Strike" }, { "Consecration" }, { "Holy Shield" }, { "Swift Judgement" },
         { "Exorcism" }, { RIGHTEOUSNESS }, { "Hammer of Wrath" }, { WISDOM }, { "Holy Wrath" } },
-      react = { { "Templar's Bulwark" }, { "Hammer of Justice" }, { "Lay on Hands" }, { "Divine Shield", "Divine Protection" }, { "Blessing of Protection" },
-        { "Blessing of Freedom" }, { "Flash of Light" }, { "Holy Light" }, { "item:healingpotion" }, { "item:manapotion" }, { "book:Cleanse", "book:Purify" }, { "racial:react" } },
+      react = { { "Templar's Bulwark" }, { "Hammer of Justice" }, { "Blessing of Freedom" }, { "Lay on Hands" }, { "Divine Shield", "Divine Protection" }, { "item:healingpotion" },
+        { "Blessing of Protection" }, { "Flash of Light" }, { "Holy Light" }, { "item:manapotion" }, { "book:Cleanse", "book:Purify" }, { "racial:react" } },
       prep = { { "Righteous Fury" }, { KINGS }, { MIGHT }, { WIS }, { THORNS }, { DEVOTION }, { CONCENTRATION }, { "book:Redemption" },
         { "book:Summon Charger", "book:Summon Warhorse" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } },
     },
@@ -793,8 +793,8 @@ do
     bars = {
       fight = { { "Flash of Light" }, { "Holy Light" }, { SHOCK }, { VIGIL }, { "Divine Favor" }, { "Judgement" }, { RIGHTEOUSNESS },
         { WISDOM }, { LIGHT }, { "Holy Strike" }, { "Consecration" }, { "Exorcism" } },
-      react = { { "Lay on Hands" }, { "Blessing of Protection" }, { "Divine Shield", "Divine Protection" }, { "Hammer of Justice" }, { "book:Cleanse", "book:Purify" },
-        { "Blessing of Freedom" }, { "book:Blessing of Sacrifice" }, { "item:manapotion" }, { "item:healingpotion" }, { "racial:react" }, { "book:Divine Intervention" } },
+      react = { { "Divine Shield", "Divine Protection" }, { "Hammer of Justice" }, { "Blessing of Protection" }, { "Lay on Hands" }, { "item:healingpotion" },
+        { "book:Cleanse", "book:Purify" }, { "Blessing of Freedom" }, { "book:Blessing of Sacrifice" }, { "item:manapotion" }, { "racial:react" }, { "book:Divine Intervention" } },
       prep = { { OATH }, { WIS }, { KINGS }, { MIGHT }, { DEVOTION }, { CONCENTRATION }, { THORNS }, { "book:Redemption" }, { "book:Summon Charger", "book:Summon Warhorse" },
         { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } },
     },

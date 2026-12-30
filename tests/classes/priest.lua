@@ -300,6 +300,9 @@ got = {}
 for _ = 1, 4 do local name = ring(); got[#got + 1] = name; press(name) end
 is("Holy: Prayer of Mending, shield, Renew, Greater Heal", table.concat(got, " > "), line("Prayer of Mending", S, "Renew", "Greater Heal"))
 done()
+SlashCmdList.CLASSCOACH("bar reset")
+check("Holy: the heals stand on the main bar", M.P.actions[1] == ID["Flash Heal"] and M.P.actions[2] == ID["Greater Heal"] and M.P.actions[3] == ID["Renew"]
+  and M.P.actions[4] == ID["Prayer of Mending"] and M.P.actions[61] == ID[S], T.barRow(1))
 login("Shadow", 44, { group = true }); M.shape(1); begin(); target(friend); look(ns)
 check("Shadow helps with a shield, which leaves the form on", ring() == S, ring())
 press(S)

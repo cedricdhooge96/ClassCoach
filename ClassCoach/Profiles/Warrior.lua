@@ -419,8 +419,8 @@ ns.RegisterProfile({
     PULL_MACRO, STRIKE_MACRO,
   },
   bars = {
-    react = { { "Shield Bash" }, { "Taunt" }, { "Concussion Blow" }, { "Last Stand" }, { "Shield Wall" }, { "Challenging Shout" },
-      { "Reckless Swings" }, { "Intimidating Shout" }, { "Disarm" }, { "Piercing Howl" }, { "item:healingpotion" }, { "racial:react" } },
+    react = { { "Shield Bash" }, { "Last Stand" }, { "Concussion Blow" }, { "Taunt" }, { "Shield Wall" }, { "item:healingpotion" },
+      { "Challenging Shout" }, { "Intimidating Shout" }, { "Disarm" }, { "Piercing Howl" }, { "Reckless Swings" }, { "racial:react" } },
     prep = PREP,
     forms = {
       battle = { PULL, { "Overpower" }, { "Rend" }, { "Thunder Clap" }, { "Sunder Armor" }, STRIKE, { "Cleave" }, { "Demoralizing Shout" }, { "Victory Rush" },
@@ -550,8 +550,8 @@ ns.RegisterProfile({
 
   macros = { PULL_MACRO, STRIKE_MACRO },
   bars = {
-    react = { { "Hamstring" }, { "Pummel" }, { "Thunder Clap" }, { "Demoralizing Shout" }, { "Sunder Armor" }, { "Reckless Swings" }, { "Intimidating Shout" },
-      { "Retaliation" }, { "Shield Bash" }, { "Piercing Howl" }, { "item:healingpotion" }, { "racial:react" } },
+    react = { { "Pummel" }, { "Shield Bash" }, { "Retaliation" }, { "Intimidating Shout" }, { "Hamstring" }, { "item:healingpotion" }, { "Thunder Clap" },
+      { "Demoralizing Shout" }, { "Sunder Armor" }, { "Reckless Swings" }, { "Piercing Howl" }, { "racial:react" } },
     prep = PREP_DAMAGE,
     forms = {
       battle = { PULL, { "Rend" }, { "Overpower" }, { "Mortal Strike" }, { "Spearing Strike" }, { "Sweeping Strikes" }, { "Slam" }, { "Execute" }, STRIKE, { "Cleave" },
@@ -678,8 +678,8 @@ ns.RegisterProfile({
 
   macros = { PULL_MACRO, STRIKE_MACRO },
   bars = {
-    react = { { "Hamstring" }, { "Pummel" }, { "Sunder Armor" }, { "Thunder Clap" }, { "Demoralizing Shout" }, { "Piercing Howl" }, { "Intimidating Shout" },
-      { "Retaliation" }, { "Shield Bash" }, { "item:healingpotion" }, { "racial:react" } },
+    react = { { "Pummel" }, { "Shield Bash" }, { "Retaliation" }, { "Intimidating Shout" }, { "Hamstring" }, { "item:healingpotion" }, { "Sunder Armor" },
+      { "Thunder Clap" }, { "Demoralizing Shout" }, { "Piercing Howl" }, { "racial:react" } },
     prep = PREP_DAMAGE,
     forms = {
       battle = { PULL, { "Rend" }, { "Overpower" }, { "Bloodthirst" }, { "Execute" }, STRIKE, { "Cleave" }, { "Death Wish" }, { "Reckless Swings" }, { "Victory Rush" },

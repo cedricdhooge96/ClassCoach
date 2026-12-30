@@ -9,7 +9,10 @@ local Engine = ns.Engine
 
 -- Three bars, each with one job, so a key always means the same kind of thing:
 --   fight  the main bar: what you press during a fight, in the order you use it
---   react  Action Bar 2: emergencies, heals, interrupts, crowd control
+--   react  Action Bar 2: emergencies, heals, interrupts, crowd control. The first six have Shift+1 to 6, so
+--          they are the urgent ones, the same job in the same place for every class: 1 stop a cast, 2 your
+--          defence, 3 hold or scare the enemy, 4 get away or save the pet, 5 the strongest save or heal, 6 the
+--          healing potion. A class without one of them moves up.
 --   prep   Action Bar 3: buffs, summons and other things for between fights
 -- profile.bars = { fight = {...}, react = {...}, prep = {...} }: up to 12
 -- entries each, in the order they belong on the bar. An entry is a list of

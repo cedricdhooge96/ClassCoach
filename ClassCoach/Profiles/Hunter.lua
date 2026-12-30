@@ -417,8 +417,8 @@ local MACROS = {
 }
 
 local function react(...)
-  return join({ { "macro:CC Pet Back" }, { "macro:CC Pet", "Mend Pet" }, { "Wing Clip" }, { "Concussive Shot" }, { "Disengage" }, { "Feign Death" },
-    { "Freezing Trap" } }, { ... }, { { "item:healingpotion" }, { "racial:react" } })
+  return join({ { "Feign Death" }, { "Wing Clip" }, { "macro:CC Pet Back" }, { "macro:CC Pet", "Mend Pet" }, { "item:healingpotion" }, { "Concussive Shot" },
+    { "Disengage" }, { "Freezing Trap" } }, { ... }, { { "racial:react" } })
 end
 local function prep(...)
   return join({ { "Aspect of the Hawk", "Aspect of the Monkey" } }, { ... }, { { "Aspect of the Cheetah" }, { "Call Pet" }, { "Revive Pet" }, { "Feed Pet" },
@@ -488,7 +488,7 @@ ns.RegisterProfile({
   bars = {
     fight = { { "macro:CC Pull", "Hunter's Mark" }, { "macro:CC Shoot", "Auto Shot" }, { "Serpent Sting" }, { "Summon Hawk" }, { "Aimed Shot" }, { "Arcane Shot" },
       { "Multi-Shot" }, { "Raptor Strike" }, { "Bestial Wrath" }, { "Rapid Fire" }, { "racial:fight" }, { "Volley" } },
-    react = react({ "Frost Trap" }, { "Intimidation" }, { "Explosive Trap" }),
+    react = join({ { "Intimidation" } }, react({ "Frost Trap" }, { "Explosive Trap" })),
     prep = prep({ "Trueshot Aura" }),
   },
   milestones = milestones({
