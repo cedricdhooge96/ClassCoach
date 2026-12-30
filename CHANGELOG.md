@@ -11,7 +11,14 @@
 - **Gone:** CC Shield, Heal, Self Heal, Flash, Innervate, Taunt, Kick, Repent, Drop Bubble, Crit, Tea, Burst and Agony, and CC Pull for the Mage, Druid, Paladin and Rogue. A plain button, or an option of the game, does the same. The ones you have still work and are yours; the chat says once which they are.
 - **Heal yourself:** hold Alt and press any heal. Your enemy stays targeted. The journey list names your key if you chose another one.
 - **Heal a friend, or taunt, by pointing at him:** switch on Mouseover Cast in Esc > Options > Combat. The journey list tells healers and tanks about it in a group.
-- **CC Pull of an Affliction Warlock** now also uses Amplify Curse, as CC Agony did.
+
+**Better macros**
+
+- **CC Poison and CC Deadly** put the poison on the weapon in one press: Instant Poison on the right hand, Deadly Poison on the left.
+- **CC Travel** also works indoors: there you become a cat.
+- **CC Swift Heal** stops the heal you are casting, and heals the friend you point at, else your target, else yourself.
+- **CC Pull of an Affliction Warlock** also uses Amplify Curse, as CC Agony did.
+- **CC Pull of a Warrior** is only offered when you have a second stance, and not with the talent Vanguard: there it can fail. Use the plain Charge button.
 
 ## 1.1.0
 

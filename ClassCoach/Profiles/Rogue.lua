@@ -343,19 +343,21 @@ local TIP = {
 -- Keys and buttons
 ---------------------------------------------------------------------------
 
-local function poisonMacro(title, poison)
-  return { name = title, about = "Takes the poison: then click the weapon it goes on.",
+-- hand: 16 is the right one, 17 the left: the same ones as in the choices above.
+local function poisonMacro(title, poison, hand)
+  return { name = title, about = ("Puts the poison on your %s in one press."):format(hand == 16 and "right hand" or "left hand"),
     body = function(s)
       local id = s:known(poison) and carried(s, poison)
-      return id and ("#showtooltip %s\n/use item:%d"):format(name(s, poison), id) or nil
-    end }
+      return id and ("#showtooltip %s\n/use item:%d\n/use %d"):format(name(s, poison), id, hand) or nil
+    end,
+    was = function(s, now) return now:gsub("item:%d+$", "item") == ("#showtooltip %s\n/use item"):format(name(s, poison)) end }
 end
 local MACROS = {
   { name = "CC Stealth", about = "Hides you. Pressing it twice does not show you again.",
     body = function(s) return s:known("Stealth") and "#showtooltip " .. name(s, "Stealth") .. "\n/cast [nostealth,nocombat] " .. name(s, "Stealth") or nil end },
   { name = "CC Blind", about = "Stops your swing first, which would wake the enemy.",
     body = function(s) return s:known("Blind") and ("#showtooltip %s\n/stopattack\n/cast %s"):format(name(s, "Blind"), name(s, "Blind")) or nil end },
-  poisonMacro("CC Poison", "Instant Poison"), poisonMacro("CC Deadly", "Deadly Poison"),
+  poisonMacro("CC Poison", "Instant Poison", 16), poisonMacro("CC Deadly", "Deadly Poison", 17),
 }
 
 local REACT = { { "Kick" }, { "Evasion" }, { "Gouge" }, { "Kidney Shot" }, { "Vanish" }, { "macro:CC Blind", "Blind" }, { "Sprint" }, { "Feint" },

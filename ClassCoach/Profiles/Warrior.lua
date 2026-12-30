@@ -198,16 +198,19 @@ local PREP = { { "Battle Shout" }, { "Bloodrage" }, { "Battle Stance" }, { "Defe
 local PREP_DAMAGE = join({ { "Recklessness" } }, PREP)
 
 -- [nocombat]: Charge only works before the fight, and there a second press must not take you out of your stance.
-local function pullMacro(vanguard)
-  return { name = "CC Pull", about = "Charges at the enemy and starts your swings. In a stance without Charge it changes that first.",
-    body = function(s)
-      if not s:known("Charge") then return nil end
-      local from, to = "2/3", s.spells["Battle Stance"]
-      if vanguard and vanguard(s) then from, to = "3", s.spells["Defensive Stance"] end
-      local stance = to and ("/cast [nocombat,stance:%s] %s\n"):format(from, to.name) or ""
-      return "#showtooltip " .. s.spells["Charge"].name .. "\n/startattack [harm,nodead]\n" .. stance .. "/cast " .. s.spells["Charge"].name
-    end }
+-- Only for who has a stance to leave: in the first one the plain button does the same. Nor with Vanguard, which
+-- charges from Defensive Stance with a hidden rank of its own: there a macro that names Charge can fail (Method).
+local function maybeVanguard(s)
+  local points = s:talent("Vanguard")
+  if points then return points > 0 end
+  return s.role == "tank" and s.level >= 25   -- the talents cannot be read yet: the level at which a tank takes it
 end
+local PULL_MACRO = { name = "CC Pull", about = "Charges at the enemy and starts your swings. In a stance without Charge it changes that first.",
+    body = function(s)
+      if not (s:known("Charge") and s:known("Battle Stance") and s:have({ "Defensive Stance", "Berserker Stance" })) or maybeVanguard(s) then return nil end
+      return ("#showtooltip %s\n/startattack [harm,nodead]\n/cast [nocombat,stance:2/3] %s\n/cast %s")
+        :format(s.spells["Charge"].name, s.spells["Battle Stance"].name, s.spells["Charge"].name)
+    end }
 -- Method (one source): in Forever a strike you cannot pay for does not start your swings.
 local STRIKE_MACRO = { name = "CC Strike", about = "Heroic Strike, and it starts your swings when you have no rage yet.",
   body = function(s)
@@ -407,7 +410,7 @@ ns.RegisterProfile({
   },
 
   macros = {
-    pullMacro(vanguard), STRIKE_MACRO,
+    PULL_MACRO, STRIKE_MACRO,
   },
   bars = {
     react = { { "Shield Bash" }, { "Taunt" }, { "Concussion Blow" }, { "Last Stand" }, { "Shield Wall" }, { "Challenging Shout" },
@@ -426,7 +429,7 @@ ns.RegisterProfile({
     { level = 14, text = "Shield and Revenge", hint = "Buy a shield and a one-handed weapon, and fight in Defensive Stance from now on.", icon = ICON .. "Ability_Warrior_Revenge" },
     { level = 16, text = "Shield Block", hint = "Use it whenever something hits you: every block lights up Revenge.", icon = ICON .. "Ability_Defend" },
     { level = 23, text = "Last Stand", hint = "Your talent for emergencies: more health for 20 seconds. Use it early.", icon = ICON .. "Spell_Holy_AshesToAshes" },
-    { level = 25, text = "Vanguard", hint = "Charge from Defensive Stance now. If a Charge macro stops working after a talent change, type /reload.", icon = ICON .. "Ability_Warrior_Charge" },
+    { level = 25, text = "Vanguard", hint = "Charge from Defensive Stance now. Use the plain Charge button: the macro CC Pull can fail now.", icon = ICON .. "Ability_Warrior_Charge" },
     { level = 40, text = "A big talent", hint = "Your build brings a second hard hit now, right after Revenge. A better shield makes it stronger.", icon = ICON .. "INV_Shield_05" },
   }),
   builds = {
@@ -539,7 +542,7 @@ ns.RegisterProfile({
     restless(function() return "Battle Stance" end, { "Pummel", "Whirlwind" }), rendTwice, noCharge,
   },
 
-  macros = { pullMacro(), STRIKE_MACRO },
+  macros = { PULL_MACRO, STRIKE_MACRO },
   bars = {
     react = { { "Hamstring" }, { "Pummel" }, { "Thunder Clap" }, { "Demoralizing Shout" }, { "Sunder Armor" }, { "Reckless Swings" }, { "Intimidating Shout" },
       { "Retaliation" }, { "Shield Bash" }, { "Piercing Howl" }, { "item:healingpotion" }, { "racial:react" } },
@@ -667,7 +670,7 @@ ns.RegisterProfile({
     restless(function(s) return whirls(s) and "Berserker Stance after your Charge" or "Battle Stance" end, {}), rendTwice, noCharge,
   },
 
-  macros = { pullMacro(), STRIKE_MACRO },
+  macros = { PULL_MACRO, STRIKE_MACRO },
   bars = {
     react = { { "Hamstring" }, { "Pummel" }, { "Sunder Armor" }, { "Thunder Clap" }, { "Demoralizing Shout" }, { "Piercing Howl" }, { "Intimidating Shout" },
       { "Retaliation" }, { "Shield Bash" }, { "item:healingpotion" }, { "racial:react" } },

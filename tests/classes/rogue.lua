@@ -355,7 +355,7 @@ check("...none carried: brew it", ns.C.lastView.missing[1].hint:find("brew some 
 M.P.items = { [6949] = 5 }; look(ns, 2)
 check("...carried: where to click", ns.C.lastView.missing[1].hint:find("right hand", 1, true) ~= nil and ns.C.lastView.missing[2].hint:find("left hand", 1, true) ~= nil, ns.C.lastView.missing[1].hint)
 local function made(name) for _, m in ipairs(ns.Engine.macros(ns.C.profile, s())) do if m.name == name then return m.body end end end
-check("the poison macro takes the one you carry", made("CC Poison") == "#showtooltip Instant Poison\n/use item:6949", made("CC Poison"))
+check("the poison macro puts the one you carry on the right hand", made("CC Poison") == "#showtooltip Instant Poison\n/use item:6949\n/use 16", made("CC Poison"))
 check("alone: Instant on both", family("mainpoison").pick == "Instant Poison" and family("offpoison").pick == "Instant Poison")
 M.P.group = true; look(ns, 2)
 check("in a group: Deadly on the off hand", family("mainpoison").pick == "Instant Poison" and family("offpoison").pick == "Deadly Poison", family("offpoison").pick)

@@ -763,7 +763,7 @@ cast(id["Riptide"]); M.P.cooldowns[id["Riptide"]] = M.now + 8; M.advance(1); fc 
 check("...then Healing Wave, with the others for when they fit better", fc.name.text == "Healing Wave" and fc.why.text:find("Lesser Healing Wave", 1, true) ~= nil, fc.name.text .. " / " .. fc.why.text)
 local swift
 for _, m in ipairs(ns.Engine.macros(ns.C.profile, ns.C.lastState)) do if m.name == "CC Swift Heal" then swift = m.body end end
-check("CC Swift Heal: Nature's Swiftness, then Healing Wave", swift == "#showtooltip Nature's Swiftness\n/cast Nature's Swiftness\n/cast Healing Wave", tostring(swift))
+check("CC Swift Heal: stops your cast, then a friend or yourself", swift == "#showtooltip Nature's Swiftness\n/stopcasting\n/cast Nature's Swiftness\n/cast [@mouseover,help,nodead][help,nodead][@player] Healing Wave", tostring(swift))
 ns.C.tracker.buffs["Water Shield"], ns.C.buffs["Water Shield"] = nil, nil; M.advance(1); fc = tick(ns)
 check("your own shield is gone while the tank is targeted: put it back", fc.name.text == "Water Shield", fc.name.text)
 cast(id["Water Shield"]); M.advance(1); fc = tick(ns)

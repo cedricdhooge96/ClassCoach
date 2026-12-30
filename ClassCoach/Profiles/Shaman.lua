@@ -701,10 +701,15 @@ ns.RegisterProfile({
 
   macros = join({
     -- the tooltip shows Nature's Swiftness, so the button shows the one cooldown that matters
-    { name = "CC Swift Heal", about = "An instant big heal on the player you target. Your emergency button.",
+    { name = "CC Swift Heal", about = "One big heal at once, every 3 minutes: for somebody who is about to die.",
       body = function(s)
         if not (s:known("Nature's Swiftness") and s:known("Healing Wave")) then return nil end
-        return "#showtooltip " .. s.spells["Nature's Swiftness"].name .. "\n" .. castLine(s, "Nature's Swiftness") .. "\n" .. castLine(s, "Healing Wave")
+        local swift = s.spells["Nature's Swiftness"].name
+        -- the heal you are casting now comes too late
+        return ("#showtooltip %s\n/stopcasting\n/cast %s\n/cast [@mouseover,help,nodead][help,nodead][@player] %s"):format(swift, swift, s.spells["Healing Wave"].name)
+      end,
+      was = function(s, now)
+        return s:known("Nature's Swiftness") and now == "#showtooltip " .. s.spells["Nature's Swiftness"].name .. "\n" .. castLine(s, "Nature's Swiftness") .. "\n" .. castLine(s, "Healing Wave")
       end },
   }, MACROS),
   bars = {

@@ -204,7 +204,7 @@ ns = login("Protection", 40, "defensive"); shouted()
 target(enemy({ yards = 20 }))
 is(ns, "Vanguard: Charge from Defensive Stance", "Charge")
 check("...which is the right stance", pick(ns, "stance") == "Defensive Stance")
-check("...and the macro stays in it, or goes to it", macro(ns, "CC Pull") == "#showtooltip Charge\n/startattack [harm,nodead]\n/cast [nocombat,stance:3] Defensive Stance\n/cast Charge", macro(ns, "CC Pull"))
+check("...and no macro that names Charge", macro(ns, "CC Pull") == nil, macro(ns, "CC Pull"))
 M.P.group = true
 is(ns, "the tank pulls, also in a group", "Bloodrage")   -- rage for the first Thunder Clap
 rage(20)

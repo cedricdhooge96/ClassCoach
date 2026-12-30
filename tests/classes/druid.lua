@@ -566,7 +566,7 @@ check("a good fight: nothing to say", goal("Feral", 40, { castCount = { ["Cat Fo
 local function macro(name) for _, m in ipairs(ns.Engine.macros(ns.C.profile, s())) do if m.name == name then return m.body end end end
 login("Restoration", 45)
 check("the emergency: both in one press", macro("CC Emergency") and macro("CC Emergency"):find("/cast Nature's Swiftness\n/cast [@mouseover,help,nodead][help,nodead][@player] Healing Touch", 1, true) ~= nil)
-check("the water form only when you swim", macro("CC Travel") == "#showtooltip\n/cast [swimming] Aquatic Form; Travel Form", macro("CC Travel"))
+check("CC Travel: water, road, indoors", macro("CC Travel") == "#showtooltip\n/cast [swimming] Aquatic Form; [outdoors] Travel Form; Cat Form", macro("CC Travel"))
 
 M.P.bag = { { id = 159, count = 20, class = 0, sub = 5, use = "Drink", name = "Refreshing Spring Water", min = 1 } }; M.fire("BAG_UPDATE_DELAYED"); look(ns, 3)
 check("alone: no word about seeds", not T.journey(ns):find("Seed", 1, true), T.journey(ns))

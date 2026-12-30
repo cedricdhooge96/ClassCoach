@@ -133,11 +133,17 @@ local SUPPLIES = { { needs = "Rebirth", item = seed, name = function(s) return (
 local IDOL_TIP = { tip = true, slot = 18, minLevel = 18, label = "No idol", icon = "Interface\\Icons\\INV_Relics_IdolofRejuvenation",
   hint = "A Druid wears an idol where others have a wand. The quest for the water form gives your first one." }
 
-local TRAVEL = { name = "CC Travel", about = "The fast form: for the water when you swim, else for the road.",
+-- Travel Form is refused indoors: there the cat is the fast one.
+local TRAVEL = { name = "CC Travel", about = "The fast form: for the water when you swim, for the road, or for indoors.",
   body = function(s)
     if not s:known("Travel Form") then return nil end
-    return "#showtooltip\n/cast " .. (s:known("Aquatic Form") and "[swimming] " .. name(s, "Aquatic Form") .. "; " or "") .. name(s, "Travel Form")
+    return "#showtooltip\n/cast " .. (s:known("Aquatic Form") and "[swimming] " .. name(s, "Aquatic Form") .. "; " or "")
+      .. (s:known("Cat Form") and "[outdoors] " .. name(s, "Travel Form") .. "; " .. name(s, "Cat Form") or name(s, "Travel Form"))
+  end,
+  was = function(s, now)
+    return now == "#showtooltip\n/cast " .. (s:known("Aquatic Form") and "[swimming] " .. name(s, "Aquatic Form") .. "; " or "") .. name(s, "Travel Form")
   end }
+
 local PREP = {
   { "Mark of the Wild" }, { "Gift of the Wild" }, { "Thorns" }, { "macro:CC Travel", "Travel Form" }, { "Aquatic Form" }, { "book:Revive" },
   { "book:Teleport: Moonglade" }, { "Rebirth" }, { "racial:prep" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" },

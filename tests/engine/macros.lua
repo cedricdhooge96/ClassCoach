@@ -141,4 +141,49 @@ list = lines({ "ALT", "NONE" }, "0", true, "Protection", FIGHTER)
 check("a tank: for the enemy he wants, and no word about heals", list:find("Point at an enemy to pull it to you", 1, true) ~= nil and not list:find("a heal", 1, true), list)
 check("a fighter who does damage: neither", not lines({ "ALT", "NONE" }, "0", true, "Fury", FIGHTER):find("Point at", 1, true))
 M.held.SELFCAST, M.held.MOUSEOVERCAST, M.cvars.enableMouseoverCast = "ALT", "NONE", "0"
+
+-- 7. A macro of 1.1 whose text is better now: replaced where it is still the coach's, kept where it is not
+local function since(old, name, hero, bag)
+  M.macros = {}; own(name, old)
+  login({ schema = 3, welcomed = true, specChoice = hero.spec }, T.load, hero)
+  M.P.bag = bag or {}; M.P.items = {}
+  for _, it in ipairs(M.P.bag) do M.P.items[it.id] = it.count end
+  M.fire("BAG_UPDATE_DELAYED"); wait()
+  return text(name)
+end
+local function known(class, spec, level, names)
+  local spells, book = {}, {}
+  for _, spell in ipairs(names) do
+    local id = ns.SpellData[class][spell].ids[1]
+    spells[id], book[#book + 1] = { name = spell, cost = 10 }, id
+  end
+  return { class = class, className = class, spec = spec, level = level, spells = spells, book = book }
+end
+local ROGUE = known("ROGUE", "Combat", 30, { "Sinister Strike", "Stealth", "Deadly Poison" })
+local VIAL = { { id = 2892, count = 3, class = 0, sub = 0, name = "Deadly Poison", min = 0 } }
+local function poison(id) return "#showtooltip Deadly Poison\n/use item:" .. id end
+check("a poison of 1.1 now also goes on the weapon", since(poison(2892), "CC Deadly", ROGUE, VIAL) == poison(2892) .. "\n/use 17", text("CC Deadly"))
+local thrown = poison(2892) .. "\n/use 13"
+check("...not one with a line of the player's", since(thrown, "CC Deadly", ROGUE, VIAL) == thrown, text("CC Deadly"))
+local DRUID = known("DRUID", "Feral", 32, { "Cat Form", "Aquatic Form", "Travel Form", "Wrath" })
+check("CC Travel of 1.1 now works indoors", since("#showtooltip\n/cast [swimming] Aquatic Form; Travel Form", "CC Travel", DRUID)
+  == "#showtooltip\n/cast [swimming] Aquatic Form; [outdoors] Travel Form; Cat Form", text("CC Travel"))
+local SHAMAN = known("SHAMAN", "Restoration", 40, { "Healing Wave", "Nature's Swiftness", "Lightning Bolt" })
+check("CC Swift Heal of 1.1 now stops your own cast", since("#showtooltip Nature's Swiftness\n/cast Nature's Swiftness\n/cast Healing Wave", "CC Swift Heal", SHAMAN):find("/stopcasting", 1, true) ~= nil, text("CC Swift Heal"))
+local WARLOCK = known("WARLOCK", "Affliction", 30, { "Shadow Bolt", "Bane of Agony", "Amplify Curse" })
+check("CC Pull of an Affliction Warlock now amplifies", since("#showtooltip\n/cast Bane of Agony", "CC Pull", WARLOCK):find("/cast Amplify Curse\n/cast Bane of Agony", 1, true) ~= nil, text("CC Pull"))
+
+-- 8. Charge: only for a Warrior who has a stance to leave
+local function charge(level, names, talents)
+  local hero = known("WARRIOR", "Protection", level, names)
+  M.macros = {}
+  login({ schema = 99, welcomed = true, specChoice = "Protection" }, T.load, hero)
+  local s = setmetatable({ talent = function() return talents end }, { __index = ns.C.lastState })
+  for _, m in ipairs(ns.Engine.macros(ns.C.profile, s)) do if m.name == "CC Pull" then return m.body end end
+end
+check("one stance: the plain button does it", charge(8, { "Charge", "Battle Stance" }, 0) == nil)
+check("two: the macro goes to Battle Stance first", charge(20, { "Charge", "Battle Stance", "Defensive Stance" }, 0)
+  == "#showtooltip Charge\n/startattack [harm,nodead]\n/cast [nocombat,stance:2/3] Battle Stance\n/cast Charge")
+check("Vanguard: no macro", charge(30, { "Charge", "Battle Stance", "Defensive Stance" }, 1) == nil)
+check("...nor while the talents cannot be read", charge(30, { "Charge", "Battle Stance", "Defensive Stance" }, nil) == nil)
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

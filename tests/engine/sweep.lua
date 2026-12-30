@@ -38,8 +38,6 @@ local hasWand, hasPet = profile.spells["Shoot"] ~= nil, false
 for _, spell in pairs(profile.spells) do if spell.summons then hasPet = true end end
 -- before level 10 a melee spec may have nothing to pull with yet but its swings
 local function walksIn(level) return level < 10 and tostring(profile.freeDamage):find("melee", 1, true) ~= nil end
-local offersPull = false
-for _, m in ipairs(profile.macros or {}) do if m.name == "CC Pull" then offersPull = true end end
 
 -- Spells that are not in Data/Spells.lua, and when a character has them.
 local ELSEWHERE = { ["Shoot"] = 1, ["Mana Gems"] = 28 }   -- 28: the first gem you can conjure
@@ -152,7 +150,6 @@ local function macroRules(level, opts, variant)
     check(tag .. ": " .. m.name .. " has no modifier clause", not m.body:find("[mod", 1, true) and not m.body:find("[nomod", 1, true), m.body)
     if m.name == "CC Pull" then pull = m.body end
   end
-  if offersPull then check(tag .. ": there is a pull macro", pull ~= nil or walksIn(level)) end
   if pull then check(tag .. ": CC Pull is no cast sequence", not pull:find("/castsequence", 1, true), pull) end
   if variant == "solo" and opts.mana == 300 then SlashCmdList.CLASSCOACH("macros") end
   local key = ("%d %s %s"):format(level, tostring(opts.wand), tostring(opts.pet))
