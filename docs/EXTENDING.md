@@ -58,7 +58,7 @@ What the trainer teaches at each level, whether to buy mana potions, and which L
 | `isForm = "bear"` | brings that form. Names: `battle`, `defensive`, `berserker`, `bear`, `cat`, `travel`, `aquatic`, `moonkin`, `tree`, `shadow`, and `stealth` for Stealth and Prowl |
 | `form = "bear"` or a list | only works in that form. In another one the ring shows the first form of the list you can take, with "Then ...". `"none"`: also without a form; the game takes you out of another one by itself |
 | `stealth = true` | only from stealth |
-| `builds = 1`, `spends = true` | combo points |
+| `builds = 1`, `spends = true` | combo points. `builds` may be a `function(s)` for a talent that adds some: the game hides your points in a fight, so the coach counts them. Count a talent of chance only when it is certain, at its full rank |
 | `proc = true` | only sometimes possible (Overpower, Revenge, Execute): shown only when the game says so, never planned |
 | `queued = true` | lands on your next swing (Heroic Strike, Maul): not asked for again while it waits |
 | `interrupt = true` | stops a cast. The engine offers it by itself, before everything else. Or `function(s)`, true when you can: `s.offHand == "shield"` |

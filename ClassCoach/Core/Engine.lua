@@ -141,6 +141,12 @@ function State:duration(key)
   return sp and sp.duration or number(lasts)
 end
 
+-- How many combo points this spell brings now; nil for one that brings none.
+function State:builds(key)
+  local meta = self.meta and self.meta[key]
+  return meta and number(meta.builds, self)
+end
+
 -- Is a new damage-over-time spell still worth its mana on this enemy?
 -- The enemy's health is hidden, so we go by how long your recent kills took
 -- (killTime). Unknown, elite or in a group: always yes. An enemy that already
@@ -615,7 +621,7 @@ function Sim:affect(key, meta, at)
   for other, m in pairs((meta.slot or meta.one) and self.profile.spells or {}) do
     if other ~= key and (meta.slot and m.slot == meta.slot or meta.one and m.one == meta.one) then self.virtualEnds[other] = 0 end
   end
-  if meta.builds then self.points = math.min(5, self.points + meta.builds) elseif meta.spends then self.points = 0 end
+  if meta.builds then self.points = math.min(5, self.points + (self:builds(key) or 1)) elseif meta.spends then self.points = 0 end
   local sp = self.spells[key]
   if self.power and sp and sp.power then self.power = math.max(0, self.power - sp.power) end
   if meta.isForm == "stealth" then self.stealthed = true

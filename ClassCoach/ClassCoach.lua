@@ -941,7 +941,7 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
     C.learnImbue()
   end
   -- how long it lasts as the last picture has it: this cast may have spent the points that decide it
-  C.tracker:cast(GetTime(), key, cost or 0, meta, onKey, { lasts = C.lastState and meta and C.lastState:duration(key),
+  C.tracker:cast(GetTime(), key, cost or 0, meta, onKey, { lasts = C.lastState and meta and C.lastState:duration(key), builds = C.lastState and C.lastState:builds(key),
     friend = friend, given = given, enemy = castOn(t), totems = C.totemTimes })
   C.party = nil   -- it may have been for somebody of your group
   -- In a fight nobody reads your buffs again: a recast starts the time read before it anew.

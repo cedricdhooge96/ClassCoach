@@ -73,7 +73,7 @@ function World:pressed(key)
   local P = M.P
   local kind = needs.rage and 1 or needs.energy and 3
   if kind then P.power[kind] = math.max(0, (P.power[kind] or 0) - COST[kind]) end
-  if P.target then P.target.points = meta.spends and 0 or math.min(5, (P.target.points or 0) + (meta.builds or 0)) end
+  if P.target then P.target.points = meta.spends and 0 or math.min(5, (P.target.points or 0) + (type(meta.builds) == "function" and 1 or meta.builds or 0)) end
   if meta.isForm == "stealth" then M.stealth(true, 1)
   elseif meta.isForm and self.at[meta.isForm] then M.shape(self.at[meta.isForm])
   elseif P.stealthed and (meta.harm or meta.debuff or meta.builds) then M.stealth(false); if P.form then M.shape(P.form) end end

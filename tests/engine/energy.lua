@@ -67,6 +67,19 @@ check("a proc", ring() == "Riposte", ring())
 M.P.unusable = { [id["Riposte"]] = true }
 M.readable.power, M.readable.points = nil, nil
 
+-- Points that a talent adds: the game hides them in a fight, so the coach has to count right
+target(nil); leave(); M.advance(3); look(ns)
+M.P.tree = { { name = "Initiative", max = 3, rank = 3 } }; M.fire("PLAYER_TALENT_UPDATE"); M.advance(3)
+local before = ns.C.profile.spells["Cheap Shot"].builds
+ns.C.profile.spells["Cheap Shot"].builds = function(st) return 2 + (st:talent("Initiative") == 3 and 1 or 0) end
+target(enemy()); M.stealth(true, 1); M.P.power[3] = 100; look(ns)
+check("the plan counts the point of a talent", ns.Engine.chain(setmetatable({ priority = { { spell = "Eviscerate", points = 3 } } }, { __index = ns.C.profile }), s(), 2)[2].key == "Eviscerate")
+T.cast(id["Cheap Shot"]); M.stealth(false); pull(); look(ns)
+check("...and so does the count of your casts", s():comboPoints() == 3, s():comboPoints())
+M.fire("UNIT_COMBAT", "target", "DODGE"); M.advance(0.2); look(ns)
+check("...taken back when it missed", s():comboPoints() == 0, s():comboPoints())
+ns.C.profile.spells["Cheap Shot"].builds, M.P.tree = before, nil
+
 -- The smart key's swings: one from hiding shows you to the enemy
 local function key(smart)
   return ns.Engine.smartSteps(setmetatable({ smart = smart }, { __index = ns.C.profile }), s(), {}).macrotext or ""

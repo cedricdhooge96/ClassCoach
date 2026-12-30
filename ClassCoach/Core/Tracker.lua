@@ -94,6 +94,7 @@ end
 --   friend  the key of the friend it went to, for a heal over time
 --   given   it went to a friend: it is not on you
 --   enemy   the key of the enemy in front of you, whose combo points it builds or spends
+--   builds  how many combo points it brings (State:builds); 1 when nobody knows
 --   totems  { [element] = seconds }, for a cast that plants one of each
 function Tracker:cast(now, name, cost, meta, targetKey, o)
   self.lastCast[name] = now
@@ -131,7 +132,7 @@ function Tracker:cast(now, name, cost, meta, targetKey, o)
   end
   local enemy = o.enemy or targetKey
   local points = self.points
-  if meta.builds then self.points = { [enemy] = math.min(MOST_POINTS, (points[enemy] or 0) + meta.builds) }   -- on one enemy at a time
+  if meta.builds then self.points = { [enemy] = math.min(MOST_POINTS, (points[enemy] or 0) + (o.builds or 1)) }   -- on one enemy at a time
   elseif meta.spends then self.points = {} end
   if meta.totem == "all" then
     for element, seconds in pairs(o.totems or {}) do self.totems[element] = { name = name, expires = now + seconds } end
