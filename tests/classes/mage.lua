@@ -1,124 +1,328 @@
--- Arcane Mage (Icy Veins' Forever guide): the leveling round of Arcane Blast,
--- Missiles, Frost Nova and Fire Blast; mana back; conjuring; the level 60 rotation.
+-- The Mage's guide (Profiles/Mage.lua): Frost, Arcane and Fire in a fight, the choices, mana back,
+-- conjuring, and which spec your talents pick.
 local T = ...
 local M = T.M
-local check, load, tick, cast, target, missing, journey, errors, nextText = T.check, T.load, T.tick, T.cast, T.target, T.missing, T.journey, T.errors, T.nextText
+local check, load, tick, target, missing, journey, errors, nextText = T.check, T.load, T.tick, T.target, T.missing, T.journey, T.errors, T.nextText
 
-local MAGE = {
-  [133] = { name = "Fireball", cost = 30 }, [8407] = { name = "Frostbolt", cost = 80 }, [8412] = { name = "Fire Blast", cost = 115 },
-  [8417] = { name = "Arcane Missiles", cost = 140 }, [865] = { name = "Frost Nova", cost = 55 },
-  [400574] = { name = "Arcane Blast", cost = 60 }, [1326079] = { name = "Arcane Wrath", cost = 140 },
-  [12051] = { name = "Evocation", cost = 0 }, [7301] = { name = "Frost Armor", cost = 60 },
-  [1461] = { name = "Arcane Intellect", cost = 100 }, [5504] = { name = "Conjure Water", cost = 60 },
-  [587] = { name = "Conjure Food", cost = 60 }, [5019] = { name = "Shoot", cost = 0 },
-}
-local function book(extra)
-  local spells, list = {}, {}
-  for id, sp in pairs(MAGE) do spells[id] = sp; list[#list + 1] = id end
-  for id, sp in pairs(extra or {}) do spells[id] = sp; list[#list + 1] = id end
-  return spells, list
+M.readable.mana = "rest"   -- this test sets your mana and looks at the advice that follows
+local COST = { ["Shoot"] = 0, ["Evocation"] = 0, ["Mana Gems"] = 0, ["Arcane Power"] = 0, ["Presence of Mind"] = 0, ["Combustion"] = 0 }
+local SHOOT_AND_GEMS = { ["Shoot"] = 1, ["Mana Gems"] = 28 }   -- not in Data/Spells.lua
+local ns, id
+-- Every talent there is, as in the game: also the ones without a point.
+local function talents(ranks)
+  local tree, seen = {}, {}
+  for _, name in pairs(ns.TalentLinks.iv.MAGE) do
+    if not seen[name] then seen[name] = true; tree[#tree + 1] = { name = name, rank = ranks[name] or 0, max = 5 } end
+  end
+  table.sort(tree, function(a, b) return a.name < b.name end)
+  M.P.tree = tree
+  M.fire("PLAYER_TALENT_UPDATE")
 end
-local spells, list = book()
-M.player({ class = "MAGE", className = "Mage", level = 27, mana = 1000, maxMana = 1000, spells = spells, book = list,
-  equipped = { [18] = 5240 } })
-local ns = load()
-check("mage profile chosen", ns.C.profile.spec == "Arcane", ns.C.profile.spec)
-check("Arcane Blast found by name", ns.C.spells["Arcane Blast"] and ns.C.spells["Arcane Blast"].id == 400574)
-
--- the guide's talent links: one point per level, talent spells where the milestones say
-local lv = ns.Engine.decodeBuild(ns.C.profile.builds[1].link, "MAGE", ns.TalentLinks)
-local at = function(level) return lv and lv[level - 9] and lv[level - 9].name end
-check("leveling link: Missile Barrage 15, Arcane Blast 20, Arcane Wrath 27", at(15) == "Missile Barrage" and at(20) == "Arcane Blast" and at(27) == "Arcane Wrath",
-  tostring(at(15)) .. " " .. tostring(at(20)) .. " " .. tostring(at(27)))
-check("leveling link: Arcane Power 42, Pyroblast 57, Heating Up 58", at(42) == "Arcane Power" and at(57) == "Pyroblast" and at(58) == "Heating Up",
-  tostring(at(42)) .. " " .. tostring(at(57)) .. " " .. tostring(at(58)))
-check("the leveling build is followed first", ns.C.buildsFor(ns.C.profile)[1].name:find("leveling", 1, true) ~= nil)
-
-local f = tick(ns)
-check("checklist: armor and Arcane Intellect", missing(ns):find("No armor") ~= nil and missing(ns):find("No Arcane Intellect") ~= nil, missing(ns))
-check("the armor icon is Frost Armor at 27", f.missing[1].spell == "Frost Armor", tostring(f.missing[1].spell))
-M.P.buffs = { ["Frost Armor"] = true, ["Arcane Intellect"] = true, ["Well Fed"] = true }
-M.fire("UNIT_AURA", "player")
-
--- out of water and food: conjure, not buy
-M.P.bag = { { id = 2589, count = 12, class = 7, sub = 5, name = "Linen Cloth", min = 1 } }
-M.advance(3); tick(ns)
-local function rowHint(label)
-  for _, r in ipairs(ns.Journey.frame.rows) do
-    if r.shown and r.label.text == label then return rawget(r, "hint") or "" end
+-- The points a player has spent at this level who follows a build of this spec.
+local function pointsOf(spec, build, level)
+  for _, p in ipairs(ns.Profiles.forClass("MAGE")) do
+    if p.spec == spec then
+      local ranks = {}
+      for i, step in ipairs(ns.C.buildsFor(p)[build].order) do if i + 9 <= level then ranks[step.name] = (ranks[step.name] or 0) + 1 end end
+      return ranks, p
+    end
   end
 end
-check("out of water: cast Conjure Water, not buy", (rowHint("Out of water") or ""):find("^Cast Conjure Water") ~= nil, tostring(rowHint("Out of water")))
-check("out of food: cast Conjure Food", (rowHint("Out of food") or ""):find("^Cast Conjure Food") ~= nil, tostring(rowHint("Out of food")))
-M.P.bag = nil
+-- A Mage of this level, trained, with the talents of that build. o: build, wand = false
+local function login(spec, level, o)
+  o = o or {}
+  M.player({ class = "MAGE", className = "Mage", level = level })
+  ClassCoachDB, ClassCoachCharDB = nil, nil
+  ns = load()
+  local ranks, profile = pointsOf(spec, o.build or 1, level)
+  local spells, book = {}, {}
+  id = {}
+  for key, meta in pairs(profile.spells) do
+    local data = ns.SpellData.MAGE[key]
+    local at = SHOOT_AND_GEMS[key] or data and not data.taughtBy and data.level or 99
+    if data and data.talent then at = ranks[key] and 1 or 99 end
+    if level >= at and not (key == "Shoot" and o.wand == false) then
+      id[key], book[#book + 1] = meta.ids[1], meta.ids[1]
+      spells[meta.ids[1]] = { name = key, cost = COST[key] or 20 }
+    end
+  end
+  M.player({ class = "MAGE", className = "Mage", level = level, mana = 2000, maxMana = 2000, spells = spells, book = book,
+    equipped = o.wand ~= false and { [18] = 5240 } or {} })
+  M.P.buffs = { ["Frost Armor"] = true, ["Arcane Intellect"] = true, ["Well Fed"] = true }
+  talents(ranks)
+  M.fire("SPELLS_CHANGED"); M.fire("PLAYER_EQUIPMENT_CHANGED"); M.advance(3)
+  tick(ns)
+  check(("%d points of the %s build make a %s Mage"):format(math.max(0, level - 9), spec, spec), level < 10 or ns.C.profile.spec == spec, ns.C.profile.spec)
+end
+local enemies = 0
+local function enemy(more)
+  enemies = enemies + 1
+  local t = { name = "Boar", level = 20, hostile = true, inMelee = false, guid = "Creature-" .. enemies }
+  for k, v in pairs(more or {}) do t[k] = v end
+  target(t)
+  return t
+end
+local function look(seconds) M.advance(seconds or 0.1); return tick(ns) end
+local function ring() return ns.Panel.frame.name.text end
+local function why() return ns.Panel.frame.why.text end
+-- What the ring says is pressed, `count` times; returns the names. The first press starts the fight.
+local function press(name, seconds)
+  local spell = id[name]
+  T.cast(spell)
+  if not M.P.combat then M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED") end
+  local cd = ns.C.profile.spells[name].cdTime
+  if type(cd) == "function" then cd = cd(ns.C.lastState) end
+  if cd and cd > 0 then M.P.cooldowns[spell] = M.now + cd end
+  look(seconds or 1.5)
+end
+local function follow(count, seconds)
+  local out = {}
+  look()
+  for i = 1, count do
+    out[i] = ring()
+    if not id[out[i]] then break end
+    press(out[i], seconds)
+  end
+  return table.concat(out, " > ")
+end
+local function round(what, count, expected, seconds)
+  local got = follow(count, seconds)
+  check(what, got == expected, got)
+end
+local function over() M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5); target(nil); look(20) end
+local function fresh(more) M.P.mana = 2000; M.P.cooldowns = {}; look(1); return enemy(more) end
+-- In a fight the number is hidden: the coach sees that you cannot pay for a spell any more.
+local function dry() M.P.mana = 10; look(1) end
+local function family(name)
+  for _, f in ipairs(ns.Engine.choices(ns.C.profile, ns.C.lastState)) do if f.id == name then return f end end
+end
+local function tip(fight)
+  for k, v in pairs({ castCount = {}, spentBy = {}, duration = 20, endPct = 80 }) do if fight[k] == nil then fight[k] = v end end
+  for _, rule in ipairs(ns.C.profile.tips) do local said = rule(fight, ns.C.lastState); if said then return said end end
+  return ""
+end
 
--- the pull: Frostbolt to slow, then the round
-target({ name = "Raptor", level = 26, hostile = true, guid = "Creature-27" })
-f = tick(ns)
-check("pull with Frostbolt", f.name.text == "Frostbolt", f.name.text)
-check("plan: Arcane Wrath, then the Blasts", nextText(f):find("^Arcane Wrath > Arcane Blast") ~= nil, nextText(f))
-cast(8407); M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true; M.advance(1.5); f = tick(ns)
-check("Arcane Wrath first in the fight", f.name.text == "Arcane Wrath", f.name.text)
-cast(1326079); M.P.cooldowns[1326079] = M.now + 60; M.advance(1.5); f = tick(ns)
-check("then Arcane Blast 1 of 3", f.name.text == "Arcane Blast" and f.why.text:find("1 of 3", 1, true) ~= nil, f.name.text .. " / " .. f.why.text)
-check("the chain shows the round", nextText(f):find("^Arcane Blast > Arcane Blast") ~= nil, nextText(f))
-check("the smart key leaves Frost Nova to its own key", not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).sequence:find("Frost Nova", 1, true))
-cast(400574); M.advance(1.5); f = tick(ns)
-check("Arcane Blast 2 of 3", f.name.text == "Arcane Blast" and f.why.text:find("2 of 3", 1, true) ~= nil, f.why.text)
-cast(400574); M.advance(1.5); cast(400574); M.advance(1.5); f = tick(ns)
-check("after three: Arcane Missiles", f.name.text == "Arcane Missiles", f.name.text)
-cast(8417); M.advance(5); f = tick(ns)
-check("then Frost Nova", f.name.text == "Frost Nova", f.name.text)
-cast(865); M.P.cooldowns[865] = M.now + 25; M.advance(1.5); f = tick(ns)
-check("then Fire Blast while the stacks drop", f.name.text == "Fire Blast", f.name.text)
-cast(8412); M.P.cooldowns[8412] = M.now + 8; M.advance(1.5); f = tick(ns)
-check("then the wand, not a fourth Blast", f.name.text == "Shoot", f.name.text)
-M.advance(15); f = tick(ns)
-check("stacks gone: a new round of Arcane Blast", f.name.text == "Arcane Blast" and f.why.text:find("1 of 3", 1, true) ~= nil, f.name.text .. " / " .. f.why.text)
--- Missiles early (Missile Barrage lit it up): the round ends there
-cast(400574); M.advance(1.5); cast(8417); M.advance(3); f = tick(ns)
-check("Missiles cast early: no Blast until the stacks drop", f.name.text ~= "Arcane Blast", f.name.text)
--- a new enemy while the stacks are up: no new round yet
-target({ name = "Raptor", level = 26, hostile = true, guid = "Creature-28" })
-f = tick(ns)
-check("new enemy, stacks still up: no Arcane Blast yet", f.name.text ~= "Arcane Blast", f.name.text)
--- low mana: Evocation
-M.P.mana = 120; M.advance(1); f = tick(ns)
-check("low mana: Evocation", f.name.text == "Evocation", f.name.text)
-M.P.mana = 1000
-M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
+---------------------------------------------------------------------------
+-- Frost
+---------------------------------------------------------------------------
+login("Frost", 1, { wand = false })
+check("a new Mage: Frost, and its leveling build", ns.C.profile.spec == "Frost" and ns.C.talentState.build.name:find("Frost leveling", 1, true) ~= nil, ns.C.profile.spec)
+fresh(); round("level 1: Fireball", 3, "Fireball > Fireball > Fireball"); over()
+
+login("Frost", 8)
+fresh(); round("level 8: Frostbolt, Fire Blast to finish, the wand", 5, "Frostbolt > Frostbolt > Frostbolt > Fire Blast > Shoot"); over()
+M.P.mana = 700; M.P.cooldowns = {}; enemy()
+round("half your mana: one Frostbolt less, then the wand", 3, "Frostbolt > Frostbolt > Shoot"); over()
+
+login("Frost", 24)
+local foe = fresh()
+check("the pull: Frostbolt from far away", (look() and ring()) == "Frostbolt" and why():find("far away", 1, true) ~= nil, ring() .. " " .. why())
+press("Frostbolt"); press("Frostbolt")
+foe.inMelee = true; look()
+check("it reached you: Frost Nova, and what comes after it", ring() == "Frost Nova" and why():find("then Frostbolt and Ice Lance", 1, true) ~= nil, ring() .. " " .. why())
+check("the smart key leaves the spells of one moment to their own keys", not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).sequence:find("Frost Nova", 1, true)
+  and not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).sequence:find("Ice Lance", 1, true))
+press("Frost Nova"); foe.inMelee = false; look()
+check("frozen: not Ice Lance yet, it would break the ice", ring() == "Frostbolt" and why():find("walk back", 1, true) ~= nil, ring() .. " " .. why())
+check("the plan: Ice Lance right behind it", nextText(ns.Panel.frame):find("^Ice Lance") ~= nil, nextText(ns.Panel.frame))
+M.P.cast = { id = id["Frostbolt"], from = M.now, ends = M.now + 2.5 }; M.fire("UNIT_SPELLCAST_START", "player", "g", id["Frostbolt"]); look(2)
+check("while you cast it: Ice Lance is next", ring() == "Ice Lance", ring())
+M.P.cast = nil; press("Frostbolt", 0.3); check("and just after", ring() == "Ice Lance", ring())
+press("Ice Lance"); check("then Ice Lance waits", ring() ~= "Ice Lance", ring())
+M.P.cooldowns[id["Ice Lance"]] = nil; look(6)
+check("never on an enemy that is not frozen", ring() ~= "Ice Lance", ring())
+M.P.lit = { [id["Ice Lance"]] = true }; look()
+check("unless the game lights it up", ring() == "Ice Lance", ring())
+M.P.lit = nil; look()
+over()
+
+login("Frost", 33)
+fresh({ inMelee = true }); press("Frostbolt"); press("Frost Nova"); press("Frostbolt", 0.2); press("Ice Lance")
+press("Fire Blast")   -- not again for 8 seconds
+check("next to you again, no Frost Nova: Cone of Cold to get away", ring() == "Cone of Cold" and why():find("slows it", 1, true) ~= nil, ring() .. " " .. why())
+over()
+M.P.group = true; fresh({ inMelee = true }); look()
+check("in a group the tank goes first", why():find("let the tank hit it first", 1, true) ~= nil, why())
+press("Frostbolt")
+check("...and no Frost Nova there", ring() == "Frostbolt", ring())
+M.P.plates = {}
+for i = 1, 3 do M.P.plates["nameplate" .. i] = { name = "Rat", level = 30, hostile = true, guid = "Rat-" .. i, fighting = true }; M.fire("NAME_PLATE_UNIT_ADDED", "nameplate" .. i) end
+look()
+check("a group against many: Cone of Cold", ns.C.lastState:enemies() >= 3 and ring() == "Cone of Cold" and why():find("Three or more", 1, true) ~= nil, ns.C.lastState:enemies() .. " " .. ring())
+press("Cone of Cold"); check("then Blizzard", ring() == "Blizzard", ring())
+M.P.plates, M.P.group = nil, nil; for i = 1, 3 do M.fire("NAME_PLATE_UNIT_REMOVED", "nameplate" .. i) end
+over()
+
+login("Frost", 50)
+fresh({ elite = true })
+round("elite at 50: Ice Barrier, five Frostbolts, Cone of Cold", 8, "Ice Barrier > Frostbolt > Frostbolt > Frostbolt > Frostbolt > Frostbolt > Cone of Cold > Frostbolt")
+dry()
+check("almost no mana on an elite: Evocation", ring() == "Evocation", ring())
+over()
+fresh(); look()
+look(60); check("Ice Barrier again before a pull once it runs out", ring() == "Ice Barrier", ring())
+press("Ice Barrier"); press("Frostbolt"); dry()
+check("a normal enemy: the wand ends it, Evocation waits", ring() == "Shoot", ring())
+over()
+-- points in another order: what you lack is not advised, what you have is
+talents({ ["Improved Frostbolt"] = 5, ["Winter's Chill"] = 3 }); look(3)
+check("three points in Winter's Chill: nine Frostbolts, not five", (function()
+  fresh({ elite = true }); press("Ice Barrier")
+  for _ = 1, 5 do press("Frostbolt") end
+  local after5 = ring()
+  for _ = 1, 4 do press("Frostbolt") end
+  return after5 ~= "Cone of Cold" and ring() == "Cone of Cold"
+end)(), ring())
+over()
+
+-- Frost: which armor, and buffs for friends
+M.P.buffs = { ["Mage Armor"] = true }; M.fire("UNIT_AURA", "player"); look(2)
+check("alone: Ice Armor, also when Mage Armor is on", family("armor").pick == "Ice Armor" and missing(ns):find("Better: Ice Armor", 1, true) ~= nil, missing(ns))
+check("no Arcane Intellect: said", missing(ns):find("No Arcane Intellect", 1, true) ~= nil, missing(ns))
+M.P.group = true; look(2)
+check("in a group: Mage Armor", family("armor").pick == "Mage Armor" and missing(ns):find("Better", 1, true) == nil, missing(ns))
+M.P.group = nil
+M.P.buffs = { ["Ice Armor"] = true, ["Arcane Brilliance"] = true }; M.fire("UNIT_AURA", "player"); look(2)
+check("Arcane Brilliance from another Mage is just as good", missing(ns):find("Intellect", 1, true) == nil, missing(ns))
+local friend = { class = "PRIEST", level = 50, player = true, hostile = false, name = "Friend", guid = "Player-7", buffs = {} }
+target(friend); look()
+check("a friend with mana: Arcane Intellect", ring() == "Arcane Intellect", ring())
+friend.buffs = { ["Arcane Brilliance"] = true }; look(3)
+check("...not when he has Arcane Brilliance", ring() ~= "Arcane Intellect", ring())
+friend.buffs, friend.class = {}, "WARRIOR"; look(3)
+check("...and not a Warrior", ring() ~= "Arcane Intellect", ring())
 target(nil)
 
--- level 60, an elite: Arcane Power, then the Arcane Fire rotation
-spells, list = book({ [12042] = { name = "Arcane Power", cost = 0 }, [18809] = { name = "Pyroblast", cost = 440 },
-  [10054] = { name = "Conjure Mana Ruby", cost = 1470 }, [1318827] = { name = "Mana Gems", cost = 0 },
-  [22783] = { name = "Mage Armor", cost = 300 } })
-M.player({ class = "MAGE", className = "Mage", level = 60, mana = 5000, maxMana = 5000, spells = spells, book = list,
-  equipped = { [18] = 5240 } })
-M.P.buffs = { ["Mage Armor"] = true, ["Arcane Intellect"] = true, ["Well Fed"] = true }
-M.fire("PLAYER_LEVEL_UP", 60); M.fire("SPELLS_CHANGED"); M.advance(3)
-f = tick(ns)
-check("no gem in the bag: conjure one (journey tip)", journey(ns):find("No mana gem", 1, true) ~= nil, journey(ns))
-target({ name = "Lord", level = 60, hostile = true, elite = true, guid = "Creature-60" })
-f = tick(ns)
-check("60: pull with Pyroblast", f.name.text == "Pyroblast", f.name.text)
-cast(18809); M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true; M.advance(1.5); f = tick(ns)
-check("elite: Arcane Power first", f.name.text == "Arcane Power", f.name.text)
-cast(12042); M.P.cooldowns[12042] = M.now + 180; M.advance(1.5); f = tick(ns)
-check("then Arcane Wrath", f.name.text == "Arcane Wrath", f.name.text)
-cast(1326079); M.P.cooldowns[1326079] = M.now + 60; M.advance(1.5); f = tick(ns)
-check("then Fire Blast for Heating Up", f.name.text == "Fire Blast" and f.why.text:find("Heating Up", 1, true) ~= nil, f.name.text .. " / " .. f.why.text)
-cast(8412); M.P.cooldowns[8412] = M.now + 8; M.advance(1.5); f = tick(ns)
-check("then Arcane Blast: keep 4 stacks", f.name.text == "Arcane Blast" and f.why.text:find("4 stacks", 1, true) ~= nil, f.name.text .. " / " .. f.why.text)
-for _ = 1, 4 do cast(400574); M.advance(1.5) end
-f = tick(ns)
-check("still Arcane Blast after four (no Missiles without the glow)", f.name.text == "Arcane Blast", f.name.text)
-M.P.cooldowns[8412] = nil; cast(8412); M.P.cooldowns[8412] = M.now + 8; M.advance(1.5); f = tick(ns)
-check("two Fire Blasts: Pyroblast", f.name.text == "Pyroblast", f.name.text)
-M.P.mana = 100; M.advance(1); f = tick(ns)
-check("low mana, no gem in the bags: Evocation, not the gem", f.name.text == "Evocation", f.name.text)
-M.P.items[8008] = 1; M.advance(1); f = tick(ns)
-check("low mana with a Mana Ruby: the gem first", f.name.text == "Mana Gems", f.name.text)
-M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
+-- the goals after a fight
+check("tip: Ice Lance on what is not frozen", tip({ castCount = { ["Ice Lance"] = 4, Frostbolt = 3 } }):find("weak on an enemy that is not frozen", 1, true) ~= nil)
+check("tip: frozen, but no Ice Lance", tip({ castCount = { ["Frost Nova"] = 1, Frostbolt = 5 } }):find("did not use Ice Lance", 1, true) ~= nil)
+check("tip: no Frost Nova in a long fight", tip({ castCount = { Frostbolt = 5 } }):find("freeze it with Frost Nova", 1, true) ~= nil)
+check("a good fight: no tip", tip({ castCount = { ["Frost Nova"] = 1, ["Ice Lance"] = 1, Frostbolt = 5, Shoot = 1 } }) == "")
+
+-- out of water and food: conjure, not buy
+login("Frost", 28)
+M.P.bag = { { id = 2589, count = 12, class = 7, sub = 5, name = "Linen Cloth", min = 1 } }
+look(3)
+local function rowHint(label)
+  for _, r in ipairs(ns.Journey.frame.rows) do if r.shown and r.label.text == label then return rawget(r, "hint") or "" end end
+  return ""
+end
+check("out of water: cast Conjure Water, not buy", rowHint("Out of water"):find("^Cast Conjure Water") ~= nil, rowHint("Out of water"))
+check("out of food: cast Conjure Food", rowHint("Out of food"):find("^Cast Conjure Food") ~= nil, rowHint("Out of food"))
+M.P.bag = nil; look(3)
+check("no gem in the bag: conjure one", journey(ns):find("No mana gem", 1, true) ~= nil, journey(ns))
+fresh({ elite = true }); press("Frostbolt"); dry()
+check("low mana, no gem in the bags: not the gem", ring() == "Evocation", ring())
+M.P.items[5514] = 1; look(1)
+check("low mana with a gem: the gem first", ring() == "Mana Gems", ring())
+over()
+
+---------------------------------------------------------------------------
+-- Which spec, by your talents: Arcane before, Frost from now on
+---------------------------------------------------------------------------
+talents(pointsOf("Arcane", 1, 28)); look(3)
+check("points of the Arcane build: Arcane", ns.C.profile.spec == "Arcane", ns.C.profile.spec)
+for level = 12, 60 do
+  talents(pointsOf("Arcane", 1, 28)); look(3)
+  talents(pointsOf("Frost", 1, level)); look(3)
+  if ns.C.profile.spec ~= "Frost" or not ns.C.talentState.build.name:find("Frost leveling", 1, true) then
+    check("respec from Arcane to Frost at level " .. level, false, ns.C.profile.spec .. " " .. ns.C.talentState.build.name)
+  end
+end
+check("after that respec the Frost build is the one to follow", ns.C.talentState.build.name:find("Frost leveling", 1, true) ~= nil)
+for _, build in ipairs({ 2, 3 }) do
+  talents(pointsOf("Frost", build, 60)); look(3)
+  check("a Frost build for level 60 is Frost too: " .. build, ns.C.profile.spec == "Frost", ns.C.profile.spec)
+end
+local PREREQUISITE = { ["Fingers of Frost"] = "Ice Lance", ["Ice Barrier"] = "Cold Snap" }
+local ROWS = { ["Precision"] = 1, ["Improved Frostbolt"] = 1, ["Frost Warding"] = 1, ["Ice Shards"] = 2, ["Frostbite"] = 2, ["Permafrost"] = 2, ["Improved Frost Nova"] = 2,
+  ["Frost Channeling"] = 3, ["Improved Blizzard"] = 3, ["Ice Lance"] = 3, ["Arctic Reach"] = 4, ["Ice Block"] = 4, ["Shatter"] = 4,
+  ["Improved Cone of Cold"] = 5, ["Cold Snap"] = 5, ["Fingers of Frost"] = 5, ["Winter's Chill"] = 6, ["Ice Barrier"] = 7 }
+local _, frost = pointsOf("Frost", 1, 60)
+for i, build in ipairs(ns.C.buildsFor(frost)) do
+  local spent, has, bad = 0, {}, nil
+  for point, step in ipairs(build.order) do
+    local row, needs = ROWS[step.name], PREREQUISITE[step.name]
+    if row and spent < 5 * (row - 1) or needs and not has[needs] then bad = bad or (point + 9 .. " " .. step.name) end
+    if row then spent = spent + 1 end
+    has[step.name] = true
+  end
+  check("the game allows every point of Frost build " .. i .. " in this order", bad == nil, bad)
+end
+
+---------------------------------------------------------------------------
+-- Arcane
+---------------------------------------------------------------------------
+login("Arcane", 28)
+local lv = ns.Engine.decodeBuild(ns.C.profile.builds[1].link, "MAGE", ns.TalentLinks)
+local function at(level) return lv[level - 9].name end
+check("the leveling link takes the talents where the milestones say", at(15) == "Missile Barrage" and at(20) == "Arcane Blast" and at(27) == "Arcane Wrath" and at(42) == "Arcane Power"
+  and at(57) == "Pyroblast" and at(58) == "Heating Up")
+fresh()
+round("28: Frostbolt, Arcane Wrath, the round of three, Arcane Missiles, Fire Blast, the wand", 9,
+  "Frostbolt > Arcane Wrath > Arcane Blast > Arcane Blast > Arcane Blast > Arcane Wrath > Arcane Missiles > Fire Blast > Shoot")
+over()
+
+login("Arcane", 22)
+foe = fresh(); press("Frostbolt")
+check("Arcane Blast counts the round", ring() == "Arcane Blast" and why():find("1 of 3", 1, true) ~= nil, why())
+press("Arcane Blast"); check("...the second", why():find("2 of 3", 1, true) ~= nil, why())
+press("Arcane Blast"); press("Arcane Blast"); press("Arcane Missiles", 5); press("Fire Blast")
+check("then the wand, not a fourth Blast", ring() == "Shoot", ring())
+look(12); check("stacks gone: a new round", ring() == "Arcane Blast" and why():find("1 of 3", 1, true) ~= nil or ring() == "Fire Blast", ring() .. " " .. why())
+press("Arcane Blast"); press("Arcane Missiles", 3)
+check("Missiles cast early: no Blast until the stacks drop", ring() ~= "Arcane Blast", ring())
+enemy(); look()
+check("a new enemy while the stacks are up: no new round yet", ring() ~= "Arcane Blast", ring())
+M.P.lit = { [id["Arcane Missiles"]] = true }; look()
+check("Arcane Missiles lights up: at once", ring() == "Arcane Missiles", ring())
+M.P.lit = nil; over()
+
+login("Arcane", 60, { build = 2 })
+M.P.group = true; foe = fresh({ elite = true }); look()
+check("60: pull with Pyroblast, after the tank", ring() == "Pyroblast" and why():find("let the tank", 1, true) ~= nil, ring() .. " " .. why())
+round("60 in a group: three stacks, Arcane Power, Pyroblast after two Fire Blasts, then Arcane Wrath without a cast time", 10,
+  "Pyroblast > Fire Blast > Arcane Blast > Arcane Blast > Arcane Blast > Arcane Power > Fire Blast > Pyroblast > Presence of Mind > Arcane Wrath")
+check("never two Pyroblasts in a row", ring() ~= "Pyroblast", ring())
+M.P.group = nil; over()
+look(2); check("Arcane wears Mage Armor, also alone", family("armor").pick == "Mage Armor", family("armor").pick)
+check("tip: too many Arcane Blasts", tip({ castCount = { ["Arcane Blast"] = 7, ["Arcane Missiles"] = 1 }, endPct = 20 }):find("each one costs more", 1, true) == nil
+  and tip({ castCount = { ["Arcane Blast"] = 8, ["Arcane Missiles"] = 1 }, endPct = 20 }):find("each one costs more", 1, true) ~= nil)
+
+---------------------------------------------------------------------------
+-- Fire
+---------------------------------------------------------------------------
+login("Fire", 60, { build = 3 })
+M.P.group = true; fresh({ elite = true })
+round("60 in a group: Pyroblast, five Scorches, Combustion, Fire Blast, one Arcane Blast, Fireball", 10,
+  "Pyroblast > Scorch > Scorch > Scorch > Scorch > Scorch > Combustion > Fire Blast > Arcane Blast > Fireball")
+look(6); press("Fire Blast")
+check("two Fire Blasts: Pyroblast", ring() == "Pyroblast", ring())
+press("Pyroblast"); look(12); check("Scorch again before the five run out", ring() == "Scorch" and why():find("Refresh", 1, true) ~= nil, ring() .. " " .. why())
+M.P.group = nil; over()
+login("Fire", 60, { build = 4 })
+fresh({ elite = true }); for _ = 1, 6 do press("Scorch") end; press("Fire Blast")
+check("the build with Frost: Frostfire Bolt instead of Fireball", ring() == "Frostfire Bolt", ring())
+over()
+login("Fire", 50)
+foe = fresh(); look()
+check("a normal enemy: Frostfire Bolt, no slow Pyroblast", ring() == "Frostfire Bolt", ring())
+round("50: Frostfire Bolt, two Arcane Blasts, Arcane Missiles, Fire Blast, then Scorch when it is close", 5,
+  "Frostfire Bolt > Arcane Blast > Arcane Blast > Arcane Missiles > Fire Blast")
+foe.inMelee = true; press("Frost Nova"); M.P.cooldowns[id["Cone of Cold"]] = M.now + 60; look()
+check("close: Scorch", ring() == "Scorch", ring())
+foe.inMelee = false; look(); check("far away: Fireball", ring() == "Fireball", ring())
+over()
+
+---------------------------------------------------------------------------
+-- All three
+---------------------------------------------------------------------------
+for _, spec in ipairs({ "Frost", "Arcane", "Fire" }) do
+  login(spec, 60)
+  fresh(); press("Fireball")
+  local s = setmetatable({ targetCasting = true }, { __index = ns.C.lastState })
+  check(spec .. ": an enemy that casts: Counterspell", ns.Engine.next(ns.C.profile, s).key == "Counterspell")
+  over()
+end
 check("no errors logged", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
 check("no tick error", ns.C.lastError == nil, ns.C.lastError)
