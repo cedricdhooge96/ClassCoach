@@ -21,6 +21,8 @@ end
 --   readable  the game says which perks you have. When it does not, nothing is said about what is bought or next
 --   rows      { { id, name, icon, tree, from, to, max, count, have, taken, why } }, in the order to buy
 --   next      the row to buy from now, with `rank` (the rank that comes)
+--   none      the account has no point yet (nil when the game does not say)
+--   full      this character can spend no more, so `next` is only what the list still misses
 --   earned, spent, free, cap, waiting (the game says you cannot buy `next`, though a point is free)
 --   outside   points in perks that are not on the list: { { name, ranks } }
 --   short     how many points of the list no longer fit under the cap
@@ -37,6 +39,8 @@ function Engine.legacy(data, who, have, choice)
   local order = data.orders[goal.order({ level = who.level, class = who.class, pair = pairFits(data, have) })]
   local plan = { goal = goal.id, goalName = goal.name, reason = reason, about = order.about, rows = {}, readable = true,
     earned = have.earned, spent = have.spent, free = have.free, cap = have.cap, outside = {}, faded = {}, short = 0 }
+  if have.earned then plan.none = have.earned == 0 and (have.spent or 0) == 0 and (have.free or 0) == 0 end
+  plan.full = have.cap ~= nil and have.spent ~= nil and have.spent >= have.cap
   local wanted, left = {}, 0
   for i, entry in ipairs(order) do
     local id, count = entry[1], entry[2]

@@ -15,7 +15,7 @@
 --   What no page says is marked "own judgement" below.
 local _, ns = ...
 
--- tree    which of the three trees; TREES has the game's number of each
+-- tree    which of the three trees; `trees` below has the game's number of each
 -- node    the game's number of the perk. Never look one up by name: names are translated.
 -- gate    points you must have spent in that tree first; needs = the perk that must be full first
 -- does    what it does, for the page
@@ -130,7 +130,7 @@ local GOALS = {
     if who.level >= PAIR_ENDS then return "lasting" end
     return who.pair and "pair" or "few"
   end },
-  { id = "rivals", name = "Leveling on a PvP realm", order = function(who)
+  { id = "rivals", name = "Leveling on a PvP realm", order = function(who)   -- both switches: own judgement
     if who.level >= PAIR_ENDS then return "world" end
     return who.pair and "rivals" or "few"
   end },

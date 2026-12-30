@@ -35,7 +35,7 @@ A profile never calls the game: it reads `s` (below). Many values are hidden in 
 | `conjure` | `{ drink = "Conjure Water", food = "Conjure Food" }`: spells instead of a shop |
 | `advice`, `tips`, `macros`, `smart`, `bars`, `supplies`, `milestones` | below |
 
-What the trainer teaches at each level, and whether to buy mana potions, the engine works out itself.
+What the trainer teaches at each level, whether to buy mana potions, and which Legacy perk comes next (`Data/Legacy.lua`), the engine works out itself.
 
 ## Spells
 

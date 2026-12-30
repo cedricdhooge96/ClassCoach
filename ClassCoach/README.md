@@ -13,6 +13,7 @@ It works in Forever (patch 1.60.x) and in no other version of the game. There it
 - **After a fight.** Above the ring, for a few seconds: how it went, and one thing to do better in the next fight.
 - **What to use.** Which blessing, armor, aura or stance to use now, why, and when another one is better.
 - **Your talents.** In the game's talent window the next talent of your build is lit.
+- **Your Legacy points.** Which perk to take next for what you like to do, why, and which points are the least work to earn. ClassCoach never spends one for you.
 - **The journey list.** Everything outside the fight: where to go, what to train, food, repairs, professions.
 
 ## Install
@@ -36,6 +37,7 @@ The setup page opens by itself the first time you log in with a character. `/coa
 |---|---|
 | `/coach` | Opens the settings window. The minimap's addon menu does the same |
 | `/coach use` | Which buff, armor or stance to use now, and why |
+| `/coach legacy` | Your Legacy points: which perk to take next, and why |
 | `/coach smart 1` | Puts the smart key on 1. Any key works |
 | `/coach bar` | Puts your spells on empty buttons of your action bars |
 | `/coach build` | Your talent build, and where you are in it |
@@ -83,6 +85,7 @@ If a mistake is hard to find, you can record a **debug trace**. It is off until 
 - The ring, the true mana bar, the pulse, the demo and the drink reminder take their ideas from **Sigil** by Narsil (github.com/thaoms/sigil), an addon for Forever. No code and no artwork were taken: Sigil is all rights reserved.
 - The tables that read talent calculator links come from **Zbuilds** by Zael98 (github.com/Zael98/Zbuilds), MIT License.
 - The profession steps follow the Forever guides on **wow-professions.com**.
+- The advice on Legacy points follows **Method**, **Icy Veins** and **Spawnwise**; its page names them, with their dates.
 - The guides behind each class are named on the page *What to use*, with their dates.
 - Fonts (optional, off by default): **Inter** by The Inter Project Authors and **Marcellus** by Astigmatic, both under the SIL Open Font License. The licences are in the folder `Fonts`.
 - ClassCoach itself: MIT License.

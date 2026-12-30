@@ -1254,9 +1254,12 @@ function API.legacy(data)
   end
   -- one currency for the three trees: any of them has the answer
   for name, tree in pairs(data.trees) do
-    local list = config[name] and not out.free and try(C_Traits.GetTreeCurrencyInfo, config[name], tree, true)
-    local points = type(list) == "table" and field(list, 1)
-    out.free, out.spent, out.cap = count(field(points, "quantity"), 1000), count(field(points, "spent"), 1000), count(field(points, "maxQuantity"), 1000)
+    local points = config[name] and field(try(C_Traits.GetTreeCurrencyInfo, config[name], tree, true), 1)
+    local free = count(field(points, "quantity"), 1000)
+    if free then
+      out.free, out.spent, out.cap = free, count(field(points, "spent"), 1000), count(field(points, "maxQuantity"), 1000)
+      break
+    end
   end
   -- Nobody has seen yet whether "spent" is of this tree or of all three, nor whether "quantity" stops at the cap.
   if out.spent then out.spent = math.max(out.spent, ranks) end

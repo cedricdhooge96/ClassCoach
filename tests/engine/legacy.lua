@@ -109,6 +109,14 @@ C_Traits.GetNodeInfo = real
 has(3, {}, { clicked = { [THRILL] = 3 } })
 p = plan(30)
 check("clicked and not applied: still free, and the coach waits", p.free == 3 and p.spent == 0 and p.next.have == 0 and p.waiting == true)
+local config = C_Traits.GetConfigIDByTreeID
+for _, gone in ipairs({ 1187, 1188, 1189 }) do
+  has(3)
+  C_Traits.GetConfigIDByTreeID = function(tree) if tree ~= gone then return config(tree) end end
+  p = plan(30)
+  check("one tree missing (" .. gone .. "): the points are still read, whichever tree answers", p.free == 3 and p.spent == 0 and p.cap == 16, tostring(p.free))
+end
+C_Traits.GetConfigIDByTreeID = config
 has(20, { [THRILL] = 5 })
 p = plan(30)
 check("more points than one character may spend", p.earned == 20 and p.cap == 16 and p.free == 11, p.free)
@@ -198,9 +206,12 @@ check("Reinforce in two parts: the second says which ranks", page.rows[4].later.
   page.rows[6].name.text)
 ns.C.class = "WARLOCK"; look()
 check("at 60: what to do about Talented", page.warning.text:find("Well Rested and Talented do nothing at level 60", 1, true) == 1, page.warning.text)
+M.P.legacy.ranks[MEDICINE], M.P.legacy.ranks[THRILL] = 1, 5; look()
+check("all 16 spent elsewhere: no row says it is next", page.nextHead.text == "All your points are spent" and not page.rows[1].pill.shown and page.rows[1].later.text == "0 of 2",
+  page.nextHead.text)
 ClassCoachCharDB.legacyGoal = "auto"; ns.C.level = 30; M.P.level = 30
 M.P.legacy = nil; look()
-check("no points yet: how to get the first, and no word about what you have", page.points.text:find("You have no Legacy points yet", 1, true) == 1 and page.nextHead.text == ""
+check("no points yet: how to get the first, and no word about what you have", page.points.text:find("You have no Legacy points yet", 1, true) == 1 and page.nextHead.text == "With your first point: Thrill of Adventure"
   and page.rows[1].later.text == "5 points" and not page.rows[1].pill.shown, page.points.text)
 C_MajorFactions.GetCurrentRenownLevel, real = function() return M.SECRET end, C_MajorFactions.GetCurrentRenownLevel
 look()

@@ -12,7 +12,7 @@ local S, C = ns.Style, ns.Style.COLORS
 local function points(n) return n == 1 and "1 point" or n .. " points" end
 
 local function yourPoints(plan)
-  if plan.earned == 0 and not ((plan.spent or 0) > 0 or (plan.free or 0) > 0) then
+  if plan.none then
     return "You have no Legacy points yet. The first one opens the Legacy window: for most players at level 25, or when a crafting profession reaches 150."
   end
   local parts = {}
@@ -29,13 +29,15 @@ end
 -- The line in gold, and the one under it.
 local function nextStep(plan)
   local name = ns.Engine.nextLegacy(plan)
-  if not plan.readable then
+  if plan.none then
+    return "With your first point: " .. plan.rows[1].name, plan.rows[1].why
+  elseif not plan.readable then
     return "", "I cannot see which perks you have. Take the first one on this list that you do not have yet."
   elseif not name then
     return "You have everything on this list", (plan.free or 0) > 0 and "You have a point left: pick another goal above, or take what you like." or ""
   elseif plan.waiting then
     return "Next: " .. name, "The game does not let you take it right now. Look in the Legacy window (Y): maybe you clicked a perk and did not press Apply yet."
-  elseif plan.cap and plan.spent and plan.spent >= plan.cap then
+  elseif plan.full then
     return "All your points are spent", "The rest of this list needs points that you have in other perks."
   end
   return ((plan.free or 0) > 0 and "Take now: " or "With your next point: ") .. name, plan.next.why
@@ -63,7 +65,7 @@ end
 local function looks(plan)
   local out = {}
   for i, row in ipairs(plan.rows) do
-    local isNext = row == plan.next
+    local isNext = row == plan.next and not plan.full
     local name = row.name
     if row.from > 1 then name = ("%s, ranks %d to %d"):format(name, row.from, row.to) end
     out[i] = { name = isNext and ns.Engine.nextLegacy(plan) or name, icon = row.icon, text = row.why .. " (" .. row.tree .. ")",
@@ -76,7 +78,7 @@ end
 -- Everything that decides what the page shows: it is only laid out again when that changes.
 local function signature(plan, who, challenges)
   local out = { plan.goal, plan.about, tostring(plan.reason), tostring(plan.earned), tostring(plan.spent), tostring(plan.free), tostring(plan.cap),
-    tostring(plan.waiting), who.level, tostring(plan.short), table.concat(plan.faded, ",") }
+    tostring(plan.waiting), tostring(plan.none), tostring(plan.readable), who.level, tostring(plan.short), table.concat(plan.faded, ",") }
   for _, row in ipairs(plan.rows) do out[#out + 1] = row.name .. tostring(row.have) .. tostring(row.icon) end
   for _, o in ipairs(plan.outside) do out[#out + 1] = o.name .. o.ranks end
   return table.concat(out, ";") .. table.concat(challenges, ";")
