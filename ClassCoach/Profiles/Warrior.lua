@@ -211,6 +211,10 @@ local PULL_MACRO = { name = "CC Pull", about = "Goes to Battle Stance, then char
       if not (s:known("Charge") and s:known("Battle Stance") and s:have({ "Defensive Stance", "Berserker Stance" })) or maybeVanguard(s) then return nil end
       return ("#showtooltip %s\n/startattack [harm,nodead]\n/cast [nocombat,stance:2/3] %s\n/cast %s")
         :format(s.spells["Charge"].name, s.spells["Battle Stance"].name, s.spells["Charge"].name)
+    end,
+    was = function(s, now)   -- with Vanguard: useless once the talent is gone, or the other talent set is on
+      return now == ("#showtooltip %s\n/startattack [harm,nodead]\n/cast [nocombat,stance:3] %s\n/cast %s")
+        :format(s.spells["Charge"].name, s.spells["Defensive Stance"].name, s.spells["Charge"].name)
     end }
 -- Method (one source): in Forever a strike you cannot pay for does not start your swings.
 local STRIKE_MACRO = { name = "CC Strike", about = "Heroic Strike, and it starts your swings.",

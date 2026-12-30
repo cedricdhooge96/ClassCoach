@@ -2,7 +2,7 @@
 
 ## 1.2.0
 
-**Your own macros are safe.** If you changed a `CC` macro, ClassCoach put its own text back at your next login. Now it leaves every text that is not its own. Do you want the coach's text again? Type `/coach macros` and the name, for example `/coach macros CC Pull`.
+**Your own macros are safe.** If you changed a `CC` macro, ClassCoach put its own text back at your next login. Now it leaves every text that is not its own. Do you want the coach's text again? Type `/coach macros` and the name, for example `/coach macros CC Pull`. A macro from before 1.0 may keep its old text too: `/coach macros` says which ones are not the coach's.
 
 **Every macro says what it does and why.** You find it in `/coach macros`, in the settings (page Action bars), and on the journey list when a new one becomes possible. `/coach bar` now only makes the macros that get a button. You have five at most.
 

@@ -352,7 +352,7 @@ end
 
 -- One macro for the player to read: what it does, why it is no plain button, and where it is now.
 -- m = { name, about, why }, how = an answer of C.saveMacro or C.macroState
-local WHERE = { none = "not made yet", yours = "changed by you", full = "not made: your list of macros is full", combat = "not made: you are in a fight" }
+local WHERE = { none = "not made yet", yours = "not the coach's text", full = "not made: your list of macros is full", combat = "not made: you are in a fight" }
 function C.macroLine(m, how)
   local where = WHERE[how] or how and (API.macroOnBar(m.name) and "on your bar" or "not on a bar") or "the game does not say what it holds"
   return ("%s (%s): %s %s"):format(m.name, where, m.about, m.why)
@@ -373,9 +373,9 @@ local function newMacros()
   return out
 end
 
--- 1.2 stopped making these. What the player still has works on and is his: the addon never deletes a macro.
+-- 1.2, or a version before it, stopped making these. What the player still has works on and is his: the addon never deletes a macro.
 -- Said once to who played before. Not in the upgrade step: the game may not have his macros yet then.
-local RETIRED = { "CC Agony", "CC Armor", "CC Burst", "CC Crit", "CC Demon", "CC Drop Bubble", "CC Flash", "CC Heal", "CC Innervate", "CC Kick", "CC Open",
+local RETIRED = { "CC Agony", "CC Armor", "CC Attack", "CC Burst", "CC Crit", "CC Demon", "CC Drop Bubble", "CC Flash", "CC Heal", "CC Innervate", "CC Kick", "CC Open",
   "CC Pull", "CC Repent", "CC Self Heal", "CC Shield", "CC Shock", "CC Taunt", "CC Tea", "CC Totems" }
 function C.retiredMacros()
   if not ClassCoachCharDB.retiredMacros or not C.entered or (API.ownMacros() or 0) == 0 then return end
@@ -406,7 +406,6 @@ function C.syncMacros(onlyExisting, renew)
   if onlyExisting and (ClassCoachDB.autoMacros == false or C.macrosPaused) then return {} end
   local now = GetTime()
   if onlyExisting then
-    if C.macrosAt and now - C.macrosAt < (C.macroGap or 1.5) then return {} end   -- just done
     if now - autoEditsSince > 60 then autoEdits, autoEditsSince = 0, now end
   end
   C.macrosAt = now
@@ -697,7 +696,8 @@ local function tick()
     s.journey = C.journeyData(now)
     C.macrosDue, C.barPending = true, true
   end
-  if C.macrosDue and not s.inCombat then
+  -- Not twice at once; it stays due until then: a spell or food that came right after a rewrite was missed.
+  if C.macrosDue and not s.inCombat and now - (C.macrosAt or -100) >= (C.macroGap or 1.5) then
     C.macrosDue = false
     safely("macros", C.syncMacros, true)
     safely("retired macros", C.retiredMacros)

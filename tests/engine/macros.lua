@@ -108,9 +108,9 @@ check("the player hears which macros the coach stopped making", said:find("no lo
 check("...they keep their text and their button", text("CC Shield"):find("[@player] Power Word: Shield", 1, true) ~= nil and text("CC Pull"):find("Smite", 1, true) ~= nil and M.P.actions[3].macro == "CC Shield")
 said = login(ClassCoachCharDB, T.load, SMITE)
 check("...once", not said:find("no longer needs", 1, true), said)
-M.macros = {}; own("CC Pull", "#showtooltip\n/cast Lightning Bolt(Rank 1)")
+M.macros = {}; own("CC Pull", "#showtooltip\n/cast Lightning Bolt(Rank 1)"); own("CC Attack", "/startattack")
 said = login({ schema = 3, welcomed = true }, T.load, { class = "SHAMAN", className = "Shaman", spells = { [403] = { name = "Lightning Bolt", cost = 20 } }, book = { 403 } })
-check("one that another spec of your class still gets is not called gone", not said:find("no longer needs", 1, true), said)
+check("one that another spec of your class still gets is not called gone; one of 0.24 is", said:find("no longer needs your macro CC Attack. It still works", 1, true) ~= nil, said)
 M.macros = {}; own("CC Kick", "/cast Kick")
 said = login(nil, T.load, SMITE)
 check("a new character made it himself: nothing to say", not said:find("no longer needs", 1, true), said)
@@ -179,6 +179,19 @@ local SHAMAN = known("SHAMAN", "Restoration", 40, { "Healing Wave", "Nature's Sw
 check("CC Swift Heal of 1.1 now stops your own cast", since("#showtooltip Nature's Swiftness\n/cast Nature's Swiftness\n/cast Healing Wave", "CC Swift Heal", SHAMAN):find("/stopcasting", 1, true) ~= nil, text("CC Swift Heal"))
 local WARLOCK = known("WARLOCK", "Affliction", 30, { "Shadow Bolt", "Bane of Agony", "Amplify Curse", "Summon Imp" })
 check("CC Pull of an Affliction Warlock now amplifies", since("#showtooltip\n/petattack [harm,nodead]\n/cast Bane of Agony", "CC Pull", WARLOCK):find("/cast Amplify Curse\n/cast Bane of Agony", 1, true) ~= nil, text("CC Pull"))
+-- 1.1 wrote another CC Pull with Vanguard. The talent goes (or the other talent set is on), and the macro is of use again.
+local GUARD = known("WARRIOR", "Protection", 30, { "Charge", "Battle Stance", "Defensive Stance" })
+local vanguard = "#showtooltip Charge\n/startattack [harm,nodead]\n/cast [nocombat,stance:3] Defensive Stance\n/cast Charge"
+M.macros = {}; own("CC Pull", vanguard)
+login({ schema = 3, welcomed = true, specChoice = "Arms" }, T.load, GUARD)
+check("CC Pull of 1.1 with Vanguard is the coach's, and follows", text("CC Pull"):find("stance:2/3] Battle Stance", 1, true) ~= nil, text("CC Pull"))
+
+-- Two changes close together: the second one must not be forgotten.
+M.macros = {}
+login({ schema = 99, welcomed = true })
+ns.C.macroGap = 3   -- the tests switch it off, the game has one
+run("macros"); learn(980)
+check("a spell learned right after a rewrite still reaches the macro", text("CC Pull") == "#showtooltip\n/cast Bane of Agony", text("CC Pull"))
 
 -- 8. Charge: only for a Warrior who has a stance to leave
 local function charge(level, names, talents)
@@ -221,7 +234,7 @@ M.P.actions[64] = nil
 for slot, a in pairs(M.P.actions) do if type(a) == "table" and a.macro == "CC Block" then M.P.actions[slot] = nil end end
 M.fire("ACTIONBAR_SLOT_CHANGED"); wait(3)
 said = run("macros")
-check("/coach macros says where each one is", said:find("CC Wand (on your bar)", 1, true) and said:find("CC Stop (changed by you)", 1, true) and said:find("CC Block (not on a bar)", 1, true), said)
+check("/coach macros says where each one is", said:find("CC Wand (on your bar)", 1, true) and said:find("CC Stop (not the coach's text)", 1, true) and said:find("CC Block (not on a bar)", 1, true), said)
 table.remove(M.macros, GetMacroIndexByName("CC Wand")); wait(3)
 check("a macro the player deleted is not offered again", newKeys() == 0, T.journey(ns))
 
