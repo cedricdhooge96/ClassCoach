@@ -23,6 +23,7 @@ Core\Choices.lua
 Core\Keys.lua
 Core\Prepare.lua
 Core\Builds.lua
+Core\Legacy.lua
 
 # One file per class. Add new classes here.
 Data\Spells.lua
@@ -30,6 +31,7 @@ Data\Journey.lua
 Data\TalentLinks.lua
 Data\Professions.lua
 Data\Racials.lua
+Data\Legacy.lua
 Profiles\Kit.lua
 Profiles\Generic.lua
 Profiles\Shaman.lua
@@ -54,6 +56,7 @@ UI\Talents.lua
 UI\Options.lua
 UI\Window.lua
 UI\Choices.lua
+UI\Legacy.lua
 UI\Trace.lua
 
 # The game side: ClassCoach.lua first, the others add to it

@@ -486,7 +486,7 @@ end
 -- At a level-up with a talent point: which talent to take, with Learn when you turned that on.
 -- entry: the first line of Engine.talentSchedule. Returns true when shown.
 function Talents.toast(entry, db, level)
-  if not entry or (level or 0) < ns.Engine.FIRST_TALENT_LEVEL then return false end
+  if not entry then return false end
   local f = Talents.toastFrame or makeToast()
   Talents.toastFrame = f
   f.icon:SetTexture(entry.icon or "Interface\\Icons\\INV_Misc_QuestionMark")

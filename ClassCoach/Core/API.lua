@@ -37,6 +37,7 @@ local C_Spell, C_SpellBook, C_Item, C_Container = group("C_Spell"), group("C_Spe
 local C_ActionBar, C_UnitAuras, C_Secrets = group("C_ActionBar"), group("C_UnitAuras"), group("C_Secrets")
 local C_ClassTalents, C_Traits, C_CVar = group("C_ClassTalents"), group("C_Traits"), group("C_CVar")
 local C_PetInfo, C_SpellActivationOverlay = group("C_PetInfo"), group("C_SpellActivationOverlay")
+local C_MajorFactions = group("C_MajorFactions")
 
 local issecret = issecretvalue or function() return true end   -- never on Forever; elsewhere the addon is off
 
@@ -212,7 +213,7 @@ local NEEDS = {
   "Settings.RegisterVerticalLayoutCategory", "Settings.RegisterAddOnCategory", "CreateSettingsButtonInitializer",
   "GetBindingName", "IsKeyPressIgnoredForBinding", "CreateKeyChordStringUsingMetaKeyState",
   "C_Traits.GetConfigInfo", "C_Traits.GetDefinitionInfo", "C_Traits.GetEntryInfo", "C_Traits.GetNodeInfo",
-  "C_Traits.GetTreeCurrencyInfo", "C_Traits.GetTreeNodes",
+  "C_Traits.GetTreeCurrencyInfo", "C_Traits.GetTreeNodes", "C_Traits.GetConfigIDByTreeID", "C_MajorFactions.GetCurrentRenownLevel", "GetAchievementInfo",
   "C_UnitAuras.GetAuraDataByIndex", "PlayerUtil.GetCurrentSpecID",
 }
 function API.missing()
@@ -1221,6 +1222,50 @@ function API.talents()
     end
   end)
   if #out.list == 0 then return nil end
+  return out
+end
+
+---------------------------------------------------------------------------
+-- Legacy points
+---------------------------------------------------------------------------
+
+-- What the game says about your Legacy points; a part it does not say is nil. data: ns.LegacyData.
+--   earned   points your account earned; 0 while the Legacy window is still closed
+--   free, spent, cap   of this character, cap = the most one character may spend
+--   perks    { [id] = { rank, can (you could buy the next rank now), name, icon } }
+--   done     { [achievement] = true / false }, for the whole account
+-- Only what is applied counts, not a click that waits for Apply: the coach would name the perk after it.
+-- Not C_ClassTalents: these three trees each have a config of their own.
+function API.legacy(data)
+  local function count(v, most) return type(v) == "number" and v >= 0 and v <= most and math.floor(v) or nil end
+  local out = { earned = count(plain(try(C_MajorFactions.GetCurrentRenownLevel, data.account)), 1000), perks = {}, done = {} }
+  local config = {}
+  for name, tree in pairs(data.trees) do
+    local id = plain(try(C_Traits.GetConfigIDByTreeID, tree))
+    config[name] = type(id) == "number" and id or nil
+  end
+  local ranks = 0
+  for id, perk in pairs(data.perks) do
+    local info = config[perk.tree] and try(C_Traits.GetNodeInfo, config[perk.tree], perk.node)
+    local got = { rank = count(field(info, "activeRank"), perk.max), can = field(info, "canPurchaseRank"), name = API.spellName(perk.spell),
+      icon = API.texture(perk.spell) }
+    ranks = ranks + (got.rank or 0)
+    out.perks[id] = got
+  end
+  -- one currency for the three trees: any of them has the answer
+  for name, tree in pairs(data.trees) do
+    local list = config[name] and not out.free and try(C_Traits.GetTreeCurrencyInfo, config[name], tree, true)
+    local points = type(list) == "table" and field(list, 1)
+    out.free, out.spent, out.cap = count(field(points, "quantity"), 1000), count(field(points, "spent"), 1000), count(field(points, "maxQuantity"), 1000)
+  end
+  -- Nobody has seen yet whether "spent" is of this tree or of all three, nor whether "quantity" stops at the cap.
+  if out.spent then out.spent = math.max(out.spent, ranks) end
+  if out.free and out.spent and out.cap then out.free = math.min(out.free, math.max(0, out.cap - out.spent)) end
+  for _, id in ipairs(data.achievements) do
+    local _, _, _, completed = try(GetAchievementInfo, id)
+    completed = plain(completed)
+    if type(completed) == "boolean" then out.done[id] = completed end
+  end
   return out
 end
 

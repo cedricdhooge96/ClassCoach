@@ -216,8 +216,15 @@ function Engine.talentFor(plan, level)
   return step and step.label
 end
 
+-- Does reaching this level bring a talent point? The Legacy perk Talented (early: its ranks) moves all of
+-- them forward, so the first come before level 10 and the last ones do not come.
+function Engine.bringsTalent(level, early)
+  local points = level - Engine.FIRST_TALENT_LEVEL + 1 + (early or 0)
+  return points >= 1 and points <= 51
+end
+
 -- pick: the talent to take now (Engine.nextTalent, or Engine.talentFor)
-function Engine.levelUp(profile, level, pick)
+function Engine.levelUp(profile, level, pick, early)
   local lines = { ("Level %d!"):format(level) }
   local new = profile.trainer[level]
   if new then
@@ -225,7 +232,7 @@ function Engine.levelUp(profile, level, pick)
   elseif level % 2 == 0 then
     lines[#lines + 1] = "Visit your trainer for new spell ranks."
   end
-  if level >= 10 then
+  if Engine.bringsTalent(level, early) then
     lines[#lines + 1] = pick and ("Talent point: " .. pick .. ".") or "Spend your new talent point."
   end
   return lines
