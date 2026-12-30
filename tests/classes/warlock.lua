@@ -565,7 +565,7 @@ for have, name in pairs({ [1] = "Drain Soul", [3] = "Shoot" }) do
 end
 
 -- The line under the ring and the ring say the same at half mana
-for _, want in ipairs({ { "Affliction", 24, "then wand" }, { "Affliction", 40, "then Drain Life" }, { "Demonology", 40, "then Drain Life" },
+for _, want in ipairs({ { "Affliction", 24, "then wand" }, { "Affliction", 40, "then Drain Life" }, { "Demonology", 40, "then wand" },
   { "Destruction", 20, "then Shadow Bolt" }, { "Destruction", 45, "then Incinerate" } }) do
   play(want[1], want[2], { pet = "Succubus", mana = 0.45, talents = want[1] == "Destruction" and want[2] == 45 and { ["Incinerate"] = 1 } or nil })
   enemy(); begin(); tick(ns)
@@ -573,24 +573,29 @@ for _, want in ipairs({ { "Affliction", 24, "then wand" }, { "Affliction", 40, "
   stop()
 end
 
+-- so many enemies on screen, in a fight with you
+local function onScreen(howMany, level)
+  M.P.plates = {}
+  for i = 1, howMany do
+    M.P.plates["nameplate" .. i] = { name = "Boar", level = level, hostile = true, guid = "Creature-9" .. i, fighting = true, threat = 1 }
+    M.fire("NAME_PLATE_UNIT_ADDED", "nameplate" .. i)
+  end
+end
 -- Several enemies on a tank: not alone, not when they hit you
 local function pack(o, threat)
   id = play("Affliction", 40, o)
   enemy({ fighting = true, threat = threat }); begin()
-  M.P.plates = {}
-  for i = 1, 3 do
-    M.P.plates["nameplate" .. i] = { name = "Boar", level = 40, hostile = true, guid = "Creature-9" .. i, fighting = true, threat = 1 }
-    M.fire("NAME_PLATE_UNIT_ADDED", "nameplate" .. i)
-  end
+  onScreen(3, 40)
   cast(id["Corruption"]); M.advance(6)
   local name = tick(ns).name.text
   check("the coach counts three enemies", ns.C.lastState:enemies() >= 3, ns.C.lastState:enemies())
   stop(); M.P.plates = nil
   return name
 end
-check("three on the tank: Hellfire", pack({ group = true, pet = "Succubus" }, 0) == "Hellfire", ns.Panel.frame.name.text)
-check("three on you: no Hellfire", pack({ group = true, pet = "Succubus" }, 3) ~= "Hellfire", ns.Panel.frame.name.text)
-check("three and alone: no Hellfire", pack({ pet = "Succubus" }, 0) ~= "Hellfire", ns.Panel.frame.name.text)
+-- never Hellfire: it burns you, and during a channel the ring can only say "let it finish"
+check("three on the tank: Rain of Fire", pack({ group = true, pet = "Succubus" }, 0) == "Rain of Fire", ns.Panel.frame.name.text)
+check("three on you: not that", pack({ group = true, pet = "Succubus" }, 3) ~= "Rain of Fire", ns.Panel.frame.name.text)
+check("three and alone: scare one away", pack({ pet = "Succubus" }, 0) == "Fear", ns.Panel.frame.name.text)
 
 -- Demonology: Searing Pain only with Demonic Brand, and only with a demon
 plays("Demonology 24", "Demonology", 24, { pet = "Succubus" }, nil, "Bane of Agony > Corruption > Immolate > Shoot")
@@ -599,10 +604,11 @@ local BRAND = { ["Demonic Brand"] = 3, ["Demonic Sacrifice"] = 1, ["Soul Link"] 
 plays("Demonology 28: the mark comes back every ten seconds", "Demonology", 28, { pet = "Succubus", talents = { ["Demonic Brand"] = 3 } }, nil,
   "Searing Pain > Bane of Agony > Corruption > Shoot > Shoot > Shoot > Shoot > Searing Pain")
 plays("Demonology 28 without a demon", "Demonology", 28, { talents = { ["Demonic Brand"] = 3 } }, nil, "Bane of Agony > Corruption > Shoot")
-plays("Demonology 35", "Demonology", 35, { pet = "Succubus", talents = BRAND }, nil, "Searing Pain > Bane of Agony > Corruption > Drain Life")
+plays("Demonology 35", "Demonology", 35, { pet = "Succubus", talents = BRAND }, nil, "Searing Pain > Bane of Agony > Corruption > Shoot")
+plays("Demonology 35, no wand", "Demonology", 35, { pet = "Succubus", talents = BRAND, wand = false }, nil, "Searing Pain > Bane of Agony > Corruption > Drain Life")
 BRAND["Demonic Pact"] = 1
 plays("Demonology 60, a boss", "Demonology", 60, { group = true, pet = "Succubus", talents = BRAND }, RAID,
-  "Searing Pain > Curse of the Elements > Bane of Doom > Corruption > Immolate > Shadow Bolt")
+  "Bane of Doom > Curse of the Elements > Searing Pain > Corruption > Immolate > Shadow Bolt")
 
 -- Destruction
 plays("Destruction 12", "Destruction", 12, { pet = "Voidwalker" }, nil, "Shadow Bolt > Immolate > Bane of Agony > Shadow Bolt")
@@ -615,7 +621,12 @@ plays("Destruction 45: both whenever they are ready", "Destruction", 45, { pet =
 plays("Destruction 45 without a Soul Shard: no Shadowburn", "Destruction", 45, { pet = "Succubus", shards = 0, talents = BURN }, nil,
   "Immolate > Bane of Agony > Conflagrate > Incinerate")
 plays("Destruction 60, a boss", "Destruction", 60, { group = true, pet = "Succubus", talents = BURN }, RAID,
-  "Curse of the Elements > Immolate > Bane of Doom > Corruption > Conflagrate > Shadowburn > Incinerate")
+  "Bane of Doom > Curse of the Elements > Immolate > Corruption > Conflagrate > Shadowburn > Incinerate")
+BURN["Amplify Curse"] = 1
+plays("Destruction 60, an elite: Amplify Curse goes with Bane of Agony", "Destruction", 60, { group = true, pet = "Succubus", talents = BURN }, ELITE,
+  "Curse of the Elements > Immolate > Amplify Curse > Bane of Agony > Corruption")
+plays("...and not with Bane of Doom", "Destruction", 60, { group = true, pet = "Succubus", talents = BURN }, RAID, "Bane of Doom > Curse of the Elements > Immolate > Corruption")
+BURN["Amplify Curse"] = nil
 -- two enemies: Bane of Havoc once, and it is never overwritten by the other Bane
 id = play("Destruction", 45, { group = true, pet = "Imp", talents = BURN })
 enemy({ fighting = true }); begin(); cast(id["Corruption"]); M.advance(1.5)
@@ -625,6 +636,79 @@ cast(id["Bane of Havoc"]); M.advance(1.5)
 local after = round(id, 6)
 check("...once, and no other Bane on top of it", not after:find("Bane", 1, true), after)
 stop()
+
+-- After the Tab the target is the enemy to leave alone: the ring sends you back
+id = play("Destruction", 45, { group = true, pet = "Imp", talents = BURN })
+enemy({ fighting = true }); begin(); cast(id["Corruption"]); M.advance(1.5)
+enemy({ fighting = true }); cast(id["Bane of Havoc"]); M.advance(1.5)
+check("on the enemy with Bane of Havoc: go back", tick(ns).why.text:find("go back to the first one", 1, true) ~= nil, ns.Panel.frame.why.text)
+stop()
+
+-- Two enemies and nobody to help: one is scared away, and no big hit brings it back
+for _, spec in ipairs({ "Affliction", "Demonology", "Destruction" }) do
+  id = play(spec, 24, { pet = "Succubus" })
+  enemy(); begin(); onScreen(2, 24); M.advance(0.5)
+  check(spec .. ", two at once: Fear", tick(ns).name.text == "Fear", ns.Panel.frame.name.text)
+  cast(id["Fear"]); M.advance(1.5)
+  check("...then what does not wake it", tick(ns).name.text == "Bane of Agony" and ns.Panel.frame.why.text:find("press Tab", 1, true) ~= nil, ns.Panel.frame.name.text)
+  cast(id["Bane of Agony"]); M.advance(1.5)
+  check("...and no Immolate, no second Fear", not round(id, 3):find("Immolate", 1, true) and not nextText(ns.Panel.frame):find("Fear", 1, true), ns.Panel.frame.name.text)
+  stop(); M.P.plates = nil
+end
+play("Affliction", 24, { pet = "Succubus" })
+enemy({ kind = "Undead" }); begin(); onScreen(2, 24); M.advance(0.5)
+check("Undead do not run", tick(ns).name.text ~= "Fear" and ns.C.lastState.target.kind == "Undead", ns.Panel.frame.name.text)
+stop(); M.P.plates = nil
+-- three on the tank, no Rain of Fire yet: the next enemy gets a spell too
+id = play("Affliction", 16, { group = true, pet = "Voidwalker" })
+enemy({ fighting = true }); begin(); onScreen(3, 16); round(id, 3)
+check("three in a group: the wand's line sends you to the next one", tick(ns).name.text == "Shoot" and ns.Panel.frame.why.text:find("on the next", 1, true) ~= nil, ns.Panel.frame.why.text)
+stop(); M.P.plates = nil
+
+-- An enemy far below you leaves no Soul Shard
+id = play("Affliction", 40, { pet = "Succubus", shards = 0 })
+ClassCoachCharDB.kill = { v = 2, n = 5, avg = 8, recent = { 8 } }
+enemy({ level = 5 }); begin(); cast(id["Corruption"]); M.advance(4.5)
+check("no Drain Soul on an enemy that gives no shard", tick(ns).name.text ~= "Drain Soul", ns.Panel.frame.name.text)
+stop()
+
+-- The mana is low, and the finish still comes
+BURN["Shadow and Flame"], BURN["Incinerate"] = 0, nil
+id = play("Destruction", 30, { pet = "Succubus", talents = BURN })
+enemy(); begin(); cast(id["Immolate"]); cast(id["Bane of Agony"]); M.advance(12); M.P.mana = 200; M.advance(0.5)
+check("low mana, the fire nearly out: Conflagrate", tick(ns).name.text == "Conflagrate", ns.Panel.frame.name.text)
+stop()
+id = play("Destruction", 24, { pet = "Succubus", talents = BURN, without = { ["Conflagrate"] = true } })
+ClassCoachCharDB.kill = { v = 2, n = 5, avg = 12, recent = { 12 } }
+enemy(); begin(); cast(id["Immolate"]); cast(id["Bane of Agony"]); M.advance(9); M.P.mana = 200; M.advance(0.5)
+check("low mana, nearly dead: Shadowburn", tick(ns).name.text == "Shadowburn", ns.Panel.frame.name.text)
+stop()
+BURN["Shadow and Flame"], BURN["Incinerate"] = 5, 1
+
+-- It hits you: one Drain Life, then your own round again
+id = play("Destruction", 30, { pet = "Succubus" })
+enemy({ threat = 3 }); begin(); cast(id["Immolate"]); cast(id["Bane of Agony"]); M.advance(1.5)
+local s = setmetatable({ tanking = true, inMelee = true }, { __index = ns.C.lastState })
+check("Destruction, it hits you: Drain Life", ns.Engine.pick(ns.C.profile.priority, s).key == "Drain Life", ns.Engine.pick(ns.C.profile.priority, s).key)
+cast(id["Drain Life"]); M.advance(5); tick(ns)
+s = setmetatable({ tanking = true, inMelee = true }, { __index = ns.C.lastState })
+check("...one at a time", ns.Engine.pick(ns.C.profile.priority, s).key ~= "Drain Life", ns.Engine.pick(ns.C.profile.priority, s).key)
+stop()
+
+-- In a group the ring names before the fight what it asks for in it
+for _, want in ipairs({ { "Affliction", 40, ELITE }, { "Affliction", 60, RAID }, { "Demonology", 30, ELITE }, { "Demonology", 60, RAID },
+  { "Destruction", 14 }, { "Destruction", 24, ELITE }, { "Destruction", 60, RAID } }) do
+  play(want[1], want[2], { group = true, pet = "Succubus", talents = { ["Demonic Brand"] = 3 } })
+  local on = {}
+  for k, v in pairs(want[3] or {}) do on[k] = v end
+  on.fighting = nil
+  enemy(on)
+  local before, why = ns.Panel.frame.name.text, ns.Panel.frame.why.text
+  begin(); tick(ns)
+  check(("%s %d in a group: the same spell before and after the pull"):format(want[1], want[2]), before == ns.Panel.frame.name.text
+    and why:find("let the tank hit it first", 1, true) ~= nil, before .. " / " .. ns.Panel.frame.name.text)
+  stop()
+end
 
 -- Which one now
 local function family(name)
@@ -647,6 +731,8 @@ demon("a Felhunter was your own choice", "Affliction", 34, { pet = "Felhunter" }
 demon("an elite, alone: the Voidwalker", "Affliction", 34, { pet = "Succubus" }, { elite = true }, "Summon Voidwalker", false, "tough enemy")
 demon("none, and no Soul Shard: the Imp", "Affliction", 24, { shards = 0 }, nil, "Summon Imp", false, "no Soul Shard")
 demon("none, with a Soul Shard", "Affliction", 24, {}, nil, "Summon Succubus", false)
+demon("the Imp is out, and no Soul Shard for another", "Affliction", 24, { pet = "Imp", shards = 0 }, nil, "Summon Imp", true)
+demon("Destruction at 60 in a group: not the Imp", "Destruction", 60, { group = true }, nil, "Summon Succubus", false)
 demon("Destruction in a group: the Imp", "Destruction", 34, { pet = "Succubus", group = true }, nil, "Summon Imp", true)
 
 -- Giving up a demon: the Wrack build fights without one
@@ -655,18 +741,27 @@ id = play("Affliction", 60, { pet = "Imp", talents = WRACK })
 check("the Imp is out: give it up", missing(ns):find("Demon's power not used", 1, true) ~= nil and ns.C.lastView.missing[1].spell == "Demonic Sacrifice", missing(ns))
 cast(id["Demonic Sacrifice"]); M.P.pet = nil; M.advance(2); tick(ns)
 local f60 = family("demon")
-check("given up: no demon is named to call", f60.pick == "Demonic Sacrifice" and f60.why:find("This is right", 1, true) ~= nil and not missing(ns):find("power not used", 1, true), f60.pick)
+check("given up: no demon is named to call", f60.pick == "Demonic Sacrifice" and f60.why:find("Nothing to do", 1, true) ~= nil and not missing(ns):find("power not used", 1, true), f60.pick)
 enemy(); round(id, 6); M.advance(2); stop()
 check("...and no word about fighting without one", not table.concat(ns.C.lastReport.tips, " | "):find("without your demon", 1, true), table.concat(ns.C.lastReport.tips, " | "))
 play("Affliction", 60, { talents = WRACK }); M.P.buffs["Burning Shadow"] = true; M.fire("UNIT_AURA", "player"); M.advance(1); tick(ns)
 check("after a login its buff tells", family("demon").pick == "Demonic Sacrifice", family("demon").pick)
+
+-- Alone, while leveling, with Icy Veins' builds without a demon: the Felhunter, which heals you
+demon("Icy Veins from 41, alone", "Affliction", 45, { pet = "Imp", talents = { ["Demonic Sacrifice"] = 1 } }, nil, "Summon Felhunter", false, "health")
+demon("...in a group", "Affliction", 45, { pet = "Felhunter", group = true, talents = { ["Demonic Sacrifice"] = 1 } }, nil, "Summon Imp", false)
+play("Affliction", 45, { pet = "Felhunter", talents = { ["Demonic Sacrifice"] = 1 } })
+check("...the Felhunter is out: give it up", ns.C.lastView.missing[1].spell == "Demonic Sacrifice", missing(ns))
 
 -- Demonic Pact: the Imp's power and another demon
 BRAND["Demonic Pact"] = 0
 demon("Demonology before Demonic Pact: nothing to give up", "Demonology", 35, { pet = "Succubus", talents = BRAND }, nil, "Summon Succubus", true)
 BRAND["Demonic Pact"] = 1
 demon("Demonology with it: first the Imp", "Demonology", 45, { pet = "Succubus", talents = BRAND }, nil, "Summon Imp", false, "Demonic Sacrifice")
+demon("Demonology, no Soul Shard: keep the Imp", "Demonology", 45, { pet = "Imp", shards = 0, talents = BRAND }, nil, "Summon Imp", true)
+check("...and do not give it up", not missing(ns):find("power not used", 1, true), missing(ns))
 id = play("Demonology", 45, { pet = "Imp", talents = BRAND })
+check("no link to a demon you give up next", not missing(ns):find("Soul Link", 1, true), missing(ns))
 cast(id["Demonic Sacrifice"]); M.P.pet = nil; M.advance(2); tick(ns)
 check("...then another one", family("demon").pick == "Summon Succubus" and missing(ns):find("No demon", 1, true) ~= nil, family("demon").pick)
 cast(id["Summon Succubus"]); M.P.pet = { family = "Succubus" }; M.advance(2); tick(ns)
@@ -687,7 +782,7 @@ play("Affliction", 44, { pet = "Succubus" })
 check("Curse, alone at 44", family("curse").pick == "Curse of the Elements", family("curse").pick)
 check("the stone for Shadow spells, and never missing before a pull", family("stone").pick == "Create Spellstone" and family("stone").ok == nil and not missing(ns):find("stone", 1, true))
 play("Affliction", 30, { pet = "Succubus" })
-check("...until 36 the other one", family("stone").pick == "Create Firestone", family("stone").pick)
+check("...until 36 the other one, for what it really does", family("stone").pick == "Create Firestone" and family("stone").why:find("Fire spells", 1, true) ~= nil, family("stone").why)
 play("Destruction", 60, GROUP); enemy(RAID)
 check("a stone for Fire spells, and Bane of Doom for a boss", family("stone").pick == "Create Firestone" and family("bane").pick == "Bane of Doom", family("bane").pick)
 enemy(ELITE)
@@ -702,7 +797,7 @@ for _, want in ipairs({ { "Affliction", 30, nil, "Bane of Agony" }, { "Demonolog
   play(want[1], want[2], { pet = "Succubus", talents = want[3] })
   local ring = enemy().name.text
   check(("%s %d: CC Pull casts what the ring opens with"):format(want[1], want[2]), ring == want[4]
-    and macro("CC Pull") == "#showtooltip\n/petattack [harm,nodead]\n/cast " .. want[4], ring .. " / " .. tostring(macro("CC Pull")))
+    and ns.Panel.frame.why.text:find("your pull key does both", 1, true) ~= nil and macro("CC Pull") == "#showtooltip\n/petattack [harm,nodead]\n/cast " .. want[4], ring .. " / " .. tostring(macro("CC Pull")))
 end
 play("Affliction", 40, { pet = "Succubus", talents = SIPHON })
 check("one key for Amplify Curse and Bane of Agony", macro("CC Agony") == "#showtooltip Bane of Agony\n/cast Amplify Curse\n/cast Bane of Agony", macro("CC Agony"))
@@ -712,14 +807,25 @@ check("the cheapest rank for a Soul Shard", macro("CC Shard") == "#showtooltip D
 local function tipsOf(fight, s)
   local f = { duration = 20, castCount = {}, spentBy = {}, targets = 1, hadPet = true, endPct = 80 }
   for k, v in pairs(fight) do f[k] = v end
-  return table.concat(ns.Engine.report(ns.C.profile, setmetatable({ casts = {}, spent = 0 }, { __index = f }), s or ns.C.lastState).tips, " | ")
+  return table.concat(ns.Engine.report(ns.C.profile, setmetatable({ casts = fight.casts or {}, spent = fight.spent or 0 }, { __index = f }), s or ns.C.lastState).tips, " | ")
 end
 check("a Bane cast over itself", tipsOf({ castCount = { ["Bane of Agony"] = 2, ["Drain Life"] = 1 } }):find("too soon", 1, true) ~= nil)
 check("...a second one in time is fine", tipsOf({ duration = 30, castCount = { ["Bane of Agony"] = 2, ["Drain Life"] = 1 } }) == "")
 check("...or after a resist", tipsOf({ castCount = { ["Bane of Agony"] = 2, ["Drain Life"] = 1 }, missedBy = { ["Bane of Agony"] = 1 } }) == "")
 check("nothing between the damage over time", tipsOf({}):find("Use Drain Life", 1, true) ~= nil, tipsOf({}))
-check("two enemies, no Fear", tipsOf({ targets = 2, castCount = { ["Drain Life"] = 1 } }):find("Fear the first", 1, true) ~= nil)
+check("two enemies, no Fear", tipsOf({ targets = 2, castCount = { ["Drain Life"] = 1 } }):find("scare one away", 1, true) ~= nil)
 check("too many taps", tipsOf({ castCount = { ["Life Tap"] = 3, ["Drain Life"] = 1 } }):find("Many Life Taps", 1, true) ~= nil)
+
+-- What the ring asked for is never blamed
+for spec, casts in pairs({ Destruction = { ["Shadow Bolt"] = 5, ["Immolate"] = 1 }, Demonology = { ["Rain of Fire"] = 1, ["Searing Pain"] = 1 } }) do
+  play(spec, 22, { pet = "Succubus" })
+  check(spec .. ": no word about the wand", not tipsOf({ castCount = casts }):find("wand", 1, true), tipsOf({ castCount = casts }))
+end
+play("Demonology", 35, { group = true, pet = "Succubus" })
+local rainy = tipsOf({ castCount = { ["Rain of Fire"] = 2 }, casts = { { name = "Rain of Fire", count = 2, mana = 600 } }, spent = 800, endPct = 35 })
+check("nor Rain of Fire for the mana it takes", not rainy:find("Most of your mana", 1, true), rainy)
+play("Destruction", 45, { group = true, pet = "Imp", talents = BURN })
+check("nor a Conflagrate you could not cast during it", not tipsOf({ duration = 25, castCount = { ["Rain of Fire"] = 2, ["Immolate"] = 1 } }):find("Conflagrate", 1, true))
 
 -- The builds, in the order they are taken: the talent each guide's page names at that level
 local function at(spec, build, level)
