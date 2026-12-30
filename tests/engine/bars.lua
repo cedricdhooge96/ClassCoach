@@ -352,22 +352,6 @@ local ranked = ns.Engine.macroCasts("#showtooltip\n/cast Lightning Bolt(Rank 1)\
 check("a rank and a ! are not part of the name; [nomod] is a plain press", ranked["Lightning Bolt"] and ranked["Shoot"])
 M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
 
--- 9. A retired macro (keepOnly) is never made, but a copy you still have is rewritten
-local retired = { name = "CC Retired", keepOnly = true, body = function(s) return s:known("Shadow Bolt") and ("/cast " .. s.spells["Shadow Bolt"].name) or nil end }
-table.insert(ns.C.profile.macros, retired)
-M.printed = {}
-SlashCmdList.CLASSCOACH("macros")
-check("keepOnly: not created by /coach macros, and not listed", GetMacroIndexByName("CC Retired") == 0
-  and not table.concat(M.printed, " | "):find("CC Retired", 1, true), table.concat(M.printed, " | "))
-ns.C.syncMacros(true)
-check("keepOnly: not created by the automatic update either", GetMacroIndexByName("CC Retired") == 0)
-CreateMacro("CC Retired", "INV_MISC_QUESTIONMARK", "/cast [mod:shift] Fear; Shadow Bolt")
-ns.C.macrosAt = nil
-ns.C.syncMacros(true)
-check("keepOnly: the copy you have becomes the plain spell", M.macros[GetMacroIndexByName("CC Retired")].body == "/cast Shadow Bolt",
-  M.macros[GetMacroIndexByName("CC Retired")].body)
-table.remove(ns.C.profile.macros)
-
 -- 10. A full bar: the spell goes to a free button of another coach bar, never over something you use
 SlashCmdList.CLASSCOACH("bar reset")
 M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
@@ -479,5 +463,5 @@ check("a spilled bandage is upgraded on its button: one button, the best bandage
 s.journey.supplies, ns.C.barPlan = realSupplies, realPlan
 SlashCmdList.CLASSCOACH("bar reset")
 M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
-check("no errors after the lending, retired macro and spill-over checks", errors() == 0 and ns.C.lastError == nil,
+check("no errors after the lending and spill-over checks", errors() == 0 and ns.C.lastError == nil,
   (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. tostring(ns.C.lastError))

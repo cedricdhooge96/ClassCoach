@@ -210,20 +210,11 @@ ns.RegisterProfile({
         return said .. "."
       end,
       body = pullBody },
-    -- Retired: CC Pull now does the same. keepOnly rewrites a copy you still have.
-    { name = "CC Open", keepOnly = true, body = pullBody },
     { name = "CC Wand", about = "Starts your wand and keeps your demon on the enemy.",
       body = function(s)
         if not s:known("Shoot") then return nil end
         local shoot = s.spells["Shoot"].name
         return "#showtooltip " .. shoot .. "\n" .. (s:have(DEMONS) and "/petattack [harm,nodead]\n" or "") .. "/cast !" .. shoot
-      end },
-    -- Retired: its Shift clause always won on a key bound with Shift (Shift+1 from
-    -- /coach pages). Each demon now has its own button on the prepare bar.
-    { name = "CC Demon", keepOnly = true,
-      body = function(s)
-        if not s:known("Summon Voidwalker") then return nil end
-        return "/cast " .. s.spells["Summon Voidwalker"].name
       end },
   },
 

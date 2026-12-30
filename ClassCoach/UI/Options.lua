@@ -67,7 +67,7 @@ local function layout()
     { key = "barFixed", kind = "check", name = "Fixed buttons: leave a gap for spells I have not learned", default = false,
       tip = "Off: your spells sit side by side, and a reset moves them up when you learn one. On: every spell keeps its own button for good, so a key never changes." },
     { key = "autoMacros", kind = "check", name = "Keep my CC macros up to date", default = true,
-      tip = "Rewrites the macros ClassCoach made for you when you learn a spell or a new rank." },
+      tip = "Rewrites the macros ClassCoach made for you when you learn a spell. One you changed yourself stays as it is." },
 
     { header = "Talents" },
     { key = "talentMarks", kind = "check", name = "Guide me in the talent window", default = true,

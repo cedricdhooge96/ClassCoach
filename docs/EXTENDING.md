@@ -333,8 +333,9 @@ macros = {
 },
 ```
 
-A macro holds 255 letters, does the same on every press and in every fight, and has no Shift or Ctrl variants. `keepOnly = true`: a macro that
-went away; a copy the player still has is rewritten, none is made.
+A macro holds 255 letters, does the same on every press and in every fight, and has no Shift or Ctrl variants. It is rewritten when its text changes, but
+only while it holds exactly what ClassCoach last wrote (`ClassCoachCharDB.macros`): any other text is the player's. A macro that goes away is only removed
+from the profile; the player keeps his copy. `was = function(s, now)`: true when `now` is a text that 1.1 wrote, for a macro whose text changed since.
 
 ## Supplies, milestones
 

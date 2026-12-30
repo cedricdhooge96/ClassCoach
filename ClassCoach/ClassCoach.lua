@@ -138,7 +138,7 @@ local function rescan()
     C.swingSpeed = math.max(C.swingSpeed or 0, speed)
   end
   C.usesMana = API.usesMana()
-  C.syncMacros(true)
+  C.macrosDue = true   -- on the next refresh: it knows the spells that were just read
   if C.entered then C.inWorld = true end   -- from here on C.keys is what your buttons really hold (see tick)
   C.barPending = true   -- newly learned spells may want their place on your bars (see tick)
 end
@@ -265,6 +265,14 @@ local function currentDemon(hasPet)
   return nil
 end
 
+-- The text we last wrote in each macro, kept over a logout: a macro that holds another text is the
+-- player's own work, and an update once threw that away.
+local function wrote()
+  local texts = ClassCoachCharDB.macros
+  if type(texts) ~= "table" then texts = {} ClassCoachCharDB.macros = texts end
+  return texts
+end
+
 -- A macro on your bar lends its key and its button to the spells it casts on a
 -- plain press (Engine.macroCasts): any macro on your bars, the coach's own or one
 -- you wrote, read from the game. Only those: the ring showing the CC Heal key for
@@ -281,7 +289,7 @@ function C.lendMacroKeys()
   end
   local macros = {}
   for name in pairs(onBars) do
-    local body = API.macroBody(name) or (C.macroBodies and C.macroBodies[name])
+    local body = API.macroBody(name) or wrote()[name]
     local key = C.keys and C.keys["macro:" .. name]
     local slot = C.slots and C.slots["macro:" .. name]
     if body and (key or slot) then
@@ -315,6 +323,33 @@ function C.lendMacroKeys()
   end
 end
 
+-- The game may hand a text back with other line ends than it got: that is no change by the player.
+local function tidy(body) return (tostring(body):gsub("[ \t\r]*\n", "\n"):gsub("%s+$", "")) end
+
+-- What a macro of Engine.macros is on this character: "none", "same" (holds our text of today), "ours"
+-- (still holds what we wrote before), "yours", or nil when the game does not say what it holds.
+function C.macroState(m)
+  if not API.macroExists(m.name) then return "none" end
+  local now, before = API.macroBody(m.name), wrote()[m.name]
+  if not now then return nil end
+  now = tidy(now)
+  if now == tidy(m.body) then return "same" end
+  if before then return now == tidy(before) and "ours" or "yours" end
+  -- Before 1.2 nothing was written down: only a text that nobody else would write counts as ours.
+  return m.was and m.was(now) and "ours" or "yours"
+end
+
+-- how: "refresh" only follows up a macro you have, "renew" also replaces a text of the player's own (he
+-- asked for that by name). Returns the answer of API.saveMacro, "same", "yours", or nil when nothing was done.
+function C.saveMacro(m, how)
+  local state = C.macroState(m)
+  local result = state
+  if state == "ours" or state == "none" and how ~= "refresh" or state == "yours" and how == "renew" then result = API.saveMacro(m.name, m.body) end
+  if state == "none" and result == "none" then result = nil end
+  if result == "created" or result == "updated" or result == "same" then wrote()[m.name] = m.body end
+  return result
+end
+
 -- Automatic macro rewrites are rationed. If something ever made the addon
 -- want to rewrite macros again and again, it stops doing so by itself for the
 -- rest of the session rather than hammer the game. /coach macros still works.
@@ -323,7 +358,8 @@ local autoEdits, autoEditsSince = 0, 0
 
 -- Builds the profile's macros from the spells you know. With onlyExisting it
 -- only refreshes macros you already made (after training new spells).
-function C.syncMacros(onlyExisting)
+-- renew: the name of one the player wants to have as the coach writes it.
+function C.syncMacros(onlyExisting, renew)
   local s = C.lastState
   if not s or API.inCombat() then return {} end
   if onlyExisting and (ClassCoachDB.autoMacros == false or C.macrosPaused) then return {} end
@@ -334,22 +370,17 @@ function C.syncMacros(onlyExisting)
   end
   C.macrosAt = now
   local results = {}
-  C.macroBodies = C.macroBodies or {}
   for _, m in ipairs(Engine.macros(C.profile, s)) do
-    -- keepOnly: a retired macro. A copy the player still has is rewritten so the
-    -- button holding it casts the new body; none is made. It is not deleted: the
-    -- addon calls no DeleteMacro (not in NEEDS), and a deleted macro empties its button.
-    local result = API.saveMacro(m.name, m.body, onlyExisting or m.keepOnly)
-    if not (m.keepOnly and result == nil) then
-      results[#results + 1] = { name = m.name, result = result, about = m.about }
-    end
-    if result == "created" or result == "updated" or result == "same" then C.macroBodies[m.name] = m.body end
-    if onlyExisting and result == "updated" then
-      autoEdits = autoEdits + 1
-      if autoEdits > AUTO_EDITS_PER_MINUTE then
-        C.macrosPaused = true
-        log("macros were being rewritten too often: automatic updates paused until /reload")
-        break
+    if not renew or m.name:lower() == renew:lower() then
+      local result = C.saveMacro(m, onlyExisting and "refresh" or renew and "renew" or nil)
+      results[#results + 1] = { name = m.name, about = m.about, result = result }
+      if onlyExisting and result == "updated" then
+        autoEdits = autoEdits + 1
+        if autoEdits > AUTO_EDITS_PER_MINUTE then
+          C.macrosPaused = true
+          log("macros were being rewritten too often: automatic updates paused until /reload")
+          break
+        end
       end
     end
   end
@@ -621,8 +652,11 @@ local function tick()
     C.bagsChanged = false
     C.journey = nil
     s.journey = C.journeyData(now)
-    safely("macros after a bag change", C.syncMacros, true)
-    C.barPending = true
+    C.macrosDue, C.barPending = true, true
+  end
+  if C.macrosDue and not s.inCombat then
+    C.macrosDue = false
+    safely("macros", C.syncMacros, true)
   end
   -- The automatic fill waits for a scan made in the world: while the addon loads, the game may not
   -- tell yet what is on your buttons, and everything would be put on them a second time. It also

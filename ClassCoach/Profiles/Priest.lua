@@ -268,13 +268,6 @@ local TIPS = {
 }
 
 local MACRO = {
-  -- Retired: it was a /castsequence that changed with the plan, and stood still on Mind Blast's cooldown. The spells'
-  -- own buttons cover the pull. keepOnly gives a copy the player still has one fixed meaning.
-  pull = { name = "CC Pull", keepOnly = true, about = "Casts Shadow Word: Pain on your target (Smite before you learn it).",
-    body = function(s)
-      local key = s:known(PAIN) and PAIN or s:known("Smite") and "Smite"
-      return key and "#showtooltip\n/cast " .. s.spells[key].name or nil
-    end },
   shield = { name = "CC Shield", about = "Shields you without dropping your target.",
     body = function(s) return s:known(SHIELD) and "#showtooltip\n/cast [@player] " .. s.spells[SHIELD].name or nil end },
   -- Penance hurts an enemy and heals a friend: with an enemy targeted its own button never heals you.
@@ -417,7 +410,7 @@ ns.RegisterProfile({
   checklist = CHECKLIST,
   advice = healerAdvice(),
   tips = { TIPS.death, TIPS.wand, TIPS.smite, TIPS.flash, TIPS.shield, TIPS.shields },
-  macros = { MACRO.pull, MACRO.shield, MACRO.healMe, Kit.wandMacro() },
+  macros = { MACRO.shield, MACRO.healMe, Kit.wandMacro() },
   bars = {
     fight = { WAND, { PAIN }, { "Mind Blast" }, { "Smite" }, { "Penance" }, { "Holy Fire" }, { DEATH }, { PLAGUE }, RACE_FIGHT,
       { "Inner Focus" }, { "Power Infusion" }, { "racial:fight", "book:Shackle Undead" } },
@@ -477,7 +470,7 @@ ns.RegisterProfile({
   checklist = CHECKLIST,
   advice = healerAdvice(),
   tips = { TIPS.death, TIPS.mending, TIPS.mix, TIPS.wand, TIPS.flash, TIPS.shield },
-  macros = { MACRO.pull, MACRO.shield, Kit.wandMacro() },
+  macros = { MACRO.shield, Kit.wandMacro() },
   bars = {
     fight = { WAND, { PAIN }, { "Mind Blast" }, { "Smite" }, { "Holy Fire" }, { "Holy Nova" }, { "Penance" }, { DEATH }, { PLAGUE }, RACE_FIGHT,
       { "Inner Focus" }, { "racial:fight", "book:Shackle Undead" } },
@@ -617,7 +610,7 @@ ns.RegisterProfile({
     end,
     TIPS.wand, TIPS.shield,
   },
-  macros = { MACRO.pull, MACRO.shield, Kit.wandMacro() },
+  macros = { MACRO.shield, Kit.wandMacro() },
   bars = {
     fight = { { PAIN }, { "Mind Blast" }, { "Mind Flay" }, { PLAGUE }, { DEATH }, { "Vampiric Embrace" }, WAND, { "Smite" }, RACE_FIGHT, { "Inner Focus" },
       { "racial:fight" }, { "book:Shackle Undead" } },

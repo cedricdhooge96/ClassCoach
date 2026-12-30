@@ -370,13 +370,13 @@ check("shield up: it drops out of the plan; the macro stays the bolt", f.name.te
 M.P.mana = 50; M.P.buffs["Lightning Shield"] = nil; M.fire("UNIT_AURA", "player"); M.advance(1); f = tick(ns)
 check("no shield but little mana: no shield on the plan", f.name.text ~= "Lightning Shield", f.name.text)
 M.P.mana = 300; M.P.buffs["Lightning Shield"] = true; M.fire("UNIT_AURA", "player")
--- An old CC Shock (Shift and Ctrl clauses) still on a bar becomes the plain shock;
--- a player without one never gets it.
+-- A macro the coach stopped making is never made, and one the player still has is his
 check("the retired CC Shock is not made", GetMacroIndexByName("CC Shock") == 0)
-CreateMacro("CC Shock", "INV_MISC_QUESTIONMARK", "/startattack [harm,nodead]\n/cast [mod:shift] Flame Shock; [mod:ctrl] Frost Shock; Earth Shock")
+local OLD_SHOCK = "/startattack [harm,nodead]\n/cast [mod:shift] Flame Shock; [mod:ctrl] Frost Shock; Earth Shock"
+CreateMacro("CC Shock", "INV_MISC_QUESTIONMARK", OLD_SHOCK)
 ns.C.macrosAt = nil; ns.C.syncMacros(true)
 local shock = M.macros[GetMacroIndexByName("CC Shock")]
-check("an old CC Shock is rewritten to the plain Earth Shock", shock and shock.body == "#showtooltip\n/cast Earth Shock", shock and shock.body)
+check("an old CC Shock keeps its text", shock and shock.body == OLD_SHOCK, shock and shock.body)
 -- In a group CC Pull is the same bolt: it is one fixed press, not the plan
 M.P.group = true; M.advance(1); tick(ns)
 ns.C.macrosAt = nil; ns.C.syncMacros(true)

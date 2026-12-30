@@ -226,12 +226,6 @@ local function macros(pulls)
     Kit.wandMacro(),
     stopThen("Counterspell", "CC Stop", "Stops your own cast, then the enemy's."),
     stopThen("Ice Block", "CC Block", "Stops your cast and hides you in ice: nothing can hurt you for 10 seconds."),
-    -- Retired: with Shift it cast Arcane Intellect, and a player who binds Shift+1 never got the armor.
-    { name = "CC Armor", keepOnly = true, about = "Casts your armor against enemies that hit you.",
-      body = function(s)
-        local spell = s.spells["Ice Armor"] or s.spells["Frost Armor"]
-        return spell and "#showtooltip\n/cast " .. spell.name or nil
-      end },
   }
 end
 

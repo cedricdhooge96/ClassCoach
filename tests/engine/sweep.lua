@@ -154,13 +154,7 @@ local function macroRules(level, opts, variant)
   end
   if offersPull then check(tag .. ": there is a pull macro", pull ~= nil or walksIn(level)) end
   if pull then check(tag .. ": CC Pull is no cast sequence", not pull:find("/castsequence", 1, true), pull) end
-  -- a retired macro (keepOnly) is only ever rewritten where the player still has one
-  if variant == "solo" and opts.mana == 300 then
-    SlashCmdList.CLASSCOACH("macros")
-    for _, m in ipairs(ns.Engine.macros(profile, s)) do
-      if m.keepOnly then check(tag .. ": /coach macros does not make the retired " .. m.name, GetMacroIndexByName(m.name) == 0) end
-    end
-  end
+  if variant == "solo" and opts.mana == 300 then SlashCmdList.CLASSCOACH("macros") end
   local key = ("%d %s %s"):format(level, tostring(opts.wand), tostring(opts.pet))
   if pullBody[key] == nil then pullBody[key] = pull or false
   else check(tag .. ": CC Pull is the same at full mana, low mana and in a group", pullBody[key] == (pull or false), tostring(pull) .. " / " .. tostring(pullBody[key])) end
@@ -177,7 +171,7 @@ local function ringOnBars(level, opts, noMacros)
   local s = ns.C.lastState
   local tag = ("%s L%d wand=%s pet=%s mana=%d%s"):format(SPEC, level, tostring(opts.wand), tostring(opts.pet), opts.mana, noMacros and " no macros" or "")
   local bodies = {}
-  for _, m in ipairs(noMacros and {} or ns.Engine.macros(profile, s)) do if not m.keepOnly then bodies[m.name] = m.body end end
+  for _, m in ipairs(noMacros and {} or ns.Engine.macros(profile, s)) do bodies[m.name] = m.body end
   local byName = {}
   for _, sp in pairs(s.spells) do if type(sp) == "table" and sp.name then byName[sp.name] = sp.id end end
   local has = { macro = function(name) return bodies[name] ~= nil end, item = function() return nil end,

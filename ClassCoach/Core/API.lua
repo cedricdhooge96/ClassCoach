@@ -435,31 +435,19 @@ end
 -- Macros (the game only lets addons create or change them out of combat)
 ---------------------------------------------------------------------------
 
--- Returns "created", "updated", "same", "full", "combat" or nil on failure.
-local written = {}   -- what we last stored in each macro
-function API.saveMacro(name, body, onlyExisting)
+-- Makes a macro of your character, or gives the one you have another text. Whether that text may go
+-- is not asked here: C.saveMacro does. Returns "created", "updated", "full", "combat" or nil on failure.
+function API.saveMacro(name, body)
   if API.inCombat() then return "combat" end
   local index = plain(try(GetMacroIndexByName, name)) or 0
   if index > 0 then
-    -- The game may hand a macro back slightly differently from how it was
-    -- stored. Going by our own record as well keeps us from rewriting the same
-    -- macro over and over, which makes the buttons holding it flicker.
-    if written[name] == body or plain(try(GetMacroBody, index)) == body then
-      written[name] = body
-      return "same"
-    end
-    local done = plain(try(EditMacro, index, name, nil, body))
-    if done then written[name] = body end
-    return done and "updated" or nil
+    return plain(try(EditMacro, index, name, nil, body)) and "updated" or nil
   end
-  if onlyExisting then return nil end
   local _, perChar = try(GetNumMacros)
   perChar = plain(perChar)
   local most = field(Constants and Constants.MacroConsts, "MAX_CHARACTER_MACROS")
   if type(perChar) == "number" and most and perChar >= most then return "full" end
-  local done = plain(try(CreateMacro, name, "INV_MISC_QUESTIONMARK", body, true))
-  if done then written[name] = body end
-  return done and "created" or nil
+  return plain(try(CreateMacro, name, "INV_MISC_QUESTIONMARK", body, true)) and "created" or nil
 end
 
 function API.macroExists(name)

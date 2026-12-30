@@ -1,5 +1,9 @@
 # ClassCoach: what is new
 
+## 1.2.0
+
+**Your own macros are safe.** If you changed a `CC` macro, ClassCoach put its own text back at your next login. Now it leaves every text that is not its own. Do you want the coach's text again? Type `/coach macros` and the name, for example `/coach macros CC Pull`.
+
 ## 1.1.0
 
 **Close the game and start it again after this update:** files were removed.

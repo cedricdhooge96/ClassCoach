@@ -126,6 +126,10 @@ Engine.GENERIC_MACROS = {
       end
       if #lines == 1 then return nil end
       return table.concat(lines, "\n")
+    end,
+    was = function(_, now)
+      now = now:gsub("%d+", "0")
+      return now == "#showtooltip\n/use item:0" or now == "#showtooltip\n/use item:0\n/use item:0"
     end },
 }
 
@@ -142,7 +146,11 @@ function Engine.macros(profile, s)
   for _, def in ipairs(defs) do
     local body = build(def.body)
     if type(body) == "string" and body ~= "" and #body <= 255 then
-      out[#out + 1] = { name = def.name, body = body, about = build(def.about), keepOnly = def.keepOnly }
+      out[#out + 1] = { name = def.name, body = body, about = build(def.about),
+        was = def.was and function(now)
+          local fine, ours = pcall(def.was, s, now)
+          return fine and ours == true
+        end }
     end
   end
   return out

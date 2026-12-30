@@ -346,15 +346,21 @@ COMMANDS = {
       else say("Shift+number was not switching pages (or you already changed those keys). Main bar set to page 1.") end
     end },
   { "macros",
-    run = function()
+    run = function(arg)
       if not C.profile.macros then say("No macros for " .. C.profile.spec .. " yet.") return end
       if API.inCombat() then say("Macros can only be made out of combat. Try again after the fight.") return end
-      local results = C.syncMacros(false)
-      if #results == 0 then say("Nothing to make yet: you don't know the spells for them.") return end
+      local one = arg ~= "" and arg or nil
+      local results = C.syncMacros(false, one)
+      if #results == 0 then
+        say(one and ("The coach has no macro called \"%s\" for you."):format(one) or "Nothing to make yet: you don't know the spells for them.")
+        return
+      end
       local WORDS = { created = "created", updated = "updated", same = "already up to date",
+        yours = "this text is not the coach's, so it stays yours",
         full = "not made: your character macro list is full", combat = "not made: in combat" }
       for _, r in ipairs(results) do
         say(("%s: %s.%s"):format(r.name, WORDS[r.result] or "could not be made", r.about and (" " .. r.about) or ""))
+        if r.result == "yours" then print(("  Do you want the coach's text instead of yours? Type /coach macros %s"):format(r.name)) end
       end
       say("Open /macro, pick your character's tab and drag them onto your action bar. They update themselves when you learn new spells.")
       C.rescanSoon()

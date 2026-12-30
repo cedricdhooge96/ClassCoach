@@ -219,11 +219,6 @@ local function macros(order, more)
         local soul = s.spells["Drain Soul"]
         return soul and ("#showtooltip %s\n/cast %s(Rank 1)"):format(soul.name, soul.name) or nil
       end },
-    -- Retired, and only rewritten where the player still has them.
-    { name = "CC Open", keepOnly = true, body = pull },
-    { name = "CC Demon", keepOnly = true, body = function(s)
-        return s:known("Summon Voidwalker") and "/cast " .. s.spells["Summon Voidwalker"].name or nil
-      end },
   }
   for _, macro in ipairs(more or {}) do list[#list + 1] = macro end
   return list

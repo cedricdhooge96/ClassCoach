@@ -286,15 +286,7 @@ local MACROS = {
       local key = s:known("Lesser Healing Wave") and "Lesser Healing Wave" or s:known("Healing Wave") and "Healing Wave"
       return key and "#showtooltip\n/cast [@player] " .. s.spells[key].name or nil
     end },
-  -- Gone, because their Shift clauses cast another spell on a key bound with Shift. A copy still on a bar becomes the plain spell.
-  { name = "CC Shock", keepOnly = true, about = "Earth Shock.",
-    body = function(s) return s:known("Earth Shock") and "#showtooltip\n" .. castLine(s, "Earth Shock") or nil end },
-  { name = "CC Totems", keepOnly = true, about = "Drops all four totems.",
-    body = function(s) return s:known("Call of the Elements") and "#showtooltip\n" .. castLine(s, "Call of the Elements") or nil end },
 }
--- A caster pulls with the bolt itself. His CC Pull from the time as Enhancement would stay at rank 1.
-local OLD_PULL = { name = "CC Pull", keepOnly = true, about = "Lightning Bolt.",
-  body = function(s) return s:known("Lightning Bolt") and "#showtooltip\n" .. castLine(s, "Lightning Bolt") or nil end }
 
 local REACT = {
   { "macro:CC Heal", "Lesser Healing Wave", "Healing Wave" }, { "macro:CC Interrupt" }, { "Healing Wave" }, { "Stoneclaw Totem" },
@@ -582,7 +574,7 @@ ns.RegisterProfile({
     end,
   },
 
-  macros = join({ OLD_PULL, burst("Lightning Mastery") }, MACROS),
+  macros = join({ burst("Lightning Mastery") }, MACROS),
   bars = {
     fight = {
       { "Lightning Bolt" }, { "Flame Shock" }, { "Chain Lightning" }, { "Fire Nova" }, { "Searing Totem" }, { "Magma Totem" },
@@ -726,7 +718,7 @@ ns.RegisterProfile({
     end,
   },
 
-  macros = join({ OLD_PULL,
+  macros = join({
     -- the tooltip shows Nature's Swiftness, so the button shows the one cooldown that matters
     { name = "CC Swift Heal", about = "An instant big heal on the player you target. Your emergency button.",
       body = function(s)
