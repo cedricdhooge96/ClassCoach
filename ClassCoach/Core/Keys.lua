@@ -251,7 +251,8 @@ function Engine.followKey(profile, s, chain, keySteps, at, fresh, max)
     local sp = s.spells[st.key]
     if not sp then return nil end
     local meta = profile.spells[st.key]
-    return { key = st.key, label = sp.name, icon = sp.icon, keybind = s.keys and s.keys[sp.name],
+    local low = st.text and st.text:find("(Rank 1)", 1, true) and st.text or nil
+    return { key = st.key, label = sp.name, icon = sp.icon, keybind = s.keys and s.keys[low or sp.name], rank = low and 1, text = low,
       filler = meta and meta.auto or nil, inSeconds = inSeconds }
   end
   local function leftOn(key)
@@ -330,18 +331,20 @@ end
 -- A /castsequence step is left out, since which step comes next depends on the
 -- presses before it. A modifier clause is left out because a key bound with Shift
 -- (Shift+1, freed by /coach pages) would always cast that clause instead.
--- Returns { [spell name] = true }, names exactly as written (case and all).
+-- Returns { [spell name] = true, or 1 when it is only cast at rank 1 }, names exactly as written (case and all).
 function Engine.macroCasts(body)
   local casts = {}
   if type(body) ~= "string" then return casts end
   local function add(text)
+    local low = text:find("(Rank 1)", 1, true) ~= nil
     text = text:gsub("%b[]", ""):gsub("%(Rank %d+%)", ""):gsub("^%s*!?", ""):gsub("%s+$", "")
-    if text ~= "" then casts[text] = true end
+    if text ~= "" and casts[text] ~= true then casts[text] = low and 1 or true end
   end
+  local tips = {}   -- the picture of the button: only counts for what no line casts
   for line in body:gmatch("[^\r\n]+") do
     local tip = line:match("^%s*#showtooltip%s+(.+)$")
     local cast = line:match("^%s*/[cC][aA][sS][tT]%s+(.+)$")
-    if tip and not tip:find("[", 1, true) and not tip:find(";", 1, true) then add(tip) end
+    if tip and not tip:find("[", 1, true) and not tip:find(";", 1, true) then tips[#tips + 1] = tip:gsub("%s+$", "") end
     if cast then
       for clause in (cast .. ";"):gmatch("([^;]*);") do
         local held = false
@@ -354,6 +357,7 @@ function Engine.macroCasts(body)
       end
     end
   end
+  for _, tip in ipairs(tips) do if casts[tip] == nil then add(tip) end end
   return casts
 end
 

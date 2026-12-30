@@ -278,19 +278,37 @@ function C.lendMacroKeys()
     local name = type(k) == "string" and k:match("^macro:(.+)$")
     if name then onBars[name] = true end
   end
+  local macros = {}
   for name in pairs(onBars) do
     local body = API.macroBody(name) or (C.macroBodies and C.macroBodies[name])
     local key = C.keys and C.keys["macro:" .. name]
     local slot = C.slots and C.slots["macro:" .. name]
     if body and (key or slot) then
-      local casts = Engine.macroCasts(body)
-      -- kept per scan of the keys, so /coach bar still gives a spell with a lent key its own button
-      if C.lentFor ~= C.keys then C.lent, C.lentFor = {}, C.keys end
-      for _, sp in pairs(C.spells or {}) do
-        if casts[sp.name] then
-          if key and C.keys[sp.name] == nil then C.keys[sp.name], C.lent[sp.name] = key, true end
-          if slot and C.slots[sp.name] == nil then C.slots[sp.name] = slot end
-        end
+      macros[#macros + 1] = { name = name, key = key, slot = slot, casts = Engine.macroCasts(body),
+        tip = body:match("#showtooltip[ \t]+([^\r\n]+)"), mouse = body:find("mouseover", 1, true) ~= nil }
+    end
+  end
+  -- kept per scan of the keys, so /coach bar still gives a spell with a lent key its own button
+  if #macros > 0 and C.lentFor ~= C.keys then C.lent, C.lentFor = {}, C.keys end
+  for _, sp in pairs(C.spells or {}) do
+    -- More than one macro may cast it. The key of the plainest: a Paladin's pull was lit on the taunt,
+    -- which goes to the enemy under the mouse first.
+    local function costs(m)
+      return (m.casts[sp.name] == 1 and 4 or 0) + (m.mouse and 2 or 0) + (m.tip == sp.name and 0 or 1), tonumber(m.slot) or math.huge
+    end
+    table.sort(macros, function(a, b)
+      local x, atX = costs(a)
+      local y, atY = costs(b)
+      if x ~= y then return x < y end
+      if atX ~= atY then return atX < atY end
+      return a.name < b.name
+    end)
+    for _, m in ipairs(macros) do
+      local how = m.casts[sp.name]
+      -- a macro at rank 1 is the button for a step at rank 1 (Engine.step), and for the spell itself the last choice
+      for _, as in ipairs(how == 1 and { sp.name .. "(Rank 1)", sp.name } or how and { sp.name } or {}) do
+        if m.key and C.keys[as] == nil then C.keys[as], C.lent[as] = m.key, true end
+        if m.slot and C.slots[as] == nil then C.slots[as] = m.slot end
       end
     end
   end
@@ -744,8 +762,9 @@ local function tick()
   end
   -- A step that is on none of your bars: say where to get it, once nothing more pressing is being said.
   -- (On a bar without a key is fine: its button is lit and can be clicked.)
-  local slot = now1 and C.slots and C.slots[now1.label] or nil
+  local slot = now1 and C.slots and C.slots[now1.text or now1.label] or nil
   local missingSpell = now1 and not now1.keybind and not slot and not now1.melee and now1.label or nil
+  if missingSpell and now1.rank and C.slots and C.slots[missingSpell] then missingSpell = nil end   -- only its rank 1 has no button
   -- ...and it lights up in your spellbook when that is open, ready to drag onto a bar
   local _, book = safely("spellbook", ns.Spellbook.update, ClassCoachDB.showCoach ~= false and missingSpell or nil, ClassCoachDB, s.inCombat)
   if missingSpell and not view.planning and (view.status == nil or view.statusKind == "ok") then

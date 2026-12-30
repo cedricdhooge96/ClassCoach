@@ -366,6 +366,7 @@ local function step(entry, sp, s, change)
   -- smart key write "Name(Rank 1)", which Forever's /cast and /castsequence accept (seen in game).
   if entry.rank == 1 and sp.lowest and sp.lowest ~= sp.id then
     out.rank, out.text, out.cost = 1, sp.name .. "(Rank 1)", sp.lowestCost
+    out.keybind = s.keys and s.keys[out.text]   -- the spell's own key casts the dearest rank
   end
   if s.check and s.check.repeating and s.meta and s.meta[entry.spell] and s.meta[entry.spell].auto
     and s.check.repeating(sp.id) == true then

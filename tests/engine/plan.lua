@@ -50,6 +50,18 @@ M.P.spells[9013] = { name = "Jolt", cost = 5, rank = 1 }; table.insert(M.P.book,
 ns.C.profile.opener[2].rank = 1; M.P.buffs = {}; M.fire("UNIT_AURA", "player"); M.P.unusable = { [9003] = true }; D.look(ns, 2)
 local plan = ns.Engine.plan(ns.C.profile, ns.C.lastState)
 check("Guard, then Jolt at rank 1, though the highest rank is not usable", plan[1].key == "Guard" and plan[2].key == "Jolt" and plan[2].rank == 1, plan[1].key .. " " .. plan[2].key)
+-- ...with the key and the button that cast it at rank 1, never those of the dear one
+M.P.buffs = { Guard = true }; M.fire("UNIT_AURA", "player"); M.P.unusable = nil
+M.P.actions = { [5] = 9003 }; M.P.bindings.ACTIONBUTTON5, M.P.bindings.ACTIONBUTTON1 = "5", "1"; M.fire("ACTIONBAR_SLOT_CHANGED", 5); M.advance(3)
+target(D.enemy()); f = D.look(ns, 1)
+check("no button casts rank 1: no key, no light, and the ring says rank 1", f.name.text == "Jolt, rank 1" and f.key.text == "" and ns.BarGlow.slot == nil, f.name.text .. " " .. f.key.text)
+check("...nothing is said to be missing", not f.status.text:find("action bars", 1, true), f.status.text)
+CreateMacro("CC Pull", "INV_MISC_QUESTIONMARK", "#showtooltip\n/cast Jolt(Rank 1)")
+M.P.actions[1] = { macro = "CC Pull" }; M.fire("ACTIONBAR_SLOT_CHANGED", 1); M.advance(3); f = D.look(ns, 1)
+check("a macro that does: its key and its button", f.name.text == "Jolt, rank 1" and f.key.text == "1" and ns.BarGlow.slot == 1, f.key.text .. " " .. tostring(ns.BarGlow.slot))
+D.pull(); f = D.look(ns, 1.6); D.go("Cut"); D.go("Gash"); f = D.look(ns, 2)
+check("in the fight the dear one, with its own key", f.name.text == "Jolt" and f.key.text == "5" and ns.BarGlow.slot == 5, f.name.text .. " " .. f.key.text)
+D.leave()
 ns.C.profile.opener[2].rank, M.P.unusable = nil, nil
 
 -- 4. A buff cast with its own key: the smart key still holds it, the ring does not ask for it again

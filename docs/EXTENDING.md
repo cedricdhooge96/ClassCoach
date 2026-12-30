@@ -92,7 +92,7 @@ fixed at the moment of the cast, with the combo points you had. All timers are c
 | `points = 5`, `power = 30`, `enemies = 3` | at least so many combo points, so much rage or energy, so many enemies |
 | `stealth = true` / `false`, `form = "cat"` | only then. No step to change the form is shown, as the `form` of the spell does |
 | `minLevel`, `maxLevel` | levels |
-| `rank = 1` | cast rank 1: a pull only has to bring the enemy |
+| `rank = 1` | cast rank 1: a pull only has to bring the enemy. The ring then shows the key of a macro that casts `Name(Rank 1)`, so offer one |
 | `again = true` | shown each time when it is cast a few times in a row |
 | `always = true` | a damage over time that is worth it on a dying enemy too |
 | `stay = true` | keeps your text when the enemy is out of reach. For a word that is no strike ("Step back", "Other enemy"): else it reads "Walk to the enemy" |

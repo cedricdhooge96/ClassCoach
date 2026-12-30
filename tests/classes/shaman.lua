@@ -86,8 +86,8 @@ check("mana bar exact out of combat", f.bar.value == 300 and f.barText.text == "
 cast(8075); M.P.totems[2] = true; M.advance(1.5); f = tick(ns)
 check("Earth totem down: the Fire totem", f.name.text == "Searing Totem" and nextText(f) == "Lightning Bolt > Flame Shock", f.name.text .. " / " .. nextText(f))
 cast(3599); M.P.totems[1] = true; M.advance(1.5); f = tick(ns)
-check("totems down: pull with Lightning Bolt", f.name.text == "Lightning Bolt", f.name.text)
-check("opener keybind", f.key.text == "1", f.key.text)
+check("totems down: pull with Lightning Bolt", f.name.text == "Lightning Bolt, rank 1", f.name.text)
+check("no button casts it at rank 1 yet: not the key of the dear one", f.key.text == "", f.key.text)
 -- before level 20: one shock per enemy, then melee (a fight of unknown length: the one that burns)
 check("chain after the pull: one shock, then melee", nextText(f) == "Flame Shock > Melee", nextText(f))
 
@@ -365,7 +365,7 @@ check("no shield: CC Pull is still only the rank 1 bolt (the shield is on the pl
 M.P.buffs["Lightning Shield"] = true; M.fire("UNIT_AURA", "player"); M.advance(1); f = tick(ns)
 SlashCmdList.CLASSCOACH("macros")
 pullMacro = M.macros[GetMacroIndexByName("CC Pull")]
-check("shield up: it drops out of the plan; the macro stays the bolt", f.name.text == "Lightning Bolt"
+check("shield up: it drops out of the plan; the macro stays the bolt", f.name.text == "Lightning Bolt, rank 1"
   and pullMacro and pullMacro.body == "#showtooltip\n/cast Lightning Bolt(Rank 1)", pullMacro and pullMacro.body)
 M.P.mana = 50; M.P.buffs["Lightning Shield"] = nil; M.fire("UNIT_AURA", "player"); M.advance(1); f = tick(ns)
 check("no shield but little mana: no shield on the plan", f.name.text ~= "Lightning Shield", f.name.text)
@@ -616,9 +616,9 @@ local function play(ns, seconds, o)
   local ends = M.now + seconds
   while M.now < ends do
     local f = tick(ns)
-    local name = f.name.text
+    local name = f.name.text:gsub(", rank 1", "")
     if name ~= out[#out] and not id[name] then out[#out + 1] = name end
-    if id[name] and M.now >= waits and (M.P.cooldowns[id[name]] or 0) <= M.now and not (f.why.text:find("^Step closer")) and not f.why.text:find("let the tank") then
+    if id[name] and M.now >= waits and (M.P.cooldowns[id[name]] or 0) <= M.now and not (f.why.text:find("^Step closer") or f.why.text:find("^It is coming")) and not f.why.text:find("let the tank") then
       local meta = ns.C.profile.spells[name]
       out[#out + 1] = name
       local casting = CAST[name] or 0

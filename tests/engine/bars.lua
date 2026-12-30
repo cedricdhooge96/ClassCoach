@@ -328,6 +328,26 @@ check("CC Heal lends its key to Lesser Healing Wave, never to Healing Wave", ns.
 ns.C.spells = realSpells
 local heal = ns.Engine.macroCasts("/cast [mod:shift,@player] Healing Wave; [@player] Lesser Healing Wave")
 check("a whole name only: Healing Wave is not inside Lesser Healing Wave", heal["Lesser Healing Wave"] and not heal["Healing Wave"])
+-- 8b. Two macros cast the same spell: the plainest lends its key, whatever the order of a table
+local lend = { ["CC A"] = "#showtooltip Burn\n/cast [@mouseover,harm,nodead][harm,nodead] Burn", ["CC C"] = "#showtooltip\n/startattack\n/cast Burn",
+  ["CC B"] = "#showtooltip Burn\n/startattack [harm,nodead]\n/cast [harm,nodead] Burn", ["CC D"] = "#showtooltip Burn\n/cast Burn", ["CC E"] = "#showtooltip Burn\n/cast Burn(Rank 1)" }
+for name, body in pairs(lend) do CreateMacro(name, "INV_MISC_QUESTIONMARK", body) end
+ns.C.spells = { Burn = { name = "Burn", id = 2, lowest = 1 } }
+local function lent(order)
+  ns.C.keys, ns.C.slots = {}, {}
+  for i, name in ipairs(order) do ns.C.keys["macro:" .. name], ns.C.slots["macro:" .. name] = "K" .. i, i end
+  ns.C.lendMacroKeys()
+  return tostring(ns.C.keys.Burn) .. " " .. tostring(ns.C.slots.Burn)
+end
+check("a macro for the enemy under your mouse comes after a plain one", lent({ "CC A", "CC B" }) == "K2 2" and lent({ "CC B", "CC A" }) == "K1 1", lent({ "CC A", "CC B" }))
+check("one that names the spell before one that does more", lent({ "CC C", "CC B" }) == "K2 2", lent({ "CC C", "CC B" }))
+check("then the first button", lent({ "CC D", "CC B" }) == "K1 1" and lent({ "CC B", "CC D" }) == "K1 1", lent({ "CC D", "CC B" }))
+check("rank 1 is another spell: last", lent({ "CC E", "CC A" }) == "K2 2", lent({ "CC E", "CC A" }))
+check("...and has a key of its own", ns.C.keys["Burn(Rank 1)"] == "K1" and ns.C.slots["Burn(Rank 1)"] == 1, tostring(ns.C.keys["Burn(Rank 1)"]))
+lent({ "CC B" })
+check("no macro casts rank 1: no key for it", ns.C.keys["Burn(Rank 1)"] == nil)
+ns.C.spells = realSpells
+
 local ranked = ns.Engine.macroCasts("#showtooltip\n/cast Lightning Bolt(Rank 1)\n/cast [nomod] !Shoot")
 check("a rank and a ! are not part of the name; [nomod] is a plain press", ranked["Lightning Bolt"] and ranked["Shoot"])
 M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)

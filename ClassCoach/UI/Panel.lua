@@ -592,7 +592,7 @@ function Panel.render(view)
   local tone = (view.statusKind == "warn" or prepare) and C.warn or C.ink
   f.status:SetTextColor(tone[1], tone[2], tone[3])
   fillPlate(f.words, db, {
-    { f.name, now and now.label or (view.status and "" or "Ready"), 3 }, { f.why, not compact and now and now.why or nil },
+    { f.name, now and now.label .. (now.rank == 1 and ", rank 1" or "") or (view.status and "" or "Ready"), 3 }, { f.why, not compact and now and now.why or nil },
     { f.status, explain }, { f.dots, dotLine },
   })
 
