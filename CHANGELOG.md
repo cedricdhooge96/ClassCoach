@@ -1,5 +1,28 @@
 # ClassCoach: what is new
 
+## 1.6.0
+
+**Playing with others**
+
+- **Your job in this group.** In a dungeon the first line of the journey list is your job: damage, tank or healer. Put your mouse on it for what the others expect of you, and one tip for your class. After five dungeons in that role the line goes away. `/coach use` always has the text.
+- **"It attacks you".** You are not the tank, and the enemy turns to you? The line under the ring says what to do.
+- **Quiet.** In a group the report after a fight only comes when it has advice, or after a long fight with an elite. `/coach last` has every report.
+
+**When you die,** the report says why, as one thing to do differently: too many enemies at once, an enemy far above you, too little mana. Under the ring stands how to get back, and what the Spirit Healer costs.
+
+**At level 60** the journey list no longer talks about XP and leveling. The first line is what to do next. Done, or not for you? Right-click it, and the next thing takes its place.
+
+**Fewer settings**
+
+- **The sound** is now part of "When a new key is needed": nothing, a pulse, or a pulse and a click. Your choice comes with you. The "Ready check" sound is gone.
+- **Always on now:** your `CC` macros learn new spells, and the journey list stays on screen in a fight.
+- **Gone:** ClassCoach's own typefaces (the download is less than half as big), and your settings as a line to share.
+- The pages "Look" and "Professions" are now part of "Coach" and "Journey".
+
+**Fewer commands.** Gone are `/coach` `smart`, `tips`, `fonts`, `share`, `hide`, `show`, `talents`, `layout`, `errors` and `bars`. `/coach debug` holds what most of them told. To hide the coach, type `/coach set showCoach off`.
+
+**Less memory:** after you log in, ClassCoach only keeps the guides of your own class.
+
 ## 1.5.0
 
 **The journey list looks at your gear.** One line at most, about what helps you soonest:
