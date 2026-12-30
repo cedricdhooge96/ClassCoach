@@ -4,7 +4,7 @@
 ## Notes: For WoW Forever. A beginner's coach for all nine classes: which spell to press next and why, what is missing before a fight, and what to do after it. It never presses anything for you.
 ## Author: Cedric
 ## X-Curse-Project-ID: 1843170
-## Version: 0.25.0
+## Version: 1.0.0
 ## Category: Combat
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: ClassCoach_OnAddonCompartmentClick
