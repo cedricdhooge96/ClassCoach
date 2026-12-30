@@ -69,3 +69,15 @@ for _, p in ipairs(ns.Profiles.list) do
     check(p.class .. "/" .. p.spec .. ": the healing potion is among the first six", potion ~= nil and potion <= 6, potion)
   end
 end
+
+-- Without Action Bar 4 its group stands behind prep, on twelve buttons. Demonology has one more than fits.
+local OVER = { ["WARLOCK/Demonology"] = 13 }
+for _, p in ipairs(ns.Profiles.list) do
+  local who = p.class .. "/" .. p.spec
+  if p.bars then
+    local n, hearth = #p.bars.prep + #(p.bars.bag or {}), false
+    for _, candidates in ipairs(p.bars.bag or {}) do hearth = hearth or candidates[1] == "item:hearth" end
+    check(who .. ": prep and bag fit on one bar", n <= (OVER[who] or 12), n)
+    check(who .. ": the way home has a button", hearth)
+  end
+end

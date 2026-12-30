@@ -1116,11 +1116,14 @@ function API.barInfo(bar)
 end
 
 -- Why nobody can see that bar: "off" in the game's options, "hidden" by its Edit Mode. nil: you can,
--- or the game won't say. Never by IsShown: the game replaced it, and it says yes for a hidden bar.
+-- or the game won't say. Second answer: the game says that it is on. Never by IsShown: the game replaced
+-- it, and it says yes for a hidden bar.
 function API.barTrouble(bar)
-  if bar == 1 then return nil end
-  if plain((select(bar - 1, try(GetActionBarToggles)))) == false then return "off" end
-  if plain(field(_G[BARS[bar].frame], "visibility")) == "Hidden" then return "hidden" end
+  if bar == 1 then return nil, true end
+  local on = plain((select(bar - 1, try(GetActionBarToggles))))
+  if on == false then return "off", false end
+  if plain(field(_G[BARS[bar].frame], "visibility")) == "Hidden" then return "hidden", false end
+  return nil, on == true
 end
 
 -- Which page your main bar shows (1 is the normal one). Shift+number and the

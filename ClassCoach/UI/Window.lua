@@ -25,7 +25,7 @@ Window.PAGES = {
   { id = "start", name = "Start here" },
   { id = "use", name = "What to use" },
   { id = "Coach", name = "Coach", section = true, about = "The ring under your character: what to press now, what you already cast, what comes next." },
-  { id = "Action bars", name = "Action bars", section = true, about = "Your bars by purpose: the fight on the main bar, emergencies on Action Bar 2, buffs on Action Bar 3." },
+  { id = "Action bars", name = "Action bars", section = true, about = "Each bar has one job, so a key always means the same kind of thing." },
   { id = "Talents", name = "Talents", section = true, about = "Your build, followed inside the game's talent window." },
   { id = "legacy", name = "Legacy points" },
   { id = "Journey", name = "Journey", section = true, about = "The list beside the coach: XP, rested XP and what to do between fights." },
@@ -279,6 +279,29 @@ local function shiftButton(page)
   return b
 end
 
+-- Which spells go on which bar, and why.
+local function whichBars(page, y)
+  page.places = {}
+  for i, group in ipairs(ns.Engine.BAR_GROUPS) do
+    local place = ns.C.PLACES[group]
+    local head, h = para(page, 0, y, " ", 13, C.ink)
+    local _, h2 = para(page, 0, y - h - 2, place.why, 11, C.muted)
+    page.places[i] = { head = head, place = place }
+    y = y - h - 2 - h2 - 8
+  end
+  local _, h = para(page, 0, y, ("Is one switched off? Esc > %s > %s."):format(ns.API.word("options"), ns.API.word("bars")), 11, C.muted)
+  return y - h - 18
+end
+local TROUBLE = { off = " (switched off)", hidden = " (hidden by %s)" }
+local function markBars(page)
+  for _, row in ipairs(page.places) do
+    local trouble = ns.API.barTrouble(row.place.bar)
+    local name = ns.API.barInfo(row.place.bar).name:gsub("^%l", string.upper)
+    S.set(row.head, name .. ": " .. row.place.holds .. (TROUBLE[trouble] or ""):format(ns.API.word("editMode")))
+    color(row.head, trouble and row.place.bar < 4 and C.warn or C.ink)
+  end
+end
+
 local function sectionPage(content, info)
   local page = newPage(content)
   local changed = function() refreshPage(page) end
@@ -290,6 +313,7 @@ local function sectionPage(content, info)
     button(page, "Put the panels back", 162, y, run("reset"), 170)
     y = y - 24 - 18
   elseif info.id == "Action bars" then
+    y = whichBars(page, y)
     local icon = ns.C.lastView and ns.C.lastView.chain and ns.C.lastView.chain[1] and ns.C.lastView.chain[1].icon
     _, y = preview(page, y, icon or "Interface\\Icons\\Spell_Shadow_ShadowBolt",
       function(d) return d.barGlow end, "This is how the button to press looks on your action bars. Change the look or the colour below and watch it here.")
@@ -326,6 +350,7 @@ local function sectionPage(content, info)
     make:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -10)
     function page.update()
       page.shift.refresh()
+      markBars(page)
       local lines = ns.C.macroList()
       S.set(list, #lines > 0 and table.concat(lines, "\n\n") or "None yet: you do not know the spells for them.")
       local h = list:GetStringHeight()
@@ -424,7 +449,7 @@ local function startPage(content)
 
   add(para(page, 0, 0, "Three steps, once for each character. After that the coach looks after itself.", 12, C.muted), 0, 14)
   local bars = step("Lay out your action bars",
-    "The fight on your main bar, emergencies on Action Bar 2, buffs on Action Bar 3. Fill uses empty buttons only. Undo puts back what a reset replaced.")
+    ("The fight on your main bar, emergencies on %s, buffs on %s. Fill uses empty buttons only. Undo puts back what a reset replaced."):format(ns.API.barInfo(2).name, ns.API.barInfo(3).name))
   add(button(page, "Fill empty buttons", 0, 0, run("bar"), 144), 30, 0, { frame = true, beside = true })
   add(button(page, "Reset to the coach's layout", 0, 0, run("bar reset"), 196), 182, 0, { frame = true, beside = true })
   add(button(page, "Undo", 0, 0, run("bar undo"), 62), 386, 6, { frame = true })

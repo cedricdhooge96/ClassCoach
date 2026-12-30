@@ -193,8 +193,8 @@ local PULL, STRIKE = { "macro:CC Pull", "Charge" }, { "macro:CC Strike", "Heroic
 -- Arms and Fury in Defensive Stance: put a shield on and survive.
 local TURTLE = { PULL, { "Shield Block" }, { "Shield Wall" }, { "Revenge" }, { "Disarm" }, { "Taunt" }, { "Rend" }, STRIKE, { "Cleave" },
   { "Victory Rush" }, { "racial:fight" } }
-local PREP = { { "Battle Shout" }, { "Bloodrage" }, { "Battle Stance" }, { "Defensive Stance" }, { "Berserker Stance" }, { "book:Throw" },
-  { "item:bandage" }, { "macro:CC Rest" }, { "racial:prep" }, { "item:hearth" } }
+local PREP = { { "Battle Shout" }, { "Bloodrage" }, { "Battle Stance" }, { "Defensive Stance" }, { "Berserker Stance" }, { "book:Throw" } }
+local BAG = { { "item:bandage" }, { "macro:CC Rest" }, { "racial:prep" }, { "item:hearth" } }
 local PREP_DAMAGE = join({ { "Recklessness" } }, PREP)
 
 -- [nocombat]: Charge only works before the fight, and there a second press must not take you out of your stance.
@@ -421,7 +421,7 @@ ns.RegisterProfile({
   bars = {
     react = { { "Shield Bash" }, { "Last Stand" }, { "Concussion Blow" }, { "Taunt" }, { "Shield Wall" }, { "item:healingpotion" },
       { "Challenging Shout" }, { "Intimidating Shout" }, { "Disarm" }, { "Piercing Howl" }, { "Reckless Swings" }, { "racial:react" } },
-    prep = PREP,
+    prep = PREP, bag = BAG,
     forms = {
       battle = { PULL, { "Overpower" }, { "Rend" }, { "Thunder Clap" }, { "Sunder Armor" }, STRIKE, { "Cleave" }, { "Demoralizing Shout" }, { "Victory Rush" },
         { "Hamstring" }, { "Mocking Blow" }, { "racial:fight" } },
@@ -552,7 +552,7 @@ ns.RegisterProfile({
   bars = {
     react = { { "Pummel" }, { "Shield Bash" }, { "Retaliation" }, { "Intimidating Shout" }, { "Hamstring" }, { "item:healingpotion" }, { "Thunder Clap" },
       { "Demoralizing Shout" }, { "Sunder Armor" }, { "Reckless Swings" }, { "Piercing Howl" }, { "racial:react" } },
-    prep = PREP_DAMAGE,
+    prep = PREP_DAMAGE, bag = BAG,
     forms = {
       battle = { PULL, { "Rend" }, { "Overpower" }, { "Mortal Strike" }, { "Spearing Strike" }, { "Sweeping Strikes" }, { "Slam" }, { "Execute" }, STRIKE, { "Cleave" },
         { "Victory Rush" }, { "racial:fight" } },
@@ -680,7 +680,7 @@ ns.RegisterProfile({
   bars = {
     react = { { "Pummel" }, { "Shield Bash" }, { "Retaliation" }, { "Intimidating Shout" }, { "Hamstring" }, { "item:healingpotion" }, { "Sunder Armor" },
       { "Thunder Clap" }, { "Demoralizing Shout" }, { "Piercing Howl" }, { "racial:react" } },
-    prep = PREP_DAMAGE,
+    prep = PREP_DAMAGE, bag = BAG,
     forms = {
       battle = { PULL, { "Rend" }, { "Overpower" }, { "Bloodthirst" }, { "Execute" }, STRIKE, { "Cleave" }, { "Death Wish" }, { "Reckless Swings" }, { "Victory Rush" },
         { "Spearing Strike" }, { "racial:fight" } },

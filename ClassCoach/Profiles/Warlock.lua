@@ -488,15 +488,16 @@ local MILESTONES = {
 local function milestones(own) return Kit.join(own, MILESTONES) end
 
 -- What every spec keeps on the prepare bar. The Felhunter has a place of its own: alone he is the demon to give up.
--- A bar has twelve, so the ability of your race, if it has one for here, takes the place of the bandage.
 local function prep(stone)
   return {
     { "Demon Armor", "Demon Skin" }, { "Summon Voidwalker" }, { "Summon Imp" }, { "Summon Succubus", "Summon Incubus" },
     { "Demonic Sacrifice" }, { "Summon Felhunter" },
-    { "book:Create Healthstone" }, { "book:Create Soulstone" }, { stone, "Create Firestone" }, { "book:Ritual of Summoning" },
-    { "racial:prep", "item:bandage" }, { "item:hearth" },
+    { "book:Create Healthstone" }, { "book:Create Soulstone" }, { stone, "Create Firestone" },
   }
 end
+-- Three at most: without Action Bar 4 they stand behind the nine above, so the ability of your race, if it
+-- has one for here, takes the place of the bandage. Demonology has ten: there the last one can lose its button.
+local BAG = { { "item:hearth" }, { "racial:prep", "item:bandage" }, { "book:Ritual of Summoning" } }
 
 local function sources(...)
   local list = {
@@ -617,7 +618,7 @@ ns.RegisterProfile({
       { "Fear" }, { "book:Death Coil" }, { "book:Howl of Terror" }, { "item:healthstone" }, { "item:healingpotion" }, { "Curse of the Elements" },
       { "book:Health Funnel" }, { "book:Banish" }, { "Hellfire", "Curse of Weakness" }, { "Amplify Curse", "Curse of Recklessness" }, { "Rain of Fire" }, { "racial:react" },
     },
-    prep = prep("Create Spellstone"),
+    prep = prep("Create Spellstone"), bag = BAG,
   },
   supplies = {},   -- Soul Shards are made, not bought: they are in the checklist
   milestones = milestones({
@@ -749,8 +750,8 @@ ns.RegisterProfile({
     prep = {
       { "Demon Armor", "Demon Skin" }, { "Summon Succubus", "Summon Incubus" }, { "Summon Voidwalker" }, { "Summon Imp" }, { "Summon Felhunter" },
       { "Soul Link" }, { "Demonic Sacrifice" }, { "book:Create Healthstone" }, { "book:Create Soulstone" }, { "Create Spellstone", "Create Firestone" },
-      { "book:Ritual of Summoning" }, { "racial:prep", "item:bandage" },
     },
+    bag = BAG,
   },
   supplies = {},
   milestones = milestones({
@@ -889,7 +890,7 @@ ns.RegisterProfile({
       { "Fear" }, { "book:Death Coil" }, { "book:Howl of Terror" }, { "item:healthstone" }, { "item:healingpotion" }, { "Drain Life" },
       { "Curse of the Elements" }, { "book:Health Funnel" }, { "Hellfire" }, { "Rain of Fire" }, { "Bane of Doom", "book:Banish" }, { "racial:react" },
     },
-    prep = prep("Create Firestone"),
+    prep = prep("Create Firestone"), bag = BAG,
   },
   supplies = {},
   milestones = milestones({

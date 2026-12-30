@@ -311,7 +311,8 @@ tips = {
 bars = {
   fight = { { "Frostbolt" }, { "macro:CC Wand", "Shoot" }, { "Fire Blast" }, { "racial:fight" } },   -- the main bar
   react = { { "book:Counterspell" }, { "item:healingpotion" }, { "racial:react" } },    -- Action Bar 2: emergencies
-  prep  = { { "Mage Armor", "Frost Armor" }, { "book:Portal: Stormwind" }, { "item:hearth" } },   -- Action Bar 3: between fights
+  prep  = { { "Mage Armor", "Frost Armor" }, { "Arcane Intellect" } },                  -- Action Bar 3: buffs, pets, stances
+  bag   = { { "book:Portal: Stormwind" }, { "macro:CC Rest" }, { "item:hearth" } },     -- Action Bar 4: travel, rest, supplies
   forms = {                                                                             -- the main bar of a form
     bear = { { "Maul" } },
     stealth = { { "Cheap Shot" } },
@@ -321,6 +322,9 @@ bars = {
 
 The first six of `react` get Shift+1 to 6, so put the urgent ones there, the same job in the same place as the other classes: what stops a cast, your
 defence, what holds or scares the enemy, what gets you away or saves the pet, the strongest save, the healing potion. Without one of them the rest moves up.
+
+`bag` is optional for the player: while his Action Bar 4 is off, it stands behind `prep` on Action Bar 3. So keep the two together at twelve, and put in `bag`
+what may be clicked, never what a fight needs.
 
 At most twelve entries a bar. An entry is a list: the first one you can use gets the button, so give a spell its own entry when it must be on a bar.
 `book:` is a spell that is not in `spells`, `item:` the best `healingpotion`, `manapotion`, `healthstone`, `bandage`, `food`, `drink`, `tea` (Thistle Tea) or `hearth` you carry, `racial:` your race's ability.

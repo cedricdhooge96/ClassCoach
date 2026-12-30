@@ -1,4 +1,4 @@
--- What goes on buttons: the three bars and the macros. Part of the engine: the same rules as
+-- What goes on buttons: the bars and the macros. Part of the engine: the same rules as
 -- Core/Engine.lua.
 local _, ns = ...
 local Engine = ns.Engine
@@ -7,14 +7,16 @@ local Engine = ns.Engine
 -- The action bar a profile suggests
 ---------------------------------------------------------------------------
 
--- Three bars, each with one job, so a key always means the same kind of thing:
+-- Each bar has one job, so a key always means the same kind of thing:
 --   fight  the main bar: what you press during a fight, in the order you use it
 --   react  Action Bar 2: emergencies, heals, interrupts, crowd control. The first six have Shift+1 to 6, so
 --          they are the urgent ones, the same job in the same place for every class: 1 stop a cast, 2 your
 --          defence, 3 hold or scare the enemy, 4 get away or save the pet, 5 the strongest save or heal, 6 the
 --          healing potion. A class without one of them moves up.
---   prep   Action Bar 3: buffs, summons and other things for between fights
--- profile.bars = { fight = {...}, react = {...}, prep = {...} }: up to 12
+--   prep   Action Bar 3: buffs, summons, stances: what you do before a fight
+--   bag    Action Bar 4, only for who has it on: travel, rest and supplies. Without it they stand behind prep.
+--          Not more bars than that: 48 buttons hold every profile, and a beginner cannot learn more.
+-- profile.bars = { fight = {...}, react = {...}, prep = {...}, bag = {...} }: up to 12
 -- entries each, in the order they belong on the bar. An entry is a list of
 -- candidates, best first: a spell key, "macro:CC Pull", "book:Ghost Wolf" for
 -- a spell that is not part of the rotation, or "item:bandage" /
@@ -26,7 +28,7 @@ local Engine = ns.Engine
 -- you learn spells.
 -- profile.bars.forms = { bear = {...}, stealth = {...} }: the main bar of a stance or a form is
 -- another set of twelve buttons (s.barForm says which one shows now); its list stands in for `fight`.
-Engine.BAR_GROUPS = { "fight", "react", "prep" }
+Engine.BAR_GROUPS = { "fight", "react", "prep", "bag" }
 
 -- The main bars this character has: { [form, or "none"] = the profile's list }. Of a form you have not learned: no bar.
 local function mainBars(layout, forms, s)
@@ -39,7 +41,7 @@ local function mainBars(layout, forms, s)
   return out, now
 end
 
--- Returns { fight = { { index, label, macro = name } | { index, label, spell = id } }, react = ..., prep = ...,
+-- Returns { fight = { { index, label, macro = name } | { index, label, spell = id } }, react = ..., prep = ..., bag = ...,
 -- forms = { [form] = the main bar of a form you are not in now, "none" for no form } }.
 -- index is the button on that bar (1-12). Nothing appears twice where you see it: what every main bar has
 -- is on no other bar. An entry past
@@ -47,6 +49,11 @@ end
 -- first button of another bar (C.setupBar finds it a free button, or says no room).
 function Engine.bars(profile, s, has, fixed)
   local layout = profile.bars or {}
+  local prep, bag = layout.prep, layout.bag
+  if bag and not has.bag then
+    prep, bag = {}, nil
+    for _, list in ipairs({ layout.prep or {}, layout.bag }) do for _, entry in ipairs(list) do prep[#prep + 1] = entry end end
+  end
   local function lay(wanted, seen)
     local list = {}
     for place, candidates in ipairs(wanted or {}) do
@@ -95,7 +102,7 @@ function Engine.bars(profile, s, has, fixed)
     for label in pairs(everywhere or {}) do if not seen[label] then everywhere[label] = nil end end
     everywhere = everywhere or seen
   end
-  for _, group in ipairs(Engine.BAR_GROUPS) do out[group] = out[group] or lay(layout[group], everywhere) end
+  out.react, out.prep, out.bag = lay(layout.react, everywhere), lay(prep, everywhere), lay(bag, everywhere)
   return out
 end
 

@@ -28,7 +28,7 @@ An update works the same way. Close the game first: `/reload` does not load new 
 
 The setup page opens by itself the first time you log in with a character. `/coach setup` opens it again. It has three steps:
 
-1. **Lay out your action bars.** *Fill empty buttons* puts your spells on free buttons and moves nothing. *Reset to the coach's layout* makes three bars exactly the coach's: the fight on your main bar, emergencies on Action Bar 2, buffs on Action Bar 3. *Undo* puts back what was there. If Action Bar 2 or 3 is switched off, the page tells you where to turn it on. *Use Shift+1 to 6* gives the emergencies keys: the same number as the fight spell under it, with Shift. A key you use for something else is left alone.
+1. **Lay out your action bars.** *Fill empty buttons* puts your spells on free buttons and moves nothing. *Reset to the coach's layout* makes your bars exactly the coach's: the fight on your main bar, emergencies on Action Bar 2, buffs on Action Bar 3. Is Action Bar 4 on too? Then travel and supplies go there, around what you already have on it. The page *Action bars* in `/coach` says which spells go where, and why. *Undo* puts back what was there. If Action Bar 2 or 3 is switched off, the page tells you where to turn it on. *Use Shift+1 to 6* gives the emergencies keys: the same number as the fight spell under it, with Shift. A key you use for something else is left alone.
 2. **Follow a talent build.** You follow the build for your class from the start. To follow one from a guide, type `/coach build` and the link of Icy Veins' or Warcraft Tavern's talent calculator.
 3. **Place the coach.** Drag the ring to where you like it. *Play the demo* shows everything the coach can show.
 

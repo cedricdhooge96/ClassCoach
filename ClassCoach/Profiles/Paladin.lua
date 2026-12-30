@@ -13,6 +13,8 @@ local Kit = ns.Kit
 local n, tough = Kit.count, Kit.tough
 local join, rank, name = Kit.join, Kit.rank, Kit.name
 
+local BAG = { { "book:Redemption" }, { "book:Summon Charger", "book:Summon Warhorse" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } }
+
 local function shorter(seconds, talent, each) return function(s) return seconds - each * rank(s, talent) end end
 
 ---------------------------------------------------------------------------
@@ -472,8 +474,7 @@ do
         { "Exorcism" }, { "Hammer of Wrath" }, { "Holy Shock" }, { "Holy Wrath" }, { WISDOM } },
       react = { { "Divine Shield", "Divine Protection" }, { "Hammer of Justice" }, { "Repentance" }, { "Blessing of Freedom" }, { "Lay on Hands" }, { "item:healingpotion" },
         { "Blessing of Protection" }, { "Holy Light" }, { "Flash of Light" }, { "book:Cleanse", "book:Purify" }, { "racial:react" }, { "item:manapotion" } },
-      prep = { { KINGS }, { MIGHT }, { WIS }, { THORNS }, { DEVOTION }, { CONCENTRATION }, { "book:Redemption" }, { "book:Summon Charger", "book:Summon Warhorse" },
-        { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } },
+      prep = { { KINGS }, { MIGHT }, { WIS }, { THORNS }, { DEVOTION }, { CONCENTRATION } }, bag = BAG,
     },
     milestones = milestones({
       { level = 23, text = "Seal of Command", icon = ICON .. "Ability_Warrior_InnerRage", hint = "From your talents, for a slow two-handed weapon. Buy its new ranks at 30, 40, 50 and 60." },
@@ -627,8 +628,7 @@ do
         { "Exorcism" }, { RIGHTEOUSNESS }, { "Hammer of Wrath" }, { WISDOM }, { "Holy Wrath" } },
       react = { { "Templar's Bulwark" }, { "Hammer of Justice" }, { "Blessing of Freedom" }, { "Lay on Hands" }, { "Divine Shield", "Divine Protection" }, { "item:healingpotion" },
         { "Blessing of Protection" }, { "Flash of Light" }, { "Holy Light" }, { "item:manapotion" }, { "book:Cleanse", "book:Purify" }, { "racial:react" } },
-      prep = { { "Righteous Fury" }, { KINGS }, { MIGHT }, { WIS }, { THORNS }, { DEVOTION }, { CONCENTRATION }, { "book:Redemption" },
-        { "book:Summon Charger", "book:Summon Warhorse" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } },
+      prep = { { "Righteous Fury" }, { KINGS }, { MIGHT }, { WIS }, { THORNS }, { DEVOTION }, { CONCENTRATION } }, bag = BAG,
     },
     milestones = milestones({
       { level = 10, text = "Your tank spells", icon = ICON .. "Spell_Holy_SealOfFury", hint = "Righteous Fury keeps enemies on you, Seal of Fury makes Judgement pull them back. With a shield that Seal also protects you." },
@@ -795,8 +795,7 @@ do
         { WISDOM }, { LIGHT }, { "Holy Strike" }, { "Consecration" }, { "Exorcism" } },
       react = { { "Divine Shield", "Divine Protection" }, { "Hammer of Justice" }, { "Blessing of Protection" }, { "Lay on Hands" }, { "item:healingpotion" },
         { "book:Cleanse", "book:Purify" }, { "Blessing of Freedom" }, { "book:Blessing of Sacrifice" }, { "item:manapotion" }, { "racial:react" }, { "book:Divine Intervention" } },
-      prep = { { OATH }, { WIS }, { KINGS }, { MIGHT }, { DEVOTION }, { CONCENTRATION }, { THORNS }, { "book:Redemption" }, { "book:Summon Charger", "book:Summon Warhorse" },
-        { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } },
+      prep = { { OATH }, { WIS }, { KINGS }, { MIGHT }, { DEVOTION }, { CONCENTRATION }, { THORNS } }, bag = BAG,
     },
     milestones = milestones({
       { level = 20, text = "Your cheap heal", icon = ICON .. "Spell_Holy_FlashHeal", hint = "Flash of Light is quick and costs little: your normal heal from now on. Holy Light for big wounds." },

@@ -174,7 +174,7 @@ check("learning a spell changes no bar by itself", barRow(1) == fightBefore and 
 M.printed = {}
 SlashCmdList.CLASSCOACH("bar")
 check("/coach bar: the new spell takes the first free button, and nothing you already press moves", barRow(1) == fightBefore .. " 689", barRow(1))
-check("...and you are told how to sort the bars", table.concat(M.printed, " | "):find("/coach bar reset sorts all three bars", 1, true) ~= nil, table.concat(M.printed, " | "))
+check("...and you are told how to sort the bars", table.concat(M.printed, " | "):find("/coach bar reset sorts your bars", 1, true) ~= nil, table.concat(M.printed, " | "))
 M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
 SlashCmdList.CLASSCOACH("bar reset")
 check("/coach bar reset: Drain Life goes to its place in the order and the rest closes up", barRow(1) == "CC Pull CC Wand 686 980 1454 689 172 348", barRow(1))

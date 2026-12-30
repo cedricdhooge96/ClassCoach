@@ -50,7 +50,7 @@ GAMEMENU_OPTIONS, ACTIONBARS_LABEL, OPTION_SHOW_ACTION_BAR = nil, nil, nil
 
 -- 2. A bar of six buttons
 local BAG = { { id = 1251, count = 6, class = 0, sub = 7, name = "Linen Bandage", min = 1 }, { id = 6948, count = 1, class = 15, sub = 0, name = "Hearthstone", min = 1 } }
-login("MAGE", 30, MAGE, { bag = BAG })
+login("MAGE", 30, MAGE)
 M.P.bag = BAG; M.fire("BAG_UPDATE_DELAYED"); wait(); wait()
 GetActionBarToggles = function() return true, true end
 edit("MultiBarBottomRight", "numButtonsShowable", 6); coach("bar")
@@ -174,5 +174,43 @@ check("cast in a fight: you have a key for it elsewhere, and it is quiet", not s
 A[1] = id["Frostbolt"]; M.fire("ACTIONBAR_SLOT_CHANGED", 1); wait()
 ns.C.keyElsewhere = {}; nagged(true); A[1] = nil; M.fire("ACTIONBAR_SLOT_CHANGED", 1); wait()
 check("cast from your bar, and then it fell off: said", nagged())
+
+-- 7. Action Bar 4, only for who has it on
+login("MAGE", 30, MAGE)
+GetActionBarToggles = function() return true, true, false end
+local function has1(first, spell) for slot = first, first + 11 do if A[slot] == id[spell] then return true end end return false end
+local function item(first) local n = 0; for slot = first, first + 11 do if type(A[slot]) == "table" and A[slot].item then n = n + 1 end end return n end
+M.P.bag = BAG; M.fire("BAG_UPDATE_DELAYED"); wait(); wait(); coach("bar")
+check("off: travel and supplies stand behind the buffs, and nobody is asked to turn it on", has1(49, "Conjure Water") and item(49) == 2 and barRow(25) == "" and not has("Action Bar 4"), barRow(49) .. said)
+GetActionBarToggles = function() return true, true, true end
+wait(); coach("bar")
+check("on: what already has a button stays there", has1(49, "Conjure Water") and barRow(25) == "", barRow(25))
+A[25], A[28] = 77002, { macro = "Mine" }; M.P.spells[77002] = { name = "My own", cost = 0 }; CreateMacro("Mine", "x", "/dance")
+local behind = barRow(49)
+coach("bar reset")
+check("a reset gives them a bar of their own", not has1(49, "Conjure Water") and has1(49, "Frost Armor") and has1(25, "Conjure Water") and has1(25, "Slow Fall") and item(25) == 2 and item(49) == 0,
+  barRow(49) .. " / " .. barRow(25))
+check("...around what you had there", A[25] == 77002 and type(A[28]) == "table" and A[28].macro == "Mine", barRow(25))
+local once = barRow(25)
+coach("bar reset")
+check("a second reset leaves it so", barRow(25) == once, barRow(25))
+coach("bar undo")
+check("undo: as it was", barRow(49) == behind and barRow(25) == "77002 - - Mine", barRow(49) .. " / " .. barRow(25))
+GetActionBarToggles = function() end
+check("a client that does not say whether it is on: as when it is off", #ns.C.barPlan(ns.C.lastState).bag == 0)
+GetActionBarToggles = function() return true, true, true end
+edit("MultiBarRight", "visibility", "Hidden")
+check("hidden by Edit Mode: the same", #ns.C.barPlan(ns.C.lastState).bag == 0)
+edit("MultiBarRight", "visibility", "Always")
+
+-- 8. The settings page says which spells go on which bar, and why
+page = ns.Window.show("Action bars")
+local function heads() local out = {} for i, row in ipairs(page.places) do out[i] = row.head.text end return table.concat(out, " | ") end
+check("each bar and its job", heads() == "Your main bar: the fight | Action Bar 2: emergencies | Action Bar 3: buffs | Action Bar 4: travel and supplies", heads())
+GetActionBarToggles = function() return false, true, false end
+edit("MultiBarBottomRight", "visibility", "Hidden"); page:update()
+check("...and whether you can see it", heads() == "Your main bar: the fight | Action Bar 2: emergencies (switched off) | Action Bar 3: buffs (hidden by Edit Mode) | Action Bar 4: travel and supplies (switched off)", heads())
+edit("MultiBarBottomRight", "visibility", "Always")
+ns.Window.close()
 
 check("no errors", T.errors() == 0 and ns.C.lastError == nil, (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. tostring(ns.C.lastError))

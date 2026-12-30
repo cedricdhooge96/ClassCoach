@@ -421,9 +421,9 @@ local function react(...)
     { "Disengage" }, { "Freezing Trap" } }, { ... }, { { "racial:react" } })
 end
 local function prep(...)
-  return join({ { "Aspect of the Hawk", "Aspect of the Monkey" } }, { ... }, { { "Aspect of the Cheetah" }, { "Call Pet" }, { "Revive Pet" }, { "Feed Pet" },
-    { "Track Beasts" }, { "Track Humanoids" }, { "racial:prep" }, { "macro:CC Rest" }, { "item:hearth" } })
+  return join({ { "Aspect of the Hawk", "Aspect of the Monkey" } }, { ... }, { { "Call Pet" }, { "Revive Pet" }, { "Feed Pet" } })
 end
+local BAG = { { "Aspect of the Cheetah" }, { "Track Beasts" }, { "Track Humanoids" }, { "racial:prep" }, { "macro:CC Rest" }, { "item:hearth" } }
 
 local function milestones(own)
   return join({
@@ -489,7 +489,7 @@ ns.RegisterProfile({
     fight = { { "macro:CC Pull", "Hunter's Mark" }, { "macro:CC Shoot", "Auto Shot" }, { "Serpent Sting" }, { "Summon Hawk" }, { "Aimed Shot" }, { "Arcane Shot" },
       { "Multi-Shot" }, { "Raptor Strike" }, { "Bestial Wrath" }, { "Rapid Fire" }, { "racial:fight" }, { "Volley" } },
     react = join({ { "Intimidation" } }, react({ "Frost Trap" }, { "Explosive Trap" })),
-    prep = prep({ "Trueshot Aura" }),
+    prep = prep({ "Trueshot Aura" }), bag = BAG,
   },
   milestones = milestones({
     { level = 25, text = "Summon Hawk", hint = "If your build takes it: a hawk that fights for you for 18 seconds. Keep two out." },
@@ -556,7 +556,7 @@ ns.RegisterProfile({
     fight = { { "macro:CC Pull", "Hunter's Mark" }, { "macro:CC Shoot", "Auto Shot" }, { "Serpent Sting" }, { "Aimed Shot" }, { "Sniper Shot" }, { "Arcane Shot" },
       { "Multi-Shot" }, { "Raptor Strike" }, { "Rapid Fire" }, { "racial:fight" }, { "Summon Hawk" }, { "Volley" } },
     react = react({ "Frost Trap" }, { "Explosive Trap" }, { "item:manapotion" }),   -- Maxroll and Warcraft Tavern: hungry for mana, like Survival
-    prep = prep({ "Trueshot Aura" }),
+    prep = prep({ "Trueshot Aura" }), bag = BAG,
   },
   milestones = milestones({
     { level = 21, text = "Rapid Killing", hint = "After a kill your next shot hits 20% harder. Poison every enemy: then it also counts when your pet lands the last hit." },
@@ -661,7 +661,7 @@ ns.RegisterProfile({
     fight = { { "macro:CC Pull", "Hunter's Mark" }, { "Serpent Sting" }, { "Raptor Strike" }, { "Mongoose Bite" }, { "Strider Kick" }, { "Immolation Trap" }, { "Explosive Trap" },
       { "Summon Hawk", "Arcane Shot" }, { "Aimed Shot" }, { "Multi-Shot" }, { "Rapid Fire" }, { "racial:fight" } },
     react = react({ "macro:CC Shoot", "Auto Shot" }, { "Volley" }, { "item:manapotion" }),
-    prep = prep({ "Aspect of the Beast" }, { "Trueshot Aura", "Frost Trap" }),
+    prep = prep({ "Aspect of the Beast" }, { "Trueshot Aura", "Frost Trap" }), bag = BAG,
   },
   milestones = milestones({
     { level = 30, text = "Strider Kick: into melee", hint = "Now shoot once or twice while you run in, and fight next to the enemy with Aspect of the Beast on. Carry a good melee weapon." },

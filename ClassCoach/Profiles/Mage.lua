@@ -222,9 +222,9 @@ local MACROS = {
 
 -- one: the first two buttons
 local function prepBar(one, two)
-  return { one, two, { "Arcane Intellect" }, { "Conjure Water" }, { "Conjure Food" }, GEM_SPELLS, { "racial:prep" },
-    { "book:Remove Lesser Curse" }, { "book:Slow Fall" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } }
+  return { one, two, { "Arcane Intellect" }, GEM_SPELLS, { "book:Remove Lesser Curse" } }
 end
+local BAG = { { "Conjure Water" }, { "Conjure Food" }, { "macro:CC Rest" }, { "item:bandage" }, { "racial:prep" }, { "book:Slow Fall" }, { "item:hearth" } }
 
 -- The tips. Each may only blame a player for what the ring did ask of him: it is his goal for the next fight.
 local function strong(f, s) return f.elite or s.inGroup end
@@ -416,7 +416,7 @@ ns.RegisterProfile({
       { "Blizzard" }, { "Arcane Explosion" }, { "Flamestrike" }, { "book:Cold Snap" }, { "racial:fight" } },
     react = { { "macro:CC Stop", "Counterspell" }, { "Ice Barrier" }, { "Frost Nova" }, { "book:Blink" }, { "macro:CC Block", "Ice Block" }, { "item:healingpotion" },
       { "Polymorph" }, { "Mana Gems" }, { "Evocation" }, { "item:manapotion" }, { "book:Mana Shield" }, { "racial:react" } },
-    prep = prepBar({ "Ice Armor", "Frost Armor" }, { "Mage Armor" }),
+    prep = prepBar({ "Ice Armor", "Frost Armor" }, { "Mage Armor" }), bag = BAG,
   },
   supplies = SUPPLIES,
   milestones = milestones({
@@ -614,7 +614,7 @@ ns.RegisterProfile({
       { "Frostbolt" }, { "Arcane Power" }, { "Presence of Mind" }, { "Arcane Explosion" }, { "racial:fight" } },
     react = { { "macro:CC Stop", "Counterspell" }, { "book:Mana Shield" }, { "Frost Nova" }, { "book:Blink" }, { "item:healingpotion" }, { "Polymorph" }, { "Cone of Cold" },
       { "Mana Gems" }, { "Evocation" }, { "item:manapotion" }, { "Flamestrike" }, { "racial:react" } },
-    prep = prepBar({ "Mage Armor", "Ice Armor", "Frost Armor" }, { "Arcane Brilliance" }),
+    prep = prepBar({ "Mage Armor", "Ice Armor", "Frost Armor" }, { "Arcane Brilliance" }), bag = BAG,
   },
   supplies = SUPPLIES,
   milestones = milestones({
@@ -751,7 +751,7 @@ ns.RegisterProfile({
       { "Arcane Missiles" }, { "Blast Wave" }, { "Flamestrike" }, { "Combustion" }, { "racial:fight" } },
     react = { { "macro:CC Stop", "Counterspell" }, { "macro:CC Block", "Ice Block", "book:Mana Shield" }, { "Frost Nova" }, { "book:Blink" }, { "item:healingpotion" },
       { "Polymorph" }, { "Cone of Cold" }, { "Arcane Explosion" }, { "Mana Gems" }, { "Evocation" }, { "item:manapotion" }, { "racial:react" } },
-    prep = prepBar({ "Mage Armor", "Ice Armor", "Frost Armor" }, { "Arcane Brilliance" }),
+    prep = prepBar({ "Mage Armor", "Ice Armor", "Frost Armor" }, { "Arcane Brilliance" }), bag = BAG,
   },
   supplies = SUPPLIES,
   milestones = milestones({

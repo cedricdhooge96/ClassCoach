@@ -8,6 +8,8 @@
 
 **Every stance and form at once.** `/coach bar` and `/coach bar reset` now also fill the main bar of the stances and forms you are not in. A Warrior, Druid or Rogue types it once. Undo gives all of them back.
 
+**A bar for travel and supplies, if you want it.** Turn on Action Bar 4 as well, and your hearthstone, food, mount spells and the like go there with `/coach bar reset`. What you already have on that bar stays. Without that bar nothing changes. The page Action bars now says which spells go on which bar, and why.
+
 **Less nagging.** Do you cast a spell in a fight that is on no bar, with an addon like OPie, BindPad or Clique? Then the coach no longer says that it is missing.
 
 **The coach says which bar is missing, and why.** "Turn on Action Bar 2 (emergencies): Esc > Options > Action Bars", in the words of your own game. It also sees a bar that Edit Mode hides or makes shorter. It never switches a bar on for you: on Forever an addon that does that can make your main bar disappear in fights.
