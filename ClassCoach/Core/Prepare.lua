@@ -189,7 +189,7 @@ end
 -- The two primary professions to suggest for a class.
 --   picks   ns.ProfessionPicks (see Data/Professions.lua)
 --   goal    "gear", "balanced", "gold" or "endgame"
---   first, second   a profession you chose yourself, or "auto"
+--   first, second   a profession you chose yourself. Settings until 1.4: who used them keeps his choice
 -- Returns { name, name }, why. A profession you chose always comes first; the
 -- goal's pair fills what is left.
 function Engine.professionPair(class, picks, goal, first, second)
@@ -198,7 +198,7 @@ function Engine.professionPair(class, picks, goal, first, second)
   local suggested = byGoal[goal] or byGoal.gear or {}
   local pair, chosen = {}, 0
   for _, own in ipairs({ first, second }) do
-    if type(own) == "string" and own ~= "auto" and listed(picks.primary, own) and not listed(pair, own) then
+    if type(own) == "string" and listed(picks.primary, own) and not listed(pair, own) then
       pair[#pair + 1] = own
       chosen = chosen + 1
     end
@@ -217,10 +217,10 @@ local function forSide(v, faction)
   return v
 end
 
--- The stretch of a guide your skill is in: from, to, what (nil past the last one).
+-- The stretch of a guide your skill is in: from, to, what (nil past the last one), and who sells the recipe when no trainer teaches it.
 function Engine.professionStep(guide, skill, faction)
   for _, step in ipairs(guide and guide.steps or {}) do
-    if skill >= step[1] and skill < step[2] then return step[1], step[2], forSide(step[3], faction) end
+    if skill >= step[1] and skill < step[2] then return step[1], step[2], forSide(step[3], faction), forSide(step[4], faction) end
   end
 end
 
@@ -234,15 +234,16 @@ function Engine.professionReport(mine, who, options)
   local out = { ("Professions for your %s. Goal: %s."):format(who, goalName or "Make my own gear while leveling"),
     ("  Suggested: %s. %s"):format(table.concat(pair, " and "), why) }
   for _, name in ipairs(pair) do if guides[name] then out[#out + 1] = ("  %s: %s"):format(name, guides[name].about) end end
-  out[#out + 1] = "  Change the goal or pick your own two: type /coach and open Professions."
+  out[#out + 1] = "  Another goal: type /coach and open Professions."
   if #mine == 0 then out[#out + 1] = "  You have not learned a profession yet. Trainers are in every capital city: ask a guard." end
   local has = {}
   for _, p in ipairs(mine) do
     has[p.name] = true
     local guide = guides[p.name]
-    local _, to, what = Engine.professionStep(guide, p.skill, options.faction)
-    out[#out + 1] = ("  %s %d%s%s"):format(p.name, p.skill, p.max and (" of " .. p.max) or "",
-      what and (": %s %s (to %d)"):format(guide.verb, what, to) or (p.skill >= 300 and ": finished" or ""))
+    local _, to, what, seller = Engine.professionStep(guide, p.skill, options.faction)
+    out[#out + 1] = ("  %s %d%s%s%s"):format(p.name, p.skill, p.max and (" of " .. p.max) or "",
+      what and (": %s %s (to %d)"):format(guide.verb, what, to) or (p.skill >= 300 and ": finished" or ""),
+      seller and (". Buy the recipe from %s"):format(seller) or "")
     for _, st in ipairs(guide and guide.steps or {}) do
       if st[1] > p.skill and st[1] < p.skill + 60 then out[#out + 1] = ("    from %d: %s %s"):format(st[1], guide.verb, forSide(st[3], options.faction)) end
     end
@@ -256,7 +257,7 @@ end
 
 -- Lines for the journey list, each { what = its place in ORDER below, kind, text, hint, icon }.
 --   professions   what you have learned: { { name, skill, max, icon, primary } }, or nil when unreadable
---   options       professionData, professionPicks, class, faction, goal, first, second, secondary (false = don't suggest them)
+--   options       professionData, professionPicks, class, faction, goal, first, second, putAway
 -- At most: one line on what to learn, one on the secondary professions, a line
 -- for each profession at its cap, and two "what next" lines (your two main
 -- professions before the secondary ones).
@@ -280,17 +281,15 @@ function Engine.professionLines(professions, level, options)
         if not have[name] and #wanted < 2 - primaries then wanted[#wanted + 1] = name end
       end
       if #wanted > 0 then
-        lines[#lines + 1] = { what = "learn", kind = "do", text = "Learn " .. sentence(wanted),
+        lines[#lines + 1] = { what = "learn", which = options.goal, kind = "do", text = "Learn " .. sentence(wanted),
           hint = why .. " The trainers are in every capital city: ask a guard." }
       end
     end
-    if options.secondary ~= false then
-      local missing = {}
-      for _, name in ipairs(picks.secondary or {}) do if not have[name] then missing[#missing + 1] = name end end
-      if #missing > 0 then
-        lines[#lines + 1] = { what = "free", kind = "info", text = "Also learn " .. sentence(missing),
-          hint = "They use no profession slot. First Aid makes bandages and healing potions, Cooking gives food with bonus XP and campfires." }
-      end
+    local missing = {}
+    for _, name in ipairs(picks.secondary or {}) do if not have[name] then missing[#missing + 1] = name end end
+    if #missing > 0 then
+      lines[#lines + 1] = { what = "free", kind = "info", text = "Also learn " .. sentence(missing),
+        hint = "They use no profession slot. First Aid makes bandages and healing potions, Cooking gives food with bonus XP and campfires." }
     end
   end
 
@@ -301,14 +300,15 @@ function Engine.professionLines(professions, level, options)
     if p.max and p.max < 300 and p.skill >= p.max - 5 then
       local tier
       for _, t in ipairs(guide and guide.tiers or {}) do if t.cap == p.max then tier = t end end
-      lines[#lines + 1] = { what = "cap", kind = "do", text = ("%s %d of %d: train the next rank"):format(p.name, p.skill, p.max), icon = p.icon,
+      lines[#lines + 1] = { what = "cap", which = p.name .. " " .. p.max, kind = "do", text = ("%s %d of %d: train the next rank"):format(p.name, p.skill, p.max), icon = p.icon,
         hint = tier and ("%s. You need %s."):format(forSide(tier.how, options.faction), tier.needs) or ("A %s trainer teaches it."):format(p.name) }
     elseif guide and nextLines < 2 then
-      local from, to, what = Engine.professionStep(guide, p.skill, options.faction)
+      local from, to, what, seller = Engine.professionStep(guide, p.skill, options.faction)
       if what then
-        nextLines = nextLines + 1
-        lines[#lines + 1] = { what = "step", kind = "info", text = ("%s %d: %s %s"):format(p.name, p.skill, guide.verb, what), icon = p.icon,
-          hint = ("From skill %d to %d. Recipes, materials and maps: the Forever guide on wow-professions.com."):format(from, to) }
+        if not (options.putAway or {})["step " .. p.name] then nextLines = nextLines + 1 end   -- the next profession takes its place
+        lines[#lines + 1] = { what = "step", which = p.name, kind = "info", text = ("%s %d: %s %s"):format(p.name, p.skill, guide.verb, what), icon = p.icon,
+          hint = (seller and ("No trainer teaches it: buy the recipe from %s. "):format(seller) or "")
+            .. ("From skill %d to %d. Recipes, materials and maps: the Forever guide on wow-professions.com."):format(from, to) }
       end
     end
   end
@@ -349,8 +349,13 @@ end
 local ORDER = {}
 for i, what in ipairs({
   "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "rank", "macro", "tip", "milestone", "cap", "bed", "tent", "food", "learn",
-  "cast", "soon", "camp", "slots", "potion", "rest", "step", "rested", "supply", "later", "free",
+  "soon", "cast", "camp", "slots", "potion", "rest", "step", "rested", "supply", "later", "free",
 }) do ORDER[what] = i end
+
+-- What needs you every time it is true again: these lines cannot be put away.
+local STAYS = { talents = true, train = true, gear = true, bags = true, vendor = true }
+-- Three levels before a milestone its line only moves up: under another name it would come back to who put it away.
+local SAME = { soon = "later" }
 
 local MOST, MOST_DO = 5, 3   -- lines on the list, and how many of them are for now
 
@@ -377,7 +382,7 @@ end
 
 -- The dungeon for your level: the one that starts last of those you are high enough
 -- for (the first that fits is one you outgrew), then up to three before it.
-local function dungeonLine(rows, level)
+local function dungeonLine(rows, level, faction)
   local fits, best, others = {}, {}, {}
   for _, row in ipairs(rows or {}) do if level >= row[1] and level <= row[2] then fits[#fits + 1] = row end end
   if #fits == 0 then return nil end
@@ -386,7 +391,12 @@ local function dungeonLine(rows, level)
     local list = row[1] == fits[1][1] and best or others
     if #others < 3 then list[#list + 1] = row[3] end
   end
-  return ("With a group: %s.%s"):format(sentence(best, "or"), #others > 0 and (" Also in range: %s."):format(sentence(others)) or "")
+  local out = ("With a group: %s.%s"):format(sentence(best, "or"), #others > 0 and (" Also in range: %s."):format(sentence(others)) or "")
+  for _, row in ipairs(fits) do
+    local first = row[1] == fits[1][1] and row[4] and row[4][faction]
+    if first then out = ("%s\n%s: %s."):format(out, row[3]:gsub(" %(.*", ""), first) end
+  end
+  return out
 end
 
 -- What to add to a campfire: the most useful item your professions make that your
@@ -403,22 +413,11 @@ local function campItem(s, professions, options)
   end
 end
 
--- s.journey = { xp = { cur, max, rested, resting }, talentPoints, durability (lowest %),
---   freeSlots, hasItem(name), race }. Every field may be nil when the game won't say.
--- Returns { xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon } } }:
--- show the first n lines, and offer the others.
--- A line with `quiet` = { names } is put away for good by a right-click: the names go to options.quiet.
--- kind: "where" (always the first: where to be), "do" (worth acting on now), "info" (good to know).
-function Engine.journey(profile, s, options)
-  options = options or {}
-  local j = s.journey or {}
-  local data, out, lines = options.data or {}, {}, {}
-  -- icon: a texture path, or { spell = key } for that spell's own icon
-  local function add(what, kind, line, hint, icon, quiet)
-    lines[#lines + 1] = { what = what, kind = kind, text = line, hint = hint, icon = icon, quiet = quiet }
-  end
-  local hushed = type(options.quiet) == "table" and options.quiet or {}
+-- The journey list in parts, one for each subject. Each adds its own lines: add(what, kind, text, hint, icon, which),
+-- the icon a texture path or { spell = key } for that spell's own icon. `j` is s.journey, or empty.
+-- `which` tells lines of one kind apart when the player puts one away. It is saved, so no counts that change.
 
+local function pointLines(add, s, j, options)
   -- a number, or true when the game says "some" without a count
   local unspent = j.talentPoints
   if unspent == true or (type(unspent) == "number" and unspent > 0) then
@@ -434,9 +433,11 @@ function Engine.journey(profile, s, options)
     { level = s.level, class = options.class, professions = j.professions }, j.legacy, options.legacyGoal)
   if legacy and legacy.next and not legacy.waiting and (legacy.free or 0) > 0 then
     add("legacy", "do", (legacy.free == 1 and "Legacy point: " or legacy.free .. " Legacy points: ") .. legacy.next.name,
-      legacy.next.why .. " Press Y to take it. More: /coach legacy.", legacy.next.icon or options.legacyData.icon)
+      legacy.next.why .. " Press Y to take it. More: /coach legacy.", legacy.next.icon or options.legacyData.icon, legacy.next.id)
   end
+end
 
+local function trainerLines(add, profile, s, j, options)
   if s.bookReady then
     local untrained = {}
     for key, meta in pairs(profile.spells) do
@@ -449,20 +450,18 @@ function Engine.journey(profile, s, options)
     end
   end
 
-  local old, quiet = {}, {}
-  for _, name in ipairs(j.oldRanks or {}) do
-    if not hushed["rank:" .. name] then old[#old + 1], quiet[#quiet + 1] = name, "rank:" .. name end
+  -- One old rank and one macro at a time: each is put away by itself, and a visit to the trainer can bring five.
+  local putAway = options.putAway or {}
+  for i, name in ipairs(j.oldRanks or {}) do
+    local rest = {}
+    for k = i + 1, #j.oldRanks do if not putAway["rank " .. j.oldRanks[k]] then rest[#rest + 1] = j.oldRanks[k] end end
+    add("rank", "do", ("Your %s button casts an old rank"):format(name), ("Drag %s from your spellbook onto your bar: the new rank does more.%s"):format(name,
+      #rest > 0 and (" After that: %s."):format(sentence(rest)) or ""), ICON.trainer, name)
+    if not putAway["rank " .. name] then break end
   end
-  if #old > 0 then
-    add("rank", "do", #old == 1 and ("Your %s button casts an old rank"):format(old[1]) or "Old ranks on your bars: " .. sentence(old),
-      ("Drag %s from your spellbook onto your bar: the new rank does more."):format(sentence(old)), ICON.trainer, quiet)
-  end
-
-  for _, m in ipairs(j.macros or {}) do   -- one at a time: a beginner learns one key at a time
-    if not hushed["macro:" .. m.name] then
-      add("macro", "do", "New key: " .. m.name, ("%s %s /coach bar puts it on a free button. None free? Type /coach macros and drag it from /macro."):format(m.about, m.why), ICON.key, { "macro:" .. m.name })
-      break
-    end
+  for _, m in ipairs(j.macros or {}) do
+    add("macro", "do", "New key: " .. m.name, ("%s %s /coach bar puts it on a free button. None free? Type /coach macros and drag it from /macro."):format(m.about, m.why), ICON.key, m.name)
+    if not putAway["macro " .. m.name] then break end
   end
 
   -- Two options of the game that work on every button. The key and the switch are read, because a line that
@@ -472,38 +471,41 @@ function Engine.journey(profile, s, options)
     if s:known(key) then heals, taunts = heals or meta.heal == true, taunts or meta.taunt == true end
   end
   local held, helper = j.mouseoverKey, s.inGroup and (s.role == "heal" and heals or s.role == "tank" and taunts)
-  if heals and not hushed.selfcast and j.selfCast ~= nil then
+  if heals and j.selfCast ~= nil then
     add("cast", "info", j.selfCast and ("Hold %s and press a heal: it goes to you"):format(j.selfCast) or "Pick a key that sends a heal to you",
       (j.selfCast and "" or "In Esc > Options > Combat > Self Cast. Hold that key and press a heal: it goes to you. ")
-        .. "Your enemy stays targeted. It works for every spell that helps, on every button.", ICON.heal, { "selfcast" })
+        .. "Your enemy stays targeted. It works for every spell that helps, on every button.", ICON.heal, "self")
   end
-  if helper and j.mouseoverCast == false and held ~= nil and not hushed.mouseover then
+  if helper and j.mouseoverCast == false and held ~= nil then
     local tank = s.role == "tank"
     add("cast", "info", tank and "Point at an enemy to pull it to you" or "Point at a friend's frame to heal him",
       ("Turn on Mouseover Cast in Esc > Options > Combat. Then %s at %s and press %s: your target stays the same.%s"):format(
         held and ("hold %s, point"):format(held) or "point", tank and "the enemy" or "your friend", tank and "the spell that makes it attack you" or "the heal",
-        held and "" or " Every spell then goes to who is under your mouse."), ICON.heal, { "mouseover" })
+        held and "" or " Every spell then goes to who is under your mouse."), ICON.heal, "mouseover")
   end
 
   for _, entry in ipairs(profile.checklist) do
     if entry.tip then
       local item = evaluate(entry, s)
-      if item then add("tip", "do", item.text, item.hint, item.icon) end
+      if item then add("tip", "do", item.text, item.hint, item.icon, item.text) end
     end
   end
+end
 
-  if s.level >= 5 and buffWith(s, "Well Fed") == false then
+-- XP: food, rested XP, the sleeping bag and the camp. Returns what the XP bar shows.
+local function xpLines(add, s, j, options)
+  if s.level >= 5 and s.level < 60 and buffWith(s, "Well Fed") == false then
     add("food", "do", "No food buff", "Eat cooked food (it says Nutritious) for 10 seconds: 5% more XP from kills for 15 minutes.", ICON.food)
   end
 
   local xp = j.xp
   local tent = j.hasItem and j.hasItem("Camp Tent")
-  local tentNow = false
+  local bar, tentNow = nil, false
   if xp and xp.max and xp.max > 0 and s.level < 60 then
-    out.xp = { pct = (xp.cur or 0) / xp.max * 100, resting = xp.resting == true }
+    bar = { pct = (xp.cur or 0) / xp.max * 100, resting = xp.resting == true }
     local rested = xp.rested or 0
-    out.xp.restedPct = rested / xp.max * 100
-    tentNow = tent and not xp.resting and out.xp.restedPct < 5
+    bar.restedPct = rested / xp.max * 100
+    tentNow = tent and not xp.resting and bar.restedPct < 5
     if xp.resting then
       add("rest", "info", "In a rest area", "Log out here: rested XP builds while you are away, and doubles XP from kills.", ICON.rest)
     elseif rested <= 0 and tent then
@@ -511,7 +513,7 @@ function Engine.journey(profile, s, options)
     elseif rested <= 0 then
       add("rested", "info", "No rested XP", "Log out in an inn or city: rested XP doubles XP from kills. A Camp Tent (Leatherworking 20) tops it up on the road.", ICON.rest)
     elseif tentNow then
-      add("rested", "info", ("Rested XP low (%d%% of a level)"):format(math.floor(out.xp.restedPct)),
+      add("rested", "info", ("Rested XP low (%d%% of a level)"):format(math.floor(bar.restedPct)),
         "Your Camp Tent tops it up to 5% at a campfire, once an hour.", ICON.rest)
     end
   end
@@ -527,98 +529,111 @@ function Engine.journey(profile, s, options)
   if camp then
     add("camp", "info", ("Camp: %s for an hour"):format(camp.gives),
       ("Make a Basic Campfire Kit with Cooking and the %s with %s. Place both and type /sit: you have it after a minute."):format(camp.item, camp.profession),
-      ICON.camp)
+      ICON.camp, camp.item)
   end
+  return bar
+end
 
+local function gearLines(add, j)
   if j.durability and j.durability < 25 then
     add("gear", "do", ("Gear at %d%% durability"):format(math.floor(j.durability)), "Repair at any vendor with an anvil icon before it breaks.", ICON.repair)
   end
   if j.freeSlots and j.freeSlots <= 2 then
     add("bags", "do", j.freeSlots == 0 and "Bags full" or ("Bags nearly full (%d free)"):format(j.freeSlots), "Sell grey items at a vendor.", ICON.bags)
   end
+end
 
-  -- Supplies: shout at a vendor, stay quiet elsewhere unless you are out.
+-- Food and water: shout at a vendor, stay quiet elsewhere unless you are out.
+local function foodLines(add, profile, s, j, options)
+  local sup, data = j.supplies, options.data or {}
+  -- what vendors usually sell for your level: { level, name }
+  local function forLevel(list)
+    local pick
+    for _, row in ipairs(list or {}) do if s.level >= row[1] then pick = row end end
+    return pick
+  end
+  -- `make`: a spell of yours that conjures it (profile.conjure), so the line says "cast" instead of "buy"
+  local function stock(count, what, icon, low, suggestion, make)
+    if count == nil then return end
+    local sp = make and s.spells[make]
+    if sp then
+      if count == 0 then add("empty", "do", "Out of " .. what, ("Cast %s: it makes them for free."):format(sp.name), sp.icon or icon, what) end
+      return
+    end
+    local buy = suggestion and (" For your level: " .. suggestion .. ".") or ""
+    if j.atVendor and count < low then
+      add("vendor", "do", ("Buy %s: %d left"):format(what, count), "You are at a vendor. If this one doesn't sell it, an innkeeper does." .. buy, icon)
+    elseif count == 0 then
+      add("empty", "do", "Out of " .. what, "Buy some at the next innkeeper or general goods vendor." .. buy, icon, what)
+    end
+  end
+  local water, bread = forLevel(data.drinks), forLevel(data.foods)
+  local conjure = profile.conjure or {}
+  if s.usesMana then stock(sup.drink, "water", ICON.drink, 5, water and water[2], conjure.drink) end
+  stock(sup.food, "food", ICON.food, 5, bread and (bread[2] .. " fills you up; cooked food also gives the XP buff"), conjure.food)
+  -- carrying water far below your level: say what would be better
+  local best = sup.best and sup.best.drink
+  if s.usesMana and best and water and sup.drink > 0 and best.level < water[1] and water[1] - best.level >= 10 then
+    add(j.atVendor and "vendor" or "supply", j.atVendor and "do" or "info", "Better water exists for your level",
+      ("You carry %s. %s restores much more."):format(best.name or "low-level water", water[2]), ICON.drink, water[2])
+  end
+end
+
+-- What your class needs from a shop (profile.supplies).
+local function reagentLines(add, profile, s, j)
+  for _, want in ipairs(profile.supplies or {}) do
+    local count = needsMet(want, s) and (not want.when or text(want.when, s)) and carried(s, want) or nil
+    local name, from, why = text(want.name, s), want.from or "a reagent vendor", want.hint and " " .. want.hint or ""
+    if name and count and j.atVendor and count < (want.low or 2) then
+      add("vendor", "do", ("Buy %s: %d left"):format(name, count), ("You are at a vendor. If this one doesn't sell it, %s does.%s"):format(from, why), want.icon)
+    elseif name and count == 0 then
+      add("empty", "do", "Out of " .. name, ("Buy some from %s.%s"):format(from, why), want.icon, name)
+    end
+  end
+end
+
+local function emergencyLines(add, profile, s, j, options)
   local sup = j.supplies
-  if sup and s.level >= 5 then
-    -- what vendors usually sell for your level: { level, name }
-    local function forLevel(list)
-      local pick
-      for _, row in ipairs(list or {}) do if s.level >= row[1] then pick = row end end
-      return pick
-    end
-    -- `make`: a spell of yours that conjures it (profile.conjure), so the line says "cast" instead of "buy"
-    local function stock(count, what, icon, low, suggestion, make)
-      if count == nil then return end
-      local sp = make and s.spells[make]
-      if sp then
-        if count == 0 then add("empty", "do", "Out of " .. what, ("Cast %s: it makes them for free."):format(sp.name), sp.icon or icon) end
-        return
+  -- For emergencies: a healing potion (instant, works in a fight), a mana potion, bandages.
+  if s.level >= 10 and sup.best and (sup.unnamed or 0) == 0 then
+    local firstAid
+    for _, p in ipairs(j.professions or {}) do if p.name == "First Aid" then firstAid = p end end
+    if not sup.best.healingpotion then
+      local guide, potion = (options.professionData or {})["First Aid"], nil
+      for _, row in ipairs(firstAid and guide and guide.potions or {}) do
+        if firstAid.skill >= row[1] then potion = row[2] end
       end
-      local buy = suggestion and (" For your level: " .. suggestion .. ".") or ""
-      if j.atVendor and count < low then
-        add("vendor", "do", ("Buy %s: %d left"):format(what, count), "You are at a vendor. If this one doesn't sell it, an innkeeper does." .. buy, icon)
-      elseif count == 0 then
-        add("empty", "do", "Out of " .. what, "Buy some at the next innkeeper or general goods vendor." .. buy, icon)
-      end
+      add("potion", "info", "No healing potion", "It heals at once, and it works in a fight. "
+        .. (potion and ("Your First Aid can make %s: its trainer has the recipe."):format(potion)
+          or "Learn First Aid to make them, or buy a few on the auction house."), ICON.potion)
     end
-    local water, bread = forLevel(data.drinks), forLevel(data.foods)
-    local conjure = profile.conjure or {}
-    if s.usesMana then stock(sup.drink, "water", ICON.drink, 5, water and water[2], conjure.drink) end
-    stock(sup.food, "food", ICON.food, 5, bread and (bread[2] .. " fills you up; cooked food also gives the XP buff"), conjure.food)
-    -- carrying water far below your level: say what would be better
-    local best = sup.best and sup.best.drink
-    if s.usesMana and best and water and sup.drink > 0 and best.level < water[1] and water[1] - best.level >= 10 then
-      add(j.atVendor and "vendor" or "supply", j.atVendor and "do" or "info", "Better water exists for your level",
-        ("You carry %s. %s restores much more."):format(best.name or "low-level water", water[2]), ICON.drink)
+    if s.usesMana and s.level >= 15 and profile.manaPotion ~= false and not sup.best.manapotion then
+      add("supply", "info", "No mana potion", "For a long fight or a bad pull. Alchemists make them: buy a few on the auction house. /coach bar puts yours on the react bar.",
+        ICON.manaPotion, "mana potion")
     end
-    for _, want in ipairs(profile.supplies or {}) do
-      local count = needsMet(want, s) and (not want.when or text(want.when, s)) and carried(s, want) or nil
-      local name, from, why = text(want.name, s), want.from or "a reagent vendor", want.hint and " " .. want.hint or ""
-      if name and count and j.atVendor and count < (want.low or 2) then
-        add("vendor", "do", ("Buy %s: %d left"):format(name, count), ("You are at a vendor. If this one doesn't sell it, %s does.%s"):format(from, why), want.icon)
-      elseif name and count == 0 then
-        add("empty", "do", "Out of " .. name, ("Buy some from %s.%s"):format(from, why), want.icon)
-      end
-    end
-    -- For emergencies: a healing potion (instant, works in a fight), a mana potion, bandages.
-    if s.level >= 10 and sup.best and (sup.unnamed or 0) == 0 then
-      local firstAid
-      for _, p in ipairs(j.professions or {}) do if p.name == "First Aid" then firstAid = p end end
-      if not sup.best.healingpotion then
-        local guide, potion = (options.professionData or {})["First Aid"], nil
-        for _, row in ipairs(firstAid and guide and guide.potions or {}) do
-          if firstAid.skill >= row[1] then potion = row[2] end
-        end
-        add("potion", "info", "No healing potion", "It heals at once, and it works in a fight. "
-          .. (potion and ("Your First Aid can make %s: its trainer has the recipe."):format(potion)
-            or "Learn First Aid to make them, or buy a few on the auction house."), ICON.potion)
-      end
-      if s.usesMana and s.level >= 15 and profile.manaPotion ~= false and not sup.best.manapotion then
-        add("supply", "info", "No mana potion", "For a long fight or a bad pull. Alchemists make them: buy a few on the auction house. /coach bar puts yours on the react bar.",
-          ICON.manaPotion)
-      end
-      if firstAid and not sup.best.bandage then
-        add("supply", "info", "No bandages", "Make some from cloth with First Aid. They heal you between fights at no mana cost.", ICON.bandage)
-      end
-    end
-    if j.emptyBagSlots and j.emptyBagSlots > 0 then
-      add(j.atVendor and "vendor" or "slots", j.atVendor and "do" or "info",
-        j.emptyBagSlots == 1 and "A bag slot is empty" or (j.emptyBagSlots .. " bag slots are empty"),
-        "Buy bags early: your backpack fills fast. Trade vendors and the auction house sell small bags for a few silver.", ICON.bags)
-    end
-    if j.atVendor and j.canRepair and j.durability and j.durability < 90 then
-      add("vendor", "do", ("Repair here (gear at %d%%)"):format(math.floor(j.durability)), "This vendor repairs: click the anvil button.", ICON.repair)
+    if firstAid and not sup.best.bandage then
+      add("supply", "info", "No bandages", "Make some from cloth with First Aid. They heal you between fights at no mana cost.", ICON.bandage, "bandage")
     end
   end
+end
 
-  -- Professions: which to learn, a trainer visit at the skill cap, and what to do next in each.
-  for _, line in ipairs(Engine.professionLines(j.professions, s.level, options)) do
-    line.icon = line.icon or ICON.trainer
-    lines[#lines + 1] = line
+local function vendorLines(add, j)
+  if j.emptyBagSlots and j.emptyBagSlots > 0 then
+    add(j.atVendor and "vendor" or "slots", j.atVendor and "do" or "info",
+      j.emptyBagSlots == 1 and "A bag slot is empty" or (j.emptyBagSlots .. " bag slots are empty"),
+      "Buy bags early: your backpack fills fast. Trade vendors and the auction house sell small bags for a few silver.", ICON.bags)
   end
+  if j.atVendor and j.canRepair and j.durability and j.durability < 90 then
+    add("vendor", "do", ("Repair here (gear at %d%%)"):format(math.floor(j.durability)), "This vendor repairs: click the anvil button.", ICON.repair)
+  end
+end
 
-  -- The roadmap: milestones due now and the next one coming. Your class's own come first.
+-- The roadmap: milestones due now and the next one coming. Your class's own come first.
+local function milestoneLines(add, profile, s, options)
   local upcoming, nearest = {}, 61
+  -- A text that is a function changes with what you know, so there the level has to do. "Before" is another line:
+  -- who puts away what comes at level 40 did not say that he does not want to hear it at 40.
+  local function which(m) return m.level .. (type(m.text) == "string" and " " .. m.text or "") end
   local function consider(m)
     if m.skip and m.skip[options.class] then return end
     if s.level < m.level then
@@ -626,38 +641,88 @@ function Engine.journey(profile, s, options)
       if m.level == nearest then upcoming[#upcoming + 1] = m end
       return
     end
-    local show = s.level - m.level <= 1
-    if m.done then
-      local fine, finished = pcall(m.done, s)
-      show = fine and not finished and s.level - m.level <= 10
-    end
-    if show then add(m.done and "milestone" or "soon", m.done and "do" or "info", text(m.text, s), text(m.hint, s), m.icon or ICON.quest) end
+    local show, finished = s.level - m.level <= 1, nil
+    if m.done then finished = select(2, pcall(m.done, s)) end   -- after an error that is its message, which counts as done: no line
+    if finished ~= nil then show = not finished and s.level - m.level <= 10 end
+    if show then add(m.done and "milestone" or "soon", m.done and "do" or "info", text(m.text, s), text(m.hint, s), m.icon or ICON.quest, which(m)) end
   end
   for _, m in ipairs(profile.milestones or {}) do consider(m) end
-  for _, m in ipairs(data.milestones or {}) do consider(m) end
+  for _, m in ipairs((options.data or {}).milestones or {}) do consider(m) end
   for _, m in ipairs(upcoming) do
-    add(m.level - s.level <= 3 and "soon" or "later", "info", ("At level %d: %s"):format(m.level, text(m.text, s)), text(m.hint, s), m.icon or ICON.quest)
+    add(m.level - s.level <= 3 and "soon" or "later", "info", ("At level %d: %s"):format(m.level, text(m.text, s)), text(m.hint, s), m.icon or ICON.quest, "before " .. which(m))
   end
+end
 
-  -- Where to be: the zone on the list, the dungeon and the next spells in its tooltip.
+-- What matters most at your level, and why (data.focus).
+local function focus(rows, s, class, putAway)
+  for _, row in ipairs(rows or {}) do
+    if s.level >= row[1] and s.level <= row[2] and not (row.skip and row.skip[class]) and (not row.when or row.when(s, putAway)) then return row[3] end
+  end
+end
+
+-- Where to be: the zone on the list, the dungeon and the next spells in its tooltip.
+local function whereLine(add, profile, s, j, options)
+  local data, race = options.data or {}, j.race or ""
   local zone
-  if s.level < 10 and data.startZones then
-    zone = data.startZones[j.race or ""] or "your starting zone"
+  local stay = data.startUntil and data.startUntil[race] or 9
+  if s.level <= stay and data.startZones then
+    zone = data.startZones[race] or "your starting zone"
+  elseif s.level < 18 and data.nextZones then
+    zone = data.nextZones[race] or data.nextZones[s.faction or ""]
   end
   for _, row in ipairs(data.zones and data.zones[s.faction or ""] or {}) do
     if s.level >= row[1] and s.level <= row[2] then zone = row[3] end
   end
   local nextLevel = Engine.nextTraining(profile, s.level)
   local spells = nextLevel and profile.trainer[nextLevel]
-  local where
   if zone then
-    local more = { s.level < 10 and "Stay here until about level 10." or "The quests and enemies there fit your level." }
-    more[#more + 1] = dungeonLine(data.dungeons and data.dungeons[s.faction or ""], s.level)
+    local more = {}
+    if s.level <= stay then more[1] = ("Stay here until about level %d."):format(stay + 1)
+    elseif s.level < 60 then more[1] = "Move on when most quests in your log are green or grey: they give little XP." end
+    more[#more + 1] = dungeonLine(data.dungeons and data.dungeons[s.faction or ""], s.level, s.faction)
     if spells then more[#more + 1] = ("New spells at level %d: %s."):format(nextLevel, spells) end
-    where = { kind = "where", text = "Quest in: " .. zone, hint = table.concat(more, "\n"), icon = ICON.map }
+    return { kind = "where", key = "where " .. zone, text = "Quest in: " .. zone, why = focus(data.focus, s, options.class, options.putAway or {}), hint = table.concat(more, "\n"), icon = ICON.map }
   elseif spells then
-    add("later", "info", ("New spells at level %d"):format(nextLevel), "Your trainer will teach: " .. spells .. ".", ICON.trainer)
+    add("later", "info", ("New spells at level %d"):format(nextLevel), "Your trainer will teach: " .. spells .. ".", ICON.trainer, "spells " .. nextLevel)
   end
-  out.lines, out.shown = arrange(lines, where)
-  return out
+end
+
+-- s.journey = { xp = { cur, max, rested, resting }, talentPoints, durability (lowest %),
+--   freeSlots, hasItem(name), race, riding (you can ride), twoSets (you have a second set of talents) }. Every field may be nil when the game won't say.
+-- options.putAway = { [key of a line] = true }: what the player does not want to see any more.
+-- Returns { xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon, why, key } }, away = { key } }:
+-- show the first n lines, and offer the others. A line without a key cannot be put away; `away` are those that would show now.
+-- kind: "where" (always the first: where to be; its `why` says what matters most now), "do" (worth acting on now), "info" (good to know).
+function Engine.journey(profile, s, options)
+  options = options or {}
+  local j, lines = s.journey or {}, {}
+  local function add(what, kind, line, hint, icon, which)
+    lines[#lines + 1] = { what = what, which = which, kind = kind, text = line, hint = hint, icon = icon }
+  end
+  pointLines(add, s, j, options)
+  trainerLines(add, profile, s, j, options)
+  local xp = xpLines(add, s, j, options)
+  gearLines(add, j)
+  if j.supplies and s.level >= 5 then
+    foodLines(add, profile, s, j, options)
+    reagentLines(add, profile, s, j)
+    emergencyLines(add, profile, s, j, options)
+    vendorLines(add, j)
+  end
+  for _, line in ipairs(Engine.professionLines(j.professions, s.level, options)) do
+    line.icon = line.icon or ICON.trainer
+    lines[#lines + 1] = line
+  end
+  milestoneLines(add, profile, s, options)
+  local where = whereLine(add, profile, s, j, options)
+  local away, left = {}, {}
+  local putAway = options.putAway or {}
+  if where and putAway[where.key] then away[1], where = where.key, nil end
+  for _, line in ipairs(lines) do
+    if not STAYS[line.what] then line.key = (SAME[line.what] or line.what) .. (line.which and " " .. line.which or "") end
+    if line.key and putAway[line.key] then away[#away + 1] = line.key else left[#left + 1] = line end
+  end
+  local shown
+  lines, shown = arrange(left, where)
+  return { xp = xp, lines = lines, shown = shown, away = away }
 end

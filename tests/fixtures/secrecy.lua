@@ -101,6 +101,7 @@ return { build = "1.60.1.71619", flags = {
   ["GetModifiedClick"] = false,
   ["GetNumMacros"] = false,
   ["GetNumShapeshiftForms"] = false,
+  ["GetNumSpecGroups"] = false,
   ["GetProfessionInfo"] = false,
   ["GetProfessions"] = false,
   ["GetShapeshiftFormInfo"] = false,

@@ -1,8 +1,8 @@
 -- Professions in WoW Forever: what to do next in each, which two suit a class, and
 -- what each brings to a campfire.
 --
--- steps = { fromSkill, toSkill, "what" }: one line per stretch, the guide's main
--- path. tiers = the skill caps, what the next rank needs, and how you get it.
+-- steps = { fromSkill, toSkill, "what", "where the recipe is" }: one line per stretch, the
+-- guide's main path; the last only when no trainer teaches it (from the same guide, no second source). tiers = the skill caps, what the next rank needs, and how you get it.
 -- verb = the word that goes in front of a step ("craft", "mine", "pick", "skin",
 -- "cook", "fish in"). A text that differs by side is { Alliance = ..., Horde = ... }.
 --
@@ -10,7 +10,7 @@
 -- (https://www.wow-professions.com/forever), read 27 December 2026: Blizzard still
 -- changes recipes (Coarse Grinding Stone, 10 November), so read them again after a
 -- patch. Where the guide has a cheaper way that needs a recipe from the auction
--- house, the steps take the way without it. Checked the same day against Warcraft
+-- house, the steps take the way without it; only Runecloth Shoulders has none. Checked the same day against Warcraft
 -- Tavern's and Icy Veins' Forever pages: trainers, books and quests agree, the First
 -- Aid, Cooking and gathering steps nearly so; the crafting recipes differ by taste, so
 -- those were checked against the client's own skill table instead (none is grey).
@@ -36,6 +36,9 @@ local GATHER = {
 }
 local function sides(alliance, horde) return { Alliance = alliance, Horde = horde } end
 
+local OILS, KANIA = "the Enchanting vendor next to a trainer in most cities", "Kania in Silithus"
+local STAMINA = sides("Mythrin'dir in Darnassus", "Daniel Bartlett in Undercity")
+
 ns.ProfessionData = {
   Alchemy = {
     verb = "craft", about = "Potions and elixirs. Pairs with Herbalism.",
@@ -45,7 +48,7 @@ ns.ProfessionData = {
       { 1, 11, "Elixir of Minor Force" }, { 11, 56, "Elixir of Minor Defense" }, { 56, 70, "Minor Mana Potion" },
       { 70, 90, "Elixir of Minor Fortitude" }, { 90, 120, "Elixir of Wisdom" }, { 120, 130, "Lesser Mana Potion" },
       { 130, 150, "Fire Oil" }, { 150, 166, "Elixir of Fire Power" }, { 166, 195, "Mana Potion" },
-      { 195, 235, "Nature Protection Potion" }, { 235, 240, "Elixir of Greater Intellect" }, { 240, 250, "Elixir of Greater Agility" },
+      { 195, 235, "Nature Protection Potion", "Glyx Brewright in Booty Bay or Alchemist Pestlezugg in Tanaris" }, { 235, 240, "Elixir of Greater Intellect" }, { 240, 250, "Elixir of Greater Agility" },
       { 250, 260, "Stonescale Oil" }, { 260, 265, "Elixir of Greater Agility" }, { 265, 300, "Elixir of Greater Defense" },
     },
   },
@@ -72,10 +75,10 @@ ns.ProfessionData = {
       { 1, 2, "Runed Copper Rod" }, { 2, 21, "Enchant Bracer - Inferior Stamina" }, { 21, 85, "Enchant Chest - Inferior Stamina" },
       { 85, 100, "Enchant Bracer - Minor Stamina" }, { 100, 109, "Enchant Cloak - Minor Protection" }, { 109, 110, "Runed Silver Rod" },
       { 110, 130, "Enchant Cloak - Minor Protection" }, { 130, 150, "Enchant Boots - Minor Stamina" }, { 150, 151, "Runed Golden Rod" },
-      { 151, 165, "Minor Mana Oil" }, { 165, 200, "Enchant Boots - Lesser Agility" }, { 200, 201, "Runed Truesilver Rod" },
-      { 201, 220, "Lesser Wizard Oil" }, { 220, 225, "Enchant Cloak - Greater Defense" }, { 225, 250, "Enchant Gloves - Agility" },
-      { 250, 270, "Lesser Mana Oil" }, { 270, 275, "Enchant Shield - Greater Stamina" }, { 275, 295, "Wizard Oil" },
-      { 295, 299, "Enchant Shield - Greater Stamina" }, { 299, 300, "Runed Arcanite Rod" },
+      { 151, 165, "Minor Mana Oil", OILS }, { 165, 200, "Enchant Boots - Lesser Agility" }, { 200, 201, "Runed Truesilver Rod" },
+      { 201, 220, "Lesser Wizard Oil", OILS }, { 220, 225, "Enchant Cloak - Greater Defense" }, { 225, 250, "Enchant Gloves - Agility" },
+      { 250, 270, "Lesser Mana Oil", KANIA }, { 270, 275, "Enchant Shield - Greater Stamina", STAMINA }, { 275, 295, "Wizard Oil", KANIA },
+      { 295, 299, "Enchant Shield - Greater Stamina", STAMINA }, { 299, 300, "Runed Arcanite Rod" },
     },
   },
   Engineering = {
@@ -88,7 +91,7 @@ ns.ProfessionData = {
       { 105, 125, "Bronze Tube" }, { 125, 145, "Heavy Blasting Powder" }, { 145, 170, "Big Bronze Bomb" }, { 170, 175, "Gyrochronatom" },
       { 175, 193, "Solid Blasting Powder" }, { 193, 195, "Gyromatic Micro-Adjustor" }, { 195, 200, "Mithril Tube" },
       { 200, 215, "Unstable Trigger" }, { 215, 238, "Mithril Casing" }, { 238, 250, "Hi-Explosive Bomb" },
-      { 250, 260, "Dense Blasting Powder" }, { 260, 285, "Thorium Widget" }, { 285, 300, "Thorium Tube" },
+      { 250, 260, "Dense Blasting Powder" }, { 260, 285, "Thorium Widget", sides("Gearcutter Cogspinner in Ironforge", "Sovik in Orgrimmar") }, { 285, 300, "Thorium Tube", "Xizzer Fizzbolt in Winterspring or Kor'gar in the Riverglades" },
     },
   },
   Leatherworking = {
@@ -114,7 +117,7 @@ ns.ProfessionData = {
       { 125, 140, "Small Silk Pack" }, { 140, 150, "Bolt of Mageweave" }, { 150, 171, "Crimson Silk Vest" },
       { 171, 185, "Crimson Silk Pantaloons" }, { 185, 200, "Black Mageweave Leggings" }, { 200, 205, "Black Mageweave Shoulders" },
       { 205, 215, "Bolt of Runecloth" }, { 215, 225, "Red Mageweave Bag" }, { 225, 240, "Runecloth Belt" },
-      { 240, 260, "Runecloth Gloves" }, { 260, 300, "Runecloth Shoulders" },
+      { 240, 260, "Runecloth Gloves", "Qia in Winterspring (go there with this character: the recipe binds to it)" }, { 260, 300, "Runecloth Shoulders", "the auction house (a rare drop)" },
     },
   },
 

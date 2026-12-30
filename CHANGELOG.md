@@ -1,5 +1,20 @@
 # ClassCoach: what is new
 
+## 1.4.0
+
+**The journey list says what matters now**
+
+- **One sentence under "Quest in"** says what to do first at your level, and why. For example: save your gold for riding, or run each dungeon once for its quests.
+- **Better places to quest.** About half of them were wrong. The list now names zones with many quests for your level, and up to level 17 the one next to your race's first zone. A Skyborne stays on Zephras Isle until level 13.
+- **When to leave a zone, and what to do before a dungeon:** put your mouse on "Quest in". City of Dalaran needs a quest first, and Dire Maul's east side is open from 56.
+- **Your first mount and Dual Specialization** stay on the list until you have them, up to level 50. They used to go away at 42, when most players can just pay for them.
+- **The Cozy Sleeping Bag** quests start at the Burned-Out Remains for both sides. The place it named for the Alliance was wrong.
+- **Professions** say who sells a recipe that no trainer teaches.
+
+**Do not want a line? Right-click it.** This now works for nearly every line, and you can undo it: right-click "1 put away" at the bottom. What you put away in 1.2 or 1.3 stays away. Lines you need every time, such as "Bags full", stay on the list.
+
+**Gone:** the settings "My first profession", "My second profession" and "Suggest First Aid, Cooking and Fishing". What you chose there still counts, until you pick another goal for your professions. Five tips in `/coach tips` that the list already says are gone too.
+
 ## 1.3.0
 
 **Shift+1 to 6 for your emergencies.** In an emergency a click on Action Bar 2 comes too late. One button (`/coach setup`, or the page Action bars) lets Shift with a number press the button above that number. A key you use for something else is left alone, and the same button undoes it. It replaces "Stop Shift+number from changing my main bar".

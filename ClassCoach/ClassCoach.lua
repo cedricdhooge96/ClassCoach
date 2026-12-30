@@ -525,7 +525,7 @@ function C.journeyData(now)
   local talents = C.talentState
   j = { at = now, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(),
     talentsSpent = talents and talents.have and talents.have.spent or nil, professions = API.professions(),
-    race = API.race(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
+    race = API.race(), riding = API.riding(), twoSets = API.twoTalentSets(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
     legacy = C.legacyNow(now), oldRanks = C.oldRanks(), macros = newMacros(),
     selfCast = API.castKey("SELFCAST"), mouseoverKey = API.castKey("MOUSEOVERCAST"), mouseoverCast = API.mouseoverCast(), atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false }
   C.journey = j
@@ -654,9 +654,8 @@ end
 -- What the engine needs to know for the journey list and the professions: the data, your class, and your settings.
 function C.journeyOptions()
   return { data = ns.JourneyData, professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks, class = C.class, faction = C.faction, goal = ClassCoachDB.professionGoal,
-    first = ClassCoachCharDB.professionA, second = ClassCoachCharDB.professionB, secondary = ClassCoachDB.remindSecondary,
-    readable = API.professionsReadable, legacyData = ns.LegacyData, legacyGoal = ClassCoachCharDB.legacyGoal,
-    quiet = ClassCoachCharDB.quiet }
+    first = ClassCoachCharDB.professionA, second = ClassCoachCharDB.professionB, putAway = ClassCoachCharDB.putAway,
+    readable = API.professionsReadable, legacyData = ns.LegacyData, legacyGoal = ClassCoachCharDB.legacyGoal }
 end
 
 -- After a /reload in a fight no event says that a fight is on: start it when the game has been
@@ -1364,6 +1363,17 @@ local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character
     if type(list) == "table" then char.journeyPos = { list[1], list[2], list[3] * listSize, list[4] * listSize } end
   end,
   function(char) if next(char) ~= nil then char.retiredMacros = true end end,   -- 1.2: which ones he still has, says C.retiredMacros
+  function(char)   -- 1.4: every line of the journey list can be put away, in one way
+    local putAway = {}
+    -- "Suggest First Aid, Cooking and Fishing" was the account's setting, and stays saved: a character that logs in next month, or is made then, may need it.
+    if ClassCoachDB.remindSecondary == false then putAway.free = true end
+    -- 1.2 and 1.3 had a list of their own, for what you did not want to see again.
+    local WAS = { selfcast = "cast self", mouseover = "cast mouseover" }
+    for name in pairs(type(char.quiet) == "table" and char.quiet or {}) do
+      putAway[WAS[name] or tostring(name):gsub("^(%l+):", "%1 ")] = true
+    end
+    char.putAway, char.quiet = putAway, nil
+  end,
 }
 local function upgrade(saved, steps, what)
   local from = tonumber(saved.schema) or 0

@@ -72,6 +72,20 @@ for _, learn in ipairs({ false, true }) do
   check("...and all of it is on the card, " .. what, detailBottom >= floor + 4 and nameEdge <= (learn and (M.rect(card.learn)) or edge), detailBottom .. " / " .. floor)
   card:Hide()
 end
+-- "Quest in" with the longest name of a zone, and under it what matters now: neither lies over the other or the next line
+for _, faction in ipairs({ "Alliance", "Horde" }) do
+  for _, zone in ipairs(ns.JourneyData.zones[faction]) do
+    for _, now in ipairs(ns.JourneyData.focus) do
+      ns.Journey.render({ title = "Level 40", shown = 2, lines = { { kind = "where", text = "Quest in: " .. zone[3], why = now[3], hint = "x" }, { kind = "do", text = "Repair", hint = "x" } } })
+      local _, nameBottom = M.rect(list.rows[1].label)
+      local _, whyBottom, _, whyTop = M.rect(list.why)
+      local _, _, _, headTop = M.rect(list.doHead)
+      if whyTop > nameBottom or headTop > whyBottom or list.rows[1].label:IsTruncated() then
+        check(zone[3] .. " / " .. now[3] .. ": each text has its own place", false, ("%s > %s, %s > %s"):format(whyTop, nameBottom, headTop, whyBottom))
+      end
+    end
+  end
+end
 list:Hide()   -- the journey list cuts long lines on purpose; its tooltip has them whole
 
 local function fits(what)

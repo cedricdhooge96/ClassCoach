@@ -81,13 +81,20 @@ local list = ranks({ [1] = T2, [2] = 172 })
 check("an old rank on a button is said", list:find(OLD, 1, true) ~= nil, list)
 local row
 for _, r in ipairs(ns.Journey.frame.rows) do if r.shown and r.label.text == OLD then row = r end end
-check("its tooltip says what to do, and how to put it away", row ~= nil and row.hint:find("Drag Shadow Bolt from your spellbook", 1, true) ~= nil and row.hint:find("Right-click", 1, true) ~= nil)
-row.scripts.OnMouseUp(row, "LeftButton"); wait(3)
-check("a left click does nothing", T.journey(ns):find(OLD, 1, true) ~= nil)
-row.scripts.OnMouseUp(row, "RightButton"); wait(1)
+check("its tooltip says what to do, and how to put it away", row ~= nil and row.hint:find("Drag Shadow Bolt from your spellbook", 1, true) ~= nil and row.rightClick ~= nil)
+row.scripts.OnClick(row, "RightButton"); wait(1)
 check("a right-click puts it away", not T.journey(ns):find(OLD, 1, true), T.journey(ns))
 login(ClassCoachCharDB, T.load, { spells = M.P.spells, book = { T1, T2, T3 }, actions = { [1] = T2 } })
 check("...for good", not T.journey(ns):find(OLD, 1, true), T.journey(ns))
+local AGONY = "Your Bane of Agony button casts an old rank"
+BOOK[1014] = { name = "Bane of Agony", cost = 50 }
+list = ranks({ [1] = T2, [2] = 980 }, { T1, T2, T3, 980, 1014 })
+local afterThat = false
+for _, l in ipairs(ns.C.lastJourney.lines) do afterThat = afterThat or l.text == AGONY and l.hint:find("After that: Shadow Bolt.", 1, true) ~= nil end
+check("two old ranks: one line at a time, which names the other", list:find(AGONY, 1, true) ~= nil and not list:find(OLD, 1, true) and afterThat, list)
+ClassCoachCharDB.putAway["rank Bane of Agony"] = true; ns.C.journey = nil; wait(1)
+check("...put away, the other takes its place", T.journey(ns):find(OLD, 1, true) ~= nil and not T.journey(ns):find("Agony", 1, true) and #ns.C.lastJourney.away == 1, T.journey(ns))
+BOOK[1014] = nil
 check("the newest rank: nothing to say", not ranks({ [1] = T3 }):find("old rank", 1, true))
 check("the newest is also on a button: the low one is there on purpose", not ranks({ [1] = T1, [2] = T3 }):find("old rank", 1, true))
 check("on a bar nobody sees: nothing", not ranks({ [100] = T1 }):find("old rank", 1, true))
@@ -129,6 +136,8 @@ end
 list = lines({ "ALT", "NONE" }, "0", nil, "Holy")
 check("a healer hears how to heal himself", list:find("Hold Alt and press a heal: it goes to you", 1, true) ~= nil, list)
 check("...alone no word about friends", not list:find("Point at a friend", 1, true), list)
+ClassCoachCharDB.putAway["cast self"] = true; ns.C.journey = nil; wait(1)
+check("...until he puts that away", not T.journey(ns):find("Hold Alt", 1, true), T.journey(ns))
 check("the key he chose himself", lines({ "CTRL", "NONE" }, "0", nil, "Holy"):find("Hold Ctrl and press a heal", 1, true) ~= nil)
 list = lines({ "NONE", "NONE" }, "0", nil, "Holy")
 check("no key: where to pick one", list:find("Pick a key that sends a heal to you", 1, true) ~= nil and not list:find("Hold ", 1, true)
@@ -216,6 +225,9 @@ login({ schema = 99, welcomed = true }, T.load, MAGE)
 check("a macro that became possible is on the journey list, one at a time", newKeys() == 1 and T.journey(ns):find("New key: CC Wand", 1, true) ~= nil, T.journey(ns))
 check("...with what it does, why, and how to get it", hintOf("New key"):find("Starts your wand. On the plain button a second press stops the wand. /coach bar puts it on a free button. None free? Type /coach macros", 1, true) ~= nil, hintOf("New key"))
 check("nothing is made by itself", #M.macros == 0, #M.macros)
+ClassCoachCharDB.putAway["macro CC Wand"] = true; ns.C.journey = nil; wait(1)
+check("put away, the next one takes its place", newKeys() == 1 and not T.journey(ns):find("CC Wand", 1, true), T.journey(ns))
+ClassCoachCharDB.putAway = {}; ns.C.journey = nil; wait(1)
 local page = ns.Window.show("Action bars")
 check("the settings window lists them", page.macros.text:find("CC Stop (not made yet): Stops your own cast, then the enemy's. Counterspell cannot wait", 1, true) ~= nil, page.macros.text)
 for i = 1, 12 do M.P.actions[i] = { item = 1 } end   -- no room on the main bar, where the wand belongs, nor on the others but for one

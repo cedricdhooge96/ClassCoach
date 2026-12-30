@@ -213,7 +213,7 @@ local NEEDS = {
   "Settings.RegisterVerticalLayoutCategory", "Settings.RegisterAddOnCategory", "CreateSettingsButtonInitializer",
   "C_Traits.GetConfigInfo", "C_Traits.GetDefinitionInfo", "C_Traits.GetEntryInfo", "C_Traits.GetNodeInfo",
   "C_Traits.GetTreeCurrencyInfo", "C_Traits.GetTreeNodes", "C_Traits.GetConfigIDByTreeID", "C_MajorFactions.GetCurrentRenownLevel", "GetAchievementInfo",
-  "C_UnitAuras.GetAuraDataByIndex", "PlayerUtil.GetCurrentSpecID", "C_SpecializationInfo.GetActiveSpecGroup",
+  "C_UnitAuras.GetAuraDataByIndex", "PlayerUtil.GetCurrentSpecID", "C_SpecializationInfo.GetActiveSpecGroup", "GetNumSpecGroups",
   "GetCursorInfo", "IsMouseButtonDown", "GetModifiedClick",
 }
 function API.missing()
@@ -484,6 +484,17 @@ end
 
 local function isKnownId(id)
   return plain(try(C_SpellBook.IsSpellKnown, id)) == true
+end
+
+-- Can you ride? nil when the game won't say. The client has two spells called Apprentice Riding.
+function API.riding()
+  local unknown
+  for _, id in ipairs({ 33388, 33389 }) do
+    local known = plain(try(C_SpellBook.IsSpellKnown, id))
+    if known == true then return true end
+    if known == nil then unknown = true end
+  end
+  if not unknown then return false end
 end
 
 function API.spellName(id)
@@ -1291,6 +1302,12 @@ end
 function API.talentSet()
   local set = plain(try(C_SpecializationInfo.GetActiveSpecGroup))
   return set == 2 and 2 or 1
+end
+
+-- Did you buy a second set of talents? nil when the game won't say.
+function API.twoTalentSets()
+  local sets = plain(try(GetNumSpecGroups))
+  if type(sets) == "number" then return sets > 1 end
 end
 
 local function macroOn(slot, id)

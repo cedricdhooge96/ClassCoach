@@ -327,6 +327,7 @@ function Style.tooltip(self)
     GameTooltip:AddLine("Key " .. key, 1, 1, 1)
   end
   if type(self.hint) == "string" then GameTooltip:AddLine(self.hint, 0.9, 0.9, 0.9, true) end
+  if type(self.rightClick) == "string" then GameTooltip:AddLine("Right-click to " .. self.rightClick .. ".", 1, 1, 1) end
   GameTooltip:Show()
 end
 function Style.hideTooltip()

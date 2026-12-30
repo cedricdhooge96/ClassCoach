@@ -33,7 +33,8 @@ for _, faction in ipairs({ "Alliance", "Horde" }) do
   for level = 10, 60 do
     local fits = 0
     for _, row in ipairs(data.zones[faction]) do if level >= row[1] and level <= row[2] then fits = fits + 1 end end
-    if fits ~= 1 then check(faction .. " level " .. level .. ": one row says where to quest", false, fits) end
+    if fits ~= (level < 18 and 0 or 1) then   -- below 18 it goes by race
+      check(faction .. " level " .. level .. ": one row says where to quest", false, fits) end
   end
   for level = 1, 60 do
     local w = where({ level = level, faction = faction })
@@ -41,8 +42,35 @@ for _, faction in ipairs({ "Alliance", "Horde" }) do
     if (level >= 13) ~= (w.hint:find("With a group: ", 1, true) ~= nil) then check(faction .. " level " .. level .. ": a dungeon from 13 on", false, w.hint) end
   end
 end
-check("level 15 is Westfall or Darkshore, not the Redridge Mountains", where({ level = 15 }).text == "Quest in: Westfall or Darkshore", where({ level = 15 }).text)
-check("the Horde has its own zones", where({ level = 15, faction = "Horde" }).text == "Quest in: Silverpine Forest", where({ level = 15, faction = "Horde" }).text)
+local function zone(level, faction, race) return (where({ level = level, faction = faction, race = race }).text:gsub("^Quest in: ", "")) end
+for race, to in pairs({ Human = "Westfall", Dwarf = "Loch Modan", Gnome = "Loch Modan", NightElf = "Darkshore", Skyborne = "Westfall" }) do
+  check(race .. " goes on in " .. to, zone(13, "Alliance", race) == to and zone(17, "Alliance", race) == to, zone(13, "Alliance", race))
+end
+for race, to in pairs({ Orc = "The Barrens", Troll = "The Barrens", Tauren = "The Barrens", Scourge = "Silverpine Forest", Skyborne = "The Barrens" }) do
+  check(race .. " of the Horde goes on in " .. to, zone(13, "Horde", race) == to and zone(17, "Horde", race) == to, zone(13, "Horde", race))
+end
+check("a race the game does not name: the zone of its side", zone(10) == "Westfall" and zone(10, "Horde") == "The Barrens", zone(10))
+check("the others leave their first zone at 10, a Skyborne at 13", zone(10, "Horde", "Orc") == "The Barrens" and zone(12, "Horde", "Skyborne") == "Zephras Isle"
+  and where({ level = 12, race = "Skyborne" }).hint:find("Stay here until about level 13.", 1, true) ~= nil, zone(12, "Horde", "Skyborne"))
+check("no zone with hardly any quests: 46 is not Searing Gorge, 49 not The Hinterlands, 32 not Arathi", zone(46) == "Tanaris or Feralas"
+  and zone(49) == "Tanaris or Searing Gorge" and zone(32) == "Wetlands or Stranglethorn Vale" and zone(32, "Horde") == "Thousand Needles or Desolace", zone(46))
+check("it says when to leave a zone, and not at 60", where({ level = 30 }).hint:find("Move on when most quests in your log are green or grey", 1, true) ~= nil
+  and not where({ level = 60 }).hint:find("Move on", 1, true), where({ level = 30 }).hint)
+
+-- What matters now, in sight under "Quest in", at every level of every class
+local function why(level, class, o) o = o or {}; o.level, o.class = level, class; return where(o).why or "" end
+for class in pairs(ns.ProfessionPicks.byClass) do
+  for level = 1, 60 do
+    local now = why(level, class)
+    if now == "" or #now > 85 then check(class .. " " .. level .. ": two short lines on what matters now", false, #now .. ": " .. now) end
+  end
+end
+check("before 40 a Warrior saves for riding; a Warlock and a Paladin get it from a quest", why(35, "WARRIOR"):find("Save your gold now", 1, true) ~= nil
+  and why(35, "WARLOCK"):find("two zones", 1, true) ~= nil and why(35, "PALADIN"):find("two zones", 1, true) ~= nil, why(35, "WARLOCK"))
+check("from 40 the mount first, until you can ride", why(43, "MAGE", { riding = false }):find("Your mount comes first", 1, true) ~= nil
+  and why(43, "MAGE", { riding = true }):find("Riverglades", 1, true) ~= nil and why(43, "MAGE"):find("Riverglades", 1, true) ~= nil, why(43, "MAGE"))
+check("at 60 nobody is told to eat for XP", why(60, "MAGE"):find("No more XP", 1, true) ~= nil and line(journey({ level = 60 }), "No food buff") == nil
+  and line(journey({ level = 59 }), "No food buff") ~= nil, why(60, "MAGE"))
 for race, zone in pairs({ Human = "Elwynn Forest", Dwarf = "Dun Morogh", Gnome = "Dun Morogh", NightElf = "Teldrassil", Orc = "Durotar", Troll = "Durotar",
   Tauren = "Mulgore", Scourge = "Tirisfal Glades", Skyborne = "Zephras Isle" }) do
   check(race .. " starts in " .. zone, where({ level = 4, race = race }).text == "Quest in: " .. zone, where({ level = 4, race = race }).text)
@@ -61,6 +89,15 @@ check("what else is in range comes after it", where({ level = 25, faction = "Hor
   where({ level = 25, faction = "Horde" }).hint)
 check("...three at most", select(2, where({ level = 47 }).hint:match("Also in range: (.-)%.\n?"):gsub("%(", "")) <= 3, where({ level = 47 }).hint)
 
+-- what has to be done before you can go in
+check("City of Dalaran: the quest that opens it, by side", where({ level = 32 }).hint:find("City of Dalaran: first do An Alarming Request in Southshore.", 1, true) ~= nil
+  and where({ level = 32, faction = "Horde" }).hint:find("City of Dalaran: first see Magus Wordeen Voidglare in Tarren Mill.", 1, true) ~= nil, where({ level = 32 }).hint)
+check("Ruins of Lordaeron: its quests turn grey", where({ level = 16, faction = "Horde" }).hint:find("Ruins of Lordaeron: start its quests in Undercity and Silverpine Forest soon", 1, true) ~= nil)
+check("Dire Maul from 56, the east side first", dungeon(56) == "Dire Maul, first the east side (Feralas)" and not where({ level = 55 }).hint:find("Dire Maul", 1, true), dungeon(56))
+local tips = table.concat(data.tips, "\n")
+check("the tip on dungeons says where the XP is, and when nobody gets any", tips:find("the XP is in the quests. If a friend is more than 12 levels above an enemy, nobody gets XP", 1, true) ~= nil)
+check("no tip repeats the journey list", not tips:find("cooked food", 1, true) and not tips:find("First Aid", 1, true) and not tips:find("bags", 1, true) and not tips:find("Legacy", 1, true), tips)
+
 -- 3. Mount and Dual Specialization are two lines, and a class that gets its mount from a quest sees its own
 local steed = { spells = {}, checklist = {}, trainer = {}, milestones = { { level = 40, text = "Felsteed quest" } } }
 local at40 = journey({ level = 40, class = "WARLOCK", profile = steed })
@@ -68,6 +105,27 @@ check("a Warlock at 40: the class quest and Dual Specialization, no mount to sav
   and not line(at40, "first mount"))
 at40 = journey({ level = 40, class = "WARRIOR" })
 check("a Warrior at 40: a mount and Dual Specialization", line(at40, "Your first mount") and line(at40, "Dual Specialization"))
+-- most can pay for the mount at 42 to 45: the two lines stay until they are done
+local function at(level, o) o.level, o.class = level, "WARRIOR"; return journey(o) end
+local poor = at(44, { riding = false, twoSets = false })
+check("at 44 without a mount: both are still there, the mount first", line(poor, "Your first mount") and line(poor, "Dual Specialization").hint:find("Get your mount first.", 1, true) ~= nil)
+local rider = at(41, { riding = true, twoSets = false })
+check("you can ride: only the second set of talents is left", line(rider, "first mount") == nil and line(rider, "Dual Specialization") ~= nil and not line(rider, "Dual Specialization").hint:find("mount", 1, true))
+check("both done: nothing to say", line(at(41, { riding = true, twoSets = true }), "Dual Specialization") == nil)
+check("the game does not say: two levels, as a line that cannot be checked", line(at(41, {}), "Your first mount") and line(at(41, {}), "Dual Specialization")
+  and line(at(42, {}), "Your first mount") == nil and line(at(42, {}), "Dual Specialization") == nil)
+local spellKnown, sets = C_SpellBook.IsSpellKnown, GetNumSpecGroups
+check("what the game answers: not yet, yes, and the other spell of that name", ns.API.riding() == false and ns.API.twoTalentSets() == false)
+C_SpellBook.IsSpellKnown = function(id) return id == 33389 end
+GetNumSpecGroups = function() return 2 end
+check("...", ns.API.riding() == true and ns.API.twoTalentSets() == true)
+C_SpellBook.IsSpellKnown, GetNumSpecGroups = function() end, function() end
+check("...nothing: unknown, not \"no\"", ns.API.riding() == nil and ns.API.twoTalentSets() == nil)
+C_SpellBook.IsSpellKnown, GetNumSpecGroups = spellKnown, sets
+local function bag(faction) return line(journey({ level = 14, faction = faction }), "Cozy Sleeping Bag").hint end
+check("the sleeping bag starts at the Burned-Out Remains for both sides", bag("Alliance"):find("Burned-Out Remains, a farm in Westfall (37, 50)", 1, true) ~= nil
+  and bag("Horde"):find("Burned-Out Remains, south of Camp Taurajo in The Barrens (46, 74)", 1, true) ~= nil, bag("Alliance"))
+
 local before = journey({ level = 35, class = "WARLOCK", profile = steed })
 check("before 40 the class quest is not hidden behind the shared milestone", line(before, "At level 40: Felsteed quest") and line(before, "At level 40: Dual Specialization"))
 
@@ -159,6 +217,15 @@ for name, guide in pairs(ns.ProfessionData) do
   end
 end
 
+-- a recipe that no trainer teaches: who sells it, for your own side
+local function recipe(name, skill, faction) return profession(name, skill, 300, faction).hint:match("buy the recipe from (.-)%. From skill") or "" end
+check("Runecloth Gloves: the recipe is in Winterspring", recipe("Tailoring", 245):find("Qia in Winterspring", 1, true) ~= nil, profession("Tailoring", 245, 300).hint)
+check("by side", recipe("Engineering", 265) == "Gearcutter Cogspinner in Ironforge" and recipe("Engineering", 265, "Horde") == "Sovik in Orgrimmar"
+  and recipe("Enchanting", 296, "Horde") == "Daniel Bartlett in Undercity", recipe("Engineering", 265))
+check("what a trainer teaches: nothing about buying it", recipe("Tailoring", 230) == "")
+check("/coach professions says it too", table.concat(E.professionReport({ { name = "Alchemy", skill = 200, max = 225, primary = true } }, "Mage",
+  { class = "MAGE", faction = "Horde", professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks }), "\n"):find("Buy the recipe from Glyx Brewright in Booty Bay", 1, true) ~= nil)
+
 -- The hint of the first thing to do is drawn under the list, about 40 letters a line: three or four lines, not nine
 local function short(what, hint) if #hint > 150 then check(what .. " explains itself in a few lines", false, #hint .. ": " .. hint) end end
 for _, m in ipairs(data.milestones) do
@@ -181,7 +248,7 @@ M.fire("PLAYER_ENTERING_WORLD"); ns.C.faction = ns.API.faction(); ns.C.journey =
 local f = ns.Journey.frame
 local view, shown = ns.C.lastJourney, 0
 for _, r in ipairs(f.rows) do if r.shown then shown = shown + 1 end end
-check("the first row is where to be, without the gold stripe of what to do now", f.rows[1].label.text == "Quest in: Silverpine Forest"
+check("the first row is where to be, without the gold stripe of what to do now", f.rows[1].label.text == "Quest in: The Barrens" and f.why.shown and f.why.text:find("Quests first", 1, true) ~= nil
   and f.rows[1].stripe.shown == false and f.rows[2].stripe.shown == true and f.rows[3].stripe.shown == false, f.rows[1].label.text)
 check("five rows, then how many more", shown == 5 and f.more.shown and f.more.label.text == ("+%d more"):format(#view.lines - 5), shown .. " " .. tostring(f.more.label.text))
 local hidden = true
@@ -190,6 +257,64 @@ check("...with the names of all of them on mouse-over", hidden and #view.lines >
 -- the client's own Forever layout puts the chat's top edge 315 above the bottom of a 768 high screen
 local top = 768 / 2 + f.point[5]
 check("the longest list ends above the game's chat window", top - rawget(f, "height") - 24 > 315, top - rawget(f, "height"))
+-- Right-click puts a line away
+local function rowOf(text) for _, r in ipairs(f.rows) do if r.shown and r.label.text:find(text, 1, true) then return r end end end
+local function seen(text) for _, l in ipairs(ns.C.lastJourney.lines) do if l.text:find(text, 1, true) then return true end end return false end
+local function rightClick(r) r.scripts.OnClick(r, "RightButton"); tick(ns) end
+M.P.talentPoints, M.P.durability, M.P.freeSlots, M.P.level = 0, 90, 9, 14
+M.fire("PLAYER_LEVEL_UP", 14); ns.C.journey = nil; M.advance(3); tick(ns)
+local before14 = #ns.C.lastJourney.lines
+check("only the right button does it: the left one drags the list", rowOf("Cozy Sleeping Bag") ~= nil and rowOf("Cozy").clicks[1] == "RightButtonUp" and #rowOf("Cozy").clicks == 1)
+local tooltip = {}
+rawset(GameTooltip, "AddLine", function(_, text) tooltip[#tooltip + 1] = text end)
+rowOf("Cozy").scripts.OnEnter(rowOf("Cozy"))
+rawset(GameTooltip, "AddLine", nil)
+check("the tooltip says so", tooltip[#tooltip] == "Right-click to put this away for this character.", table.concat(tooltip, "|"))
+M.P.combat = true
+rightClick(rowOf("Cozy"))
+check("not in a fight", next(ClassCoachCharDB.putAway) == nil)
+M.P.combat = false
+rightClick(rowOf("Cozy"))
+check("the line is gone at once, and only that one", not seen("Cozy") and #ns.C.lastJourney.lines == before14 - 1 and rowOf("Cozy") == nil)
+check("the last line says that something is put away, and how to get it back", f.more.label.text:find("1 put away", 1, true) ~= nil
+  and f.more.rightClick == "bring back the line you put away", f.more.label.text)
+M.P.level = 15; M.fire("PLAYER_LEVEL_UP", 15); ns.C.journey = nil; M.advance(3); tick(ns)
+check("it stays away at the next level", not seen("Cozy"))
+rightClick(f.rows[1])
+check("where to quest can go too", rowOf("Quest in") == nil and f.more.label.text:find("2 put away", 1, true) ~= nil, f.more.label.text)
+M.P.level = 18; M.fire("PLAYER_LEVEL_UP", 18); ns.C.journey = nil; M.advance(3); tick(ns)
+check("...until you are ready for the next zone", rowOf("Quest in: The Barrens or Stonetalon") ~= nil)
+rightClick(f.more)
+check("right-click there brings back what you put away", seen("Cozy") and not f.more.label.text:find("put away", 1, true), f.more.label.text)
+M.P.talentPoints, M.P.durability = 1, 10; ns.C.journey = nil; M.advance(3); tick(ns)
+rightClick(rowOf("talent point")); rightClick(rowOf("Gear at 10%"))
+check("what needs you every time cannot be put away, and does not offer it", rowOf("talent point") ~= nil and rowOf("Gear at 10%") ~= nil and rowOf("Gear at 10%").rightClick == nil)
+-- What is put away stays away for as long as it is the same thing, in the real profiles
+local function played(level, putAway, skill)
+  local s = E.newState({ level = level, faction = "Horde", spells = {}, keys = {}, buffs = {}, check = {}, pet = {}, forms = {},
+    journey = { riding = false, twoSets = false, professions = { { name = "Mining", skill = skill or 1, max = skill or 75, primary = true } } } })
+  local profile = ns.Profiles.list[1]
+  return E.journey(profile, s, { data = data, professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks, class = "MAGE", faction = "Horde", putAway = putAway })
+end
+local coming = { [(line(played(36, {}), "At level 40: Your first mount") or {}).key or "?"] = true }
+check("what comes at 40, put away at 36, does not come back at 37", line(played(36, coming), "Your first mount") == nil and line(played(37, coming), "Your first mount") == nil)
+check("...but at 40 it is there", line(played(40, coming), "Your first mount") ~= nil)
+local rank = { [(line(played(30, {}, 75), "Mining 75 of 75") or {}).key or "?"] = true }
+check("a rank you did not want to train: the next cap is news again", line(played(30, rank, 75), "Mining 75 of 75") == nil and line(played(30, rank, 150), "Mining 150 of 150") ~= nil)
+
+-- nobody could try yet whether the game answers "yes" once you ride: the player has the last word
+local rides = E.newState({ level = 43, faction = "Alliance", spells = {}, keys = {}, check = {}, journey = { riding = false } })
+local mountKey = line(E.journey(BARE, rides, { data = data, class = "MAGE" }), "Your first mount").key
+check("the mount line put away: the sentence on top stops too", E.journey(BARE, rides, { data = data, class = "MAGE", putAway = { [mountKey] = true } }).lines[1].why:find("Riverglades", 1, true) ~= nil)
+local function keys(o) local out = {}; for _, l in ipairs(journey(o).lines) do if l.key then out[#out + 1] = l.key end end return out end
+for level = 1, 60 do
+  local had = {}
+  for _, key in ipairs(keys({ level = level, class = "WARRIOR", riding = false, twoSets = false, professions = busy.professions, supplies = supplies, hasItem = function() return false end })) do
+    if had[key] then check("level " .. level .. ": two lines never share a name", false, key) end
+    had[key] = true
+  end
+end
+
 ns.Journey.render({ title = "Level 15", shown = 1, lines = { { kind = "where", text = "Quest in: Durotar", hint = "x" } } })
 check("nothing to do: it says so, under where to be", f.allSet.shown and f.allSet.text == "All set. Go quest." and f.rows[1].shown and not f.more.shown
   and not f.doHead.shown and not f.laterHead.shown)

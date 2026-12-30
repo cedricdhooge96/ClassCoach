@@ -81,3 +81,8 @@ for _, p in ipairs(ns.Profiles.list) do
     check(who .. ": the way home has a button", hearth)
   end
 end
+for _, p in ipairs(ns.Profiles.list) do
+  for _, m in ipairs(p.milestones or {}) do
+    if m.level == 40 and type(m.text) == "string" and m.text:find("second ", 1, true) then check(p.class .. ": the second set of talents has one line, the shared one", false, m.text) end
+  end
+end

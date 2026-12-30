@@ -593,7 +593,8 @@ function GetCursorInfo()
   local held = M.cursor
   if held then return held.spell and "spell" or held.item and "item" or held.macro and "macro" or "other" end
 end
--- The second set of talents: P.talentSet = 2
+-- The second set of talents: P.talentSet = 2 while it is on, P.talentSets = 2 when it is bought
+function GetNumSpecGroups() return P.talentSets or P.talentSet or 1 end
 C_SpecializationInfo = { GetActiveSpecGroup = function() return P.talentSet or 1 end }
 function PickupAction(slot)
   assert(not P.combat, "the action bar cannot change in combat")
