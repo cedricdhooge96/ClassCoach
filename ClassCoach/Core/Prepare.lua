@@ -107,6 +107,7 @@ end
 
 local OLD_FROM = 12
 -- An item is made for the level five below its own number: true for 81% of the items up to level 55 (GearQuest's list, 30 December 2026).
+-- Some quest rewards ask for more than that (a Mage's level 40 wand has number 40): then what it asks for counts, or the line contradicts its tooltip.
 local MADE = 5
 -- A weapon made for less than this part of your level does about a quarter less damage, and a quest or a vendor has a better
 -- one at every level (measured in the same list; no guide gives a number). A fixed number of levels is much at 15 and little at 50.
@@ -125,7 +126,7 @@ local function oldWeapon(profile, s)
   local worn = mainWeapon(profile, s)
   local weapon = worn and worn.weapon
   if not weapon or s.level < OLD_FROM or weapon.quality == HEIRLOOM or weapon.kind == "fishing pole" then return nil end
-  local made = math.max(1, weapon.level - MADE)
+  local made = math.max(1, weapon.level - MADE, weapon.minLevel)
   if made < OLD * s.level then return weapon, made end
 end
 
