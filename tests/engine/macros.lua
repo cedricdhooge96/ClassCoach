@@ -92,4 +92,53 @@ check("the newest rank: nothing to say", not ranks({ [1] = T3 }):find("old rank"
 check("the newest is also on a button: the low one is there on purpose", not ranks({ [1] = T1, [2] = T3 }):find("old rank", 1, true))
 check("on a bar nobody sees: nothing", not ranks({ [100] = T1 }):find("old rank", 1, true))
 check("the cheapest Drain Soul is for the Soul Shard", not ranks({ [1] = 1120 }, { 686, 1120, 8288 }):find("old rank", 1, true))
+
+-- 5. The macros that went away: said once to who has them, and left alone
+M.macros = {}
+own("CC Shield", "#showtooltip\n/cast [@player] Power Word: Shield"); own("CC Pull", "#showtooltip\n/cast Smite"); own("Mine", "/dance")
+local SMITE = { spells = { [585] = { name = "Smite", cost = 20 }, [2050] = { name = "Lesser Heal", cost = 30 } }, book = { 585, 2050 }, class = "PRIEST", className = "Priest",
+  actions = { [3] = { macro = "CC Shield" } } }
+said = login({ schema = 3, welcomed = true }, T.load, SMITE)
+check("the player hears which macros the coach stopped making", said:find("no longer needs your macros CC Pull and CC Shield. They still work and are yours. To clean up, delete them in /macro.", 1, true) ~= nil, said)
+check("...they keep their text and their button", text("CC Shield"):find("[@player] Power Word: Shield", 1, true) ~= nil and text("CC Pull"):find("Smite", 1, true) ~= nil and M.P.actions[3].macro == "CC Shield")
+said = login(ClassCoachCharDB, T.load, SMITE)
+check("...once", not said:find("no longer needs", 1, true), said)
+M.macros = {}; own("CC Pull", "#showtooltip\n/cast Lightning Bolt(Rank 1)")
+said = login({ schema = 3, welcomed = true }, T.load, { class = "SHAMAN", className = "Shaman", spells = { [403] = { name = "Lightning Bolt", cost = 20 } }, book = { 403 } })
+check("one that another spec of your class still gets is not called gone", not said:find("no longer needs", 1, true), said)
+M.macros = {}; own("CC Kick", "/cast Kick")
+said = login(nil, T.load, SMITE)
+check("a new character made it himself: nothing to say", not said:find("no longer needs", 1, true), said)
+
+-- 6. The two options of the game that took their place
+local function lines(held, on, group, spec, hero)
+  M.macros = {}; M.held.SELFCAST, M.held.MOUSEOVERCAST, M.cvars.enableMouseoverCast = held[1], held[2], on
+  login({ schema = 99, welcomed = true, specChoice = spec }, T.load, hero or SMITE)
+  M.P.group = group; wait(4)
+  return T.journey(ns)
+end
+local function hintOf(name)
+  for _, l in ipairs(ns.C.lastJourney.lines) do if l.text:find(name, 1, true) then return l.hint end end
+  return ""
+end
+list = lines({ "ALT", "NONE" }, "0", nil, "Holy")
+check("a healer hears how to heal himself", list:find("Hold Alt and press a heal: it goes to you", 1, true) ~= nil, list)
+check("...alone no word about friends", not list:find("Point at a friend", 1, true), list)
+check("the key he chose himself", lines({ "CTRL", "NONE" }, "0", nil, "Holy"):find("Hold Ctrl and press a heal", 1, true) ~= nil)
+list = lines({ "NONE", "NONE" }, "0", nil, "Holy")
+check("no key: where to pick one", list:find("Pick a key that sends a heal to you", 1, true) ~= nil and not list:find("Hold ", 1, true)
+  and hintOf("Pick a key"):find("Esc > Options > Combat > Self Cast", 1, true) ~= nil, list)
+check("a key the coach cannot read: no word", not lines({ "HYPER", "NONE" }, "0", nil, "Holy"):find("a heal", 1, true))
+list = lines({ "ALT", "NONE" }, "0", true, "Holy")
+check("in a group: Mouseover Cast, with its price", list:find("Point at a friend's frame to heal him", 1, true) ~= nil
+  and hintOf("Point at"):find("Every spell then goes to who is under your mouse", 1, true) ~= nil, list)
+lines({ "ALT", "SHIFT" }, "0", true, "Holy")
+check("...with a key it only works while that is held", hintOf("Point at"):find("hold Shift, point at your friend", 1, true) ~= nil and not hintOf("Point at"):find("Every spell", 1, true), hintOf("Point at"))
+check("it is on: nothing to say", not lines({ "ALT", "NONE" }, "1", true, "Holy"):find("Point at", 1, true))
+check("the game does not say whether it is on: nothing", not lines({ "ALT", "NONE" }, nil, true, "Holy"):find("Point at", 1, true))
+local FIGHTER = { class = "WARRIOR", className = "Warrior", spells = { [78] = { name = "Heroic Strike" } }, book = { 78 } }
+list = lines({ "ALT", "NONE" }, "0", true, "Protection", FIGHTER)
+check("a tank: for the enemy he wants, and no word about heals", list:find("Point at an enemy to pull it to you", 1, true) ~= nil and not list:find("a heal", 1, true), list)
+check("a fighter who does damage: neither", not lines({ "ALT", "NONE" }, "0", true, "Fury", FIGHTER):find("Point at", 1, true))
+M.held.SELFCAST, M.held.MOUSEOVERCAST, M.cvars.enableMouseoverCast = "ALT", "NONE", "0"
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

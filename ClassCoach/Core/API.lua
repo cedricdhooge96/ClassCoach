@@ -214,7 +214,7 @@ local NEEDS = {
   "C_Traits.GetConfigInfo", "C_Traits.GetDefinitionInfo", "C_Traits.GetEntryInfo", "C_Traits.GetNodeInfo",
   "C_Traits.GetTreeCurrencyInfo", "C_Traits.GetTreeNodes", "C_Traits.GetConfigIDByTreeID", "C_MajorFactions.GetCurrentRenownLevel", "GetAchievementInfo",
   "C_UnitAuras.GetAuraDataByIndex", "PlayerUtil.GetCurrentSpecID", "C_SpecializationInfo.GetActiveSpecGroup",
-  "GetCursorInfo", "IsMouseButtonDown",
+  "GetCursorInfo", "IsMouseButtonDown", "GetModifiedClick",
 }
 function API.missing()
   local out = {}
@@ -443,11 +443,17 @@ function API.saveMacro(name, body)
   if index > 0 then
     return plain(try(EditMacro, index, name, nil, body)) and "updated" or nil
   end
-  local _, perChar = try(GetNumMacros)
-  perChar = plain(perChar)
+  local own = API.ownMacros()
   local most = field(Constants and Constants.MacroConsts, "MAX_CHARACTER_MACROS")
-  if type(perChar) == "number" and most and perChar >= most then return "full" end
+  if own and most and own >= most then return "full" end
   return plain(try(CreateMacro, name, "INV_MISC_QUESTIONMARK", body, true)) and "created" or nil
+end
+
+-- How many macros of its own this character has; nil when the game won't say.
+function API.ownMacros()
+  local _, own = try(GetNumMacros)
+  own = plain(own)
+  return type(own) == "number" and own or nil
 end
 
 function API.macroExists(name)
@@ -968,7 +974,7 @@ end
 
 -- What you carry for the road. Returns
 --   { food = n, drink = n, best = { food = item, drink = item, bandage = item, healthstone = item, hearth = item,
---     healingpotion = item, manapotion = item }, kindOf = { [itemID] = kind } }       item = { id, name, level }
+--     healingpotion = item, manapotion = item, tea = item }, kindOf = { [itemID] = kind } }       item = { id, name, level }
 -- "best" is the strongest one you can use at your level. The game marks food
 -- and water alike as "Food & Drink". What an item is: the name of its use
 -- ("Drink", "Food"), else its name in the coach's vendor lists (`known`:
@@ -979,7 +985,7 @@ end
 -- are told apart by name ("Healing Potion", "Mana Potion"), so on other
 -- languages they are not found. Alchemy's "Discolored" healing potions are
 -- left out: they heal at a price.
-local HEARTHSTONE = 6948
+local HEARTHSTONE, THISTLE_TEA = 6948, 7676
 local DRINK_USE = { Drink = true }
 local FOOD_USE = { Food = true }
 local BOTH_USE = { ["Food & Drink"] = true, Refreshment = true }
@@ -1008,6 +1014,8 @@ function API.supplies(playerLevel, known)
         local usable = not playerLevel or minLevel <= playerLevel
         if id == HEARTHSTONE then
           consider("hearth", id, name or "Hearthstone", 0)
+        elseif id == THISTLE_TEA then
+          if usable then consider("tea", id, name or "Thistle Tea", minLevel) end
         elseif classID == 0 and subID == 5 then
           local use = plain(try(C_Item.GetItemSpell, id))
           local isDrink, isFood
@@ -1161,6 +1169,20 @@ function API.cursorBusy() return plain((try(GetCursorInfo))) ~= nil end
 
 -- Is the left mouse button held down? In doubt it is not.
 function API.mouseHeld() return plain(try(IsMouseButtonDown, "LeftButton")) == true end
+
+-- The key you hold to cast on yourself ("SELFCAST") or on who is under your mouse ("MOUSEOVERCAST"), as you
+-- chose it in the game's options: "Alt", false for no key, nil when the game won't say.
+local HELD = { ALT = "Alt", CTRL = "Ctrl", SHIFT = "Shift", NONE = false }
+function API.castKey(action)
+  local key = plain(try(GetModifiedClick, action))
+  if type(key) ~= "string" then return nil end
+  return HELD[key]
+end
+-- Is Mouseover Cast on in the game's options? true / false / nil
+function API.mouseoverCast()
+  local on = plain(try(C_CVar.GetCVar, "enableMouseoverCast"))
+  if on == "1" then return true elseif on == "0" then return false end
+end
 
 -- Which of your two talent sets is on (1 or 2); 1 when the game won't say.
 function API.talentSet()

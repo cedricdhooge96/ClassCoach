@@ -317,7 +317,10 @@ C_CVar = {
   SetCVar = function(name, value) M.cvars[name] = value end,
   GetCVar = function(name) return M.cvars[name] end,
 }
-M.cvars = {}
+M.cvars = { enableMouseoverCast = "0" }
+-- The keys to hold, as chosen in the options; these are the ones the client starts with (Bindings_Camelot.xml).
+M.held = { SELFCAST = "ALT", MOUSEOVERCAST = "NONE", FOCUSCAST = "NONE" }
+function GetModifiedClick(action) return M.held[action] or "NONE" end
 -- This is the Forever client: its project id, and no functions from other versions.
 WOW_PROJECT_MAINLINE, WOW_PROJECT_CLASSIC, WOW_PROJECT_CAMELOT = 1, 2, 23
 WOW_PROJECT_ID = WOW_PROJECT_CAMELOT

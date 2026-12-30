@@ -97,6 +97,7 @@ return { build = "1.60.1.71619", flags = {
   ["GetMacroIndexByName"] = false,
   ["GetMacroInfo"] = false,
   ["GetManaRegen"] = "SecretWhenUnitStatsRestricted",
+  ["GetModifiedClick"] = false,
   ["GetNumMacros"] = false,
   ["GetNumShapeshiftForms"] = false,
   ["GetProfessionInfo"] = false,

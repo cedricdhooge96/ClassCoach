@@ -564,14 +564,7 @@ check("tip: Healing Touch only", goal("Restoration", 20, { castCount = { ["Heali
 check("a good fight: nothing to say", goal("Feral", 40, { castCount = { ["Cat Form"] = 1, Rake = 2, Claw = 5, ["Ferocious Bite"] = 1 } }) == "")
 
 local function macro(name) for _, m in ipairs(ns.Engine.macros(ns.C.profile, s())) do if m.name == name then return m.body end end end
-login("Feral", 12)
-check("the pull until 20: Wrath", macro("CC Pull") == "#showtooltip\n/cast Wrath", macro("CC Pull"))
-login("Feral", 25)
-check("...a cat pulls without leaving the form", macro("CC Pull") == "#showtooltip\n/cast Faerie Fire", macro("CC Pull"))
-login("Balance", 60)
-check("Innervate goes to a friend, else to yourself", macro("CC Innervate"):find("/cast [@mouseover,help,nodead][help,nodead][@player] Innervate", 1, true) ~= nil, macro("CC Innervate"))
 login("Restoration", 45)
-check("...the healer keeps it", macro("CC Innervate"):find("/cast [@player] Innervate", 1, true) ~= nil, macro("CC Innervate"))
 check("the emergency: both in one press", macro("CC Emergency") and macro("CC Emergency"):find("/cast Nature's Swiftness\n/cast [@mouseover,help,nodead][help,nodead][@player] Healing Touch", 1, true) ~= nil)
 check("the water form only when you swim", macro("CC Travel") == "#showtooltip\n/cast [swimming] Aquatic Form; Travel Form", macro("CC Travel"))
 

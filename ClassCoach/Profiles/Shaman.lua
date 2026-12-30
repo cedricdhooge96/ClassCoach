@@ -54,7 +54,7 @@ local SPELLS = {
   ["Grounding Totem"]  = { totem = "air", lasts = 45 },
   ["Call of the Elements"] = { totem = "all" },
   ["Totemic Recall"]   = { self = true },
-  ["Healing Wave"]     = { self = true },
+  ["Healing Wave"]     = { heal = true, self = true },
   ["Lesser Healing Wave"] = { self = true },
   ["Ghost Wolf"]       = { self = true },
   ["Reincarnation"]    = { self = true },
@@ -262,34 +262,16 @@ local function lowest(s, key)
   local sp = s.spells[key]
   return sp.name .. (sp.lowest and sp.lowest ~= sp.id and "(Rank 1)" or "")
 end
--- One button while your race has something to add; else the spell's own button does it.
-local function burst(key, first)
-  return { name = "CC Burst", about = "Your race's ability and " .. key .. " in one press.",
-    body = function(s)
-      if not s:known(key) then return nil end
-      for _, racial in ipairs({ "Berserking", "Blood Fury" }) do
-        if s:known(racial) then
-          return "#showtooltip " .. s.spells[key].name .. "\n" .. (first or "") .. castLine(s, racial) .. "\n" .. castLine(s, key)
-        end
-      end
-    end }
-end
 local MACROS = {
   -- rank 1 stops a spell just as well as the dearest rank, for a tenth of the mana
   { name = "CC Interrupt", about = "Stops what you cast and breaks off the enemy's spell with the cheapest Earth Shock.",
     body = function(s)
       return s:known("Earth Shock") and "#showtooltip " .. s.spells["Earth Shock"].name .. "\n/stopcasting\n/cast " .. lowest(s, "Earth Shock") or nil
     end },
-  -- [@player]: the enemy stays targeted
-  { name = "CC Heal", about = "Heals you while the enemy stays targeted.",
-    body = function(s)
-      local key = s:known("Lesser Healing Wave") and "Lesser Healing Wave" or s:known("Healing Wave") and "Healing Wave"
-      return key and "#showtooltip\n/cast [@player] " .. s.spells[key].name or nil
-    end },
 }
 
 local REACT = {
-  { "macro:CC Heal", "Lesser Healing Wave", "Healing Wave" }, { "macro:CC Interrupt" }, { "Healing Wave" }, { "Stoneclaw Totem" },
+  { "Lesser Healing Wave", "Healing Wave" }, { "macro:CC Interrupt" }, { "Healing Wave" }, { "Stoneclaw Totem" },
   { "Earthbind Totem" }, { "Grounding Totem" }, { "Tremor Totem" }, { "book:Purge" }, { "book:Cure Poison" }, { "book:Cure Disease" },
   { "racial:react" }, { "item:healingpotion" },
 }
@@ -450,13 +432,12 @@ ns.RegisterProfile({
       body = function(s) return s:known("Lightning Bolt") and "#showtooltip\n/cast " .. lowest(s, "Lightning Bolt") or nil end },
     { name = "CC Strike", about = "Stormstrike, and it makes sure you are swinging.",
       body = function(s) return s:known("Stormstrike") and "#showtooltip\n/startattack\n" .. castLine(s, "Stormstrike") or nil end },
-    burst("Rage of the Farseer", "/startattack\n"),
   }, MACROS),
   bars = {
     fight = {
       { "macro:CC Pull", "Lightning Bolt" }, { "macro:CC Strike", "Stormstrike" }, { "Earth Shock" }, { "Flame Shock" },
       { "Lightning Bolt" },   -- again: the pull is rank 1, Maelstrom Weapon wants the highest
-      { "Searing Totem" }, { "Fire Nova" }, { "Magma Totem" }, { "macro:CC Burst", "Rage of the Farseer" }, { "racial:fight" }, { "Frost Shock" },
+      { "Searing Totem" }, { "Fire Nova" }, { "Magma Totem" }, { "Rage of the Farseer" }, { "racial:fight" }, { "Frost Shock" },
       { "Strength of Earth Totem", "Stoneskin Totem" },
     },
     react = REACT,
@@ -574,11 +555,11 @@ ns.RegisterProfile({
     end,
   },
 
-  macros = join({ burst("Lightning Mastery") }, MACROS),
+  macros = MACROS,
   bars = {
     fight = {
       { "Lightning Bolt" }, { "Flame Shock" }, { "Chain Lightning" }, { "Fire Nova" }, { "Searing Totem" }, { "Magma Totem" },
-      { "macro:CC Burst", "Lightning Mastery" }, { "Earth Shock" }, { "Frost Shock" }, { "racial:fight" }, { "Stoneskin Totem" }, { "item:manapotion" },
+      { "Lightning Mastery" }, { "Earth Shock" }, { "Frost Shock" }, { "racial:fight" }, { "Stoneskin Totem" }, { "item:manapotion" },
     },
     react = REACT,
     prep = join({
@@ -648,7 +629,7 @@ ns.RegisterProfile({
     source("Warcraft Tavern", "rotation", nil, "https://www.warcrafttavern.com/forever/guides/restoration-shaman/"),
   }, SOURCES),
   spells = Kit.spells(SPELLS, {
-    ["Healing Wave"] = { self = true, core = true },
+    ["Healing Wave"] = { heal = true, self = true, core = true },
     ["Riptide"] = { self = true, hot = 15 },
     ["Chain Heal"] = { self = true },
     ["Nature's Swiftness"] = { self = true },

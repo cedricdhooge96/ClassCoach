@@ -36,7 +36,7 @@ local BASE = {
   ["Thorns"]            = { form = CASTER, buff = 600 },
   ["Rejuvenation"]      = { form = "none", core = true, hot = lasting(12, 3) },
   ["Regrowth"]          = { form = "none", core = true, hot = lasting(21, 6) },
-  ["Healing Touch"]     = { form = "none", core = true, self = true },   -- `self`, here and below: a heal starts no fight, and is never booked on an enemy
+  ["Healing Touch"]     = { heal = true, form = "none", core = true, self = true },   -- `self`, here and below: a heal starts no fight, and is never booked on an enemy
   ["Rebirth"]           = { form = CASTER, self = true },
   ["Bear Form"]         = { isForm = "bear", core = true },
   ["Dire Bear Form"]    = { isForm = "bear", core = true },
@@ -133,27 +133,11 @@ local SUPPLIES = { { needs = "Rebirth", item = seed, name = function(s) return (
 local IDOL_TIP = { tip = true, slot = 18, minLevel = 18, label = "No idol", icon = "Interface\\Icons\\INV_Relics_IdolofRejuvenation",
   hint = "A Druid wears an idol where others have a wand. The quest for the water form gives your first one." }
 
-local PULL = { name = "CC Pull", about = "Starts the fight from far away.",
-  body = function(s) return s:known("Wrath") and "#showtooltip\n/cast " .. name(s, "Wrath") or nil end }
-local HEAL = { name = "CC Heal", about = "Heals the friend you point at, else the one you target, else yourself.",
-  body = function(s)
-    local key = s:known("Regrowth") and "Regrowth" or "Healing Touch"
-    return s:known(key) and ("#showtooltip %s\n/cast [@mouseover,help,nodead][help,nodead][@player] %s"):format(name(s, key), name(s, key)) or nil
-  end }
 local TRAVEL = { name = "CC Travel", about = "The fast form: for the water when you swim, else for the road.",
   body = function(s)
     if not s:known("Travel Form") then return nil end
     return "#showtooltip\n/cast " .. (s:known("Aquatic Form") and "[swimming] " .. name(s, "Aquatic Form") .. "; " or "") .. name(s, "Travel Form")
   end }
--- Only a healer keeps it for himself: from the others it belongs to the healer (Icy Veins on its Balance and
--- Feral pages, Maxroll), and with the talent Dreamstate it works on both.
-local function innervate(about, whom)
-  return { name = "CC Innervate", about = about,
-    body = function(s) return s:known("Innervate") and ("#showtooltip %s\n/cast %s %s"):format(name(s, "Innervate"), whom, name(s, "Innervate")) or nil end }
-end
-local INNERVATE_SELF = innervate("Innervate on yourself, whoever you target.", "[@player]")
-local INNERVATE_GIVE = innervate("Innervate on the friend you point at, else the one you target, else yourself.", "[@mouseover,help,nodead][help,nodead][@player]")
-
 local PREP = {
   { "Mark of the Wild" }, { "Gift of the Wild" }, { "Thorns" }, { "macro:CC Travel", "Travel Form" }, { "Aquatic Form" }, { "book:Revive" },
   { "book:Teleport: Moonglade" }, { "Rebirth" }, { "racial:prep" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" },
@@ -393,17 +377,10 @@ local BEAR_TIPS = {
   end,
 }
 
--- As a cat Wrath would take you out of the form: from then on Faerie Fire is the pull that works in all of them.
-local FERAL_PULL = { name = "CC Pull", about = "Starts the fight from far away.",
-  body = function(s)
-    if s:known("Faerie Fire") and (s:known("Cat Form") or s.role == "tank") then return "#showtooltip\n/cast " .. name(s, "Faerie Fire") end
-    return PULL.body(s)
-  end }
-
 local CAT_BAR = { { "Claw" }, { "Rake" }, { "Ferocious Bite" }, { "Rip" }, { "Shred" }, { "Ravage" }, { "Shifting Power" }, { "Faerie Fire" },
   { "Prowl" }, { "Feral Charge" }, { "Pounce" }, { "racial:fight" } }
 local BEAR_BAR = { { "Maul" }, { "Swipe" }, { "Lacerate" }, { "Primal Bite" }, { "Faerie Fire" }, { "Demoralizing Roar" }, { "Enrage" },
-  { "macro:CC Taunt", "Growl" }, { "Feral Charge" }, { "Bash" }, { "Frenzied Regeneration" }, { "Challenging Roar" } }
+  { "Growl" }, { "Feral Charge" }, { "Bash" }, { "Frenzied Regeneration" }, { "Challenging Roar" } }
 -- Your own main bar is gone while you are a bear, and the next pull may need Wrath: so it is the last of these.
 local FERAL_PREP = {
   { "Mark of the Wild" }, { "Gift of the Wild" }, { "Thorns" }, { "macro:CC Travel", "Travel Form" }, { "Aquatic Form" }, { "book:Revive" },
@@ -411,10 +388,10 @@ local FERAL_PREP = {
 }
 -- No bar of its own for stealth: hidden, a cat keeps the bar of the cat, so a second list would overwrite the first.
 local FERAL_BARS = {
-  fight = { { "macro:CC Pull", "Wrath" }, { "Wrath" }, { "Moonfire" }, { "Cat Form" }, { "Dire Bear Form", "Bear Form" }, { "macro:CC Heal", "Regrowth", "Healing Touch" },
-    { "Rejuvenation" }, { "Regrowth" }, { "Healing Touch" }, { "Entangling Roots" }, { "Faerie Fire" }, { "racial:fight" } },
+  fight = { { "Wrath" }, { "Moonfire" }, { "Cat Form" }, { "Dire Bear Form", "Bear Form" }, { "Regrowth", "Healing Touch" },
+    { "Rejuvenation" }, { "Healing Touch" }, { "Entangling Roots" }, { "Faerie Fire" }, { "racial:fight" } },
   react = { { "Barkskin" }, { "Nature's Grasp" }, { "Growl" }, { "Bash" }, { "book:Dash" }, { "racial:react" }, { "item:healingpotion" },
-    { "macro:CC Innervate", "Innervate" }, { "book:Abolish Poison", "book:Cure Poison" }, { "book:Remove Curse" }, { "book:Hibernate" }, { "book:Cower" } },
+    { "Innervate" }, { "book:Abolish Poison", "book:Cure Poison" }, { "book:Remove Curse" }, { "book:Hibernate" }, { "book:Cower" } },
   prep = FERAL_PREP,
   forms = { cat = CAT_BAR, bear = BEAR_BAR },
 }
@@ -458,7 +435,7 @@ ns.RegisterProfile({
     return s.inGroup and "Mana half: stay a cat, each change of form costs a lot." or "Mana half: save the rest for a heal and your next change of form."
   end },
   tips = join(CAT_TIPS, BEAR_TIPS),
-  macros = { FERAL_PULL, HEAL, TRAVEL, INNERVATE_GIVE },
+  macros = { TRAVEL },
   bars = FERAL_BARS,
   milestones = FERAL_MILESTONES,
   builds = {
@@ -501,9 +478,7 @@ ns.RegisterProfile({
       if s:known("Barkskin") and f.duration > 25 and (f.elite or f.most >= 2) and n(f, "Barkskin") == 0 then return "Press Barkskin early: it is free, and back after a minute." end
     end,
   }),
-  macros = { FERAL_PULL, HEAL, TRAVEL, INNERVATE_GIVE,
-    { name = "CC Taunt", about = "Growl at the enemy you point at, else at your target.",
-      body = function(s) return s:known("Growl") and ("#showtooltip %s\n/cast [@mouseover,harm,nodead][] %s"):format(name(s, "Growl"), name(s, "Growl")) or nil end } },
+  macros = { TRAVEL },
   bars = FERAL_BARS,
   milestones = FERAL_MILESTONES,
   builds = {
@@ -594,8 +569,8 @@ local function moonfireTip(f, s)
     return "Use Moonfire early on every enemy: it burns while you cast."
   end
 end
-local CASTER_REACT_BAR = { { "Barkskin" }, { "Nature's Grasp" }, { "Entangling Roots" }, { "macro:CC Heal", "Regrowth" }, { "Rejuvenation" }, { "Regrowth" },
-  { "Healing Touch" }, { "macro:CC Innervate", "Innervate" }, { "racial:react" }, { "item:healingpotion" }, { "item:manapotion" }, { "Dire Bear Form", "Bear Form" } }
+local CASTER_REACT_BAR = { { "Barkskin" }, { "Nature's Grasp" }, { "Entangling Roots" }, { "Regrowth" }, { "Rejuvenation" },
+  { "Healing Touch" }, { "Innervate" }, { "racial:react" }, { "item:healingpotion" }, { "item:manapotion" }, { "Dire Bear Form", "Bear Form" } }
 
 ns.RegisterProfile({
   class = "DRUID", spec = "Balance",
@@ -645,9 +620,9 @@ ns.RegisterProfile({
     end,
     moonfireTip,
   },
-  macros = { PULL, HEAL, TRAVEL, INNERVATE_GIVE },
+  macros = { TRAVEL },
   bars = {
-    fight = { { "macro:CC Pull", "Wrath" }, { "Wrath" }, { "Insect Swarm" }, { "Moonfire" }, { "Starfire" }, { "Hurricane" }, { "Moonkin Form" }, { "Faerie Fire" }, { "racial:fight" } },
+    fight = { { "Wrath" }, { "Insect Swarm" }, { "Moonfire" }, { "Starfire" }, { "Hurricane" }, { "Moonkin Form" }, { "Faerie Fire" }, { "racial:fight" } },
     react = CASTER_REACT_BAR, prep = PREP,
   },
   milestones = join(MILESTONES, {
@@ -743,7 +718,7 @@ ns.RegisterProfile({
       if not s.inGroup and n(f, "Regrowth") >= 2 and n(f, "Rejuvenation") == 0 then return "Rejuvenation on yourself before the pull is cheaper than healing in the fight." end
     end,
   },
-  macros = { PULL, HEAL, TRAVEL, INNERVATE_SELF,
+  macros = { TRAVEL,
     { name = "CC Emergency", about = "A big heal at once, every 3 minutes: for somebody who is about to die.",
       body = function(s)
         if not (s:known("Nature's Swiftness") and s:known("Healing Touch")) then return nil end
@@ -751,9 +726,9 @@ ns.RegisterProfile({
           :format(name(s, "Nature's Swiftness"), name(s, "Nature's Swiftness"), name(s, "Healing Touch"))
       end } },
   bars = {
-    fight = { { "Rejuvenation" }, { "Regrowth" }, { "Swiftmend" }, { "Wild Growth" }, { "Healing Touch" }, { "macro:CC Pull", "Wrath" }, { "Wrath" }, { "Moonfire" },
-      { "Insect Swarm" }, { "Hurricane", "Faerie Fire" }, { "macro:CC Heal" }, { "racial:fight" } },
-    react = { { "macro:CC Emergency", "Nature's Swiftness" }, { "Tranquility" }, { "Barkskin" }, { "macro:CC Innervate", "Innervate" }, { "Nature's Grasp" }, { "Entangling Roots" },
+    fight = { { "Rejuvenation" }, { "Regrowth" }, { "Swiftmend" }, { "Wild Growth" }, { "Healing Touch" }, { "Wrath" }, { "Moonfire" },
+      { "Insect Swarm" }, { "Hurricane", "Faerie Fire" }, { "racial:fight" } },
+    react = { { "macro:CC Emergency", "Nature's Swiftness" }, { "Tranquility" }, { "Barkskin" }, { "Innervate" }, { "Nature's Grasp" }, { "Entangling Roots" },
       { "book:Abolish Poison", "book:Cure Poison" }, { "book:Remove Curse" }, { "racial:react" }, { "item:manapotion" }, { "item:healingpotion" }, { "Dire Bear Form", "Bear Form" } },
     prep = PREP,
   },

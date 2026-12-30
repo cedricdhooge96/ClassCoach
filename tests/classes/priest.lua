@@ -373,7 +373,6 @@ login("Discipline", 40)
 local bodies = {}
 for _, m in ipairs(ns.Engine.macros(ns.C.profile, ns.C.lastState)) do bodies[m.name] = m end
 check("CC Heal Me never hits the enemy", bodies["CC Heal Me"].body == "#showtooltip\n/cast [@player] Penance", bodies["CC Heal Me"].body)
-check("CC Shield is for you", bodies["CC Shield"].body == "#showtooltip\n/cast [@player] Power Word: Shield")
 check("CC Pull stays retired", bodies["CC Pull"] == nil)
 login("Shadow", 60); M.shape(1)
 boar = enemy({ casting = true }); begin(); M.P.target.casts = { [1] = 20 }; look(ns)

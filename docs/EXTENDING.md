@@ -53,6 +53,7 @@ What the trainer teaches at each level, whether to buy mana potions, and which L
 | `slot = "curse"` | one of the group per enemy: another one ends it |
 | `buff = 30` | a timed buff on you: `s:buffLeft(key)` |
 | `one = "seal"` | one of the group on you: another one ends it |
+| `heal = true` | a heal you can cast on yourself or a friend. One of the first you learn is enough: the journey list then explains Self Cast and Mouseover Cast |
 | `hot = 12` | a heal over time: `s:hotLeft(key)` |
 | `shortens` | `{ spell = "Power Word: Shield", by = 3 }`: this heal takes so many seconds off that timer on the same friend. `by` may be a `function(s)` for a talent |
 | `self = true` | on yourself, and no reason to pull. Implied by `buff` and `isForm` |
@@ -307,7 +308,7 @@ tips = {
 
 ```lua
 bars = {
-  fight = { { "macro:CC Pull", "Frostbolt" }, { "Fire Blast" }, { "racial:fight" } },   -- the main bar
+  fight = { { "Frostbolt" }, { "macro:CC Wand", "Shoot" }, { "Fire Blast" }, { "racial:fight" } },   -- the main bar
   react = { { "book:Counterspell" }, { "item:healingpotion" }, { "racial:react" } },    -- Action Bar 2: emergencies
   prep  = { { "Mage Armor", "Frost Armor" }, { "book:Portal: Stormwind" }, { "item:hearth" } },   -- Action Bar 3: between fights
   forms = {                                                                             -- the main bar of a form
@@ -318,7 +319,7 @@ bars = {
 ```
 
 At most twelve entries a bar. An entry is a list: the first one you can use gets the button, so give a spell its own entry when it must be on a bar.
-`book:` is a spell that is not in `spells`, `item:` the best `healingpotion`, `manapotion`, `healthstone`, `bandage`, `food`, `drink` or `hearth` you carry, `racial:` your race's ability.
+`book:` is a spell that is not in `spells`, `item:` the best `healingpotion`, `manapotion`, `healthstone`, `bandage`, `food`, `drink`, `tea` (Thistle Tea) or `hearth` you carry, `racial:` your race's ability.
 
 In a stance, a form and stealth the game shows another main bar. Name every one that has its own (`battle`, `defensive`, `berserker`, `bear`, `cat`, `stealth`) in `forms`, also
 when two hold the same: each has to be filled. `/coach bar` fills the one you see and says which are left. A Moonkin keeps the normal bar. Every spell the ring can name needs a button; a
@@ -328,10 +329,13 @@ stance or form has one on the game's own stance bar, Stealth and Prowl need an e
 
 ```lua
 macros = {
-  { name = "CC Pull", about = "Starts the fight from far away.",
-    body = function(s) return s:known("Frostbolt") and "#showtooltip\n/cast " .. s.spells["Frostbolt"].name or nil end },
+  { name = "CC Stop", about = "Stops your own cast, then the enemy's.",
+    body = function(s) return s:known("Counterspell") and "#showtooltip Counterspell\n/stopcasting\n/cast " .. s.spells["Counterspell"].name or nil end },
 },
 ```
+
+A macro stays only when a plain button cannot do the same: it works in the middle of a cast or in the wrong stance, it does two things that belong in
+one press, or it stops a second press from undoing the first. "On myself" and "on who is under my mouse" are options of the game for every button.
 
 A macro holds 255 letters, does the same on every press and in every fight, and has no Shift or Ctrl variants. It is rewritten when its text changes, but
 only while it holds exactly what ClassCoach last wrote (`ClassCoachCharDB.macros`): any other text is the player's. A macro that goes away is only removed

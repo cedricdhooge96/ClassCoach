@@ -42,7 +42,7 @@ local ICON = {
   grey = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", map = "Interface\\Icons\\INV_Misc_Map_01",
   potion = "Interface\\Icons\\INV_Potion_51", manaPotion = "Interface\\Icons\\INV_Potion_72", bandage = "Interface\\Icons\\INV_Misc_Bandage_15",
   page = "Interface\\Icons\\INV_Misc_Book_11", quest = "Interface\\Icons\\INV_Misc_Note_01",
-  camp = "Interface\\Icons\\Spell_Fire_Fire",
+  camp = "Interface\\Icons\\Spell_Fire_Fire", heal = "Interface\\Icons\\Spell_Holy_FlashHeal",
 }
 
 -- The spell that fixes a checklist entry: `fix` on the entry (a key, or a
@@ -349,7 +349,7 @@ end
 local ORDER = {}
 for i, what in ipairs({
   "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "rank", "tip", "milestone", "cap", "bed", "tent", "food", "learn",
-  "soon", "camp", "slots", "potion", "rest", "step", "rested", "supply", "later", "free",
+  "cast", "soon", "camp", "slots", "potion", "rest", "step", "rested", "supply", "later", "free",
 }) do ORDER[what] = i end
 
 local MOST, MOST_DO = 5, 3   -- lines on the list, and how many of them are for now
@@ -456,6 +456,24 @@ function Engine.journey(profile, s, options)
   if #old > 0 then
     add("rank", "do", #old == 1 and ("Your %s button casts an old rank"):format(old[1]) or "Old ranks on your bars: " .. sentence(old),
       ("Drag %s from your spellbook onto your bar: the new rank does more."):format(sentence(old)), ICON.trainer, quiet)
+  end
+
+  -- Two options of the game that work on every button. The key and the switch are read, because a line that
+  -- names the wrong key, or asks for what is on already, is worse than none.
+  local heals = false
+  for key, meta in pairs(profile.spells) do heals = heals or meta.heal == true and s:known(key) end
+  local held, helper = j.mouseoverKey, s.inGroup and (s.role == "heal" and heals or s.role == "tank")
+  if heals and not hushed.selfcast and j.selfCast ~= nil then
+    add("cast", "info", j.selfCast and ("Hold %s and press a heal: it goes to you"):format(j.selfCast) or "Pick a key that sends a heal to you",
+      (j.selfCast and "" or "In Esc > Options > Combat > Self Cast. Hold that key and press a heal: it goes to you. ")
+        .. "Your enemy stays targeted. It works for every spell that helps, on every button.", ICON.heal, { "selfcast" })
+  end
+  if helper and j.mouseoverCast == false and held ~= nil and not hushed.mouseover then
+    local tank = s.role == "tank"
+    add("cast", "info", tank and "Point at an enemy to pull it to you" or "Point at a friend's frame to heal him",
+      ("Turn on Mouseover Cast in Esc > Options > Combat. Then %s at %s and press the spell: your target stays the same.%s"):format(
+        held and ("hold %s, point"):format(held) or "point", tank and "the enemy" or "your friend",
+        held and "" or " Every spell then goes to who is under your mouse."), ICON.heal, { "mouseover" })
   end
 
   for _, entry in ipairs(profile.checklist) do

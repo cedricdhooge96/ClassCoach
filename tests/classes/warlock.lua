@@ -766,7 +766,7 @@ for _, want in ipairs({ { "Affliction", 30, nil, "Bane of Agony" }, { "Demonolog
     and ns.Panel.frame.why.text:find("your pull key does both", 1, true) ~= nil and macro("CC Pull") == "#showtooltip\n/petattack [harm,nodead]\n/cast " .. want[4], ring .. " / " .. tostring(macro("CC Pull")))
 end
 play("Affliction", 40, { pet = "Succubus", talents = SIPHON })
-check("one key for Amplify Curse and Bane of Agony", macro("CC Agony") == "#showtooltip Bane of Agony\n/cast Amplify Curse\n/cast Bane of Agony", macro("CC Agony"))
+check("the pull makes Bane of Agony stronger when it can", macro("CC Pull") == "#showtooltip Bane of Agony\n/petattack [harm,nodead]\n/cast Amplify Curse\n/cast Bane of Agony", macro("CC Pull"))
 check("the cheapest rank for a Soul Shard", macro("CC Shard") == "#showtooltip Drain Soul\n/cast Drain Soul(Rank 1)", macro("CC Shard"))
 
 -- After the fight

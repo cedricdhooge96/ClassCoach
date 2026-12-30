@@ -350,6 +350,24 @@ function C.saveMacro(m, how)
   return result
 end
 
+-- 1.2 stopped making these. What the player still has works on and is his: the addon never deletes a macro.
+-- Said once to who played before. Not in the upgrade step: the game may not have his macros yet then.
+local RETIRED = { "CC Agony", "CC Armor", "CC Burst", "CC Crit", "CC Demon", "CC Drop Bubble", "CC Flash", "CC Heal", "CC Innervate", "CC Kick", "CC Open",
+  "CC Pull", "CC Repent", "CC Self Heal", "CC Shield", "CC Shock", "CC Taunt", "CC Tea", "CC Totems" }
+function C.retiredMacros()
+  if not ClassCoachCharDB.retiredMacros or not C.entered or (API.ownMacros() or 0) == 0 then return end
+  local offered, have = {}, {}
+  for _, p in ipairs(Profiles.forClass(C.class)) do
+    for _, m in ipairs(p.macros or {}) do offered[m.name] = true end
+  end
+  for _, name in ipairs(RETIRED) do if not offered[name] and API.macroExists(name) then have[#have + 1] = name end end
+  ClassCoachCharDB.retiredMacros = nil
+  if #have == 0 then return end
+  say(("ClassCoach no longer needs your %s %s. %s. To clean up, delete %s in /macro."):format(#have == 1 and "macro" or "macros",
+    table.concat(have, ", ", 1, #have - 1) .. (#have > 1 and " and " or "") .. have[#have],
+    #have == 1 and "It still works and is yours" or "They still work and are yours", #have == 1 and "it" or "them"))
+end
+
 -- Automatic macro rewrites are rationed. If something ever made the addon
 -- want to rewrite macros again and again, it stops doing so by itself for the
 -- rest of the session rather than hammer the game. /coach macros still works.
@@ -486,7 +504,8 @@ function C.journeyData(now)
   j = { at = now, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(),
     talentsSpent = talents and talents.have and talents.have.spent or nil, professions = API.professions(),
     race = API.race(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
-    legacy = C.legacyNow(now), oldRanks = C.oldRanks(), atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false }
+    legacy = C.legacyNow(now), oldRanks = C.oldRanks(),
+    selfCast = API.castKey("SELFCAST"), mouseoverKey = API.castKey("MOUSEOVERCAST"), mouseoverCast = API.mouseoverCast(), atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false }
   C.journey = j
   return j
 end
@@ -658,6 +677,7 @@ local function tick()
   if C.macrosDue and not s.inCombat then
     C.macrosDue = false
     safely("macros", C.syncMacros, true)
+    safely("retired macros", C.retiredMacros)
   end
   -- The automatic fill waits for a scan made in the world: while the addon loads, the game may not
   -- tell yet what is on your buttons, and everything would be put on them a second time. It also
@@ -1316,6 +1336,7 @@ local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character
     end
     if type(list) == "table" then char.journeyPos = { list[1], list[2], list[3] * listSize, list[4] * listSize } end
   end,
+  function(char) if next(char) ~= nil then char.retiredMacros = true end end,   -- 1.2: which ones he still has, says C.retiredMacros
 }
 local function upgrade(saved, steps, what)
   local from = tonumber(saved.schema) or 0

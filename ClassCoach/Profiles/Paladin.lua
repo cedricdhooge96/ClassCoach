@@ -35,7 +35,7 @@ local SPELLS = {
   ["Divine Protection"] = { self = true, cdTime = shorter(300, "Sacred Duty", 30) },
   ["Divine Shield"]     = { self = true, cdTime = shorter(300, "Sacred Duty", 30) },
   ["Lay on Hands"]      = { self = true },
-  ["Holy Light"]        = { self = true },
+  ["Holy Light"]        = { heal = true, self = true },
   ["Flash of Light"]    = { self = true },
   ["Blessing of Might"]  = { buff = 3600, one = "blessing" },
   ["Blessing of Wisdom"] = { buff = 3600, one = "blessing" },
@@ -248,14 +248,6 @@ end
 local SPARE_MANA = { tip = true, label = "Health low", fix = "Holy Light", needs = "Holy Light", hint = "Holy Light on yourself: you have mana to spare, and it saves food.",
   check = function(s) return s.healthPct ~= nil and s.healthPct < 60 and s.manaPct ~= nil and s.manaPct > 60 end }
 
-local function onYourself(macro, spell, about)
-  return { name = macro, about = about,
-    body = function(s) return s:known(spell) and ("#showtooltip %s\n/cast [@player] %s"):format(name(s, spell), name(s, spell)) or nil end }
-end
-local PULL_MACRO = { name = "CC Pull", about = "Starts your swings and uses Judgement. Put your Seal on first.",
-  body = function(s) return s:known("Judgement") and ("#showtooltip %s\n/startattack [harm,nodead]\n/cast [harm,nodead] %s"):format(name(s, "Judgement"), name(s, "Judgement")) or nil end }
-local SELF_HEAL = onYourself("CC Self Heal", "Holy Light", "Heals you, also with an enemy or a friend targeted.")
-
 local function tipUnused(key, seconds, line)
   return function(f, s) if s:known(key) and n(f, key) == 0 and f.duration > seconds then return line end end
 end
@@ -466,28 +458,21 @@ do
     },
 
     macros = {
-      PULL_MACRO,
       -- Icy Veins shows Judgement sharing one press with another spell
       { name = "CC Strike", about = "Judgement and Holy Strike in one press.",
         body = function(s)
           return s:known("Holy Strike") and s:known("Judgement")
             and ("#showtooltip %s\n/startattack [harm,nodead]\n/cast %s\n/cast %s"):format(name(s, "Holy Strike"), name(s, "Judgement"), name(s, "Holy Strike")) or nil
         end },
-      { name = "CC Repent", about = "Puts a humanoid to sleep and uses Judgement at once: more damage, and it stays asleep.",
-        body = function(s)
-          return s:known("Repentance") and s:known("Judgement")
-            and ("#showtooltip %s\n/cast %s\n/cast %s"):format(name(s, "Repentance"), name(s, "Repentance"), name(s, "Judgement")) or nil
-        end },
-      SELF_HEAL,
     },
     bars = {
-      -- Judgement has its own button: else the coach lights a macro that casts it, and CC Repent is one
-      fight = { { COMMAND }, { RIGHTEOUSNESS }, { "macro:CC Pull" }, { "Judgement" }, { "macro:CC Strike", "Holy Strike" }, { "Consecration" }, { CRUSADER },
+      -- Judgement has its own button too: the ring asks for it when Holy Strike is not ready
+      fight = { { COMMAND }, { RIGHTEOUSNESS }, { "Judgement" }, { "macro:CC Strike", "Holy Strike" }, { "Consecration" }, { CRUSADER },
         { "Exorcism" }, { "Hammer of Wrath" }, { "Holy Shock" }, { "Holy Wrath" }, { WISDOM } },
-      react = { { "Hammer of Justice" }, { "macro:CC Repent", "Repentance" }, { "Divine Shield", "Divine Protection" }, { "Lay on Hands" }, { "Blessing of Protection" },
+      react = { { "Hammer of Justice" }, { "Repentance" }, { "Divine Shield", "Divine Protection" }, { "Lay on Hands" }, { "Blessing of Protection" },
         { "Blessing of Freedom" }, { "Holy Light" }, { "Flash of Light" }, { "item:healingpotion" }, { "book:Cleanse", "book:Purify" }, { "racial:react" }, { "item:manapotion" } },
       prep = { { KINGS }, { MIGHT }, { WIS }, { THORNS }, { DEVOTION }, { CONCENTRATION }, { "book:Redemption" }, { "book:Summon Charger", "book:Summon Warhorse" },
-        { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" }, { "macro:CC Self Heal" } },
+        { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } },
     },
     milestones = milestones({
       { level = 23, text = "Seal of Command", icon = ICON .. "Ability_Warrior_InnerRage", hint = "From your talents, for a slow two-handed weapon. Buy its new ranks at 30, 40, 50 and 60." },
@@ -636,18 +621,8 @@ do
       tipNoSeal,
     },
 
-    macros = {
-      PULL_MACRO,
-      { name = "CC Taunt", about = "Judgement on the enemy under your mouse, else on your target. With Seal of Fury it then attacks you.",
-        body = function(s)
-          return s:known(FURY) and s:known("Judgement") and ("#showtooltip %s\n/cast [@mouseover,harm,nodead][harm,nodead] %s"):format(name(s, "Judgement"), name(s, "Judgement")) or nil
-        end },
-      { name = "CC Drop Bubble", about = "Ends Divine Shield early, so that enemies come back to you.",
-        body = function(s) return s:known("Divine Shield") and ("#showtooltip %s\n/cancelaura %s"):format(name(s, "Divine Shield"), name(s, "Divine Shield")) or nil end },
-      SELF_HEAL,
-    },
     bars = {
-      fight = { { FURY }, { "macro:CC Pull", "Judgement" }, { "Holy Strike" }, { "Consecration" }, { "Holy Shield" }, { "Swift Judgement" }, { "macro:CC Taunt" },
+      fight = { { FURY }, { "Judgement" }, { "Holy Strike" }, { "Consecration" }, { "Holy Shield" }, { "Swift Judgement" },
         { "Exorcism" }, { RIGHTEOUSNESS }, { "Hammer of Wrath" }, { WISDOM }, { "Holy Wrath" } },
       react = { { "Templar's Bulwark" }, { "Hammer of Justice" }, { "Lay on Hands" }, { "Divine Shield", "Divine Protection" }, { "Blessing of Protection" },
         { "Blessing of Freedom" }, { "Flash of Light" }, { "Holy Light" }, { "item:healingpotion" }, { "item:manapotion" }, { "book:Cleanse", "book:Purify" }, { "racial:react" } },
@@ -725,7 +700,7 @@ do
       [VIGIL] = { hot = 30 },   -- no heal over time, but a timer on a friend all the same
       [OATH]  = { buff = 3600 },
       ["Divine Favor"] = { self = true },
-      ["Holy Light"]     = { self = true, core = true },
+      ["Holy Light"]     = { heal = true, self = true, core = true },
       ["Flash of Light"] = { self = true, core = true },
     }),
 
@@ -814,20 +789,11 @@ do
       function(f, s) if not s.inGroup then return TIP_STRIKE(f, s) end end,
     },
 
-    macros = {
-      PULL_MACRO,
-      { name = "CC Flash", about = "Flash of Light on the friend under your mouse, else on your target, else on you.",
-        body = function(s)
-          local heal = s:known("Flash of Light") and name(s, "Flash of Light")
-          return heal and ("#showtooltip %s\n/cast [@mouseover,help,nodead][help,nodead][@player] %s"):format(heal, heal) or nil
-        end },
-      SELF_HEAL,
-    },
     bars = {
-      fight = { { "macro:CC Flash", "Flash of Light" }, { "Holy Light" }, { SHOCK }, { VIGIL }, { "Divine Favor" }, { "macro:CC Pull", "Judgement" }, { RIGHTEOUSNESS },
+      fight = { { "Flash of Light" }, { "Holy Light" }, { SHOCK }, { VIGIL }, { "Divine Favor" }, { "Judgement" }, { RIGHTEOUSNESS },
         { WISDOM }, { LIGHT }, { "Holy Strike" }, { "Consecration" }, { "Exorcism" } },
       react = { { "Lay on Hands" }, { "Blessing of Protection" }, { "Divine Shield", "Divine Protection" }, { "Hammer of Justice" }, { "book:Cleanse", "book:Purify" },
-        { "Blessing of Freedom" }, { "book:Blessing of Sacrifice" }, { "macro:CC Self Heal" }, { "item:manapotion" }, { "item:healingpotion" }, { "racial:react" }, { "book:Divine Intervention" } },
+        { "Blessing of Freedom" }, { "book:Blessing of Sacrifice" }, { "item:manapotion" }, { "item:healingpotion" }, { "racial:react" }, { "book:Divine Intervention" } },
       prep = { { OATH }, { WIS }, { KINGS }, { MIGHT }, { DEVOTION }, { CONCENTRATION }, { THORNS }, { "book:Redemption" }, { "book:Summon Charger", "book:Summon Warhorse" },
         { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } },
     },

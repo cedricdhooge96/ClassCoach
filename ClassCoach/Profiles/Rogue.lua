@@ -350,39 +350,25 @@ local function poisonMacro(title, poison)
       return id and ("#showtooltip %s\n/use item:%d"):format(name(s, poison), id) or nil
     end }
 end
--- builder: function(s), this spec's strike in the open; bleedFirst: as for firstStrike
-local function macros(builder, bleedFirst)
-  return {
-    { name = "CC Pull", about = "Starts the fight. From Stealth: your best first strike when you are alone. Else your main attack.",
-      body = function(s)
-        local key = usualStrike(s, bleedFirst)
-        local first = key and "[stealth] " .. name(s, key) .. "; " or ""
-        -- a swing on the way in would end Stealth before the strike
-        return "#showtooltip\n/startattack [nostealth]\n/cast " .. first .. name(s, builder(s))
-      end },
-    { name = "CC Stealth", about = "Hides you. Pressing it twice does not show you again.",
-      body = function(s) return s:known("Stealth") and "#showtooltip " .. name(s, "Stealth") .. "\n/cast [nostealth,nocombat] " .. name(s, "Stealth") or nil end },
-    { name = "CC Crit", about = "Cold Blood and Eviscerate in one press.",
-      body = function(s) return s:known("Cold Blood") and ("#showtooltip %s\n/cast %s\n/cast %s"):format(name(s, "Eviscerate"), name(s, "Cold Blood"), name(s, "Eviscerate")) or nil end },
-    { name = "CC Blind", about = "Stops your swing first, which would wake the enemy.",
-      body = function(s) return s:known("Blind") and ("#showtooltip %s\n/stopattack\n/cast %s"):format(name(s, "Blind"), name(s, "Blind")) or nil end },
-    { name = "CC Tea", about = "Thistle Tea: a full bar of energy, every 5 minutes.",
-      body = function(s) return s.itemCount and (s.itemCount(7676) or 0) > 0 and "#showtooltip\n/use item:7676" or nil end },
-    poisonMacro("CC Poison", "Instant Poison"), poisonMacro("CC Deadly", "Deadly Poison"),
-  }
-end
+local MACROS = {
+  { name = "CC Stealth", about = "Hides you. Pressing it twice does not show you again.",
+    body = function(s) return s:known("Stealth") and "#showtooltip " .. name(s, "Stealth") .. "\n/cast [nostealth,nocombat] " .. name(s, "Stealth") or nil end },
+  { name = "CC Blind", about = "Stops your swing first, which would wake the enemy.",
+    body = function(s) return s:known("Blind") and ("#showtooltip %s\n/stopattack\n/cast %s"):format(name(s, "Blind"), name(s, "Blind")) or nil end },
+  poisonMacro("CC Poison", "Instant Poison"), poisonMacro("CC Deadly", "Deadly Poison"),
+}
 
 local REACT = { { "Kick" }, { "Evasion" }, { "Gouge" }, { "Kidney Shot" }, { "Vanish" }, { "macro:CC Blind", "Blind" }, { "Sprint" }, { "Feint" },
-  { "macro:CC Tea" }, { "item:healingpotion" }, { "item:bandage" }, { "racial:react" } }
+  { "item:tea" }, { "item:healingpotion" }, { "item:bandage" }, { "racial:react" } }
 local function bars(fight)
   return {
     fight = fight, react = REACT,
     prep = { { "macro:CC Poison", "Instant Poison" }, { "macro:CC Deadly", "Deadly Poison" }, { "book:Pick Lock" }, { "book:Detect Traps" }, { "book:Disarm Trap" },
       { "macro:CC Rest" }, { "item:hearth" }, { "racial:prep" } },
-    forms = { stealth = { { "macro:CC Pull" }, { "Cheap Shot" }, { "Garrote" }, { "Ambush" }, { "Backstab" }, { "Sap" }, { "book:Pick Pocket" }, { "book:Distract" } } },
+    forms = { stealth = { { "Cheap Shot" }, { "Garrote" }, { "Ambush" }, { "Backstab" }, { "Sap" }, { "book:Pick Pocket" }, { "book:Distract" } } },
   }
 end
-local STEALTH, CRIT = { "macro:CC Stealth", "Stealth" }, { "macro:CC Crit", "Cold Blood" }
+local STEALTH = { "macro:CC Stealth", "Stealth" }
 
 ---------------------------------------------------------------------------
 -- The road to 60, and where this comes from
@@ -427,7 +413,6 @@ end
 ---------------------------------------------------------------------------
 
 local function never() return false end
-local function sinister() return "Sinister Strike" end
 
 ns.RegisterProfile({
   class = "ROGUE", spec = "Combat", default = true, role = "damage", power = "energy", freeDamage = "your melee swings",
@@ -456,9 +441,9 @@ ns.RegisterProfile({
       { "Eviscerate", "With five points, after Slice and Dice: a big hit." } }),
   checklist = CHECKLIST,
   tips = { TIP.points, TIP.flurry, TIP.evasion, TIP.slice, TIP.shank, TIP.early },
-  macros = macros(sinister, never),
-  bars = bars({ { "macro:CC Pull", "Sinister Strike" }, { "Eviscerate" }, { "Slice and Dice" }, { "Shank" }, { "Riposte" }, { "Blade Flurry" }, { "Adrenaline Rush" },
-    CRIT, { "Expose Armor" }, { "Backstab" }, STEALTH, { "racial:fight" } }),
+  macros = MACROS,
+  bars = bars({ { "Sinister Strike" }, { "Eviscerate" }, { "Slice and Dice" }, { "Shank" }, { "Riposte" }, { "Blade Flurry" }, { "Adrenaline Rush" },
+    { "Cold Blood" }, { "Expose Armor" }, { "Backstab" }, STEALTH, { "racial:fight" } }),
   supplies = SUPPLIES, milestones = MILESTONES,
   -- Warcraft Tavern's order first, not Icy Veins': Maxroll and Timesaver take the same road, and it has
   -- Dual Wield Specialization, doubled in December, ten levels earlier.
@@ -514,8 +499,8 @@ ns.RegisterProfile({
     function(f, s)
       if f.elite and n(f, "Eviscerate") > 0 and unused(f, s, "Cold Blood") then return "Cold Blood was ready: press it just before a big Eviscerate." end
     end },
-  macros = macros(function(s) return mutilates(s) and "Mutilate" or "Sinister Strike" end, mutilateBleed),
-  bars = bars({ { "macro:CC Pull", "Mutilate", "Sinister Strike" }, { "Eviscerate" }, { "Slice and Dice" }, { "Shank" }, CRIT, { "Sinister Strike" }, { "Riposte" },
+  macros = MACROS,
+  bars = bars({ { "Mutilate", "Sinister Strike" }, { "Eviscerate" }, { "Slice and Dice" }, { "Shank" }, { "Cold Blood" }, { "Sinister Strike" }, { "Riposte" },
     { "Expose Armor" }, { "Backstab" }, STEALTH, { "racial:fight" } }),
   supplies = SUPPLIES, milestones = MILESTONES,
   builds = {
@@ -607,8 +592,8 @@ ns.RegisterProfile({
     TIP.evasion, TIP.shank,
     -- not at one: until the coach knows how long your fights take, the ring asks for it too
     function(f) if n(f, "Rupture") >= 2 and f.duration < 12 then return "It died before Rupture did its work: use Eviscerate on weak enemies." end end },
-  macros = macros(function(s) return s:known("Hemorrhage") and "Hemorrhage" or "Sinister Strike" end, always),
-  bars = bars({ { "macro:CC Pull", "Hemorrhage", "Sinister Strike" }, { "Eviscerate" }, { "Death Mark", "Slice and Dice" }, { "Shank" }, { "Rupture" }, { "Ghostly Strike" },
+  macros = MACROS,
+  bars = bars({ { "Hemorrhage", "Sinister Strike" }, { "Eviscerate" }, { "Death Mark", "Slice and Dice" }, { "Shank" }, { "Rupture" }, { "Ghostly Strike" },
     { "Garrote" }, { "Premeditation" }, { "Preparation" }, { "Backstab" }, STEALTH, { "racial:fight" } }),
   supplies = SUPPLIES, milestones = MILESTONES,
   builds = {

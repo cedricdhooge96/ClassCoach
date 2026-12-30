@@ -33,7 +33,7 @@ local PRIEST_SPELLS = {
   [SHIELD]               = { hot = function() return 15 end, core = true, cdTime = function(s) return 4 - 4 * (s:talent("Soul Warding") or 0) end },
   ["Renew"]              = { hot = 15, core = true },
   -- A heal ends Shadowform by itself, so it needs no step to leave it.
-  ["Lesser Heal"]        = { form = "none", core = true, shortens = SOONER },
+  ["Lesser Heal"]        = { heal = true, form = "none", core = true, shortens = SOONER },
   ["Heal"]               = { form = "none", core = true, shortens = SOONER },
   ["Greater Heal"]       = { form = "none", core = true, shortens = SOONER },
   ["Flash Heal"]         = { form = "none", shortens = SOONER },
@@ -267,13 +267,9 @@ local TIPS = {
   end,
 }
 
-local MACRO = {
-  shield = { name = "CC Shield", about = "Shields you without dropping your target.",
-    body = function(s) return s:known(SHIELD) and "#showtooltip\n/cast [@player] " .. s.spells[SHIELD].name or nil end },
-  -- Penance hurts an enemy and heals a friend: with an enemy targeted its own button never heals you.
-  healMe = { name = "CC Heal Me", about = "Heals you with Penance without dropping your target.",
-    body = function(s) return s:known("Penance") and "#showtooltip\n/cast [@player] " .. s.spells["Penance"].name or nil end },
-}
+-- Penance hurts an enemy and heals a friend: with an enemy targeted its own button never heals you.
+local HEAL_ME = { name = "CC Heal Me", about = "Heals you with Penance without dropping your target.",
+  body = function(s) return s:known("Penance") and "#showtooltip\n/cast [@player] " .. s.spells["Penance"].name or nil end }
 
 local RACE_FIGHT = { "Starshards", "book:Hex of Weakness", "book:Chastise", "book:Feedback" }
 local RACE_REACT = { "book:Desperate Prayer", "book:Divine Grace", "book:Contingency Plan", "book:Confounding Flash", "book:Dark Sacrifice", "book:Elune's Grace" }
@@ -410,11 +406,11 @@ ns.RegisterProfile({
   checklist = CHECKLIST,
   advice = healerAdvice(),
   tips = { TIPS.death, TIPS.wand, TIPS.smite, TIPS.flash, TIPS.shield, TIPS.shields },
-  macros = { MACRO.shield, MACRO.healMe, Kit.wandMacro() },
+  macros = { HEAL_ME, Kit.wandMacro() },
   bars = {
     fight = { WAND, { PAIN }, { "Mind Blast" }, { "Smite" }, { "Penance" }, { "Holy Fire" }, { DEATH }, { PLAGUE }, RACE_FIGHT,
       { "Inner Focus" }, { "Power Infusion" }, { "racial:fight", "book:Shackle Undead" } },
-    react = { { "macro:CC Shield", SHIELD }, { "macro:CC Heal Me" }, { "Flash Heal" }, BIG_HEAL, { "Lesser Heal" }, { "Renew" }, { "Psychic Scream" }, RACE_REACT,
+    react = { { SHIELD }, { "macro:CC Heal Me" }, { "Flash Heal" }, BIG_HEAL, { "Lesser Heal" }, { "Renew" }, { "Psychic Scream" }, RACE_REACT,
       { "Prayer of Healing" }, { "Fade" }, { "book:Dispel Magic" }, { "item:manapotion" }, { "item:healingpotion", "racial:react" } },
     prep = PREP,
   },
@@ -470,11 +466,11 @@ ns.RegisterProfile({
   checklist = CHECKLIST,
   advice = healerAdvice(),
   tips = { TIPS.death, TIPS.mending, TIPS.mix, TIPS.wand, TIPS.flash, TIPS.shield },
-  macros = { MACRO.shield, Kit.wandMacro() },
+  macros = { Kit.wandMacro() },
   bars = {
     fight = { WAND, { PAIN }, { "Mind Blast" }, { "Smite" }, { "Holy Fire" }, { "Holy Nova" }, { "Penance" }, { DEATH }, { PLAGUE }, RACE_FIGHT,
       { "Inner Focus" }, { "racial:fight", "book:Shackle Undead" } },
-    react = { { "macro:CC Shield", SHIELD }, { "Prayer of Mending" }, { "Flash Heal" }, BIG_HEAL, { "Lesser Heal" }, { "Renew" }, { "Prayer of Healing" },
+    react = { { SHIELD }, { "Prayer of Mending" }, { "Flash Heal" }, BIG_HEAL, { "Lesser Heal" }, { "Renew" }, { "Prayer of Healing" },
       { "Psychic Scream" }, RACE_REACT, { "Fade" }, { "book:Dispel Magic" }, { "item:manapotion" }, { "item:healingpotion", "racial:react" } },
     prep = PREP,
   },
@@ -610,11 +606,11 @@ ns.RegisterProfile({
     end,
     TIPS.wand, TIPS.shield,
   },
-  macros = { MACRO.shield, Kit.wandMacro() },
+  macros = { Kit.wandMacro() },
   bars = {
     fight = { { PAIN }, { "Mind Blast" }, { "Mind Flay" }, { PLAGUE }, { DEATH }, { "Vampiric Embrace" }, WAND, { "Smite" }, RACE_FIGHT, { "Inner Focus" },
       { "racial:fight" }, { "book:Shackle Undead" } },
-    react = { { "macro:CC Shield", SHIELD }, { "Silence" }, { "Psychic Scream" }, { "Flash Heal" }, BIG_HEAL, { "Lesser Heal" }, { "Renew" }, { "Fade" }, RACE_REACT,
+    react = { { SHIELD }, { "Silence" }, { "Psychic Scream" }, { "Flash Heal" }, BIG_HEAL, { "Lesser Heal" }, { "Renew" }, { "Fade" }, RACE_REACT,
       { "book:Dispel Magic" }, { "item:manapotion" }, { "item:healingpotion" }, { "racial:react" } },
     prep = { { "Shadowform" }, { "Power Word: Fortitude" }, { "Inner Fire" }, { "Divine Spirit" }, { "book:Fear Ward" }, { "book:Shadow Protection" },
       { "book:Abolish Disease", "book:Cure Disease" }, { "book:Resurrection" }, { "Touch of Weakness", "Shadowguard" }, { "racial:prep" },

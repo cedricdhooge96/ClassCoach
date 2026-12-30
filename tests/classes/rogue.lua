@@ -402,19 +402,13 @@ login("Combat", 60); check("finisher: first the swings", family("finisher").pick
 login("Subtlety", 32); check("finisher: Subtlety at 32", family("finisher").pick == "Rupture", family("finisher").pick)
 login("Subtlety", 60); check("finisher: Subtlety at 60", family("finisher").pick == "Death Mark", family("finisher").pick)
 
-for spec, main in pairs({ Combat = "Sinister Strike", Assassination = "Mutilate", Subtlety = "Hemorrhage" }) do
+for _, spec in ipairs({ "Combat", "Assassination", "Subtlety" }) do
   login(spec, 60, { main = DAGGER })
-  check(spec .. ": CC Pull from hiding and from the open", made("CC Pull") == ("#showtooltip\n/startattack [nostealth]\n/cast [stealth] %s; %s"):format(spec == "Combat" and "Ambush" or "Garrote", main), made("CC Pull"))
   for _, m in ipairs(ns.Engine.macros(ns.C.profile, s())) do check(spec .. " " .. m.name .. ": short, no modifier", #m.body <= 255 and not m.body:find("mod", 1, true), m.body) end
   for _, group in ipairs({ "fight", "react", "prep" }) do check(spec .. ": room on the bar " .. group, #ns.C.profile.bars[group] <= 12, #ns.C.profile.bars[group]) end
   check(spec .. ": every first strike has a button in Stealth", #ns.C.profile.bars.forms.stealth <= 12)
 end
 
-for _, x in ipairs({ { "Combat", 60, SWORD, "Cheap Shot" }, { "Combat", 16, SWORD, "Garrote" }, { "Combat", 8, DAGGER, "Backstab" }, { "Assassination", 32, SWORD, "Cheap Shot" },
-  { "Assassination", 32, DAGGER, "Ambush" }, { "Subtlety", 32, SWORD, "Garrote" } }) do
-  login(x[1], x[2], { main = x[3] })
-  check(("CC Pull, %s %d: the strike of the ring"):format(x[1], x[2]), made("CC Pull"):find("[stealth] " .. x[4] .. ";", 1, true) ~= nil, made("CC Pull"))
-end
 -- Its button is on the bar of the open, and its place is after the strike
 login("Subtlety", 24); M.P.group = true
 local tanked = enemy({ inMelee = true, threat = 0, fighting = true })
@@ -423,7 +417,9 @@ check("hidden: no Premeditation", ring() ~= "Premeditation", ring())
 M.stealth(false); pull(); look(ns)
 check("...in the open it comes", ring() == "Premeditation", ringWhy())
 leave(); M.P.group = nil; target(nil)
-login("Combat", 8); check("CC Pull: nothing for a sword at 8", not made("CC Pull"):find("[stealth]", 1, true), made("CC Pull"))
+login("Combat", 30); M.P.bag = { { id = 7676, count = 3, class = 0, sub = 0, name = "Thistle Tea", min = 0 } }; M.fire("BAG_UPDATE_DELAYED"); look(ns, 3)
+SlashCmdList.CLASSCOACH("bar"); look(ns, 1)
+check("Thistle Tea has a button of its own", T.barRow(61):find("item:7676", 1, true) ~= nil, T.barRow(61))
 
 local function tips(spec, level, summary, before)
   login(spec, level, { main = DAGGER })

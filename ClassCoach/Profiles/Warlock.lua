@@ -200,19 +200,25 @@ local function firstKnown(s, keys)
 end
 
 -- order: function(s) returning the pull spells, best first; the same ones as the opener of the spec
-local function macros(order, more)
+local function macros(order)
   local function pet(s) return s:have(DEMONS) and "/petattack [harm,nodead]" or nil end
-  local function pull(s)
+  -- Amplify Curse takes no time (Warcraft Tavern), so one press can do both.
+  local function amplified(s, key) return key == "Bane of Agony" and s:known("Amplify Curse") end
+  local function pull(s, plain)
     local key = firstKnown(s, order(s))
     if not key then return nil end
-    return "#showtooltip\n" .. (pet(s) and pet(s) .. "\n" or "") .. "/cast " .. s.spells[key].name
+    local more = not plain and amplified(s, key)
+    return "#showtooltip" .. (more and " " .. s.spells[key].name or "") .. "\n" .. (pet(s) and pet(s) .. "\n" or "")
+      .. (more and "/cast " .. s.spells["Amplify Curse"].name .. "\n" or "") .. "/cast " .. s.spells[key].name
   end
-  local list = {
-    { name = "CC Pull", body = pull,
+  return {
+    { name = "CC Pull", body = function(s) return pull(s) end,
       about = function(s)
         local key = firstKnown(s, order(s))
         return key and "Casts " .. s.spells[key].name .. " at your target" .. (pet(s) and " and sends your demon in" or "") .. "."
-      end },
+          .. (amplified(s, key) and " Amplify Curse goes first when it is ready." or "")
+      end,
+      was = function(s, now) return now == pull(s, true) end },
     Kit.wandMacro("Starts your wand and keeps your demon on the enemy.", pet),
     { name = "CC Shard", about = "The cheapest Drain Soul: finish an enemy with it for a Soul Shard.",
       body = function(s)
@@ -220,16 +226,7 @@ local function macros(order, more)
         return soul and ("#showtooltip %s\n/cast %s(Rank 1)"):format(soul.name, soul.name) or nil
       end },
   }
-  for _, macro in ipairs(more or {}) do list[#list + 1] = macro end
-  return list
 end
-
--- Amplify Curse takes no time (Warcraft Tavern), so one press can do both; if not, press twice.
-local AGONY_MACRO = { name = "CC Agony", about = "Makes Bane of Agony stronger when it can, and casts it.",
-  body = function(s)
-    local bane, amplify = s.spells["Bane of Agony"], s.spells["Amplify Curse"]
-    return bane and amplify and ("#showtooltip %s\n/cast %s\n/cast %s"):format(bane.name, amplify.name, bane.name) or nil
-  end }
 
 ---------------------------------------------------------------------------
 -- Which one now
@@ -606,12 +603,12 @@ ns.RegisterProfile({
     TIP.twoEnemies,
   },
 
-  macros = macros(function() return { "Bane of Agony", "Corruption", "Shadow Bolt" } end, { AGONY_MACRO }),
+  macros = macros(function() return { "Bane of Agony", "Corruption", "Shadow Bolt" } end),
   bars = {
     -- Bane of Agony keeps its own button: CC Pull also sends your demon, and a second enemy would
     -- take it off the first.
     fight = {
-      { "macro:CC Pull", "Shadow Bolt" }, { "macro:CC Wand", "Shoot" }, { "macro:CC Agony", "Bane of Agony" }, { "Corruption" },
+      { "macro:CC Pull", "Shadow Bolt" }, { "macro:CC Wand", "Shoot" }, { "Bane of Agony" }, { "Corruption" },
       { "Drain Life" }, { "Life Tap" }, { "Immolate" }, { "Siphon Life" }, { "Wrack", "Bane of Doom" }, { "Shadow Bolt" },
       { "macro:CC Shard", "Drain Soul" }, { "racial:fight" },
     },
@@ -881,11 +878,11 @@ ns.RegisterProfile({
   macros = macros(function(s)
     if s:known("Incinerate") then return { "Immolate" } end
     return s.level < 10 and { "Bane of Agony", "Corruption", "Shadow Bolt" } or { "Shadow Bolt" }
-  end, { AGONY_MACRO }),
+  end),
   bars = {
     fight = {
       { "macro:CC Pull", "Shadow Bolt" }, { "macro:CC Wand", "Shoot" }, { "Immolate" }, { "Conflagrate" }, { "Shadowburn" }, { "Incinerate", "Shadow Bolt" },
-      { "macro:CC Agony", "Bane of Agony" }, { "Life Tap" }, { "Corruption" }, { "Bane of Havoc" }, { "macro:CC Shard", "Drain Soul" }, { "racial:fight" },
+      { "Bane of Agony" }, { "Life Tap" }, { "Corruption" }, { "Bane of Havoc" }, { "macro:CC Shard", "Drain Soul" }, { "racial:fight" },
     },
     react = {
       { "Fear" }, { "book:Death Coil" }, { "book:Howl of Terror" }, { "item:healthstone" }, { "item:healingpotion" }, { "Drain Life" },

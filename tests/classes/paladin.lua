@@ -425,15 +425,12 @@ rings("the only heal at level 12", "Holy Light")
 peace()
 
 ---------------------------------------------------------------------------
--- Macros, builds, the report
+-- Buttons, builds, the report
 ---------------------------------------------------------------------------
 ns = login("Retribution", 45, { spells = { "Repentance", "Seal of Command" } })
-local function macro(name) for _, m in ipairs(ns.Engine.macros(ns.C.profile, ns.C.lastState)) do if m.name == name then return m.body end end return "" end
-check("CC Pull: swings and Judgement", macro("CC Pull") == "#showtooltip Judgement\n/startattack [harm,nodead]\n/cast [harm,nodead] Judgement", macro("CC Pull"))
 SlashCmdList.CLASSCOACH("bar"); look(ns, 3); enemy({ kind = "Humanoid" }); go("Seal of Command")
 check("Judgement lights its own button, no macro", ring() == "Judgement" and lit(ns) == ID["Judgement"], ring() .. " " .. tostring(type(lit(ns)) == "table" and lit(ns).macro or lit(ns)))
 target(nil); look(ns)
-check("CC Repent: both at once", macro("CC Repent"):find("/cast Repentance\n/cast Judgement", 1, true) ~= nil)
 local function taken(index)
   local at = {}
   for i, t in ipairs(ns.Engine.decodeBuild(ns.C.profile.builds[index].link, "PALADIN", ns.TalentLinks) or {}) do at[t.name] = at[t.name] or i + 9 end

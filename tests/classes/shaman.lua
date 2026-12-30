@@ -196,7 +196,7 @@ check("fight bar: what is new takes the free buttons in the layout's order, so n
 local bolts = 0
 for slot = 1, 12 do if M.P.actions[slot] == 529 then bolts = bolts + 1 end end
 check("fight bar: what is already on a bar is not doubled", bolts == 1, bolts)
-check("react bar (Action Bar 2): the heal macro that keeps your target", type(M.P.actions[61]) == "table" and M.P.actions[61].macro == "CC Heal", barRow(61))
+check("react bar (Action Bar 2): the heal first", M.P.actions[61] == 331, barRow(61))
 check("prepare bar (Action Bar 3): shield first", M.P.actions[49] == 324, tostring(M.P.actions[49]))
 check("prepare bar: a spell already on a bar is not doubled, and leaves no gap either", barRow(49) == "324 CC Rest", barRow(49))
 M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(1); tick(ns)
@@ -209,7 +209,7 @@ M.P.bars = nil
 SlashCmdList.CLASSCOACH("bar replace")
 check("bar replace: the pull macro takes button 1", type(M.P.actions[1]) == "table" and M.P.actions[1].macro == "CC Pull", tostring(M.P.actions[1]))
 check("bar replace: what you know, side by side in the layout's order", barRow(1) == "CC Pull 8044 8050 529 3599 8075" and barRow(49) == "324 8017 CC Rest"
-  and barRow(61) == "CC Heal CC Interrupt 331", barRow(1) .. " / " .. barRow(49) .. " / " .. barRow(61))
+  and barRow(61) == "331 CC Interrupt", barRow(1) .. " / " .. barRow(49) .. " / " .. barRow(61))
 M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(1); tick(ns)
 -- Food, water, bandage and Hearthstone
 M.P.bag = {
@@ -463,7 +463,7 @@ ClassCoachCharDB.specChoice = "auto"
 check("25: no errors", errors() == 0 and ns.C.lastError == nil, (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. tostring(ns.C.lastError))
 
 ---------------------------------------------------------------------------
--- Enhancement at 40: the heal macro.
+-- Enhancement at 40
 M.player({
   class = "SHAMAN", className = "Shaman", level = 40, mana = 1800, maxMana = 1800,
   spells = {
@@ -483,9 +483,6 @@ M.fire("PLAYER_LEVEL_UP", 40); M.fire("SPELLS_CHANGED"); M.fire("UNIT_AURA", "pl
 ClassCoachCharDB.specChoice = "Enhancement"
 target({ name = "Ogre", level = 40, hostile = true, guid = "Creature-400" })
 M.advance(1); tick(ns)
-local heal
-for _, m in ipairs(ns.Engine.macros(ns.C.profile, ns.C.lastState)) do if m.name == "CC Heal" then heal = m.body end end
-check("40: CC Heal is the one plain heal on yourself", heal == "#showtooltip\n/cast [@player] Lesser Healing Wave", tostring(heal))
 target(nil); M.advance(1); tick(ns)
 ClassCoachCharDB.specChoice = "auto"
 check("40: no errors", errors() == 0 and ns.C.lastError == nil, (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. tostring(ns.C.lastError))
@@ -843,16 +840,3 @@ says("ran dry without Mana Tide", tip("Restoration", 45, { duration = 60, endPct
 says("the dear heal too often", tip("Restoration", 45, { duration = 60, endPct = 30, castCount = { Riptide = 6, ["Lesser Healing Wave"] = 5, ["Healing Wave"] = 1, ["Mana Tide Totem"] = 1 } },
   { inGroup = true }), "Lesser Healing Wave costs")
 
--- Your race's ability with the big one, for the races that have one
-local orc = { ["Blood Fury"] = { name = "Blood Fury" }, ["Lightning Mastery"] = { name = "Lightning Mastery" } }
-for _, p in ipairs(ns.Profiles.forClass("SHAMAN")) do
-  local burst
-  local s = { spells = orc, known = function(_, key) return orc[key] ~= nil end }
-  for _, m in ipairs(p.macros) do if m.name == "CC Burst" then burst = m.body(s) end end
-  if p.spec == "Elemental" then
-    check("CC Burst: Blood Fury and Lightning Mastery", burst == "#showtooltip Lightning Mastery\n/cast Blood Fury\n/cast Lightning Mastery", tostring(burst))
-    orc["Blood Fury"] = nil
-    for _, m in ipairs(p.macros) do if m.name == "CC Burst" then burst = m.body(s) end end
-    check("...and no macro for a Dwarf, whose race has nothing to add", burst == nil, tostring(burst))
-  end
-end

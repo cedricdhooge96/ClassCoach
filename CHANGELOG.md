@@ -6,6 +6,13 @@
 
 **An old rank on your bar** is now on the journey list. For a class with mana, a spell you learned again at the trainer may not replace the old one on your button. The list names the button; drag the new spell from your spellbook. On purpose? Right-click the line and it does not come back.
 
+**Fewer macros**
+
+- **Gone:** CC Shield, Heal, Self Heal, Flash, Innervate, Taunt, Kick, Repent, Drop Bubble, Crit, Tea, Burst and Agony, and CC Pull for the Mage, Druid, Paladin and Rogue. A plain button, or an option of the game, does the same. The ones you have still work and are yours; the chat says once which they are.
+- **Heal yourself:** hold Alt and press any heal. Your enemy stays targeted. The journey list names your key if you chose another one.
+- **Heal a friend, or taunt, by pointing at him:** switch on Mouseover Cast in Esc > Options > Combat. The journey list tells healers and tanks about it in a group.
+- **CC Pull of an Affliction Warlock** now also uses Amplify Curse, as CC Agony did.
+
 ## 1.1.0
 
 **Close the game and start it again after this update:** files were removed.

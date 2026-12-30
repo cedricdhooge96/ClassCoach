@@ -197,12 +197,6 @@ local PREP = { { "Battle Shout" }, { "Bloodrage" }, { "Battle Stance" }, { "Defe
   { "item:bandage" }, { "macro:CC Rest" }, { "racial:prep" }, { "item:hearth" } }
 local PREP_DAMAGE = join({ { "Recklessness" } }, PREP)
 
-local function castAt(name, about, key)
-  return { name = name, about = about, body = function(s)
-    local spell = s.spells[key]
-    return spell and ("#showtooltip %s\n/cast [@mouseover,harm,nodead][] %s"):format(spell.name, spell.name) or nil
-  end }
-end
 -- [nocombat]: Charge only works before the fight, and there a second press must not take you out of your stance.
 local function pullMacro(vanguard)
   return { name = "CC Pull", about = "Charges at the enemy and starts your swings. In a stance without Charge it changes that first.",
@@ -414,11 +408,9 @@ ns.RegisterProfile({
 
   macros = {
     pullMacro(vanguard), STRIKE_MACRO,
-    castAt("CC Kick", "Stops the cast of the enemy under your mouse, else of your target. Needs a shield.", "Shield Bash"),
-    castAt("CC Taunt", "Brings the enemy under your mouse to you, else your target.", "Taunt"),
   },
   bars = {
-    react = { { "macro:CC Kick", "Shield Bash" }, { "macro:CC Taunt", "Taunt" }, { "Concussion Blow" }, { "Last Stand" }, { "Shield Wall" }, { "Challenging Shout" },
+    react = { { "Shield Bash" }, { "Taunt" }, { "Concussion Blow" }, { "Last Stand" }, { "Shield Wall" }, { "Challenging Shout" },
       { "Reckless Swings" }, { "Intimidating Shout" }, { "Disarm" }, { "Piercing Howl" }, { "item:healingpotion" }, { "racial:react" } },
     prep = PREP,
     forms = {
@@ -547,9 +539,9 @@ ns.RegisterProfile({
     restless(function() return "Battle Stance" end, { "Pummel", "Whirlwind" }), rendTwice, noCharge,
   },
 
-  macros = { pullMacro(), STRIKE_MACRO, castAt("CC Kick", "Stops the cast of the enemy under your mouse, else of your target. Needs Berserker Stance.", "Pummel") },
+  macros = { pullMacro(), STRIKE_MACRO },
   bars = {
-    react = { { "Hamstring" }, { "macro:CC Kick", "Pummel" }, { "Thunder Clap" }, { "Demoralizing Shout" }, { "Sunder Armor" }, { "Reckless Swings" }, { "Intimidating Shout" },
+    react = { { "Hamstring" }, { "Pummel" }, { "Thunder Clap" }, { "Demoralizing Shout" }, { "Sunder Armor" }, { "Reckless Swings" }, { "Intimidating Shout" },
       { "Retaliation" }, { "Shield Bash" }, { "Piercing Howl" }, { "item:healingpotion" }, { "racial:react" } },
     prep = PREP_DAMAGE,
     forms = {
@@ -675,9 +667,9 @@ ns.RegisterProfile({
     restless(function(s) return whirls(s) and "Berserker Stance after your Charge" or "Battle Stance" end, {}), rendTwice, noCharge,
   },
 
-  macros = { pullMacro(), STRIKE_MACRO, castAt("CC Kick", "Stops the cast of the enemy under your mouse, else of your target. Needs Berserker Stance.", "Pummel") },
+  macros = { pullMacro(), STRIKE_MACRO },
   bars = {
-    react = { { "Hamstring" }, { "macro:CC Kick", "Pummel" }, { "Sunder Armor" }, { "Thunder Clap" }, { "Demoralizing Shout" }, { "Piercing Howl" }, { "Intimidating Shout" },
+    react = { { "Hamstring" }, { "Pummel" }, { "Sunder Armor" }, { "Thunder Clap" }, { "Demoralizing Shout" }, { "Piercing Howl" }, { "Intimidating Shout" },
       { "Retaliation" }, { "Shield Bash" }, { "item:healingpotion" }, { "racial:react" } },
     prep = PREP_DAMAGE,
     forms = {

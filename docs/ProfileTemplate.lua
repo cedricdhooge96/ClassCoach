@@ -95,14 +95,12 @@ ns.RegisterProfile({
   },
 
   macros = {
-    { name = "CC Pull", about = "Starts the fight from far away.",   -- `body` returns nil while you cannot use it
-      body = function(s) return s:known("Fireball") and "#showtooltip\n/cast " .. s.spells[mainSpell(s)].name or nil end },
     Kit.wandMacro(),
   },
 
   -- At most twelve entries a bar. The first one of an entry that you can use gets the button.
   bars = {
-    fight = { { "macro:CC Pull", "Frostbolt" }, { "macro:CC Wand", "Shoot" }, { "Frostbolt" }, { "Fireball" }, { "Fire Blast" }, { "racial:fight" } },
+    fight = { { "Frostbolt" }, { "macro:CC Wand", "Shoot" }, { "Fireball" }, { "Fire Blast" }, { "racial:fight" } },
     react = { { "Frost Nova" }, { "book:Counterspell" }, { "Evocation" }, { "item:healingpotion" }, { "item:manapotion" }, { "racial:react" } },
     prep = { { "Mage Armor" }, { "Ice Armor", "Frost Armor" }, { "Arcane Intellect" }, { "Conjure Water" }, { "Conjure Food" }, { "macro:CC Rest" }, { "item:hearth" } },
   },

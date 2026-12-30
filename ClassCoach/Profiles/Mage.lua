@@ -214,20 +214,11 @@ local function stopThen(key, name, about)
     return spell and ("#showtooltip %s\n/stopcasting\n/cast %s"):format(spell.name, spell.name) or nil
   end }
 end
--- pulls: the spells to start a fight with, best first. One fixed spell: a key that does something else
--- from fight to fight cannot be learned.
-local function macros(pulls)
-  local function pull(s)
-    for _, key in ipairs(pulls) do if s:known(key) then return s.spells[key].name end end
-  end
-  return {
-    { name = "CC Pull", about = function(s) return ("Casts %s, from as far away as you can."):format(pull(s) or "your first spell") end,
-      body = function(s) return pull(s) and "#showtooltip\n/cast " .. pull(s) or nil end },
-    Kit.wandMacro(),
-    stopThen("Counterspell", "CC Stop", "Stops your own cast, then the enemy's."),
-    stopThen("Ice Block", "CC Block", "Stops your cast and hides you in ice: nothing can hurt you for 10 seconds."),
-  }
-end
+local MACROS = {
+  Kit.wandMacro(),
+  stopThen("Counterspell", "CC Stop", "Stops your own cast, then the enemy's."),
+  stopThen("Ice Block", "CC Block", "Stops your cast and hides you in ice: nothing can hurt you for 10 seconds."),
+}
 
 -- one: the first two buttons
 local function prepBar(one, two)
@@ -418,10 +409,10 @@ ns.RegisterProfile({
     sheepTip, dryTip, wandTip,
   },
 
-  macros = macros({ "Frostbolt", "Fireball" }),
+  macros = MACROS,
   -- Each of these is right only at its own moment, and a list of casts would stand still on it.
   bars = {
-    fight = { { "macro:CC Pull", "Frostbolt", "Fireball" }, { "macro:CC Wand", "Shoot" }, { "Ice Lance" }, { "Fire Blast" }, { "Cone of Cold" },
+    fight = { { "Frostbolt", "Fireball" }, { "macro:CC Wand", "Shoot" }, { "Ice Lance" }, { "Fire Blast" }, { "Cone of Cold" },
       { "Blizzard" }, { "Arcane Explosion" }, { "Flamestrike" }, { "book:Cold Snap" }, { "racial:fight" } },
     react = { { "Frost Nova" }, { "Ice Barrier" }, { "book:Blink" }, { "macro:CC Stop", "Counterspell" }, { "Polymorph" }, { "macro:CC Block", "Ice Block" },
       { "Mana Gems" }, { "Evocation" }, { "item:healingpotion" }, { "item:manapotion" }, { "book:Mana Shield" }, { "racial:react" } },
@@ -617,9 +608,9 @@ ns.RegisterProfile({
     end,
     sheepTip, dryTip, wandTip,
   },
-  macros = macros({ "Pyroblast", "Frostbolt", "Fireball" }),
+  macros = MACROS,
   bars = {
-    fight = { { "macro:CC Pull", "Pyroblast", "Fireball" }, { "macro:CC Wand", "Shoot" }, { "Arcane Blast" }, { "Arcane Missiles" }, { "Arcane Wrath" }, { "Fire Blast" },
+    fight = { { "Pyroblast", "Fireball" }, { "macro:CC Wand", "Shoot" }, { "Arcane Blast" }, { "Arcane Missiles" }, { "Arcane Wrath" }, { "Fire Blast" },
       { "Frostbolt" }, { "Arcane Power" }, { "Presence of Mind" }, { "Arcane Explosion" }, { "racial:fight" } },
     react = { { "Frost Nova" }, { "book:Blink" }, { "macro:CC Stop", "Counterspell" }, { "Polymorph" }, { "Cone of Cold" }, { "Mana Gems" }, { "Evocation" },
       { "item:healingpotion" }, { "item:manapotion" }, { "book:Mana Shield" }, { "Flamestrike" }, { "racial:react" } },
@@ -754,9 +745,9 @@ ns.RegisterProfile({
     novaTip,
     sheepTip, dryTip, wandTip,
   },
-  macros = macros({ "Frostfire Bolt", "Fireball" }),
+  macros = MACROS,
   bars = {
-    fight = { { "macro:CC Pull", "Frostfire Bolt" }, { "macro:CC Wand", "Shoot" }, { "Fireball" }, { "Fire Blast" }, { "Pyroblast" }, { "Scorch" }, { "Arcane Blast", "Ice Lance" },
+    fight = { { "Frostfire Bolt" }, { "macro:CC Wand", "Shoot" }, { "Fireball" }, { "Fire Blast" }, { "Pyroblast" }, { "Scorch" }, { "Arcane Blast", "Ice Lance" },
       { "Arcane Missiles" }, { "Blast Wave" }, { "Flamestrike" }, { "Combustion" }, { "racial:fight" } },
     react = { { "Frost Nova" }, { "book:Blink" }, { "macro:CC Stop", "Counterspell" }, { "Polymorph" }, { "Cone of Cold" }, { "Arcane Explosion" }, { "Mana Gems" },
       { "Evocation" }, { "item:healingpotion" }, { "item:manapotion" }, { "macro:CC Block", "Ice Block", "book:Mana Shield" }, { "racial:react" } },
