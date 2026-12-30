@@ -156,6 +156,7 @@ over()
 -- The pet, food and ammunition
 ---------------------------------------------------------------------------
 login("Beast Mastery", 12)
+check("the plan trusts your pet: no slow in it", chain():find("Hunter's Mark > Serpent Sting > Arcane Shot", 1, true) == 1, chain())
 check("a happy pet, enough arrows: nothing to do", missing() == "", missing())
 M.P.pet.happy = 1; look(ns, 1.1)
 check("an unhappy pet", missing():find("Your pet is unhappy", 1, true) ~= nil, missing())
@@ -171,7 +172,9 @@ M.P.items = { [2512] = 150, [2515] = 100 }; look(ns, 6)
 check("...enough", not T.journey(ns):find("arrows", 1, true), T.journey(ns))
 login("Beast Mastery", 12, { weapon = 3 })
 M.P.items = { [2512] = 1000 }; look(ns, 6)
-check("a gun needs bullets: arrows do not help", T.journey(ns):find("No bullets found", 1, true) ~= nil, T.journey(ns))
+check("a gun needs bullets: arrows do not help", T.journey(ns):find("Check your bullets", 1, true) ~= nil, T.journey(ns))
+M.P.items = { [10513] = 1000 }; look(ns, 6)
+check("...bullets an Engineer made count too", not T.journey(ns):find("bullets", 1, true), T.journey(ns))
 login("Beast Mastery", 11, { pet = false, without = { ["Call Pet"] = true, ["Revive Pet"] = true, ["Feed Pet"] = true } })
 check("no pet of your own yet: the class quest", T.journey(ns):find("No pet yet", 1, true) ~= nil and missing() == "", T.journey(ns) .. missing())
 
@@ -218,13 +221,35 @@ check("...it goes back to the pet", ring() == "Disengage" and why():find("your p
 press("Disengage")
 check("...slow it and leave", ring() == "Wing Clip", ring())
 press("Wing Clip"); press("Summon Hawk")
-check("...walk back", ring() == "Step back", ring())
+check("...walk back", ring() == "Step back" and why():find("slow now", 1, true) ~= nil, ring())
 M.P.target.yards, M.P.target.inMelee = 6, false; look(ns)
 check("five to eight yards: still too close, and not \"Step closer\"", ring() == "Step back" and not why():find("closer", 1, true), ring() .. " " .. why())
-away()
+M.P.target.yards = 10; look(ns)
+check("...past eight yards too: a slow enemy gives you four seconds", ring() == "Step back", ring())
+away(); look(ns, 4)
 check("...far enough: shoot", ring() == "Aimed Shot", ring())
 near(1)
 check("your pet has it and you stand next to it: no strikes, step back", ring() == "Step back", ring())
+over()
+
+-- too close, too far, or it runs at you
+foe(); fight(); press("Serpent Sting"); M.P.target.threat = 3; look(ns)
+check("your pet lost it: slow it", ring() == "Concussive Shot", ring())
+press("Concussive Shot"); M.P.target.yards = 6; look(ns)
+check("...it runs at you: no word about stepping closer to shoot, or back", ring() == "Melee", ring() .. " " .. why())
+M.P.target.threat = 1; press("Disengage")
+check("...your pet has it again, you are still too close", ring() == "Step back", ring() .. " " .. why())
+over()
+
+-- a second enemy in a fight alone
+foe(); fight(); press("Hunter's Mark"); press("Serpent Sting"); look(ns, 10)
+target(enemy({ level = 60, yards = 25, threat = 3 })); look(ns)
+check("a new enemy: the pet goes at that one too", ring() == "Hunter's Mark" and why():find("send your pet", 1, true) ~= nil, ring() .. " " .. why())
+over()
+
+-- a caster
+foe(); fight(); press("Serpent Sting"); M.P.target.casts = "cast"; look(ns)
+check("the enemy casts: the pet stuns it", ring() == "Intimidation" and why():find("casting", 1, true) ~= nil, ring())
 over()
 
 -- more than one, and a group
@@ -244,6 +269,16 @@ near(1)
 check("...in the middle of them: Explosive Trap", ring() == "Explosive Trap", ring())
 near(3)
 check("...it attacks you: play dead", ring() == "Feign Death" and why():find("tank", 1, true) ~= nil, ring())
+M.P.group = true; foe({ elite = true }); fight(); M.P.cooldowns[id["Feign Death"]] = M.now + 30; M.P.target.threat = 3; look(ns)
+check("in a group on you, no Feign Death: slow it", ring() == "Concussive Shot", ring())
+press("Concussive Shot")
+check("...then to the tank, no big cooldown and no shot", ring() == "Run to the tank", ring())
+near(3)
+check("...next to you: Disengage, no strike", ring() == "Disengage", ring())
+over()
+M.P.mana = 450; foe(); fight(); press("Serpent Sting"); press("Summon Hawk"); look(ns, 6); press("Summon Hawk"); press("Aimed Shot"); look(ns, 4.5)
+check("half mana: no Arcane Shot, and the line names what the ring asks for", s().manaLevel == "medium" and ring() ~= "Arcane Shot"
+  and tick(ns).status.text:find("Serpent Sting, Summon Hawk and Aimed Shot", 1, true) ~= nil, ring() .. " " .. tick(ns).status.text)
 over()
 M.P.mana = 150; foe(); fight()
 check("low mana: the poison only, then your free shots", ring() == "Serpent Sting" and chain():find("Serpent Sting > Auto Shot", 1, true) == 1, chain())
@@ -260,6 +295,9 @@ check("Trueshot Aura is missing", missing() == "No Trueshot Aura", missing())
 M.P.buffs["Trueshot Aura"] = true; M.fire("UNIT_AURA", "player")
 foe(); press("Hunter's Mark")
 check("the pull: Sniper Shot", ring() == "Sniper Shot", ring())
+M.P.mana = 450; look(ns)
+check("...at half mana it is too dear for a normal enemy", ring() ~= "Sniper Shot", ring())
+M.P.mana = 1000; look(ns)
 press("Sniper Shot"); fight()
 check("...then the poison and Aimed Shot", ring() == "Serpent Sting" and chain():find("Serpent Sting > Aimed Shot", 1, true) == 1, chain())
 look(ns, 16)
@@ -268,13 +306,18 @@ check("a normal enemy alone: no 4 seconds for a second Sniper Shot", ring() ~= "
 over()
 ClassCoachCharDB.kill = { n = 10, avg = 6 }; look(ns)
 foe(); press("Sniper Shot"); fight(); press("Aimed Shot"); look(ns, 1)
-check("Rapid Killing: poison an enemy that is nearly dead too", ring() == "Serpent Sting" and why():find("dies poisoned", 1, true) ~= nil, ring() .. " " .. why())
+check("Rapid Killing: poison an enemy that is nearly dead too", ring() == "Serpent Sting" and why():find("whoever kills it", 1, true) ~= nil, ring() .. " " .. why())
 over(); ClassCoachCharDB.kill = nil
 foe({ elite = true }); fight()
 for _, name in ipairs({ "Rapid Fire", "Hunter's Mark", "Serpent Sting", "Aimed Shot" }) do press(name) end
 check("a tough enemy: Sniper Shot in the fight", ring() == "Sniper Shot", ring())
 near(3)
 check("...not when it is on you", ring() == "Raptor Strike", ring())
+over()
+
+login("Marksmanship", 60, { talents = { "Trueshot Aura", "Sniper Shot", "Summon Hawk" } })
+foe(); fight(); press("Serpent Sting")
+check("with the hawk, alone: before Aimed Shot", chain():find("Summon Hawk > Aimed Shot", 1, true) == 1, chain())
 over()
 
 login("Marksmanship", 60, { talents = { "Trueshot Aura", "Sniper Shot" }, pet = false, tree = { { name = "Lone Wolf", max = 1, rank = 1 } } })
@@ -315,6 +358,21 @@ crowd(2); fight(); near(3); press("Raptor Strike")
 check("two enemies: Explosive Trap", ring() == "Explosive Trap" and family("trap").pick == "Explosive Trap", ring())
 over()
 
+ClassCoachCharDB.kill = { n = 10, avg = 14 }; look(ns)
+foe(); press("Serpent Sting"); fight(); look(ns, 7); near(3); press("Raptor Strike")
+check("it still lives for a while when you arrive: the trap", ring() == "Immolation Trap", ring())
+look(ns, 8)
+check("...not when it is nearly dead", ring() ~= "Immolation Trap", ring())
+over(); ClassCoachCharDB.kill = nil
+
+login("Survival", 30, { talents = { "Strider Kick" } })
+crowd(2); fight(); near(3); press("Raptor Strike")
+check("two enemies before Explosive Trap: the trap you have", ring() == "Immolation Trap", ring())
+over()
+M.P.mana = 10; foe()
+check("no mana: one shot, then run in", chain():find("Auto Shot", 1, true) ~= nil and not why():find("stand still", 1, true), chain() .. " " .. why())
+over()
+
 login("Survival", 60, { talents = { "Strider Kick", "Summon Hawk" } })
 M.P.group = true; foe({ elite = true })
 check("level 60 in a group: Aimed Shot first", chain():find("Hunter's Mark > Aimed Shot", 1, true) == 1, chain())
@@ -336,8 +394,8 @@ check("the sting that does damage; a trap for one enemy too many", family("sting
 target(nil); look(ns)
 local bodies = {}
 for _, m in ipairs(ns.Engine.macros(ns.C.profile, s())) do bodies[m.name] = m.body end
-check("CC Pull marks and sends the pet, in a group only marks", bodies["CC Pull"] == "#showtooltip Hunter's Mark\n/petattack [nogroup,harm,nodead]\n/cast [harm,nodead] Hunter's Mark", bodies["CC Pull"])
-check("CC Shoot never stops your shots", bodies["CC Shoot"] == "#showtooltip Auto Shot\n/cast !Auto Shot", bodies["CC Shoot"])
+check("CC Pull marks and sends the pet, in a group only once the fight is on", bodies["CC Pull"] == "#showtooltip Hunter's Mark\n/petattack [nogroup,harm,nodead][combat,harm,nodead]\n/cast [harm,nodead] Hunter's Mark", bodies["CC Pull"])
+check("CC Shoot never stops your shots", bodies["CC Shoot"] == "#showtooltip Auto Shot\n/petattack [combat,harm,nodead]\n/cast !Auto Shot", bodies["CC Shoot"])
 check("CC Pet: revive, call or heal", bodies["CC Pet"] == "#showtooltip\n/cast [@pet,dead] Revive Pet; [nopet] Call Pet; Mend Pet", bodies["CC Pet"])
 for _, spec in ipairs({ "Beast Mastery", "Marksmanship", "Survival" }) do
   login(spec, 60, { talents = { "Summon Hawk", "Sniper Shot", "Bestial Wrath", "Strider Kick" } })
@@ -358,6 +416,9 @@ check("tip: it reached you", (tip({ swings = 4 }) or ""):find("reached you", 1, 
 check("tip: no poison", (tip({}) or ""):find("Serpent Sting", 1, true) ~= nil)
 check("tip: no hawk", (tip({ castCount = { ["Serpent Sting"] = 1 } }) or ""):find("hawk", 1, true) ~= nil)
 check("tip: the big cooldowns", (tip({ elite = true, castCount = ROUND }) or ""):find("Bestial Wrath and Rapid Fire", 1, true) ~= nil)
+check("tip: extra enemies that came at you say nothing about your first shot", not (tip({ swings = 4, targets = 3, castCount = ROUND }) or ""):find("reached you", 1, true))
+check("tip: Arcane Shot only when the ring did not ask for it", tip({ startPct = 100, endPct = 15, castCount = { ["Serpent Sting"] = 2, ["Summon Hawk"] = 2, ["Arcane Shot"] = 4 } }) == nil
+  and (tip({ startPct = 40, endPct = 15, castCount = { ["Serpent Sting"] = 2, ["Summon Hawk"] = 2, ["Arcane Shot"] = 4 } }) or ""):find("Arcane Shot", 1, true) ~= nil)
 check("a good fight: no tip", tip({ castCount = ROUND }) == nil, tip({ castCount = ROUND }))
 check("no errors", T.errors() == 0 and ns.C.lastError == nil, ns.C.lastError)
 C_Spell.IsSpellInRange = inRange
