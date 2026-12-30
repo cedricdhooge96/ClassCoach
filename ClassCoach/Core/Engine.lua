@@ -961,9 +961,43 @@ end
 -- After the fight
 ---------------------------------------------------------------------------
 
+local function battleground(s) return s.place == "pvp" or s.place == "arena" end   -- another way back, and no pull to blame
+
+-- You are dead: what to do now. Unknown whether you released your spirit already: the first line fits both.
+function Engine.wayBack(s)
+  if battleground(s) then return "You are dead." end
+  if s.ghost then
+    return "Walk to your body: it is on the map. The Spirit Healer costs 25% of the durability of all your gear"
+      .. (s.level > 10 and ", and leaves you weak for up to 10 minutes." or ".")
+  end
+  for _, class in ipairs({ "PRIEST", "PALADIN", "SHAMAN", "DRUID" }) do
+    if s:groupHas(class) then return "Wait a moment: somebody may bring you back. Is everybody dead? Then release your spirit and walk to your body." end
+  end
+  return "Release your spirit, then walk to your body."
+end
+
+-- Why you died, as one thing to do differently. nil: nothing the coach can know, as in a group, where
+-- others choose what is pulled.
+local COUNT = { [2] = "Two", [3] = "Three", [4] = "Four", [5] = "Five" }
+local function whyDied(fight, s)
+  if not fight.died or fight.player or s.inGroup or battleground(s) then return nil end
+  if fight.most >= 2 then
+    return (fight.unsure and "Probably several" or COUNT[fight.most] or "Many") .. " enemies at once. Pull one from far away and let it come to you."
+  end
+  if fight.elite then return "An elite: bring a friend." end
+  local level = fight.targetLevel
+  if level and (level < 0 or level - s.level >= 3) then
+    return (level < 0 and "It was far above your level." or ("It was %d levels above you."):format(level - s.level)) .. " Pick one of your own level."
+  end
+  if s.usesMana and fight.startPct and fight.startPct < 60 then
+    return ("You started with %d%% of your mana. Drink first."):format(math.floor(fight.startPct))
+  end
+  return "Leave sooner next time: walk away while you still have a third of your health."
+end
+
 local function fmtTime(sec) return ("%ds"):format(math.floor(sec + 0.5)) end
 
--- Returns { headline = "...", casts = "...", tips = { ... }, goal = "...", note = "..." }.
+-- Returns { headline = "...", casts = "...", tips = { ... }, goal = "...", note = "...", cause = "why you died" }.
 -- The tips come most important first; `goal` is the first one about your play, the
 -- one thing to practise in the next fight (a beginner learns one habit at a time);
 -- `note` says many casts were resisted (the enemy's level). /coach last lists them all.
@@ -993,6 +1027,8 @@ function Engine.report(profile, summary, s)
   out.casts = #castsText > 0 and table.concat(castsText, ", ") or nil
 
   local function add(text) if text and #out.tips < 3 then out.tips[#out.tips + 1] = text end end
+  out.cause = whyDied(summary, s)
+  add(out.cause)
   -- A lot resisted: that is the enemy's level, not your play.
   local missed = summary.missed or 0
   if missed >= 2 and castTotal > 0 and missed / castTotal >= 0.25 then

@@ -562,7 +562,7 @@ local function buildState(now)
     manaPad = manaPad, manaRegen = C.regen and C.regen.idle,
     power = power, maxPower = maxPower, powerKind = powerKind, points = points,
     form = form, stealthed = stealthed, barForm = swapped and (stealthed and lists.stealth and "stealth" or form) or nil,
-    atVendor = C.atVendor == true, dead = API.dead(), flying = API.flying(),
+    atVendor = C.atVendor == true, dead = API.dead(), ghost = API.ghost(), place = API.place(), flying = API.flying(),
     healthPct = (not inCombat) and API.healthPct() or nil, pet = API.pet(), hasPet = hasPet,
     casting = casting, target = target, targetCasting = targetCasting, tanking = tanking,
     fighting = inCombat and API.enemiesFighting() or 0, friend = currentFriend(target, inCombat), party = currentParty(now, inCombat),
@@ -631,11 +631,11 @@ local function tick()
     C.barPending = false
     if ClassCoachDB.autoBar then safely("automatic bar fill", C.setupBar, nil, true) end
   end
-  local away = not s.inCombat and (s.dead or s.flying)   -- no key does anything now: show the plan, quietly
+  local away = s.dead or not s.inCombat and s.flying   -- no key does anything now
   view.next = not away and Engine.next(profile, s) or nil
   local before, after = ns.Panel.steps(ClassCoachDB)
-  view.planning = view.next == nil
-  view.chain = view.planning and Engine.plan(profile, s, 1 + after) or Engine.chain(profile, s, 1 + after, view.next)
+  view.planning = view.next == nil and not s.dead   -- who is dead has to read the way back, not a spell
+  view.chain = s.dead and {} or view.planning and Engine.plan(profile, s, 1 + after) or Engine.chain(profile, s, 1 + after, view.next)
   view.drawMana = API.drawMana
   -- What you already did to this enemy, and what is still ticking on it.
   local key = s.target and s.target.key
@@ -660,14 +660,14 @@ local function tick()
     table.sort(view.dots, function(a, b) return a.start < b.start end)
   end
   view.otherDotted = C.tracker:otherDotted(key or "none", now)
-  if s.inCombat then
+  if s.inCombat and not s.dead then
     view.status = Engine.advice(profile, s)
     view.statusKind = (s.manaLevel == "low" or (s.barPage and s.barPage ~= 1)) and "warn" or nil
   else
     local missing = Engine.checklist(profile, s, { drinkAt = ClassCoachDB.drinkAt, putAway = ClassCoachCharDB.putAway })
     view.missing = missing
     if s.dead then
-      view.status = "You are dead: walk to your body."
+      view.status = Engine.wayBack(s)
     elseif s.flying then
       view.status, view.statusKind = "Ready to pull.", "ok"
     elseif #missing > 0 then
@@ -685,7 +685,7 @@ local function tick()
     -- The journey panel is a separate thing: if it ever fails, the coach panel still draws.
     -- Its list is only built when its data was read again (every two seconds, or at once after
     -- C.journey = nil): the same list, five times over, was a quarter of the garbage of a refresh.
-    if s.journey ~= C.journeyDrawn then safely("journey panel", function()
+    if not s.inCombat and s.journey ~= C.journeyDrawn then safely("journey panel", function()
       C.journeyDrawn = s.journey
       local journey = Engine.journey(profile, s, C.journeyOptions())
       journey.title = ("Level %d"):format(s.level)
@@ -968,7 +968,7 @@ function handlers.PLAYER_REGEN_DISABLED()
   C.petAtPull = C.lastState and C.lastState.hasPet
   C.demonAtPull = C.lastState and C.lastState.demon
   C.tracker:startFight(GetTime(), {
-    target = t.hostile and (t.name or C.targetName) or nil, targetLevel = t.level or C.targetLevel, elite = t.elite,
+    target = t.hostile and (t.name or C.targetName) or nil, player = t.hostile and t.player, targetLevel = t.level or C.targetLevel, elite = t.elite,
     manaStart = C.ledger.known and C.ledger.mana or nil, manaMax = C.manaMax, hasPet = C.petAtPull, demon = C.demonAtPull,
   })
   local pct = C.lastState and tonumber(C.lastState.manaPct)
@@ -1008,10 +1008,14 @@ local function finishFight(summary)
   local cur, max = API.mana()   -- the true number, if the game shows it now and it is still the end of this fight
   if summary and cur and not C.tracker.fight then summary.manaEnd, summary.endPct = cur, cur / max * 100 end
   ns.Trace.add("fight", "ended%s", summary and (", %.0fs, %d casts"):format(tonumber(summary.duration) or 0, type(summary.casts) == "table" and #summary.casts or 0) or "")
-  if not summary or summary.duration < 3 then return end
+  if not summary then return end
+  -- The game tells the end of the fight and your death as two events, in an order nobody wrote down.
+  summary.died = C.wasDead == true or API.dead() == true
+  summary.unsure = C.targetMode == "count"   -- then the same enemy, targeted again, was counted as another one
+  if summary.duration < 3 and not summary.died then return end
   -- Learn how long your kills take: it decides when a new damage-over-time spell is wasted.
   -- Only fights against one enemy: with more, the time per enemy comes out far too short.
-  if summary.killed and not summary.elite and not API.inGroup() and summary.duration < 120 and summary.targets == 1 and summary.most == 1 then
+  if summary.killed and not summary.died and not summary.elite and not API.inGroup() and summary.duration < 120 and summary.targets == 1 and summary.most == 1 then
     local kill = ClassCoachCharDB.kill or { avg = 0, n = 0, v = 2 }
     -- the middle one of your last few kills: one odd fight (a runner, a mob someone
     -- else hit first) moves it little
@@ -1033,13 +1037,16 @@ local function finishFight(summary)
   C.lastReport = report
   -- one goal for the next fight; the rest waits in /coach last
   local lines = { report.headline }
-  if report.note then lines[#lines + 1] = report.note end
-  if report.goal then lines[#lines + 1] = "Next fight: " .. report.goal end
-  local more = #report.tips - (report.note and 1 or 0) - (report.goal and 1 or 0)
+  if report.cause then lines[2] = "You died. " .. report.cause
+  else
+    if report.note then lines[#lines + 1] = report.note end
+    if report.goal then lines[#lines + 1] = "Next fight: " .. report.goal end
+  end
+  local more = #report.tips - (#lines - 1)
   if more > 0 then lines[#lines + 1] = ("(%d more: /coach last)"):format(more) end
   -- Most levels come from a kill: the report, a moment later, took the place of what to train and
   -- which talent to take. It waits in /coach last instead.
-  if GetTime() >= (C.levelNoteUntil or 0) then ns.Panel.flash(lines, 15) end
+  if GetTime() >= (C.levelNoteUntil or 0) then ns.Panel.flash(lines, report.cause and 25 or 15) end
 end
 
 function handlers.SPELL_UPDATE_COOLDOWN()

@@ -164,6 +164,9 @@ function UnitIsDead(u) local who = unitOf(u); return who ~= nil and who.dead == 
 -- You: P.dead, P.ghost, P.taxi. M.readable.life = false: the game does not say.
 local function ofYou(v) if M.readable.life == false then return SECRET_FLAG end return v == true end
 function UnitIsDeadOrGhost(u) return u == "player" and ofYou(P.dead or P.ghost) or u ~= "player" and UnitIsDead(u) end
+function UnitIsGhost(u) return u == "player" and ofYou(P.ghost) end
+-- P.instance: true (a dungeon), or "raid", "pvp", "arena"
+function IsInInstance() return P.instance ~= nil and P.instance ~= false, P.instance == true and "party" or P.instance or "none" end
 function UnitOnTaxi(u) return u == "player" and ofYou(P.taxi) end
 -- Who an enemy is. Your group and other players are never hidden.
 local function identity(who, v, always)
