@@ -1352,6 +1352,15 @@ function C.returnSmartKey()
     ", and %s do nothing now: what they did before was not remembered. Pick a use in the game's Keybindings screen (Esc, Options).")
 end
 
+-- What the addon knows of the other eight classes was a third of its memory. Not at the top of each class file: whether the
+-- client tells your class while the files load, nobody confirmed. While it does not ("ANY"), everything stays.
+local function ownClassOnly(class)
+  if class == "ANY" or #Profiles.forClass(class) == 0 then return end
+  Profiles.keep(class)
+  ns.SpellData = { [class] = ns.SpellData[class] }
+  for site, classes in pairs(ns.TalentLinks) do ns.TalentLinks[site] = { [class] = classes[class] } end
+end
+
 local function start()
   ClassCoachDB = type(ClassCoachDB) == "table" and ClassCoachDB or {}
   ClassCoachCharDB = type(ClassCoachCharDB) == "table" and ClassCoachCharDB or {}
@@ -1367,6 +1376,7 @@ local function start()
   C.level = API.level()
   C.faction = API.faction()
   chooseProfile()
+  ownClassOnly(C.class)
   local ok, err = pcall(rescan)
   if not ok then log("first scan error: %s", tostring(err)) end
   savedMana()

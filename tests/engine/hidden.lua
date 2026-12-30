@@ -101,8 +101,8 @@ check("only the spells that are never hidden", report:find("never hidden: Corrup
 check("what it reads of the target now, without the name of a player", report:find("your target's name readable, type nothing, id readable", 1, true) ~= nil
   and not report:find("Somebody", 1, true), report:match("[^\n]*target's name[^\n]*"))
 local trace = table.concat(ns.Trace.session.events, "\n")
-check("the whole list goes to the trace, every class", trace:find("secrets WARLOCK: ", 1, true) ~= nil and trace:find("Shadow Bolt 111", 1, true) ~= nil and trace:find("Corruption 000", 1, true) ~= nil
-  and trace:find("secrets SHAMAN: ", 1, true) ~= nil and trace:find("Earth Shock 222", 1, true) ~= nil and not trace:find("secrets [^\n]*%.%.%.\n"), trace:match("[^\n]*secrets W[^\n]*"))
+check("the whole list of your class goes to the trace", trace:find("Shadow Bolt 111", 1, true) ~= nil and trace:find("Corruption 000", 1, true) ~= nil
+  and not trace:find("Earth Shock", 1, true) and not trace:find("secrets: [^\n]*%.%.%.\n"), trace:match("[^\n]*secrets: [^\n]*"))
 target(nil)
 
 check("no errors logged", T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

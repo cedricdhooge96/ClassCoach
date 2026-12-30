@@ -254,6 +254,13 @@ function Profiles.forClass(class)
   return out
 end
 
+-- Forgets every other class. What a class file made for itself goes with its profiles.
+function Profiles.keep(class)
+  local own = Profiles.forClass(class)
+  for _, p in ipairs(Profiles.forClass("ANY")) do own[#own + 1] = p end
+  Profiles.list = own
+end
+
 local function generic()
   for _, p in ipairs(Profiles.list) do
     if p.class == "ANY" then return p end

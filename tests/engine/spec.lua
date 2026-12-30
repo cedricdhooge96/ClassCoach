@@ -90,3 +90,37 @@ for _, p in ipairs(ns.Profiles.list) do
 end
 check("the Mage's Fire build: soon after its first own point, at level 27", (at["MAGE Fire 1"] or 60) <= 30, at["MAGE Fire 1"])
 check("an Elemental Shaman does not swing until level 15", (at["SHAMAN Elemental 1"] or 60) <= 12, at["SHAMAN Elemental 1"])
+
+-- 5. After the login only your own class is kept: the other eight were most of the addon's memory
+local function login(class)
+  M.player({ class = class, className = class, level = 20, spells = { [172] = { name = "Corruption", cost = 35 } }, book = { 172 } })
+  ClassCoachDB, ClassCoachCharDB, ns = nil, nil, nil
+  collectgarbage(); collectgarbage()
+  local before = collectgarbage("count")
+  ns = T.load()
+  collectgarbage(); collectgarbage()
+  return collectgarbage("count") - before
+end
+login("TINKER")   -- the first login also reads the files
+local all, own = login("TINKER"), login("WARLOCK")
+local classes, known, links = {}, {}, 0
+for _, p in ipairs(ns.Profiles.list) do classes[p.class] = true end
+for class in pairs(ns.SpellData) do known[#known + 1] = class end
+for _, site in pairs(ns.TalentLinks) do for class in pairs(site) do links = links + (class == "WARLOCK" and 1 or 100) end end
+check("a Warlock keeps the Warlock's guides, spells and talents, and the guide for a class without one", classes.WARLOCK and classes.ANY and not classes.MAGE
+  and #ns.Profiles.forClass("WARLOCK") == 3 and table.concat(known) == "WARLOCK" and links == 2, table.concat(known, " ") .. " " .. links)
+check("the rest is really gone from memory: more than a megabyte", all - own > 1024, ("%d and %d KB"):format(all, own))
+SlashCmdList.CLASSCOACH("spec Destruction"); D.look(ns, 1)
+check("another spec of your class still works", spec(ns) == "Destruction", spec(ns))
+M.printed = {}
+SlashCmdList.CLASSCOACH("build https://www.icy-veins.com/wow-forever/frost-mage-talent-calculator#tc-abc")
+SlashCmdList.CLASSCOACH("build https://www.icy-veins.com/wow-forever/mage-talent-calculator#tc-abc")
+check("a link for another class is still told apart", M.printed[2]:find("That link is a mage build; your character is a warlock.", 1, true) ~= nil, table.concat(M.printed, " | "))
+-- a client that says your class only later
+local real = UnitClass
+UnitClass = function() end
+login("WARLOCK")
+check("your class is not known yet: nothing is thrown away", #ns.Profiles.forClass("MAGE") == 3 and ns.C.profile.class == "ANY")
+UnitClass = real
+M.fire("PLAYER_TALENT_UPDATE"); D.look(ns, 3)
+check("...and your guide is found once it is", ns.C.profile.class == "WARLOCK", ns.C.profile.class)
