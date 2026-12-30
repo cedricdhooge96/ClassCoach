@@ -446,6 +446,7 @@ check("the build with Holy Shock", taken(4)["Holy Shock"] == 60)
 local function report(more)
   local f = { duration = 20, casts = {}, castCount = {}, spent = 0, spentBy = {}, missedBy = {}, targets = 1, endPct = 80 }
   for k, v in pairs(more) do f[k] = v end
+  f.most = f.most or f.targets
   return ns.Engine.report(ns.C.profile, f, ns.C.lastState).goal or ""
 end
 check("no Judgement", report({ castCount = { ["Holy Strike"] = 2 } }):find("Judgement", 1, true) ~= nil)

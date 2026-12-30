@@ -543,6 +543,7 @@ local function goal(spec, level, f, group)
   ClassCoachCharDB.kill = KILLS
   M.P.group = group; look(ns)
   f.casts, f.spent, f.targets, f.duration = {}, 0, f.targets or 1, f.duration or 20
+  f.most = f.most or f.targets
   return ns.Engine.report(ns.C.profile, f, s()).goal or ""
 end
 check("tip: spells instead of the cat", goal("Feral", 24, { castCount = { Wrath = 5 } }):find("Fight as a cat", 1, true) ~= nil)
@@ -557,11 +558,11 @@ check("tip: Moonfire forgotten", goal("Balance", 20, { castCount = { Wrath = 6 }
 check("...not when there was no mana for it", goal("Balance", 20, { castCount = { Wrath = 6 }, startPct = 35 }) == "")
 check("tip: Enrage forgotten", goal("Feral", 16, { castCount = { Maul = 4 } }):find("Start with Enrage", 1, true) ~= nil)
 login("Feral", 16); press("Enrage"); M.advance(30); look(ns)
-check("...not when it was not back yet", ns.Engine.report(ns.C.profile, { castCount = { Maul = 4 }, casts = {}, spent = 0, targets = 1, duration = 20 }, s()).goal == nil)
+check("...not when it was not back yet", ns.Engine.report(ns.C.profile, { castCount = { Maul = 4 }, casts = {}, spent = 0, targets = 1, most = 1, duration = 20 }, s()).goal == nil)
 login("Restoration", 60)
 M.P.group = true; look(ns)
 check("no report blames what the ring asked for", ns.Engine.report(ns.C.profile, { castCount = { Regrowth = 9, Swiftmend = 1 }, casts = { { name = "Regrowth", count = 9, mana = 900 } },
-  spent = 1000, targets = 1, duration = 20, endPct = 35 }, s()).goal == nil)
+  spent = 1000, targets = 1, most = 1, duration = 20, endPct = 35 }, s()).goal == nil)
 check("tip: back and forth between forms", goal("Feral", 40, { castCount = { ["Dire Bear Form"] = 2, ["Cat Form"] = 2 } }):find("Pick one for the fight", 1, true) ~= nil)
 check("tip: the bear's best hit", goal("Feral Tank", 50, { castCount = { Lacerate = 8, Enrage = 1 }, duration = 40 }):find("Press Primal Bite", 1, true) ~= nil)
 check("tip: Moonfire over Moonfire", goal("Balance", 20, { castCount = { Moonfire = 4 } }):find("Moonfire was still burning", 1, true) ~= nil)

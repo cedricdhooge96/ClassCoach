@@ -112,6 +112,7 @@ end
 local function goal(ns, casts, f)
   local fight = { castCount = casts, casts = {}, duration = 20, targets = 1, spent = 0, spentBy = {}, swings = 5, missed = 0, missedBy = {} }
   for k, v in pairs(f or {}) do fight[k] = v end
+  fight.most = fight.most or fight.targets
   return ns.Engine.report(ns.C.profile, fight, ns.C.lastState).goal or ""
 end
 local function says(what, text, part) check(what, text ~= nil and text:find(part, 1, true) ~= nil, text) end

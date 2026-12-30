@@ -385,6 +385,7 @@ local function tips(spec, level, summary, before)
   if before then T.cast(id[before]); M.advance(40); look(ns) end   -- longer ago than the fight
   local f = { duration = 25, casts = {}, castCount = {}, spent = 0, spentBy = {}, swings = 10, targets = 1, missed = 0, missedBy = {} }
   for k, v in pairs(summary) do f[k] = v end
+  f.most = f.most or f.targets
   return table.concat(ns.Engine.report(ns.C.profile, f, s()).tips, " | ")
 end
 local good = { ["Sinister Strike"] = 5, ["Eviscerate"] = 1, ["Slice and Dice"] = 1, ["Shank"] = 2 }

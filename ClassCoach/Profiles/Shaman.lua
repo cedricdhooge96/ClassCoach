@@ -241,6 +241,13 @@ local function choices(melee, magma)
   }
 end
 
+-- Only where the ring asked for it: three enemies, mana to spare, and a fight long enough for a totem first.
+local function noNova(f, s)
+  if f.most >= 3 and f.duration > 15 and (f.endPct or 0) > 50 and s:known("Fire Nova") and n(f, "Fire Nova") == 0 then
+    return "Three or more enemies: Fire Nova hits all of them around your Fire totem."
+  end
+end
+
 local ANKH = "Interface\\Icons\\INV_Jewelry_Talisman_06"
 local CHECKLIST = {
   { check = function(s) return s.healthPct ~= nil and s.healthPct < 60 and s.healthPct >= 50 and s.manaLevel ~= "low" end,
@@ -416,8 +423,8 @@ ns.RegisterProfile({
       return s:known("Stormstrike") and "Mana half: Stormstrike, a shock after it, no extras." or "Mana half: swings and a shock, no extras."
     end,
   },
-  -- no tip about Fire Nova or Chain Lightning on one enemy: the summary counts only the enemies you targeted
   tips = {
+    noNova,
     function(f, s)
       local count = n(f, "Earth Shock") + n(f, "Flame Shock")
       if s.level < 20 and solo(s) and not f.elite and f.targets == 1 and count >= 2 and (f.endPct or 100) < 60 then
@@ -550,6 +557,7 @@ ns.RegisterProfile({
     end,
   },
   tips = {
+    noNova,
     function(f, s)
       if s:known("Flame Shock") and f.duration > 20 and n(f, "Flame Shock") == 0 and n(f, "Chain Lightning") < 2 then
         return "Cast Flame Shock early in a long fight: it burns while you cast your bolts."

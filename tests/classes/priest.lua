@@ -384,7 +384,7 @@ done()
 -- After the fight
 ---------------------------------------------------------------------------
 local function tip(what, f, wanted)
-  local full = { castCount = {}, spentBy = {}, casts = {}, duration = 12, targets = 1, missed = 0, spent = 0, endPct = 80 }
+  local full = { castCount = {}, spentBy = {}, casts = {}, duration = 12, targets = 1, most = 1, missed = 0, spent = 0, endPct = 80 }
   for k, v in pairs(f) do full[k] = v end
   local goal = ns.Engine.report(ns.C.profile, full, ns.C.lastState).goal
   check(what, wanted == nil and goal == nil or wanted ~= nil and goal ~= nil and goal:find(wanted, 1, true) ~= nil, goal)

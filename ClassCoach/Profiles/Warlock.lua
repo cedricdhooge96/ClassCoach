@@ -469,7 +469,7 @@ local TIP = {
     end
   end,
   twoEnemies = function(f, s)
-    if (f.targets or 1) >= 2 and not s.inGroup and s:known("Fear") and n(f, "Fear") == 0 then
+    if f.most >= 2 and not s.inGroup and s:known("Fear") and n(f, "Fear") == 0 then
       return "Two at once: scare one away with Fear and kill the other first. Not on Undead."
     end
   end,

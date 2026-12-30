@@ -317,10 +317,10 @@ local TIP = {
     if s:known("Shank") and f.duration >= 15 and n(f, "Shank") == 0 then return "Shank gives you more energy than it costs: use it when it is ready." end
   end,
   flurry = function(f, s)
-    if f.targets >= 2 and unused(f, s, "Blade Flurry") then return "Two enemies: Blade Flurry makes every hit land on both." end
+    if f.most >= 2 and unused(f, s, "Blade Flurry") then return "Two enemies: Blade Flurry makes every hit land on both." end
   end,
   evasion = function(f, s)
-    if f.targets >= 2 and not s.inGroup and unused(f, s, "Evasion") and (s.healthPct or 100) < 40 then
+    if f.most >= 2 and not s.inGroup and unused(f, s, "Evasion") and (s.healthPct or 100) < 40 then
       return "Two enemies on you is what Evasion is for: use it early, not at the last moment."
     end
   end,

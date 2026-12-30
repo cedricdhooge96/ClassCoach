@@ -631,7 +631,7 @@ do
     },
     tips = {
       function(f, s)
-        if s:known("Consecration") and f.targets >= 2 and n(f, "Consecration") == 0 and (f.endPct or 0) > 40 then return "Several enemies and no Consecration: it is what keeps them all on you." end
+        if s:known("Consecration") and f.most >= 2 and n(f, "Consecration") == 0 and (f.endPct or 0) > 40 then return "Several enemies and no Consecration: it is what keeps them all on you." end
       end,
       TIP_JUDGEMENT, TIP_STRIKE,
       function(f, s)

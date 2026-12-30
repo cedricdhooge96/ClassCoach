@@ -244,6 +244,13 @@ function Tracker:enemies(now, currentKey)
   return n
 end
 
+-- How many enemies the fight has now (State:enemies). Somebody who burns five of them with one of them
+-- targeted cast at one: the report has to know the five.
+function Tracker:crowd(count)
+  local f = self.fight
+  if f and count > (f.most or 0) then f.most = count end
+end
+
 -- A main-hand melee swing (the game's PLAYER_SWING, which Forever does not hide).
 -- `now` is optional: without a time the swing only counts for the fight report.
 local SWINGS_KEPT = 16
@@ -412,7 +419,7 @@ function Tracker:endFight(now, manaEnd, manaMax)
     duration = now - f.start, target = f.target, targetLevel = f.targetLevel, elite = f.elite,
     casts = list, castCount = f.casts, spent = f.spent, spentBy = f.spentBy, swings = f.swings,
     manaStart = f.manaStart, manaEnd = manaEnd, manaMax = max, hadPet = f.hadPet, demon = f.demon,
-    targets = math.max(1, f.targets), precast = f.precast == true,
+    targets = math.max(1, f.targets), most = math.max(1, f.most or 0), precast = f.precast == true,
     missed = f.missed or 0, missedBy = f.missedBy or {}, killed = f.lastDeath ~= nil,
   }
   if max and max > 0 then

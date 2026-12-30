@@ -810,6 +810,7 @@ check("the cheapest rank for a Soul Shard", macro("CC Shard") == "#showtooltip D
 local function tipsOf(fight, s)
   local f = { duration = 20, castCount = {}, spentBy = {}, targets = 1, hadPet = true, endPct = 80 }
   for k, v in pairs(fight) do f[k] = v end
+  f.most = f.most or f.targets
   return table.concat(ns.Engine.report(ns.C.profile, setmetatable({ casts = fight.casts or {}, spent = fight.spent or 0 }, { __index = f }), s or ns.C.lastState).tips, " | ")
 end
 check("a Bane cast over itself", tipsOf({ castCount = { ["Bane of Agony"] = 2, ["Drain Life"] = 1 } }):find("too soon", 1, true) ~= nil)

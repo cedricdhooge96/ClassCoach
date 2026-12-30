@@ -415,6 +415,7 @@ end
 login("Beast Mastery", 60, { talents = BM })
 local function tip(f)
   f.castCount, f.spentBy, f.targets, f.duration, f.hadPet = f.castCount or {}, {}, f.targets or 1, f.duration or 25, f.hadPet ~= false
+  f.most = f.most or f.targets
   for _, rule in ipairs(ns.C.profile.tips) do local said = rule(f, s()) if said then return said end end
 end
 local ROUND = { ["Serpent Sting"] = 2, ["Summon Hawk"] = 2 }

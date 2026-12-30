@@ -395,7 +395,7 @@ ns.RegisterProfile({
       end
     end,
     function(f, s)
-      if s:known("Thunder Clap") and f.targets >= 3 and n(f, "Thunder Clap") == 0 then return "Several enemies: Thunder Clap first. It hits up to four and slows them." end
+      if s:known("Thunder Clap") and f.most >= 3 and n(f, "Thunder Clap") == 0 then return "Several enemies: Thunder Clap first. It hits up to four and slows them." end
     end,
     function(f, s)
       if s:known("Revenge") and dumps(f) >= 3 and dumps(f) > n(f, "Revenge") then
@@ -549,7 +549,7 @@ ns.RegisterProfile({
       if s:known("Spearing Strike") and f.duration > 35 and n(f, "Spearing Strike") < 2 then return "Spearing Strike gives 15 rage: use it every time it is back." end
     end,
     function(f, s)
-      if s:known("Sweeping Strikes") and f.targets >= 2 and n(f, "Sweeping Strikes") == 0 then return "Two enemies close together: Sweeping Strikes makes you hit both." end
+      if s:known("Sweeping Strikes") and f.most >= 2 and n(f, "Sweeping Strikes") == 0 then return "Two enemies close together: Sweeping Strikes makes you hit both." end
     end,
     restless(function() return "Battle Stance" end, { "Pummel", "Whirlwind" }), rendTwice, noCharge,
   },

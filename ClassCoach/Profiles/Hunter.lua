@@ -352,7 +352,7 @@ local TIP = {
     if s:known("Call Pet") and f.hadPet == false and f.duration > 6 and not lone(s) then return "You fought without your pet. Call it first: it takes the hits for you." end
   end,
   reached = function(f, s)
-    if f.hadPet and not s.inGroup and f.targets < 2 and (f.swings or 0) >= 3 then
+    if f.hadPet and not s.inGroup and f.most < 2 and (f.swings or 0) >= 3 then
       return "The enemy reached you. Let your pet hit it twice before your first shot, then it stays with your pet."
     end
   end,
@@ -360,7 +360,7 @@ local TIP = {
     if s:known("Serpent Sting") and f.duration >= 20 and n(f, "Serpent Sting") == 0 then return "A long fight without Serpent Sting: it does a lot for little mana." end
   end,
   multi = function(f, s)
-    if s:known("Aimed Shot") and f.targets < 2 and n(f, "Multi-Shot") >= 2 then return "Multi-Shot is for two or more enemies. On one, Aimed Shot hits harder; they share a cooldown." end
+    if s:known("Aimed Shot") and f.most < 2 and n(f, "Multi-Shot") >= 2 then return "Multi-Shot is for two or more enemies. On one, Aimed Shot hits harder; they share a cooldown." end
   end,
   -- from half mana on the ring never asked for it
   arcane = function(f, s)
@@ -657,7 +657,7 @@ ns.RegisterProfile({
       end
     end,
     function(f, s)
-      if fighter(s) and f.targets < 2 and n(f, "Aimed Shot") + n(f, "Multi-Shot") >= 3 then
+      if fighter(s) and f.most < 2 and n(f, "Aimed Shot") + n(f, "Multi-Shot") >= 3 then
         return "Aimed Shot and Multi-Shot keep you waiting for Strider Kick: only shoot them on your way in."
       end
     end,

@@ -389,7 +389,7 @@ local BEAR_TIPS = {
     if s:known("Maul") and not s:known("Cat Form") and n(f, "Wrath") >= 5 and n(f, "Maul") == 0 then return "Change into a bear when it reaches you: Maul costs no mana." end
   end,
   function(f, s)
-    if s:known("Swipe") and f.targets >= 2 and n(f, "Maul") >= 3 and n(f, "Swipe") == 0 then return "Several enemies: Swipe hits up to three at once." end
+    if s:known("Swipe") and f.most >= 2 and n(f, "Maul") >= 3 and n(f, "Swipe") == 0 then return "Several enemies: Swipe hits up to three at once." end
   end,
   function(f, s)
     if s:known("Primal Bite") and n(f, "Maul") + n(f, "Lacerate") + n(f, "Swipe") >= 3 and n(f, "Primal Bite") < f.duration / 12 then
@@ -504,12 +504,12 @@ ns.RegisterProfile({
   advice = { low = feralAdvice, medium = feralAdvice },
   tips = join(BEAR_TIPS, {
     function(f, s)
-      if s.inGroup and s:known("Demoralizing Roar") and f.targets >= 2 and f.duration > 15 and n(f, "Demoralizing Roar") == 0 then
+      if s.inGroup and s:known("Demoralizing Roar") and f.most >= 2 and f.duration > 15 and n(f, "Demoralizing Roar") == 0 then
         return "Use Demoralizing Roar on a group of enemies: all of them hit you softer."
       end
     end,
     function(f, s)
-      if s:known("Barkskin") and f.duration > 25 and (f.elite or f.targets >= 2) and n(f, "Barkskin") == 0 then return "Press Barkskin early: it is free, and back after a minute." end
+      if s:known("Barkskin") and f.duration > 25 and (f.elite or f.most >= 2) and n(f, "Barkskin") == 0 then return "Press Barkskin early: it is free, and back after a minute." end
     end,
   }),
   macros = { FERAL_PULL, HEAL, TRAVEL, INNERVATE_GIVE,
@@ -656,7 +656,7 @@ ns.RegisterProfile({
       if (s:talent("Eclipse") or 0) >= 3 and n(f, "Starfire") > 2 * n(f, "Wrath") + 1 then return "One Wrath first, then two Starfires: each Wrath makes the next two faster." end
     end,
     function(f, s)
-      if n(f, "Hurricane") >= 1 and f.targets < 3 and not s.inGroup then return "Hurricane costs a lot of mana: keep it for three enemies or more." end
+      if n(f, "Hurricane") >= 1 and f.most < 3 and not s.inGroup then return "Hurricane costs a lot of mana: keep it for three enemies or more." end
     end,
     moonfireTip,
   },

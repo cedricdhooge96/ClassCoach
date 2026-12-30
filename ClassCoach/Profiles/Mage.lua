@@ -253,7 +253,7 @@ local function novaTip(f, s)
   end
 end
 local function sheepTip(f, s)
-  if s:known("Polymorph") and not s.inGroup and (f.targets or 1) >= 2 and n(f, "Polymorph") == 0 and not area(f) then
+  if s:known("Polymorph") and not s.inGroup and f.most >= 2 and n(f, "Polymorph") == 0 and not area(f) then
     return "Two enemies at once? Cast Polymorph on one and kill the other first. It works on animals and people."
   end
 end

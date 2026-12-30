@@ -851,6 +851,7 @@ local function tip(spec, level, f, state)
   for _, p in ipairs(ns.Profiles.forClass("SHAMAN")) do
     if p.spec == spec then
       f.castCount, f.targets = f.castCount or {}, f.targets or 1
+      f.most = f.most or f.targets
       local s = setmetatable(state or {}, { __index = { level = level, known = function() return true end, talent = function() return 0 end, cooldownLeft = function() return 0 end } })
       for _, rule in ipairs(p.tips) do local said = rule(f, s); if said then return said end end
     end
@@ -862,6 +863,7 @@ says("nothing after a good fight", tip("Enhancement", 40, { duration = 30, castC
 says("bolts up close", tip("Enhancement", 40, { duration = 30, castCount = { Stormstrike = 4, ["Lightning Bolt"] = 4 } }), "swing")
 says("a burn in a short fight", tip("Enhancement", 16, { duration = 6, castCount = { ["Flame Shock"] = 1 } }, { killTime = 9 }), "Flame Shock needs time")
 says("...but not while the ring itself does not know how long your fights last", tip("Enhancement", 16, { duration = 6, castCount = { ["Flame Shock"] = 1 } }))
+says("three enemies, one of them targeted", tip("Elemental", 40, { duration = 30, endPct = 80, most = 3, castCount = { ["Lightning Bolt"] = 6 } }), "Fire Nova")
 says("no burn in a long fight", tip("Elemental", 40, { duration = 30, castCount = { ["Lightning Mastery"] = 1 } }), "Flame Shock early")
 says("the burn cast too early", tip("Elemental", 40, { duration = 30, castCount = { ["Flame Shock"] = 5 } }), "too early")
 says("Lightning Mastery left unused", tip("Elemental", 40, { duration = 50, castCount = { ["Flame Shock"] = 3 } }), "Lightning Mastery")

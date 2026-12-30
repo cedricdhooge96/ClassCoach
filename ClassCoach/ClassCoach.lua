@@ -641,6 +641,7 @@ local function tick()
   local profile = C.profile
   local s = buildState(now)
   C.lastState = s
+  if s.inCombat then C.tracker:crowd(s:enemies()) end
   if s.target.dead and not Engine.fallenFriend(s.target) then C.tracker:enemyDied(s.target.key, now) end
   local view = {
     usesMana = s.usesMana, manaPct = s.manaPct, manaExact = s.manaExact, manaLevel = s.manaLevel,
@@ -1080,7 +1081,7 @@ local function finishFight(summary)
   if not summary or summary.duration < 3 then return end
   -- Learn how long your kills take: it decides when a new damage-over-time spell is wasted.
   -- Only fights against one enemy: with more, the time per enemy comes out far too short.
-  if summary.killed and not summary.elite and not API.inGroup() and summary.duration < 120 and summary.targets == 1 then
+  if summary.killed and not summary.elite and not API.inGroup() and summary.duration < 120 and summary.targets == 1 and summary.most == 1 then
     local kill = ClassCoachCharDB.kill or { avg = 0, n = 0, v = 2 }
     -- the middle one of your last few kills: one odd fight (a runner, a mob someone
     -- else hit first) moves it little

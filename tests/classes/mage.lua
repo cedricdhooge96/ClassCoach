@@ -101,6 +101,7 @@ local function family(name)
 end
 local function tip(fight)
   for k, v in pairs({ castCount = {}, spentBy = {}, duration = 20, endPct = 80, targets = 1 }) do if fight[k] == nil then fight[k] = v end end
+  fight.most = fight.most or fight.targets
   for _, rule in ipairs(ns.C.profile.tips) do local said = rule(fight, ns.C.lastState); if said then return said end end
   return ""
 end

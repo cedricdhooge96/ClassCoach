@@ -289,7 +289,7 @@ journey list, not for every pull. Health, mana, food, bags and the trainer are c
 `advice = { low = "...", medium = function(s) ... end }`: the line under the ring at that mana level in a fight.
 
 `tips` are functions of the fight that ended. The first that returns a sentence is the goal for the next fight. `f` has `duration`, `castCount[key]`, `spent`,
-`spentBy[key]`, `startPct`, `endPct`, `swings`, `targets`, `elite`, `hadPet`, `demon`, `precast`, `killed`, `missed`, `missedBy[key]`.
+`spentBy[key]`, `startPct`, `endPct`, `swings`, `targets` (how many you cast at), `most` (the most enemies at one time, also the ones you never targeted: for a tip about many or one), `elite`, `hadPet`, `demon`, `precast`, `killed`, `missed`, `missedBy[key]`.
 
 ```lua
 tips = {

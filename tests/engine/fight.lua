@@ -97,6 +97,14 @@ run(ns, 20)
 check("the one in front of you counts as long as it lives", ns.C.lastState:enemies() == 1, ns.C.lastState:enemies())
 leave(); run(ns, 1)
 check("the report still knows you fought three", tracker.last.targets == 3, tracker.last.targets)
+check("...and that it was never more than two at a time", tracker.last.most == 2, tracker.last.most)
+target(nil)
+-- Two that attack you while you cast at one of them
+target(enemy()); pull(); cast(980); run(ns, 1)
+M.P.plates = { nameplate1 = M.P.target, nameplate2 = enemy({ threat = 3 }) }; M.P.target.threat = 3
+for i = 1, 2 do M.fire("NAME_PLATE_UNIT_ADDED", "nameplate" .. i) end
+run(ns, 4); M.P.plates = nil; run(ns, 1); leave(); run(ns, 1)
+check("the report knows about the second one", tracker.last.targets == 1 and tracker.last.most == 2, tracker.last.targets .. " " .. tracker.last.most)
 target(nil)
 
 -- 6. An immunity is remembered for the whole fight, however many spells you cast
