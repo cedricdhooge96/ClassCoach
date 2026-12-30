@@ -259,16 +259,17 @@ check("a resist long after your cast is someone else's", f.name.text ~= "Corrupt
 M.advance(1); local left = ns.C.tracker:debuffLeft("g:Creature-40", "Corruption", M.now)
 cast(172); M.fire("UNIT_COMBAT", "target", "RESIST", "", 0, 32)
 check("a resisted recast leaves the running one alone", math.abs(ns.C.tracker:debuffLeft("g:Creature-40", "Corruption", M.now) - left) < 0.01)
--- immune
+-- immune: with a pet out it takes a second cast to be sure (the first may have been the Imp's)
 cast(348); M.fire("UNIT_COMBAT", "target", "IMMUNE", "", 0, 4)
+M.advance(1.5); cast(348); M.fire("UNIT_COMBAT", "target", "IMMUNE", "", 0, 4)
 M.advance(0.2); f = tick(ns)
 check("immune: not suggested again on this enemy", f.name.text ~= "Immolate" and not nextText(f):find("Immolate"), f.name.text .. " / " .. nextText(f))
 check("immune: explained", f.status.text:find("immune to Immolate") ~= nil, f.status.text)
 check("immune: marked on the icon nearest the ring", f.done[1].timer.text == "immune", tostring(f.done[1].timer.text))
 M.advance(12)
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
-check("the report counts resists", ns.C.lastReport.headline:find("3 resisted") ~= nil, ns.C.lastReport.headline)
-check("and puts them in perspective", table.concat(ns.C.lastReport.tips, " | "):find("3 of your 5 casts were resisted") ~= nil, table.concat(ns.C.lastReport.tips, " | "))
+check("the report counts resists", ns.C.lastReport.headline:find("4 resisted") ~= nil, ns.C.lastReport.headline)
+check("and puts them in perspective", table.concat(ns.C.lastReport.tips, " | "):find("4 of your 6 casts were resisted") ~= nil, table.concat(ns.C.lastReport.tips, " | "))
 target(nil); M.advance(1); tick(ns)
 
 -- The smart key: one key walks the plan as the game's own /castsequence.

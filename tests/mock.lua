@@ -102,7 +102,12 @@ function UnitPowerMax(_, kind)   -- your own maximum is never hidden
   return (P.powerType == 0 or P.manaToo) and P.maxMana or 0
 end
 -- Mana per second back outside and inside the five-second rule (hidden in combat, like the rest).
-function GetPowerRegen() return hidden(P.regenIdle or 3), hidden(P.regenCasting or 0) end
+function GetManaRegen() return hidden(P.regenIdle or 3), hidden(P.regenCasting or 0) end
+-- What comes back of what you fight with now: energy as a cat, nothing as a bear (Camelot/PaperDollFrame.lua).
+function GetPowerRegen()
+  if P.powerType == 3 then return hidden(10), hidden(10) elseif P.powerType ~= 0 then return hidden(0), hidden(0) end
+  return GetManaRegen()
+end
 -- P.target.fighting: somebody (the tank) already has it in a fight
 function UnitAffectingCombat(u)
   if u == "player" then return P.combat or P.combatLingers == true end

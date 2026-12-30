@@ -88,10 +88,36 @@ check("the report still knows you fought three", tracker.last.targets == 3, trac
 target(nil)
 
 -- 6. An immunity is remembered for the whole fight, however many spells you cast
-target(enemy({ elite = true })); run(ns, 1); pull(); cast(348); M.fire("UNIT_COMBAT", "target", "IMMUNE"); tick(ns)
+target(enemy({ elite = true })); run(ns, 1); pull()
+for _ = 1, 2 do cast(348); M.fire("UNIT_COMBAT", "target", "IMMUNE"); run(ns, 1) end
 check("immune to Immolate", ns.C.lastState:immune("Immolate") == true)
 for _ = 1, 45 do cast(172); M.advance(1.5) end; tick(ns)
 check("still, 45 spells later", ns.C.lastState:immune("Immolate") == true)
+leave(); run(ns, 1); target(nil)
+-- 6b. You press Tab while a spell is still on its way to the enemy before
+M.P.mana = 900; ns.C.ledger.mana, ns.C.manaLevel = 900, nil
+local first, second = enemy({ elite = true }), enemy({ elite = true })
+target(second); run(ns, 1); pull(); cast(980); cast(172); run(ns, 1)
+check("the second enemy only wants Immolate", tick(ns).name.text == "Immolate", tick(ns).name.text)
+target(first); M.P.cast = { id = 348, from = M.now, ends = M.now + 2 }; M.fire("UNIT_SPELLCAST_START", "player", "g", 348)
+check("cast at the one in front of you: it counts as there", tick(ns).name.text ~= "Immolate")
+target(second); M.advance(0.5)
+local wants = tick(ns)
+check("cast at the first, the second in front of you: it still wants it", wants.name.text == "Immolate", wants.name.text)
+M.advance(1.6); M.P.cast = nil; cast(348)
+check("and also once it landed on the first", tick(ns).name.text == "Immolate" and here("Immolate") == 0)
+leave(); target(nil); run(ns, 6)
+
+-- 6c. Somebody of your group dies
+M.P.group = true; pull(); run(ns, 1)
+target({ name = "Friend", level = 12, player = true, class = "MAGE", dead = true, guid = "Player-1" })
+f = tick(ns); local early = f.name.text .. " " .. f.why.text; f = run(ns, 3)
+check("a dead friend is not a dead enemy", tracker:sinceDeath(M.now) == math.huge and not (early .. f.name.text):find("dead", 1, true) and not early:find("ending", 1, true), early .. " / " .. f.name.text)
+leave(); run(ns, 1)
+check("and no kill", tracker.last.killed == false)
+M.P.group = nil; target(nil); run(ns, 1)
+target(enemy({ hostile = false, dead = true })); M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); f = tick(ns)
+check("a dead enemy that the game no longer calls an enemy is still a kill", tracker:sinceDeath(M.now) < 1)
 leave(); run(ns, 1); target(nil)
 check("no errors so far", ns.C.lastError == nil and T.errors() == 0, ns.C.lastError)
 

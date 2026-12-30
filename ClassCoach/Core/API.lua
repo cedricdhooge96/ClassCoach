@@ -144,9 +144,10 @@ function API.manaPct()
 end
 
 -- Mana per second coming back: outside the five-second rule and inside it
--- (while casting). nil for a number the game hides or that makes no sense.
-function API.powerRegen()
-  local idle, casting = try(GetPowerRegen)
+-- (while casting). nil for a number the game hides or that makes no sense. Not GetPowerRegen: for
+-- a Druid in a form that is his energy or his rage.
+function API.manaRegen()
+  local idle, casting = try(GetManaRegen)
   idle, casting = plain(idle), plain(casting)
   local function sane(v) return type(v) == "number" and v == v and v >= 0 and v < 10000 and v or nil end
   return sane(idle), sane(casting)
@@ -195,7 +196,7 @@ local NEEDS = {
   "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
   "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
   "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata",
-  "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetPowerRegen", "GetComboPoints", "IsStealthed", "GetNumShapeshiftForms", "GetShapeshiftFormInfo",
+  "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetManaRegen", "GetComboPoints", "IsStealthed", "GetNumShapeshiftForms", "GetShapeshiftFormInfo",
   "UnitThreatSituation", "UnitGroupRolesAssigned", "UnitIsConnected", "UnitIsVisible", "C_PetInfo.GetPetHappiness", "C_SpellActivationOverlay.IsSpellOverlayed",
   "C_ActionBar.GetActionBarPage", "C_ActionBar.SetActionBarPage", "C_ActionBar.HasOverrideActionBar", "C_ActionBar.HasVehicleActionBar",
   "C_ActionBar.HasTempShapeshiftActionBar", "C_ActionBar.HasBonusActionBar", "C_ActionBar.GetBonusBarIndex", "C_ActionBar.GetBonusBarOffset", "C_ActionBar.GetActionText", "C_ActionBar.GetActionTexture",
@@ -268,6 +269,7 @@ function API.target()
   if not t.exists then return t end
   local can = plain(try(UnitCanAttack, "player", "target"))
   t.hostile, t.friend = can == true, can == false
+  t.you, t.player = plain(try(UnitIsUnit, "target", "player")) == true, plain(try(UnitIsPlayer, "target")) == true
   t.dead = plain(try(UnitIsDead, "target")) == true
   t.fighting = plain(try(UnitAffectingCombat, "target"))   -- somebody has it in a fight; nil when unknown
   t.name = plain(try(UnitName, "target"))
@@ -399,6 +401,14 @@ function API.drinkRate(id)
   local mana, seconds = text:match("([%d,]+) mana over (%d+) sec")
   mana, seconds = tonumber(mana and (mana:gsub(",", ""))), tonumber(seconds)
   return mana and seconds and seconds > 0 and mana / seconds or nil
+end
+
+-- Mana a potion gives at once, from its text ("Restores 140 to 180 mana"): the least of it, since
+-- too much in the count costs you a spell you cannot pay for. nil for a spell that says no such thing.
+function API.manaGift(id)
+  local text = plain(try(C_Spell.GetSpellDescription, id))
+  local least = type(text) == "string" and text:match("[Rr]estores ([%d,]+) to [%d,]+ mana")
+  return least and tonumber((least:gsub(",", ""))) or nil
 end
 
 ---------------------------------------------------------------------------

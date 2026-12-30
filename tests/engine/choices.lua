@@ -27,6 +27,15 @@ local function lit(ns) local at = ns.BarGlow.frame and ns.BarGlow.frame.shown an
 local AURA = { ["Retribution Aura"] = { spell = 7294 } }
 local function with(more) local b = {} for k, v in pairs(AURA) do b[k] = v end for k, v in pairs(more or {}) do b[k] = v end return b end
 
+-- You bless yourself in a fight, with yourself targeted
+do
+  local ns = login("Retribution", 24, with({ ["Blessing of Might"] = { left = 8, lasts = 300 } }))
+  T.target(M.P); M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); look(ns)
+  T.cast(ID["Blessing of Might"]); M.advance(10); look(ns)
+  check("a Blessing on yourself starts its time anew", ns.C.lastState:buffLeft("Blessing of Might") > 280, ns.C.lastState:buffLeft("Blessing of Might"))
+  M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); T.target(nil)
+end
+
 -- Alone, level 24: nothing on
 local ns = login("Retribution", 24, with())
 check("no mistakes in the small profile", #ns.Profiles.problems == 0, table.concat(ns.Profiles.problems, " | "))

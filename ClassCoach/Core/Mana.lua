@@ -48,6 +48,12 @@ function Mana.set(L, now, mana, max)
   L.mana, L.known, L.at = mana, true, now
 end
 
+-- A level-up fills your mana, and the new maximum may not be told yet: more than anybody can have,
+-- which the next tick brings down to it. (Not math.huge: that cannot be saved at a logout.)
+function Mana.fill(L, now) L.mana, L.known, L.at = 1e6, true, now end
+-- Back from the dead: some mana, and nobody knows how much.
+function Mana.forget(L, now) L.mana, L.known, L.at = 0, false, now end
+
 -- One of your casts. cost and given are mana points.
 function Mana.spend(L, now, cost, given)
   if (cost or 0) > 0 then L.lastSpend = now end

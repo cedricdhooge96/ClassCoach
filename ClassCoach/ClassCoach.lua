@@ -389,14 +389,16 @@ local function readMana(now, inCombat)
   end
   -- The game hides your regen in a fight: go on with the last rate it gave. Not one read while
   -- you drink: it may hold the drink, and would fill the count in ten seconds of the next fight.
-  local idle, casting = API.powerRegen()
+  local idle, casting = API.manaRegen()
   if idle and C.buffs and not drink then C.regen = { idle = idle, casting = casting } end
   local known = C.regen or (not drink and { idle = idle, casting = casting }) or {}
   Mana.tick(L, now, { idle = known.idle, casting = known.casting, drink = drink })
   local probes = {}
   for _, p in ipairs(C.probes or {}) do
-    local _, short = API.usable(p.id)
-    if short ~= nil then probes[#probes + 1] = { cost = p.cost, affordable = not short } end
+    -- "No, and not for lack of mana" (a resurrection in a fight, no reagent) says nothing about your
+    -- mana: read as "you can pay for it", it kept the count high to the end of a long fight.
+    local can, short = API.usable(p.id)
+    if short == true or can == true then probes[#probes + 1] = { cost = p.cost, affordable = short ~= true } end
   end
   Mana.fence(L, Mana.bracket(probes))
   C.manaPct = Mana.pct(L)
@@ -502,7 +504,10 @@ end
 local function buildState(now)
   local profile = C.profile
   local casting = API.casting(now)
-  if casting then casting.key = castKey(casting.id) or casting.name end
+  if casting then
+    casting.key = castKey(casting.id) or casting.name
+    if C.castStart and C.castStart.id == casting.id then casting.target = C.castStart.key end
+  end
   local inCombat = API.inCombat() or C.tracker.fight ~= nil
   if not inCombat and (not C.buffsAt or now - C.buffsAt > 1 or C.aurasDirty) then
     C.buffsAt, C.aurasDirty = now, false
@@ -583,7 +588,7 @@ local function tick()
   local profile = C.profile
   local s = buildState(now)
   C.lastState = s
-  if s.target.dead then C.tracker:enemyDied(s.target.key, now) end
+  if s.target.dead and not Engine.fallenFriend(s.target) then C.tracker:enemyDied(s.target.key, now) end
   local view = {
     usesMana = s.usesMana, manaPct = s.manaPct, manaExact = s.manaExact, manaLevel = s.manaLevel,
     inCombat = s.inCombat,
@@ -859,8 +864,9 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
   -- (seen in game: Lightning Shield under "already cast" with "You cast it on this enemy").
   if meta and (meta.self or meta.totem or meta.summons or meta.restores or meta.hot) then onKey = Tracker.SELF end
   local sp = C.spells[key]
-  Mana.spend(C.ledger, GetTime(), cost or 0, meta and meta.restores and C.manaMax and meta.restores * C.manaMax or 0)
-  local friend = t.exists and t.friend and t.key or nil
+  Mana.spend(C.ledger, GetTime(), cost or 0, meta and meta.restores and C.manaMax and meta.restores * C.manaMax or API.manaGift(id) or 0)
+  -- With yourself targeted a heal is on you, which is where State:hotLeft looks for it.
+  local friend = t.exists and t.friend and not t.you and t.key or nil
   local given = friend ~= nil and C.profile.gives[key] == true
   if C.weaponSpells[key] then
     C.imbueCast = { key = key, at = GetTime() }
@@ -899,8 +905,10 @@ function handlers.UNIT_COMBAT(unit, action)
   action = API.plain(action) or ""
   if STRIKE_FAILS[action] then return strikeMissed(STRIKE_FAILS[action]) end
   local kind = SPELL_FAILS[action]
-  if not kind then return end
-  local c = C.tracker:castMissed(GetTime(), kind == "immune", currentTarget().key)
+  -- The game does not say whose spell it was. In a group it is mostly somebody else's: there the
+  -- timer stays. With only a pet it is mostly yours (see Tracker:castMissed).
+  if not kind or API.inGroup() then return end
+  local c = C.tracker:castMissed(GetTime(), kind == "immune", currentTarget().key, nil, API.hasPet() ~= false)
   ns.Trace.add("miss", "%s: %s", kind, c and c.name or "no cast of yours matched")
   C.stats = C.stats or { resists = 0, unmatched = 0 }
   if c then C.stats.resists = C.stats.resists + 1 else C.stats.unmatched = C.stats.unmatched + 1 end
@@ -1042,7 +1050,7 @@ end
 function handlers.PLAYER_REGEN_ENABLED()
   safely("settings window", ns.Window.combat, false)
   local t = currentTarget()
-  if t.dead then C.tracker:enemyDied(t.key, GetTime()) end   -- it died since the last refresh: a kill all the same
+  if t.dead and not Engine.fallenFriend(t) then C.tracker:enemyDied(t.key, GetTime()) end   -- it died since the last refresh: a kill all the same
   local summary = C.tracker:endFight(GetTime(), C.ledger.known and C.ledger.mana or nil, C.manaMax)
   C_Timer.After(0.3, function()   -- by then the game shows its numbers again
     safely("fight report", finishFight, summary)
@@ -1087,10 +1095,22 @@ local function savedMana()
   if math.abs(time() - saved.at) <= MANA_KEEPS then Mana.set(C.ledger, GetTime(), saved.mana) end
 end
 
+-- Back to life. PLAYER_ALIVE only counts after a death that was seen: other versions of the game also
+-- send it at login, where it would throw away the count kept over a /reload.
+local function backToLife()
+  C.wasDead = nil
+  Mana.forget(C.ledger, GetTime())
+  C.manaLevel = nil
+end
+function handlers.PLAYER_DEAD() C.wasDead = true end
+function handlers.PLAYER_ALIVE() if C.wasDead then backToLife() end end
+handlers.PLAYER_UNGHOST = backToLife
+
 function handlers.PLAYER_LEVEL_UP(level)
   level = API.plain(level)
   if type(level) ~= "number" then return end
   C.level = level
+  if C.usesMana then Mana.fill(C.ledger, GetTime()) end
   C.suppliesStale = true   -- what you can use changes with your level
   safely("talents", C.refreshTalents)
   local state = C.talentState
