@@ -9,7 +9,7 @@ local CLASS, SPEC, FILE = T.sweep:match("^(.-)/([^@]+)@?(.*)$")
 local className = CLASS:sub(1, 1) .. CLASS:sub(2):lower()
 ClassCoachDB, ClassCoachCharDB = nil, { specChoice = SPEC }
 M.player({ class = CLASS, className = className, level = 1, spells = {}, book = {} })
-local ns = load(FILE ~= "" and FILE or nil)
+local ns = load(nil, FILE ~= "" and FILE or nil)   -- instead of the shipped profiles: they have a WARRIOR/Arms too
 local profile = ns.C.profile
 local world = assert(loadfile("tests/world.lua"))(M).new(profile)
 check("this profile is the one in use", profile.class == CLASS and profile.spec == SPEC, profile.class .. "/" .. profile.spec)
