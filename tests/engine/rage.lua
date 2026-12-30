@@ -33,6 +33,8 @@ check("what is in the hands: unknown items say nothing", s().mainHand == nil and
 M.P.itemClass = { [1] = { 2, 7 }, [2] = { 4, 6 } }
 ns.C.rescanSoon(); M.advance(3); tick(ns)
 check("a sword and a shield", s().mainHand == "sword" and s().twoHand == false and s().offHand == "shield", tostring(s().mainHand) .. " " .. tostring(s().offHand))
+M.P.itemClass = { [1] = { 2, 7 }, [2] = { 2, 15 } }; ns.C.rescanSoon(); M.advance(3); tick(ns)
+check("which weapon the other hand holds", s().offHand == "weapon" and s().offHandType == "dagger", tostring(s().offHandType))
 M.P.itemClass = { [1] = { 2, 8 } }; M.P.equipped = { [16] = 1, [18] = 3 }
 ns.C.rescanSoon(); M.advance(3); tick(ns)
 check("a two-handed sword, nothing in the off hand", s().twoHand == true and s().offHand == nil)

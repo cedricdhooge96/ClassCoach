@@ -69,6 +69,7 @@ What the trainer teaches at each level, whether to buy mana potions, and which L
 | `offGcd = true` | takes no time in the plan |
 | `auto = true` | repeats by itself once started (a wand, Auto Shot) |
 | `needsPet = true` | needs a living pet. `summons = "Imp"`: brings that one (`s.demon`) |
+| `needsOne = "seal"` | cannot be cast without one of that group (`one`) on you. The plan then counts the one it puts on first |
 | `totem = "fire"`, `lasts = 55` | a totem: `s:totemUp("fire")`. `totem = "all"`: one cast that plants one of each element (Call of the Elements) |
 | `restores = 0.15` | gives back that part of your mana; with `channel`: bit by bit while it runs |
 | `core = true` | a main spell: no tip says you used it too much |
@@ -134,7 +135,7 @@ Known, ready and affordable are checked for you. So are these, so do not write t
 | `s.casting` | `{ key, name, channel, left }` or nil |
 | `s.dead`, `s.flying` | you are dead or a ghost; on a flight path. The checklist is empty then |
 | `s.pet`, `s.hasPet`, `s.demon` | `{ out, dead, happy }` (`happy` 1 to 3); alive at your side; which one |
-| `s.mainHand`, `s.twoHand`, `s.offHand`, `s.ranged`, `s.hasWand` | `"dagger"`, `"sword"`, `"axe"`...; both hands; `"shield"` or `"weapon"`; `"bow"`, `"gun"`, `"wand"`... |
+| `s.mainHand`, `s.twoHand`, `s.offHand`, `s.offHandType`, `s.ranged`, `s.hasWand` | `"dagger"`, `"sword"`, `"axe"`...; both hands; `"shield"` or `"weapon"`; which weapon that is, as for the main hand; `"bow"`, `"gun"`, `"wand"`... |
 | `s.mainHandBuff`, `s.offHandBuff` | a buff on that weapon |
 | `s.party` | out of a fight, your group: `{ unit, class, role, level, has = { [spell name] = "you" or "other" } }`. Never show who |
 | `s.lastFight` | the summary of the last fight (as in `tips`) |

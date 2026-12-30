@@ -730,6 +730,10 @@ function Sim:usable(key, rank)
   if sp.power and not self:powerAtLeast(sp.power) then return false end
   -- "No" now can be the rage, the form or the stealth of this moment: the plan keeps count of those itself.
   if sp.power or meta and (meta.form or meta.stealth) then return nil end
+  -- ...and the same for a Seal that the plan puts on first
+  for other, m in pairs(meta and meta.needsOne and self.profile.spells or {}) do
+    if m.one == meta.needsOne and self.virtual[other] then return nil end
+  end
   return self.base:usable(key, rank)
 end
 function Sim:ready(key)

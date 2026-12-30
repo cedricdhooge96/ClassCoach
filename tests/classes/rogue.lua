@@ -272,8 +272,14 @@ done(); look(ns, 2)
 check("...and it says why", missing():find("No dagger", 1, true) ~= nil, missing())
 round = fight("Assassination", 32, 30, nil, { main = DAGGER })
 has("Assassination before 40 plays Combat's round", round, "Sinister Strike", "Slice and Dice", "Shank"); done()
--- a dagger in one hand only: with energy enough and still no Mutilate
-login("Assassination", 42, { main = DAGGER, off = SWORD }); M.P.unusable[id["Mutilate"]] = true
+-- a dagger in one hand only
+login("Assassination", 42, { main = DAGGER, off = SWORD }); look(ns, 2)
+check("a sword in the left hand: said before the pull", missing():find("No dagger", 1, true) ~= nil, missing())
+target(enemy({ level = 42, inMelee = true })); pull(); go("Shank"); M.P.power[3] = 45; look(ns)
+check("...and no waiting for Mutilate", ring() == "Sinister Strike", ring()); leave()
+-- the game does not say what is in the left hand: with energy enough and still no Mutilate
+login("Assassination", 42, { main = DAGGER, off = { 9, 9 } }); M.P.unusable[id["Mutilate"]] = true
+check("unknown is not wrong", s().offHandType == nil and not missing():find("No dagger", 1, true), missing())
 target(enemy({ level = 42, inMelee = true })); pull(); go("Shank"); M.P.power[3] = 45; look(ns)
 check("a dagger: wait for Mutilate's energy", ring() == "Melee", ring())
 M.P.power[3] = 80; look(ns)

@@ -25,7 +25,7 @@ local SPELLS = {
   ["Seal of Righteousness"] = { buff = 30, one = "seal", core = true },
   ["Seal of Wisdom"]        = { buff = 30, one = "seal" },
   ["Seal of Justice"]       = { buff = 30, one = "seal" },
-  ["Judgement"]       = { harm = true, offGcd = true, core = true, cdTime = shorter(10, "Improved Judgement", 1) },
+  ["Judgement"]       = { harm = true, needsOne = "seal", offGcd = true, core = true, cdTime = shorter(10, "Improved Judgement", 1) },
   ["Holy Strike"]     = { melee = true, harm = true, core = true, cdTime = function(s) return rank(s, "Shieldsworn") > 0 and 6 or 10 end },
   -- damage over time, so that it is left out on an enemy that will not live to take it. `core`: with several
   -- enemies it should take most of your mana, and the report cannot tell how many there were
@@ -551,7 +551,7 @@ do
       [FURY] = { buff = 30, one = "seal", core = true },
       ["Righteous Fury"]  = { buff = 1800 },
       ["Holy Shield"]     = { buff = 10 },
-      ["Swift Judgement"] = { harm = true, offGcd = true },
+      ["Swift Judgement"] = { harm = true, needsOne = "seal", offGcd = true },
       ["Templar's Bulwark"] = { self = true, cdTime = shorter(300, "Sacred Duty", 30) },
       ["Hammer of Wrath"] = { harm = true, proc = true },
       ["Holy Wrath"]      = { harm = true, cdTime = shorter(60, "Purifying Power", 10) },

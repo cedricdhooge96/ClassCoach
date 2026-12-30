@@ -128,7 +128,7 @@ local function rescan()
   C.talentsStale = false
   local main, twoHand = API.weapon(16)
   local off, ranged = API.weapon(17), API.weapon(18)
-  C.weapons = { mainHand = main, twoHand = twoHand, offHand = off == "shield" and off or off and "weapon", ranged = ranged }
+  C.weapons = { mainHand = main, twoHand = twoHand, offHand = off == "shield" and off or off and "weapon", offHandType = off, ranged = ranged }
   C.hasWand = ranged == "wand" or ranged == nil and API.equipped(18)
   -- The weapon's own speed: the slowest reading for this weapon. A haste buff (a Paladin's
   -- Seal of the Crusader: 40% faster) only makes a reading faster, never slower.
@@ -597,7 +597,7 @@ local function buildState(now)
     healthPct = (not inCombat) and API.healthPct() or nil, pet = API.pet(), hasPet = hasPet,
     casting = casting, target = target, targetCasting = targetCasting, tanking = tanking,
     fighting = inCombat and API.enemiesFighting() or 0, friend = currentFriend(target, inCombat), party = currentParty(now, inCombat),
-    hasWand = C.hasWand, mainHand = weapons.mainHand, twoHand = weapons.twoHand, offHand = weapons.offHand, ranged = weapons.ranged,
+    hasWand = C.hasWand, mainHand = weapons.mainHand, twoHand = weapons.twoHand, offHand = weapons.offHand, offHandType = weapons.offHandType, ranged = weapons.ranged,
     swingSpeed = C.swingSpeed, lastFight = C.tracker.last,
     inMelee = API.inMeleeRange(), buffs = C.buffs, buffsAt = C.buffsAt, buffsNow = not inCombat, mainHandBuff = onMain.on, offHandBuff = onOff.on,
     mainHandImbue = onMain.id and imbues[onMain.id], offHandImbue = onOff.id and imbues[onOff.id],

@@ -59,7 +59,7 @@ local function reads(add)
   add("%s %s of %s, combo points %s, counted %s", tostring(s.powerKind or "mana"), tostring(s.power), tostring(s.maxPower), tostring(s.points), tostring(s:comboPoints()))
   add("target casts %s, attacks you %s; enemies in the fight %d; pet out %s, dead %s, mood %s", tostring(s.targetCasting), tostring(s.tanking), s:enemies(),
     tostring(s.pet.out), tostring(s.pet.dead), tostring(s.pet.happy))
-  add("main hand %s%s, off hand %s, ranged %s; buff on them: %s, %s", tostring(s.mainHand), s.twoHand and " (both hands)" or "", tostring(s.offHand),
+  add("main hand %s%s, off hand %s, ranged %s; buff on them: %s, %s", tostring(s.mainHand), s.twoHand and " (both hands)" or "", tostring(s.offHandType),
     tostring(s.ranged), tostring(s.mainHandImbue or s.mainHandBuff), tostring(s.offHandImbue or s.offHandBuff))
   for _, f in ipairs(Engine.choices(C.profile, s)) do add("%s: on %s, best now %s, right %s", f.name, tostring(f.now), f.pick or "none", tostring(f.ok)) end
 end

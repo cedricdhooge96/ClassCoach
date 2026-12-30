@@ -250,6 +250,11 @@ check("Judgement and Holy Strike go together", why():find("together with Holy St
 plays("level 30, a normal enemy: no Consecration", "Judgement > Holy Strike > Melee")
 M.advance(7); rings("Improved Judgement: back after 8 seconds", "Judgement")
 peace()
+-- The game may call Judgement "not usable" while no Seal is on: the plan puts one on first
+ns = login("Retribution", 30); M.P.unusable[ID["Judgement"]] = true; enemy(); look(ns)
+local follows = {}
+for k, st in ipairs(ns.C.lastView.chain) do follows[k] = st.label end
+check("no Seal yet: Judgement is still in the plan", table.concat(follows, " > "):find("^Seal of Righteousness > Judgement") ~= nil, table.concat(follows, " > "))
 ns = login("Retribution", 30, { mana = 60 }); enemy(); go("Seal of Righteousness"); fight()
 plays("60% mana: no Consecration on one enemy", "Judgement > Holy Strike > Melee")
 peace()

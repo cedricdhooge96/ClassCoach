@@ -34,8 +34,9 @@ local function crowd(s) return s:enemies() >= 2 end
 local function bigFight(s) return facing(s) and s.inMelee ~= false and (tough(s) or crowd(s)) end
 local function dagger(s) return s.mainHand == "dagger" end
 
--- Mutilate needs a dagger in each hand. Only the main hand can be seen; unknown counts as right.
-local function mutilates(s) return s:known("Mutilate") and (s.mainHand == nil or dagger(s)) end
+-- Mutilate needs a dagger in each hand; unknown counts as right.
+local function noDagger(s) return s.mainHand ~= nil and not dagger(s) or s.offHandType ~= nil and s.offHandType ~= "dagger" end
+local function mutilates(s) return s:known("Mutilate") and not noDagger(s) end
 
 -- Icy Veins and Timesaver: these do not bleed. Skeletons and ghosts neither, but "Undead" is too wide:
 -- for those the game's own "immune" answer has to do.
@@ -492,7 +493,7 @@ ns.RegisterProfile({
     { spell = "Mutilate", when = building, why = "Both daggers at once, for two combo points. Poison makes it hit much harder." },
     BACKSTAB,
     -- With daggers it waits for the energy of Mutilate: a cheaper strike each time would never get there.
-    -- Enough energy and still no Mutilate means that the left hand holds no dagger.
+    -- Enough energy and still no Mutilate: the game does not say what you hold, and it is no dagger.
     { spell = "Sinister Strike", when = function(s) return building(s) and (not mutilates(s) or s:powerAtLeast(60) == true) end, why = STRIKE_WHY },
   }),
   filler = FILLER,
@@ -502,7 +503,7 @@ ns.RegisterProfile({
     { { "Slice and Dice", "First: faster swings also mean more poison." },
       { "Eviscerate", "While you already swing faster: from three points with Mutilate, before that with five." } }),
   checklist = join(CHECKLIST, {
-    { needs = "Mutilate", check = function(s) return s.mainHand ~= nil and not dagger(s) end, label = "No dagger", icon = ICON .. "INV_Weapon_ShortBlade_05",
+    { needs = "Mutilate", check = noDagger, label = "No dagger", icon = ICON .. "INV_Weapon_ShortBlade_05",
       hint = "Mutilate needs a dagger in each hand." },
   }),
   tips = { TIP.points,
