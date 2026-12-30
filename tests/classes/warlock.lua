@@ -529,6 +529,7 @@ local function taps(spec, level, o, seconds)
     M.P.mana = 60   -- it never gets better
     local name = tick(ns).name.text
     if spells[name] then cast(spells[name]) end
+    if COOLDOWN[name] then M.P.cooldowns[spells[name]] = M.now + COOLDOWN[name] end
     if name == "Life Tap" then
       at = at + 1
       if last then closest = math.min(closest, M.now - last) end
@@ -560,6 +561,15 @@ for have, name in pairs({ [1] = "Drain Soul", [3] = "Shoot" }) do
   ClassCoachCharDB.kill = { v = 2, n = 5, avg = 20, recent = { 20 } }
   enemy(); round(id, 3); M.advance(12.5)
   check(("%d Soul Shards, nearly dead: %s"):format(have, name), tick(ns).name.text == name, ns.Panel.frame.name.text)
+  stop()
+end
+
+-- The line under the ring and the ring say the same at half mana
+for _, want in ipairs({ { "Affliction", 24, "then wand" }, { "Affliction", 40, "then Drain Life" }, { "Demonology", 40, "then Drain Life" },
+  { "Destruction", 20, "then Shadow Bolt" }, { "Destruction", 45, "then Incinerate" } }) do
+  play(want[1], want[2], { pet = "Succubus", mana = 0.45, talents = want[1] == "Destruction" and want[2] == 45 and { ["Incinerate"] = 1 } or nil })
+  enemy(); begin(); tick(ns)
+  check(("%s %d, half mana: %s"):format(want[1], want[2], want[3]), ns.Panel.frame.status.text:find(want[3], 1, true) ~= nil, ns.Panel.frame.status.text)
   stop()
 end
 
@@ -601,7 +611,7 @@ id = plays("Destruction 30: Conflagrate waits for the end of Immolate", "Destruc
   "Shadow Bolt > Immolate > Bane of Agony > Shadow Bolt > Shadow Bolt > Shadow Bolt > Shadow Bolt > Shadow Bolt > Shadow Bolt > Conflagrate")
 BURN["Shadow and Flame"], BURN["Incinerate"], BURN["Bane of Havoc"] = 5, 1, 1
 plays("Destruction 45: both whenever they are ready", "Destruction", 45, { pet = "Succubus", talents = BURN }, nil,
-  "Immolate > Bane of Agony > Conflagrate > Shadowburn > Incinerate > Incinerate > Incinerate > Incinerate > Incinerate > Conflagrate > Incinerate")
+  "Immolate > Bane of Agony > Conflagrate > Shadowburn > Incinerate > Incinerate > Incinerate > Incinerate > Incinerate > Conflagrate > Immolate")
 plays("Destruction 45 without a Soul Shard: no Shadowburn", "Destruction", 45, { pet = "Succubus", shards = 0, talents = BURN }, nil,
   "Immolate > Bane of Agony > Conflagrate > Incinerate")
 plays("Destruction 60, a boss", "Destruction", 60, { group = true, pet = "Succubus", talents = BURN }, RAID,

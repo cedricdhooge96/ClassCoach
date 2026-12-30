@@ -331,17 +331,21 @@ local function restHint(s)
   return "Drink before the next pull."
 end
 
-local function advice(main)
+-- fill: function(s) returning the spell the spec casts between the others, or nil for the wand
+local function advice(main, fill)
   return {
     low = function(s)
       return "Mana low: " .. (s:known("Life Tap") and "Life Tap if health is above half, then " or "") .. wandOrMelee(s) .. "."
     end,
     medium = function(s)
       local spells = s:have(main)
-      return "Mana half: " .. (spells or "one more Shadow Bolt") .. ", then " .. wandOrMelee(s) .. "."
+      local key = fill(s)
+      return "Mana half: " .. (spells or "one more Shadow Bolt") .. ", then " .. (key and s.spells[key].name or wandOrMelee(s)) .. "."
     end,
   }
 end
+
+local function drains(s) return s.level >= 30 and s:known("Drain Life") and "Drain Life" or nil end
 
 local TIP = {
   noDemon = function(f, s)
@@ -495,7 +499,7 @@ ns.RegisterProfile({
 
   choices = { demons(AFFLICTION_DEMON), ARMOR, BANES, curses(), stones("Create Spellstone", "Your Shadow spells hit harder.") },
   checklist = checklist("Create Spellstone", AFFLICTION_DEMON),
-  advice = advice({ "Bane of Agony", "Corruption" }),
+  advice = advice({ "Bane of Agony", "Corruption" }, drains),
   tips = {
     TIP.noDemon,
     TIP.earlyBane,
@@ -626,7 +630,7 @@ ns.RegisterProfile({
       check = function(s) return s.hasPet == true and s:buff("Soul Link") ~= true and s:sinceCast("Soul Link") > sinceSummon(s, true) end,
       hint = "Cast it after every new demon: it takes a third of the damage aimed at you." },
   }),
-  advice = advice({ "Bane of Agony", "Corruption" }),
+  advice = advice({ "Bane of Agony", "Corruption" }, drains),
   tips = {
     TIP.noDemon,
     function(f, s)
@@ -765,7 +769,7 @@ ns.RegisterProfile({
     curses(), stones("Create Firestone", "Your Fire spells hit harder."),
   },
   checklist = checklist("Create Firestone", DESTRUCTION_DEMON),
-  advice = advice({ "Immolate" }),
+  advice = advice({ "Immolate" }, function(s) return s:known("Incinerate") and "Incinerate" or s.level >= 10 and "Shadow Bolt" or nil end),
   tips = {
     TIP.noDemon,
     function(f, s)
