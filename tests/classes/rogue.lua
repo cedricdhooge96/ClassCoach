@@ -171,7 +171,7 @@ check("raid build: no Adrenaline Rush, no word about it", (function()
   return got:find("Blade Flurry", 1, true) ~= nil and not got:find("Adrenaline Rush", 1, true)
 end)()); done()
 round = fight("Combat", 60, 40, { elite = true }, { build = 5, group = true, main = DAGGER })
-has("with a dagger and the talent, behind the enemy", round, "Backstab"); done()
+has("with a dagger and the talent, behind the enemy", round, "Backstab"); never("...it waits for its energy", round, "Sinister Strike"); done()
 
 -- Riposte, a cast, threat
 login("Combat", 32)
@@ -189,10 +189,56 @@ login("Combat", 10)
 target(enemy({ level = 10, inMelee = true })); pull(); M.P.target.casts = "cast"; look(ns)
 check("before you learn Kick: Gouge", ring() == "Gouge", ring()); M.P.target.casts = nil; leave()
 login("Combat", 32); M.P.group = true
-target(enemy({ level = 32, inMelee = true, threat = 3, fighting = true })); pull(); look(ns)
-check("in a group it turns to you: Feint", ring() == "Feint", ring())
+target(enemy({ level = 32, elite = true, inMelee = true, threat = 3, fighting = true })); pull(); go("Sinister Strike"); look(ns)
+check("in a group, on you from the start: nobody may be there to take it", ring() ~= "Feint" and ring() ~= "Evasion", ring())
+pass(5); look(ns)
+check("...it turns to you later: Feint", ring() == "Feint", ring())
 go("Feint"); look(ns, 1)
-check("...still on you: Evasion", ring() == "Evasion", ring()); done()
+check("...still on you: Evasion", ring() == "Evasion", ring())
+go("Evasion"); pass(12); look(ns)
+check("...Feint did not help: not again", ring() ~= "Feint", ring())
+M.P.target.threat, M.P.target.casts = 0, "cast"; go("Kick"); look(ns, 1)
+check("in a group it casts and looks at the tank: Gouge needs its face", ring() == "Kidney Shot", ringWhy())
+go("Kidney Shot"); look(ns, 1)
+check("...with no points left: Gouge, and where to stand", ring() == "Gouge" and why():find("in front of it", 1, true) ~= nil, ringWhy())
+M.P.target.casts = nil; done()
+login("Combat", 32); M.P.group = true
+target(enemy({ level = 32, inMelee = true, threat = 3, fighting = true })); pull(); go("Sinister Strike"); pass(5); go("Feint"); look(ns, 1)
+check("two friends, an enemy like any other: no Evasion", ring() ~= "Evasion", ring()); done()
+
+-- Every guide's main finisher has to come up, and no point goes into an enemy that holds five
+local function pressed(round, word) return select(2, round:gsub(word, "")) end
+for _, x in ipairs({ { "Combat", 16 }, { "Combat", 22 }, { "Combat", 40 }, { "Combat", 60 }, { "Assassination", 30 }, { "Subtlety", 24 } }) do
+  local got = fight(x[1], x[2], 60, { elite = true })
+  has(("%s %d, a long fight"):format(x[1], x[2]), got, "Eviscerate", "Slice and Dice"); done()
+end
+for _, x in ipairs({ { "Combat", 32 }, { "Assassination", 60 }, { "Subtlety", 60 } }) do
+  login(x[1], x[2], { main = DAGGER, kill = 20 })
+  target(enemy({ kind = "Elemental", level = x[2], inMelee = true, threat = 3 })); look(ns); pull(); look(ns); go("Shank"); go("Slice and Dice")
+  M.P.target.points, M.P.cooldowns[id["Shank"]] = 5, M.now + 60
+  ns.C.tracker.points = { [s().target.key] = 5 }
+  if id["Death Mark"] then M.P.cooldowns[id["Death Mark"]] = M.now + 60 end
+  local waits = true
+  for energy = 0, 70, 2 do
+    M.P.power[3] = energy; look(ns, 0.01)
+    waits = waits and (s():comboPoints() == 5) and not ({ ["Sinister Strike"] = true, ["Mutilate"] = true, ["Hemorrhage"] = true })[ring()]
+  end
+  check(x[1] .. ": at five points it waits for the finisher", waits, ring()); leave()
+end
+login("Combat", 32, { kill = 20 })
+target(enemy({ level = 32, inMelee = true, threat = 3 })); pull(); look(ns); go("Sinister Strike"); pass(15)
+ns.C.tracker.points = { [s().target.key] = 3 }; M.P.power[3] = 100; look(ns)
+check("nearly over, three points: the finisher, no new point", ring() == "Eviscerate", ringWhy())
+leave()
+
+-- Shank without a number for the energy
+login("Combat", 52)
+target(enemy({ level = 52, inMelee = true, threat = 3 })); pull(); go("Sinister Strike"); pass(1); look(ns)
+check("just after a strike: Shank has room", ring() == "Shank", ring())
+pass(9); look(ns)
+check("a long walk later, energy full again: strike first", ring() == "Sinister Strike", ring())
+M.P.power[3] = 30; look(ns)
+check("the game says you cannot pay for a strike: Shank", ring() == "Shank", ring()); leave()
 
 -- Vanish hides you again: the first strike is back
 login("Combat", 60); M.P.group = true
@@ -228,7 +274,7 @@ round = fight("Assassination", 32, 30, nil, { main = DAGGER })
 has("Assassination before 40 plays Combat's round", round, "Sinister Strike", "Slice and Dice", "Shank"); done()
 -- a dagger in one hand only: with energy enough and still no Mutilate
 login("Assassination", 42, { main = DAGGER, off = SWORD }); M.P.unusable[id["Mutilate"]] = true
-target(enemy({ level = 42, inMelee = true })); pull(); M.P.power[3] = 45; look(ns)
+target(enemy({ level = 42, inMelee = true })); pull(); go("Shank"); M.P.power[3] = 45; look(ns)
 check("a dagger: wait for Mutilate's energy", ring() == "Melee", ring())
 M.P.power[3] = 80; look(ns)
 check("...it cannot be used at all: Sinister Strike", ring() == "Sinister Strike", ring()); leave()
@@ -238,16 +284,22 @@ check("...it cannot be used at all: Sinister Strike", ring() == "Sinister Strike
 ---------------------------------------------------------------------------
 
 round = fight("Subtlety", 60, 40, { elite = true }, { group = true })
-starts("Subtlety in a group: the bleeds, then Death Mark", round, "Garrote > Premeditation > Rupture")
+starts("Subtlety in a group: the bleeds, then Death Mark", round, "Garrote > Shank > Premeditation > Rupture")
 has("Subtlety in a group", round, "Death Mark", "Hemorrhage", "Shank", "Ghostly Strike")
 never("Subtlety", round, "Slice and Dice", "Sinister Strike"); done()
 round = fight("Subtlety", 60, 60, nil, { group = true })
 check("Garrote comes back after Ghostly Strike", round:find("Ghostly Strike.*Garrote") ~= nil, round); done()
-starts("Subtlety alone: Death Mark first", fight("Subtlety", 60, 16, nil, { kill = 16 }), "Stealth > Garrote > Hemorrhage > Hemorrhage > Death Mark"); done()
+starts("Subtlety alone: Death Mark first", fight("Subtlety", 60, 16, nil, { kill = 16 }), "Stealth > Garrote > Shank > Hemorrhage > Hemorrhage > Death Mark"); done()
+round = fight("Subtlety", 40, 60, { elite = true })
+check("Subtlety at 40, a long fight: Death Mark is the main finisher", pressed(round, "Death Mark") >= 3 and pressed(round, "Rupture") <= 2, round); done()
+login("Subtlety", 60)
+target(enemy({ level = 60, elite = true, inMelee = true, threat = 3 })); pull(); look(ns); go("Hemorrhage")
+ns.C.tracker.immune = { [s().target.key .. "|Garrote"] = true }; pass(5); go("Shank"); look(ns)
+check("it cannot bleed: Ghostly Strike opens no door for Garrote", play(20):find("Ghostly Strike", 1, true) == nil); leave()
 round = fight("Subtlety", 32, 16, nil, { kill = 16 })
 has("Subtlety at 32: Rupture", round, "Hemorrhage", "Rupture"); never("Subtlety at 32", round, "Slice and Dice", "Sinister Strike"); done()
 round = fight("Subtlety", 60, 40, { kind = "Elemental" })
-starts("something that does not bleed", round, "Stealth > Cheap Shot > Hemorrhage"); never("...", round, "Garrote", "Rupture"); has("...", round, "Death Mark"); done()
+starts("something that does not bleed", round, "Stealth > Cheap Shot > Shank > Hemorrhage"); never("...", round, "Garrote", "Rupture"); has("...", round, "Death Mark"); done()
 round = fight("Subtlety", 20, 30, nil, {})
 has("Subtlety before Hemorrhage", round, "Garrote", "Sinister Strike", "Slice and Dice"); never("Subtlety before Hemorrhage", round, "Rupture"); done()
 
@@ -296,6 +348,15 @@ check("first strike: alone the stun", strike("Combat", 60) == "Cheap Shot")
 check("first strike: in a group the bleed", strike("Combat", 60, { group = true }) == "Garrote")
 check("first strike: alone with a dagger", strike("Combat", 60, { main = DAGGER }) == "Ambush")
 check("first strike: Subtlety", strike("Subtlety", 60) == "Garrote" and strike("Subtlety", 60, nil, { elite = true }) == "Cheap Shot")
+check("first strike: Subtlety's own words", (function()
+  login("Subtlety", 32); target(enemy()); look(ns)
+  for _, row in ipairs(family("opener").rows) do if row.key == "Garrote" then return row.text:find("Your usual one", 1, true) ~= nil end end
+end)()); done()
+login("Combat", 8); check("first strike: with a sword nothing to hide for", family("opener").why:find("needs a dagger", 1, true) ~= nil, family("opener").why)
+check("finisher: before Slice and Dice no word about faster swings", family("finisher").why == "With five points: your big hit.", family("finisher").why)
+login("Combat", 16); target(enemy()); look(ns)
+check("first strike at 16: not needed", ring() == "Sinister Strike" and family("opener").why:find("hidden already", 1, true) ~= nil, family("opener").why)
+M.stealth(true, 1); look(ns); check("...hidden anyway: Garrote", ring() == "Garrote", ring()); M.stealth(false); leave()
 login("Combat", 60); check("finisher: first the swings", family("finisher").pick == "Slice and Dice" and family("finisher").ok == nil)
 login("Subtlety", 32); check("finisher: Subtlety at 32", family("finisher").pick == "Rupture", family("finisher").pick)
 login("Subtlety", 60); check("finisher: Subtlety at 60", family("finisher").pick == "Death Mark", family("finisher").pick)
@@ -306,14 +367,22 @@ for spec, main in pairs({ Combat = "Sinister Strike", Assassination = "Mutilate"
   local only = #steps.entries > 0
   for _, e in ipairs(steps.entries) do only = only and e.key == main end
   check(spec .. ": the smart key is the main attack", only, steps.sequence)
-  check(spec .. ": CC Pull from hiding and from the open", made("CC Pull") == ("#showtooltip\n/startattack [nostealth]\n/cast [stealth] %s; %s"):format(spec == "Combat" and "Cheap Shot" or "Garrote", main), made("CC Pull"))
+  check(spec .. ": CC Pull from hiding and from the open", made("CC Pull") == ("#showtooltip\n/startattack [nostealth]\n/cast [stealth] %s; %s"):format(spec == "Combat" and "Ambush" or "Garrote", main), made("CC Pull"))
   for _, m in ipairs(ns.Engine.macros(ns.C.profile, s())) do check(spec .. " " .. m.name .. ": short, no modifier", #m.body <= 255 and not m.body:find("mod", 1, true), m.body) end
   for _, group in ipairs({ "fight", "react", "prep" }) do check(spec .. ": room on the bar " .. group, #ns.C.profile.bars[group] <= 12, #ns.C.profile.bars[group]) end
   check(spec .. ": every first strike has a button in Stealth", #ns.C.profile.bars.forms.stealth <= 12)
 end
 
-local function tips(spec, level, summary)
+for _, x in ipairs({ { "Combat", 60, SWORD, "Cheap Shot" }, { "Combat", 16, SWORD, "Garrote" }, { "Combat", 8, DAGGER, "Backstab" }, { "Assassination", 32, SWORD, "Cheap Shot" },
+  { "Assassination", 32, DAGGER, "Ambush" }, { "Subtlety", 32, SWORD, "Garrote" } }) do
+  login(x[1], x[2], { main = x[3] })
+  check(("CC Pull, %s %d: the strike of the ring"):format(x[1], x[2]), made("CC Pull"):find("[stealth] " .. x[4] .. ";", 1, true) ~= nil, made("CC Pull"))
+end
+login("Combat", 8); check("CC Pull: nothing for a sword at 8", not made("CC Pull"):find("[stealth]", 1, true), made("CC Pull"))
+
+local function tips(spec, level, summary, before)
   login(spec, level, { main = DAGGER })
+  if before then T.cast(id[before]); M.advance(40); look(ns) end   -- longer ago than the fight
   local f = { duration = 25, casts = {}, castCount = {}, spent = 0, spentBy = {}, swings = 10, targets = 1, missed = 0, missedBy = {} }
   for k, v in pairs(summary) do f[k] = v end
   return table.concat(ns.Engine.report(ns.C.profile, f, s()).tips, " | ")
@@ -323,6 +392,12 @@ check("a good fight: nothing to say", tips("Combat", 60, { castCount = good }) =
 has("points never spent", tips("Combat", 8, { castCount = { ["Sinister Strike"] = 8 } }), "five combo points at most")
 has("spent too early", tips("Combat", 8, { castCount = { ["Sinister Strike"] = 6, ["Eviscerate"] = 4 } }), "Wait for more combo points")
 has("two enemies", tips("Combat", 60, { targets = 2, castCount = good }), "Blade Flurry")
+never("...but it was not ready", tips("Combat", 60, { targets = 2, castCount = good }, "Blade Flurry"), "Blade Flurry")
+local cold = { ["Mutilate"] = 5, ["Eviscerate"] = 1, ["Slice and Dice"] = 1, ["Shank"] = 2 }
+has("Cold Blood", tips("Assassination", 60, { elite = true, castCount = cold }), "Cold Blood was ready")
+cold["Eviscerate"] = nil
+never("...without the points for it", tips("Assassination", 60, { elite = true, castCount = cold }), "Cold Blood")
+never("one Rupture on a weak enemy: the ring asked for it", tips("Subtlety", 32, { duration = 11, castCount = { ["Hemorrhage"] = 4, ["Rupture"] = 1 } }), "Rupture")
 has("Slice and Dice, Shank", tips("Combat", 60, { castCount = { ["Sinister Strike"] = 4, ["Eviscerate"] = 1 } }), "Slice and Dice was never on", "Shank gives you")
 has("Mutilate", tips("Assassination", 60, { castCount = { ["Sinister Strike"] = 4, ["Mutilate"] = 1, ["Eviscerate"] = 1 } }), "Mutilate gives two")
 has("Hemorrhage", tips("Subtlety", 60, { castCount = { ["Sinister Strike"] = 4, ["Eviscerate"] = 1 } }), "Hemorrhage does the work")

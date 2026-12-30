@@ -14,18 +14,20 @@ local n, tough = Kit.count, Kit.tough
 
 local function talent(s, name) return s:talent(name) or 0 end
 
--- Will it live that long? By how long your fights usually take: an enemy's health is always hidden.
--- One that outlasted your usual fight is a tough one, so yes again.
-local function lives(s, seconds)
-  if tough(s) or not s.killTime then return true end
+-- Seconds until it dies, by how long your fights usually take: an enemy's health is always hidden. nil is
+-- unknown. One that outlasted your usual fight by more than a moment is a tough one, so unknown again.
+local function timeLeft(s)
+  if tough(s) or not s.killTime then return nil end
   local left = s.killTime - s:timeOnTarget()
-  return left < 0 or left >= seconds
+  return left > -3 and left or nil
 end
-local function ending(s)
-  if tough(s) or not s.killTime then return false end
-  local left = s.killTime - s:timeOnTarget()
-  return left >= 0 and left < 4
-end
+local function lives(s, seconds) return (timeLeft(s) or math.huge) >= seconds end
+-- Six seconds: your usual fight is timed until you leave it, a moment after the enemy died, and the
+-- energy for one more Eviscerate has to come back too.
+local function ending(s) return not lives(s, 6) end
+-- Is one more combo point of use? Not at five, and not when the enemy dies before you can spend it:
+-- a main attack is often cheaper than the finisher, and would take its energy each time.
+local function building(s) return s:comboPoints() < (ending(s) and 3 or 5) end
 
 -- A cooldown on yourself is wasted while no enemy is in front of you (a plan has none yet).
 local function facing(s) return s.planned or s.target ~= nil and s.target.exists and s.target.hostile and not s.target.dead end
@@ -39,14 +41,19 @@ local function mutilates(s) return s:known("Mutilate") and (s.mainHand == nil or
 -- Icy Veins and Timesaver: these do not bleed. Skeletons and ghosts neither, but "Undead" is too wide:
 -- for those the game's own "immune" answer has to do.
 local BLOODLESS = { Elemental = true, Mechanical = true }
-local function bleeds(s) return not (s.target and BLOODLESS[s.target.kind]) end
+local function bleeds(s)
+  return not (s.target and BLOODLESS[s.target.kind]) and not s:immune("Garrote") and not s:immune("Rupture")
+end
 
--- Shank gives energy, and what goes over the maximum is lost. While the number is hidden: after three
--- seconds of pressing you are no longer full.
+-- Shank gives energy, and what goes over the maximum is lost. While the number is hidden: there is room
+-- when the game says you cannot pay for much, or just after a strike that cost a lot.
+local BIG_STRIKES = { "Sinister Strike", "Hemorrhage", "Mutilate", "Backstab", "Garrote", "Cheap Shot", "Ambush" }
 local function roomForShank(s)
-  if not s.power then return s.fightTime > 3 end
   local gives = (s.level >= 44 and 25 or 15) + 3 * talent(s, "Flash of Steel") - 5
-  return s.power <= 100 + 5 * talent(s, "Vigor") - gives
+  if s:powerAtLeast(101 + 5 * talent(s, "Vigor") - gives) == false then return true end
+  if s.power then return false end
+  for _, key in ipairs(BIG_STRIKES) do if s:sinceCast(key) < 3 then return true end end
+  return false
 end
 
 local function garroteWhy(s)
@@ -105,13 +112,18 @@ end
 --   bleedFirst  function(s): this spec opens with Garrote also when it is alone
 -- Alone the stun of Cheap Shot saves you four seconds of hits (Icy Veins, Warcraft Tavern, Timesaver). In a
 -- group nobody hits you, and the bleed does more (Icy Veins, Maxroll). Before those two hiding only makes
--- you slow, so low levels walk up (Warcraft Tavern, Icy Veins).
+-- you slow, so low levels walk up (Warcraft Tavern, Icy Veins); who is hidden anyway loses nothing by it.
 local function firstStrike(s, bleedFirst)
-  local alone, elite = not s.inGroup, s.target ~= nil and s.target.elite == true
+  local alone, elite = not s.inGroup, s.target and s.target.elite == true
   local bleed = s:known("Garrote") and bleeds(s) and (not alone or elite or bleedFirst(s))
   if alone and not elite and not bleedFirst(s) and dagger(s) and s:known("Ambush") then return "Ambush" end
   if s:known("Cheap Shot") and (not bleed or alone and elite) then return "Cheap Shot" end
-  if bleed then return "Garrote" end
+  if bleed or s.stealthed and s:known("Garrote") and bleeds(s) then return "Garrote" end
+  if s.stealthed and dagger(s) and s:known("Backstab") then return "Backstab" end
+end
+-- The same for a fixed key, which cannot know the enemy or the group of the moment: alone, an enemy like any other.
+local function usualStrike(s, bleedFirst)
+  return firstStrike(setmetatable({ inGroup = false, target = false, killTime = false, stealthed = true }, { __index = s }), bleedFirst)
 end
 
 -- Before the fight and in it: in a group the tank has the enemy before you strike, and Vanish hides you again.
@@ -121,7 +133,7 @@ local function fromHiding(bleedFirst)
     { spell = "Garrote", when = when("Garrote"), why = garroteWhy },
     { spell = "Cheap Shot", when = when("Cheap Shot"), why = "It cannot move or hit for 4 seconds, and you have two combo points." },
     { spell = "Ambush", when = when("Ambush"), why = "From behind, with your dagger: your hardest hit." },
-    { spell = "Backstab", when = function(s) return s.stealthed == true and dagger(s) and not firstStrike(s, bleedFirst) end, why = "From behind, with your dagger: it hits hard." },
+    { spell = "Backstab", when = when("Backstab"), why = "From behind, with your dagger: it hits hard." },
   }
 end
 local function sneak(bleedFirst)
@@ -132,33 +144,46 @@ local function sneak(bleedFirst)
 end
 
 -- What keeps you alive goes before damage. Kick is offered by the engine; these stop a cast while Kick
--- is not ready, or not learned (Icy Veins, Warcraft Tavern).
+-- is not ready, or not learned (Icy Veins, Warcraft Tavern). Gouge only works on an enemy that faces you
+-- (foreverchanges): in a group that is seldom yours, so there it comes last.
+local function mustStop(s) return s.targetCasting == true and s:ready("Kick") ~= true end
+local function facesAway(s) return s.inGroup and s.tanking ~= true end
+-- Many groups are two friends without a tank, and in a fight the game does not say who is one. So not at
+-- once, and not again soon when it did not help: it costs a fifth of what you have.
+local function feintMayHelp(s) return s.inGroup and s.tanking == true and s:timeOnTarget() > 4 and s:sinceCast("Feint") > 30 end
 local SAFETY = {
-  { spell = "Gouge", when = function(s) return s.targetCasting == true and s:ready("Kick") ~= true end, why = "It is casting: this stops it." },
-  { spell = "Kidney Shot", points = 1, when = function(s) return s.targetCasting == true and s:ready("Kick") ~= true end, why = "It is casting: this stops it." },
-  { spell = "Feint", when = function(s) return s.inGroup and s.tanking == true end, why = "It attacks you: this sends it back to the tank." },
+  { spell = "Gouge", when = function(s) return mustStop(s) and not facesAway(s) end, why = "It is casting: this stops it." },
+  { spell = "Kidney Shot", points = 1, when = mustStop, why = "It is casting: this stops it." },
+  { spell = "Gouge", when = mustStop, why = "It is casting: stand in front of it, then this stops it." },
+  { spell = "Feint", when = feintMayHelp, why = "It attacks you: after this it may turn to somebody else." },
   { spell = "Evasion",
     when = function(s)
-      if s.tanking == false then return false end
-      if s.inGroup then return s.tanking == true and s:sinceCast("Feint") < 10 end
-      return (crowd(s) or facing(s) and s.target ~= nil and s.target.elite == true) and s:sinceCast("Cheap Shot") > 4
+      if s.tanking == false or not (crowd(s) or facing(s) and s.target and s.target.elite) then return false end
+      if s.inGroup then return s.tanking == true and (not s:known("Feint") or s:sinceCast("Feint") < 30) end
+      return s:sinceCast("Cheap Shot") > 4
     end,
-    why = function(s) return s.inGroup and "Still on you: dodge half of its hits." or "A dangerous fight: dodge half of the hits for 15 seconds." end },
+    why = function(s) return s.inGroup and "It is still on you: dodge half of its hits." or "A dangerous fight: dodge half of the hits for 15 seconds." end },
 }
 local RIPOSTE = { spell = "Riposte", why = "You parried: hit back hard, and it drops its weapon." }
 local SHANK = { spell = "Shank", when = roomForShank,
-  why = function(s) return s:known("Mutilate") and "It gives you energy, and your poison hurts more for 6 seconds." or "It gives you more energy than it costs." end }
+  why = function(s) return talent(s, "Venom") > 0 and "It gives you energy, and your poison hurts more for 6 seconds." or "It gives you more energy than it costs." end }
 
--- Two points at least on a normal enemy (Maxroll and Warcraft Tavern want 3 to 5, but there the points
--- may die with it), and not on one that is half dead: there the points are for Eviscerate. On a tough one
--- any number, as long as it is never off (Icy Veins, Timesaver).
-local function slice(least)
-  return { spell = "Slice and Dice",
-    when = function(s)
-      return not s:known("Hemorrhage") and facing(s) and s:comboPoints() >= (tough(s) and 1 or least(s)) and s:buffLeft("Slice and Dice") < 2 and lives(s, 12)
-    end,
-    why = "You swing faster, also on the next enemy." }
+-- From two points (Maxroll and Warcraft Tavern want 3 to 5, but the first points buy the most seconds), and
+-- not on an enemy that is half dead: there the points are for Eviscerate.
+-- "Always on, with any number of points" is what Icy Veins and Timesaver say of level 60 and of Mutilate: there
+-- you make points enough. Before, it would eat every one of them: 60 seconds by the ring held no Eviscerate at
+-- all, the main finisher of every guide. So there the next one waits for an Eviscerate.
+local function keepsSlice(s) return mutilates(s) or s.level >= 50 end
+local function sliceDue(s)
+  local left = s:buffLeft("Slice and Dice")
+  return s:known("Slice and Dice") and left ~= nil and left < 2
+    and (keepsSlice(s) or s:sinceCast("Slice and Dice") >= math.min(s:sinceCast("Eviscerate"), s.fightTime))
 end
+local SLICE = { spell = "Slice and Dice", why = "You swing faster, also on the next enemy.",
+  when = function(s)
+    local least = (mutilates(s) or keepsSlice(s) and tough(s)) and 1 or 2
+    return not s:known("Hemorrhage") and facing(s) and s:comboPoints() >= least and sliceDue(s) and lives(s, 12)
+  end }
 local COLD_BLOOD_WHY = "Your next hit is sure to be a critical one: use it for the big one."
 local EVISCERATE = { spell = "Eviscerate", points = 5, why = "Five combo points is the most: spend them on this big hit." }
 -- The points die with the enemy (Maxroll, Warcraft Tavern: from three when it is nearly dead).
@@ -166,9 +191,9 @@ local LAST_HIT = { spell = "Eviscerate", points = 3, when = ending, why = "Your 
 
 -- Where you stand is unknown, so only where somebody else holds the enemy; and only with the talent that
 -- makes it better than Sinister Strike (Timesaver, Method).
-local BACKSTAB = { spell = "Backstab", when = function(s) return s.inGroup and s.tanking == false and dagger(s) and talent(s, "Puncturing Wounds") > 0 end,
-  why = "Stand behind it: with a dagger this hits harder." }
-local STRIKE = { spell = "Sinister Strike", why = "Your main attack: each one adds a combo point." }
+local function backstabs(s) return s.inGroup and s.tanking == false and dagger(s) and talent(s, "Puncturing Wounds") > 0 end
+local BACKSTAB = { spell = "Backstab", when = function(s) return building(s) and backstabs(s) end, why = "Stand behind it: with a dagger this hits harder." }
+local STRIKE_WHY = "Your main attack: each one adds a combo point."
 
 local FILLER = { { label = "Melee", why = "Wait for energy: your swings still hit." } }
 local WALK_UP = { spell = "Sinister Strike", why = "Walk up to it and start with this." }
@@ -203,6 +228,10 @@ local function deadlyNow(s) return s:known("Deadly Poison") and (s.inGroup or s.
 local cripple, numb, wound = utility(false)
 local cripple1, numb1, wound1 = utility(true)
 local FINISHERS = { "Slice and Dice", "Eviscerate", "Expose Armor", "Kidney Shot" }
+local function spendEarly(s, sliceWhy)
+  if sliceDue(s) then return "Slice and Dice", sliceWhy end
+  return "Eviscerate", "With five points: your big hit."
+end
 
 -- bleedFirst  as for firstStrike
 -- spend       function(s): its finisher now, and why; `finishers`, `rows`: its own ones, first
@@ -228,13 +257,20 @@ local function choices(bleedFirst, spend, finishers, rows)
     { id = "opener", name = "First strike", kind = "info", of = { "Cheap Shot", "Garrote", "Ambush", "Sap", "Backstab" },
       pick = function(s)
         local key = firstStrike(s, bleedFirst)
-        if key == "Ambush" then return key, "You carry a dagger: one very hard hit." end
+        if not key then
+          key = usualStrike(s, bleedFirst) or "Backstab"
+          return key, key == "Backstab" and not dagger(s) and "It needs a dagger. With your weapon: walk up, no need to hide."
+            or "Only when you are hidden already. Alone you can walk up, no need to hide."
+        end
         if key == "Garrote" then return key, "It bleeds for a long time." end
-        return "Cheap Shot", "It is stunned while you get your first hits in."
+        if key == "Cheap Shot" then return key, "It is stunned while you get your first hits in." end
+        return key, "You carry a dagger: one very hard hit, from behind."
       end,
       rows = {
         { "Cheap Shot", "Alone, against anything dangerous: it is stunned for 4 seconds." },
-        { "Garrote", "In a group, or on an enemy that lives long: it bleeds. Not on elementals or machines." },
+        { "Garrote", function(s)
+          return (bleedFirst(s) and "Your usual one: it bleeds for a long time." or "In a group, or on an enemy that lives long: it bleeds.") .. " Not on elementals or machines."
+        end },
         { "Ambush", "With a dagger in your right hand, from behind: one very hard hit." },
         { "Backstab", "With a dagger, from behind, until you learn a better first strike." },
         { "Sap", "Two people together: put one to sleep, then fight the other. You stay hidden." },
@@ -247,7 +283,6 @@ local function choices(bleedFirst, spend, finishers, rows)
       }) },
   }
 end
-local EVISCERATE_WHY = "Your big hit."
 
 local CHECKLIST = {
   -- when the client does not list the recipes as spells, the choices above cannot speak
@@ -271,6 +306,8 @@ local function builders(f) return n(f, "Sinister Strike") + n(f, "Backstab") + n
 local function finishers(f)
   return n(f, "Eviscerate") + n(f, "Slice and Dice") + n(f, "Rupture") + n(f, "Death Mark") + n(f, "Expose Armor") + n(f, "Kidney Shot")
 end
+-- Was it there when the fight began? Else the ring never asked for it, and a tip would blame the player.
+local function unused(f, s, key) return s:known(key) and s:sinceCast(key) > (s:cooldown(key) or 0) + f.duration end
 local TIP = {
   points = function(f)
     if builders(f) >= 7 and finishers(f) == 0 then return "An enemy holds five combo points at most: spend them with Eviscerate before you build more." end
@@ -287,12 +324,10 @@ local TIP = {
     if s:known("Shank") and f.duration >= 15 and n(f, "Shank") == 0 then return "Shank gives you more energy than it costs: use it when it is ready." end
   end,
   flurry = function(f, s)
-    if f.targets >= 2 and s:known("Blade Flurry") and n(f, "Blade Flurry") == 0 and s:cooldownLeft("Blade Flurry") == 0 then
-      return "Two enemies: Blade Flurry makes every hit land on both."
-    end
+    if f.targets >= 2 and unused(f, s, "Blade Flurry") then return "Two enemies: Blade Flurry makes every hit land on both." end
   end,
   evasion = function(f, s)
-    if f.targets >= 2 and not s.inGroup and s:known("Evasion") and n(f, "Evasion") == 0 and s:cooldownLeft("Evasion") == 0 and (s.healthPct or 100) < 40 then
+    if f.targets >= 2 and not s.inGroup and unused(f, s, "Evasion") and (s.healthPct or 100) < 40 then
       return "Two enemies on you is what Evasion is for: use it early, not at the last moment."
     end
   end,
@@ -310,15 +345,13 @@ local function poisonMacro(title, poison)
       return id and ("#showtooltip %s\n/use item:%d"):format(name(s, poison), id) or nil
     end }
 end
--- builder, strikes: this spec's strike in the open, and its strikes from hiding, the best first
-local function macros(builder, strikes)
+-- builder: function(s), this spec's strike in the open; bleedFirst: as for firstStrike
+local function macros(builder, bleedFirst)
   return {
-    { name = "CC Pull", about = "Starts the fight: from Stealth your first strike, else your main attack.",
+    { name = "CC Pull", about = "Starts the fight. From Stealth: your best first strike when you are alone. Else your main attack.",
       body = function(s)
-        local first = ""
-        for _, key in ipairs(strikes) do
-          if s:known(key) then first = "[stealth] " .. name(s, key) .. "; " break end
-        end
+        local key = usualStrike(s, bleedFirst)
+        local first = key and "[stealth] " .. name(s, key) .. "; " or ""
         -- a swing on the way in would end Stealth before the strike
         return "#showtooltip\n/startattack [nostealth]\n/cast " .. first .. name(s, builder(s))
       end },
@@ -367,23 +400,25 @@ local ICON = "Interface\\Icons\\"
 local MILESTONES = {
   { level = 10, text = "Your class quest", hint = "Your trainer has it, unless you are Skyborne: it gives a good dagger. Learn Pick Pocket first.", icon = ICON .. "INV_Weapon_ShortBlade_05" },
   { level = 16, text = "Learn to pick locks", hint = "Your trainer teaches Pick Lock and has a quest to practise. Get to 80: the poison quest needs it.", icon = ICON .. "Spell_Nature_MoonKey" },
-  { level = 20, text = "Your poisons", hint = "A quest from your trainer. It needs Pick Pocket and lockpicking 80, and is easier at 22.", icon = ICON .. "Ability_Poisons",
+  { level = 20, text = "Your poisons", hint = "From Mathias Shaw in Stormwind or Shenthul in Orgrimmar. Needs Pick Pocket and lockpicking 80. It poisons you: the next quest cures that.", icon = ICON .. "Ability_Poisons",
     done = function(s) return s:known("Poisons") end },
   { level = 22, text = "Vanish", hint = "Your way out of a lost fight. Each one uses up a Flash Powder: buy five.", icon = ICON .. "Ability_Vanish" },
   { level = 24, text = "Shank", hint = "It gives you energy. It needs a weapon in your left hand.", icon = ICON .. "Ability_Rogue_Eviscerate" },
-  { level = 26, text = "Cheap Shot", hint = "From now on, alone: start from Stealth with it.", icon = ICON .. "Ability_CheapShot" },
-  { level = 30, text = "Choose your way", hint = "Stay Combat, the easiest. Or move your talents to Subtlety: its main attack comes now.", icon = ICON .. "Ability_Marksmanship" },
+  { level = 26, text = "Cheap Shot", hint = "A new strike from Stealth: a dangerous enemy cannot move or hit you for 4 seconds.", icon = ICON .. "Ability_CheapShot" },
+  { level = 30, text = "Choose your way", hint = "Combat is the easiest. Subtlety gets its main attack now, Assassination at 40. A trainer can reset your talents.", icon = ICON .. "Ability_Marksmanship" },
   { level = 40, text = "The big talents", hint = "Your build gets its strongest ability about now. With two daggers, Assassination is a good choice from here on.", icon = ICON .. "Spell_Shadow_ShadowWordDominate" },
-  { level = 50, text = "A class quest for a good reward", hint = "A Simple Request: it starts at Ravenholdt and ends in the Sunken Temple.", icon = ICON .. "INV_Misc_Note_01" },
+  { level = 50, text = "A class quest for a good reward", hint = "A Simple Request, from the Rogue trainer in a big city. The last part is in the Sunken Temple: bring a group.", icon = ICON .. "INV_Misc_Note_01" },
 }
 
 local IV, READ = "https://www.icy-veins.com/wow-forever/", "2026-12-27"
 local CALC = IV .. "rogue-talent-calculator#tc-"
-local function sources(spec, leveling, rotation, talents)
+local function sources(spec, leveling, rotation, talents, overview)
   return {
+    { site = "Icy Veins", for_ = "what changed in December", read = READ, updated = overview, url = IV .. spec .. "-rogue-melee-dps-pve-guide" },
     { site = "Icy Veins", for_ = "leveling", read = READ, updated = leveling, url = IV .. spec .. "-rogue-leveling" },
     { site = "Icy Veins", for_ = "rotation at 60", read = READ, updated = rotation, url = IV .. spec .. "-rogue-melee-dps-pve-rotation-cooldowns-abilities" },
     { site = "Icy Veins", for_ = "talents at 60", read = READ, updated = talents, url = IV .. spec .. "-rogue-melee-dps-pve-spec-builds-talents" },
+    { site = "Icy Veins", for_ = "class quests", read = READ, updated = "2026-11-18", url = IV .. "rogue-class-quests" },
     { site = "Maxroll", for_ = "leveling", read = READ, updated = "2026-12-08", url = "https://maxroll.gg/wow-forever/class-guides/rogue-leveling-guide" },
     { site = "Maxroll", for_ = "level 60", read = READ, updated = "2026-12-10", url = "https://maxroll.gg/wow-forever/class-guides/rogue-endgame-guide" },
     { site = "Warcraft Tavern", for_ = "leveling and talents", read = READ, url = "https://www.warcrafttavern.com/forever/guides/rogue-leveling/" },
@@ -396,12 +431,11 @@ end
 ---------------------------------------------------------------------------
 
 local function never() return false end
-local function two() return 2 end
 local function sinister() return "Sinister Strike" end
 
 ns.RegisterProfile({
   class = "ROGUE", spec = "Combat", default = true, role = "damage", power = "energy", freeDamage = "your melee swings",
-  sources = sources("combat", "2026-11-30", "2026-12-09", "2026-12-09"),
+  sources = sources("combat", "2026-11-30", "2026-12-09", "2026-12-09", "2026-12-18"),
   spells = Kit.spells(SPELLS),
   opener = join({ sneak(never) }, fromHiding(never), { WALK_UP }),
   priority = join(fromHiding(never), SAFETY, {
@@ -410,23 +444,23 @@ ns.RegisterProfile({
     -- not at the first press: with a full bar the extra energy is lost, and in a group the tank needs a moment
     { spell = "Adrenaline Rush", when = function(s) return bigFight(s) and s.fightTime > 3 and (not s.power or s.power < 60) end,
       why = "Your energy comes back twice as fast. Keep it for hard fights." },
-    SHANK,
-    slice(two),
+    SLICE, SHANK,
     { spell = "Cold Blood", points = 5, when = function(s) return facing(s) and tough(s) end, why = COLD_BLOOD_WHY },
-    EVISCERATE, LAST_HIT, BACKSTAB, STRIKE,
+    -- one source: Icy Veins, for its build with a dagger. Its Backstab may give a second point.
+    { spell = "Eviscerate", points = 4, when = backstabs, why = "Four combo points: spend them, Backstab can give two at once." },
+    EVISCERATE, LAST_HIT, BACKSTAB,
+    -- not a cheaper one in between: the energy of Backstab would never come together
+    { spell = "Sinister Strike", when = function(s) return building(s) and not backstabs(s) end, why = STRIKE_WHY },
   }),
   filler = FILLER,
   choices = choices(
     never,
-    function(s)
-      if s:buffLeft("Slice and Dice") == 0 then return "Slice and Dice", "First: you swing faster for the rest of the fight." end
-      return "Eviscerate", EVISCERATE_WHY
-    end, {},
+    function(s) return spendEarly(s, "First, with two points: you swing faster.") end, {},
     { { "Slice and Dice", "First, with two points or more: you swing faster. Not on an enemy that is nearly dead." },
-      { "Eviscerate", "With five points while you already swing faster: a big hit." } }),
+      { "Eviscerate", "With five points, after Slice and Dice: a big hit." } }),
   checklist = CHECKLIST,
   tips = { TIP.points, TIP.flurry, TIP.evasion, TIP.slice, TIP.shank, TIP.early },
-  macros = macros(sinister, { "Cheap Shot", "Garrote" }),
+  macros = macros(sinister, never),
   smart = smart(SPELLS),
   bars = bars({ { "macro:CC Pull", "Sinister Strike" }, { "Eviscerate" }, { "Slice and Dice" }, { "Shank" }, { "Riposte" }, { "Blade Flurry" }, { "Adrenaline Rush" },
     CRIT, { "Expose Armor" }, { "Backstab" }, STEALTH, { "racial:fight" } }),
@@ -454,29 +488,25 @@ local function enough(s) return mutilates(s) and s:comboPoints() >= (coldBloodSo
 
 ns.RegisterProfile({
   class = "ROGUE", spec = "Assassination", role = "damage", power = "energy", freeDamage = "your melee swings",
-  sources = sources("assassination", "2026-11-30", "2026-12-08", "2026-12-09"),
+  sources = sources("assassination", "2026-11-30", "2026-12-08", "2026-12-09", "2026-12-18"),
   spells = Kit.spells(SPELLS, { ["Mutilate"] = { core = true, melee = true, harm = true, builds = 2 } }),
   opener = join({ sneak(mutilateBleed) }, fromHiding(mutilateBleed), { { spell = "Mutilate", why = "Walk up to it and start with both daggers." }, WALK_UP }),
   priority = join(fromHiding(mutilateBleed), SAFETY, {
     RIPOSTE,
-    slice(function(s) return mutilates(s) and 1 or 2 end),
-    SHANK,
+    SLICE, SHANK,
     { spell = "Cold Blood", when = function(s) return facing(s) and tough(s) and s:comboPoints() >= (mutilates(s) and 4 or 5) end, why = COLD_BLOOD_WHY },
     { spell = "Eviscerate", when = enough, why = "Enough combo points: spend them on this big hit." },
     EVISCERATE, LAST_HIT,
-    { spell = "Mutilate", why = "Both daggers at once, for two combo points. Poison makes it hit much harder." },
+    { spell = "Mutilate", when = building, why = "Both daggers at once, for two combo points. Poison makes it hit much harder." },
     BACKSTAB,
     -- With daggers it waits for the energy of Mutilate: a cheaper strike each time would never get there.
     -- Enough energy and still no Mutilate means that the left hand holds no dagger.
-    { spell = "Sinister Strike", when = function(s) return not mutilates(s) or s:powerAtLeast(60) == true end, why = STRIKE.why },
+    { spell = "Sinister Strike", when = function(s) return building(s) and (not mutilates(s) or s:powerAtLeast(60) == true) end, why = STRIKE_WHY },
   }),
   filler = FILLER,
   choices = choices(
     mutilateBleed,
-    function(s)
-      if s:buffLeft("Slice and Dice") == 0 then return "Slice and Dice", "First: faster swings mean more poison." end
-      return "Eviscerate", EVISCERATE_WHY
-    end, {},
+    function(s) return spendEarly(s, "First: faster swings mean more poison.") end, {},
     { { "Slice and Dice", "First: faster swings also mean more poison." },
       { "Eviscerate", "While you already swing faster: from three points with Mutilate, before that with five." } }),
   checklist = join(CHECKLIST, {
@@ -487,9 +517,9 @@ ns.RegisterProfile({
     function(f, s) if mutilates(s) and n(f, "Sinister Strike") > n(f, "Mutilate") then return "Mutilate gives two combo points at once: wait for its energy instead of using Sinister Strike." end end,
     TIP.evasion, TIP.slice, TIP.shank,
     function(f, s)
-      if f.elite and s:known("Cold Blood") and n(f, "Cold Blood") == 0 and s:cooldownLeft("Cold Blood") == 0 then return "Cold Blood was ready: press it just before a big Eviscerate." end
+      if f.elite and n(f, "Eviscerate") > 0 and unused(f, s, "Cold Blood") then return "Cold Blood was ready: press it just before a big Eviscerate." end
     end },
-  macros = macros(function(s) return mutilates(s) and "Mutilate" or "Sinister Strike" end, { "Garrote", "Cheap Shot" }),
+  macros = macros(function(s) return mutilates(s) and "Mutilate" or "Sinister Strike" end, mutilateBleed),
   smart = smart(SPELLS),
   bars = bars({ { "macro:CC Pull", "Mutilate", "Sinister Strike" }, { "Eviscerate" }, { "Slice and Dice" }, { "Shank" }, CRIT, { "Sinister Strike" }, { "Riposte" },
     { "Expose Armor" }, { "Backstab" }, STEALTH, { "racial:fight" } }),
@@ -513,7 +543,9 @@ ns.RegisterProfile({
 
 local SHADOWS = {
   ["Hemorrhage"] = { core = true, melee = true, harm = true, builds = 1, mark = 15 },
-  -- Not `stealth`: Ghostly Strike lets it work without. Two points with Initiative, which both builds take.
+  -- Not `stealth`: Ghostly Strike lets it work without. Two points is right from three points in Initiative
+  -- (level 22 or 23 in both builds) and one too many before. `builds` is one number, so the same goes for the
+  -- third point of Cheap Shot then, and the two of Shank with a full Boot Knife: those are not counted.
   ["Garrote"]    = { melee = true, harm = true, builds = 2, debuff = SPELLS["Garrote"].debuff },
   ["Ghostly Strike"] = { melee = true, harm = true, builds = 1 },
   ["Premeditation"] = { builds = 2, offGcd = true },
@@ -522,13 +554,16 @@ local SHADOWS = {
   ["Preparation"] = { self = true },
 }
 local function always() return true end
-local function garroteLow(s) return bleeds(s) and s:debuffLeft("Garrote") < 3 and lives(s, 9) end
+local function garroteLow(s) return s:known("Garrote") and bleeds(s) and s:debuffLeft("Garrote") < 3 and lives(s, 9) end
+-- With more points there is no room for the ones Garrote gives, and its seven seconds run out.
+local function opensGarrote(s) return garroteLow(s) and s:comboPoints() <= 2 end
 local function ruptureLow(s) return s:known("Hemorrhage") and bleeds(s) and s:debuffLeft("Rupture") < 2 end
+local DEATH_MARK_WHY = "It saves up part of your damage for 6 seconds, then deals that again. More points save more."
 local RUPTURE_WHY = "It bleeds for a long time: armor does not help against that."
 
 ns.RegisterProfile({
   class = "ROGUE", spec = "Subtlety", role = "damage", power = "energy", freeDamage = "your melee swings",
-  sources = sources("subtlety", "2026-11-04", "2026-11-04", "2026-11-04"),
+  sources = sources("subtlety", "2026-11-04", "2026-11-04", "2026-11-04", "2026-12-04"),
   spells = Kit.spells(SPELLS, SHADOWS),
   opener = join({ sneak(always) }, fromHiding(always), { { spell = "Hemorrhage", why = "Walk up to it and start with this." }, WALK_UP }),
   priority = join(fromHiding(always), SAFETY, {
@@ -539,41 +574,41 @@ ns.RegisterProfile({
       why = function(s) return talent(s, "Boot Knife") > 0 and "It gives you energy, and often two combo points." or SHANK.why(s) end },
     { spell = "Premeditation", when = function(s) return facing(s) and tough(s) and s:comboPoints() <= 3 end, why = "Two combo points for nothing." },
     -- In a tough fight the bleed first: Death Mark counts it double (Icy Veins, Warcraft Tavern, Timesaver).
-    -- A normal enemy dies before that pays, so there Death Mark goes first (Maxroll, Icy Veins' leveling page).
-    { spell = "Rupture", points = 4, when = function(s) return tough(s) and ruptureLow(s) end, why = RUPTURE_WHY },
-    { spell = "Death Mark", points = 4, when = function(s) return lives(s, 6) end, why = "It saves up your damage of the next 6 seconds and deals it again." },
+    -- Only once a talent makes it last: before, it is over so soon that it takes every point, and Death Mark is
+    -- the main finisher (Maxroll, Icy Veins' leveling page). A normal enemy dies before the bleed pays.
+    { spell = "Rupture", points = 4, when = function(s) return tough(s) and talent(s, "Blood Splatter") > 0 and ruptureLow(s) end, why = RUPTURE_WHY },
+    { spell = "Death Mark", points = 4, when = function(s) return lives(s, 6) end, why = DEATH_MARK_WHY },
     { spell = "Rupture", points = 4, when = function(s) return ruptureLow(s) and lives(s, 10) end, why = RUPTURE_WHY },
     -- No Slice and Dice once you have Hemorrhage: Maxroll and the newest Icy Veins page (4 December) dropped it.
-    slice(two),
+    SLICE,
     EVISCERATE, LAST_HIT,
     { spell = "Ghostly Strike",
-      -- with more points there is no room for the ones Garrote gives, and its seven seconds run out
-      when = function(s) return s:known("Garrote") and garroteLow(s) and s:comboPoints() <= 2 or not s.inGroup and crowd(s) and s:comboPoints() <= 4 end,
-      why = function(s) return garroteLow(s) and "You dodge more, and Garrote works without Stealth for 7 seconds." or "You dodge more for 7 seconds." end },
+      when = function(s) return opensGarrote(s) or not s.inGroup and crowd(s) and building(s) end,
+      why = function(s) return opensGarrote(s) and "You dodge more, and Garrote works without Stealth for 7 seconds." or "You dodge more for 7 seconds." end },
     BACKSTAB,
-    { spell = "Hemorrhage", why = "Your main attack: cheap, from any side, and it adds a combo point." },
-    { spell = "Sinister Strike", when = function(s) return not s:known("Hemorrhage") end, why = STRIKE.why },
+    { spell = "Hemorrhage", when = building, why = "Your main attack: cheap, from any side, and it adds a combo point." },
+    { spell = "Sinister Strike", when = function(s) return building(s) and not s:known("Hemorrhage") end, why = STRIKE_WHY },
   }),
   filler = FILLER,
   choices = choices(
     always,
     function(s)
-      if s:known("Death Mark") then return "Death Mark", "It saves up your damage and deals it again." end
+      if s:known("Death Mark") then return "Death Mark", DEATH_MARK_WHY end
       if s:known("Hemorrhage") then return "Rupture", "It bleeds, and your main attack makes that stronger." end
-      if s:buffLeft("Slice and Dice") == 0 then return "Slice and Dice", "First: you swing faster for the rest of the fight." end
-      return "Eviscerate", EVISCERATE_WHY
+      return spendEarly(s, "First, with two points: you swing faster.")
     end, { "Rupture", "Death Mark" },
     { { "Death Mark", "With four or five points, every time it is ready." },
       { "Rupture", "With four or five points, on an enemy that lives long. Keep it on in a dungeon." },
       { "Eviscerate", "With five points when nothing else fits, or when the enemy is nearly dead." },
-      { "Slice and Dice", "Until you learn Hemorrhage: you swing faster." } }),
+      { "Slice and Dice", "Until you learn Hemorrhage, with two points or more: you swing faster." } }),
   checklist = CHECKLIST,
   tips = { TIP.points,
     function(f, s) if s:known("Hemorrhage") and n(f, "Sinister Strike") >= 2 then return "Hemorrhage does the work of Sinister Strike for less energy, and hits harder." end end,
-    function(f, s) if s:known("Death Mark") and f.elite and f.duration >= 20 and n(f, "Death Mark") <= 1 then return "Death Mark is ready again after 10 seconds: use it with four or five combo points." end end,
+    function(f, s) if s:known("Death Mark") and f.elite and f.duration >= 20 and n(f, "Death Mark") <= 1 and n(f, "Rupture") > n(f, "Death Mark") then return "Death Mark is ready again after 10 seconds: use it with four or five combo points." end end,
     TIP.evasion, TIP.shank,
-    function(f) if n(f, "Rupture") > 0 and f.duration < 12 then return "It died before Rupture did its work: use Eviscerate on weak enemies." end end },
-  macros = macros(function(s) return s:known("Hemorrhage") and "Hemorrhage" or "Sinister Strike" end, { "Garrote", "Cheap Shot" }),
+    -- not at one: until the coach knows how long your fights take, the ring asks for it too
+    function(f) if n(f, "Rupture") >= 2 and f.duration < 12 then return "It died before Rupture did its work: use Eviscerate on weak enemies." end end },
+  macros = macros(function(s) return s:known("Hemorrhage") and "Hemorrhage" or "Sinister Strike" end, always),
   smart = smart(SPELLS, SHADOWS),
   bars = bars({ { "macro:CC Pull", "Hemorrhage", "Sinister Strike" }, { "Eviscerate" }, { "Death Mark", "Slice and Dice" }, { "Shank" }, { "Rupture" }, { "Ghostly Strike" },
     { "Garrote" }, { "Premeditation" }, { "Preparation" }, { "Backstab" }, STEALTH, { "racial:fight" } }),
