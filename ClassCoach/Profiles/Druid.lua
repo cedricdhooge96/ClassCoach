@@ -63,10 +63,10 @@ local FERAL = {
   ["Demoralizing Roar"] = { form = "bear", harm = true, mark = 30 },
   ["Growl"]             = { form = "bear", harm = true, offGcd = true },
   ["Enrage"]            = { form = "bear", buff = 10, offGcd = true },
-  -- Both stop a cast, but have no `interrupt`: the engine would then send a cat into Bear Form for it,
-  -- and the cast is over before the rage is there.
-  ["Bash"]              = { form = "bear", melee = true, harm = true },
-  ["Feral Charge"]      = { form = { "bear", "cat" }, harm = true, offGcd = true, cdTime = function(s) return s.form == "cat" and 30 or 15 end },
+  -- Only for who is a bear already: after a change of form the cast is over before the rage is there.
+  ["Bash"]              = { form = "bear", melee = true, harm = true, interrupt = function(s) return s.form == "bear" and s.inMelee ~= false end },
+  ["Feral Charge"]      = { form = { "bear", "cat" }, harm = true, offGcd = true,
+    interrupt = function(s) return s.form == "bear" and s:inRange("Feral Charge") == true end, cdTime = function(s) return s.form == "cat" and 30 or 15 end },
   ["Frenzied Regeneration"] = { form = "bear", self = true },
   ["Challenging Roar"]  = { form = "bear", harm = true },
 }
@@ -109,13 +109,13 @@ local THORNS = { id = "thorns", name = "Thorns", of = { "Thorns" },
     if not s.inGroup or not who.role and who.class == "WARRIOR" then return "Thorns", "Enemies that hit them hurt themselves." end
   end }
 
--- A caster stands without a form in a fight, and no choice can say "none": so this one only explains.
+-- "info": in a fight a caster stands without one, so no form is ever missing.
 local CASTER_FORM = { id = "form", name = "form", kind = "info",
   of = { "Moonkin Form", "Travel Form", "Dire Bear Form", "Bear Form", "Cat Form", "Aquatic Form" },
   pick = function(s)
     if s:known("Moonkin Form") then return "Moonkin Form", "In every fight: 10% more damage and much more armor." end
-    if s:known("Travel Form") then return "Travel Form", "Between fights, outdoors: you run 40% faster. In a fight: no form." end
-    return "Bear Form", "Only when an enemy beats on you: more health and armor. Else no form, your spells need none."
+    if s:known("Travel Form") and not s.inCombat then return "Travel Form", "Between fights, outdoors: you run 40% faster. In a fight: no form." end
+    return false, "In a fight no form: your spells need none."
   end,
   rows = {
     { "Moonkin Form", "For damage, in every fight. You cannot heal in it: not when you are the healer." },
@@ -264,8 +264,6 @@ local WITHOUT_A_FORM = {
 }
 
 local BEAR = {
-  { spell = "Feral Charge", form = "bear", when = function(s) return s.targetCasting == true and s:inRange("Feral Charge") == true end, why = "The enemy is casting: this stops it." },
-  { spell = "Bash", form = "bear", when = function(s) return s.targetCasting == true and s.inMelee ~= false end, why = "The enemy is casting: this stuns it." },
   { spell = "Growl", form = "bear", when = function(s) return s.role == "tank" and s.inGroup and s.tanking == false end, why = "It hits somebody else: bring it back to you." },
   { spell = "Enrage", when = enrages, why = "30 rage, but less armor for 10 seconds. Best right at the start." },
   { spell = "Barkskin", form = "bear", when = function(s) return s.inMelee ~= false and (s:enemies() >= 2 or tough(s)) end,
