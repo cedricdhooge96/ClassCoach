@@ -664,7 +664,7 @@ local function tick()
     view.status = Engine.advice(profile, s)
     view.statusKind = (s.manaLevel == "low" or (s.barPage and s.barPage ~= 1)) and "warn" or nil
   else
-    local missing = Engine.checklist(profile, s, { drinkAt = ClassCoachDB.drinkAt })
+    local missing = Engine.checklist(profile, s, { drinkAt = ClassCoachDB.drinkAt, putAway = ClassCoachCharDB.putAway })
     view.missing = missing
     if s.dead then
       view.status = "You are dead: walk to your body."

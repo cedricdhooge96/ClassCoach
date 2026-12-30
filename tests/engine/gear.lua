@@ -151,6 +151,10 @@ local ALSO = "Your weapon is also old for your level."
 item(100, SWORD, 17)
 check("an old weapon is named next to the hard enemy", threat(6):find(ALSO, 1, true) ~= nil and threat(3):find(ALSO, 1, true) ~= nil and threat(0, { elite = true }):find(ALSO, 1, true) ~= nil, threat(3))
 check("...not next to an easy one", threat(1) == "" and not threat(-12):find("weapon", 1, true), threat(-12))
+threat(3); local before = ns.C.lastView.missing[1].hint
+ClassCoachCharDB.putAway["weapon 100"] = true; threat(3)
+check("...and not when you put the line about it away", before:find(ALSO, 1, true) ~= nil and not ns.C.lastView.missing[1].hint:find(ALSO, 1, true), ns.C.lastView.missing[1].hint)
+ClassCoachCharDB.putAway = {}
 M.P.broken = { [16] = true }
 check("a broken one", threat(3):find("Some of your gear is also broken.", 1, true) ~= nil and not threat(3):find(ALSO, 1, true), threat(3))
 M.P.broken = nil; item(100, SWORD, 25)

@@ -131,16 +131,18 @@ local function oldWeapon(profile, s)
 end
 
 -- Your gear as a part of why an enemy is hard, for the end of a sentence about that enemy.
-local function gearToo(profile, s)
+-- Who put the line about this weapon away does not want to hear it at every enemy either.
+local function gearToo(profile, s, putAway)
   for _, item in pairs(s.journey and s.journey.worn or {}) do
     if item and item.broken then return " Some of your gear is also broken." end
   end
-  return oldWeapon(profile, s) and " Your weapon is also old for your level." or ""
+  local weapon = oldWeapon(profile, s)
+  return weapon and not (putAway or {})["weapon " .. weapon.id] and " Your weapon is also old for your level." or ""
 end
 
 -- "Should I fight this?": the targeted enemy against your level.
 -- Returns one checklist item, or nil when it is a fair fight (or unknown).
-function Engine.threat(s, profile)
+function Engine.threat(s, profile, putAway)
   local t = s.target
   if not t or not t.exists or not t.hostile or t.dead or type(t.level) ~= "number" then return nil end
   local diff = t.level - s.level
@@ -152,15 +154,15 @@ function Engine.threat(s, profile)
   if t.level < 0 or diff >= 5 then
     return { kind = "danger", text = t.level < 0 and "Far above your level" or (diff .. " levels above you"),
       badge = t.level < 0 and "??" or ("+" .. diff), icon = ICON.skull,
-      hint = "Red: it hits very hard and you miss more. Walk away." .. gearToo(profile, s) }
+      hint = "Red: it hits very hard and you miss more. Walk away." .. gearToo(profile, s, putAway) }
   end
   if t.elite and not s.inGroup and diff >= -3 then
     return { kind = "danger", text = "Elite enemy", badge = diff > 0 and ("+" .. diff) or nil, icon = ICON.elite,
-      hint = "Elites are far tougher than a normal enemy of the same level. Skip it or bring a friend." .. gearToo(profile, s) }
+      hint = "Elites are far tougher than a normal enemy of the same level. Skip it or bring a friend." .. gearToo(profile, s, putAway) }
   end
   if diff >= 3 then
     return { text = diff .. " levels above you", badge = "+" .. diff, icon = ICON.skull,
-      hint = "Orange: you will miss more and it hits harder. Go in at full health and mana, or pick something closer to your level." .. gearToo(profile, s) }
+      hint = "Orange: you will miss more and it hits harder. Go in at full health and mana, or pick something closer to your level." .. gearToo(profile, s, putAway) }
   end
   if t.level <= greyLevel(s.level) then
     return { kind = "info", text = "Grey to you: no XP", icon = ICON.grey,
@@ -179,7 +181,7 @@ function Engine.checklist(profile, s, options)
     missing[#missing + 1] = { kind = "danger", text = "Main bar is on page " .. s.barPage, badge = "P" .. s.barPage, icon = ICON.page,
       hint = "Your spells are on page 1. Press Shift+1 to go back. /coach pages stops Shift+number from switching pages." }
   end
-  local threat = Engine.threat(s, profile)
+  local threat = Engine.threat(s, profile, options.putAway)
   if threat and not threat.soft then missing[#missing + 1] = threat end
   for _, entry in ipairs(profile.checklist) do
     if not entry.tip then
