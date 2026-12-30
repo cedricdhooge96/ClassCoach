@@ -255,6 +255,12 @@ check("what a trainer teaches: nothing about buying it", recipe("Tailoring", 230
 check("/coach professions says it too", table.concat(E.professionReport({ { name = "Alchemy", skill = 200, max = 225, primary = true } }, "Mage",
   { class = "MAGE", faction = "Horde", professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks }), "\n"):find("Buy the recipe from Glyx Brewright in Booty Bay", 1, true) ~= nil)
 
+local page = E.professionReport({}, "Mage", { class = "MAGE", professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks })
+page = table.concat(page, "\n"):match("open (%u%l+)%.") or ""
+local there = false
+for _, p in ipairs(ns.Window.PAGES) do there = there or p.name == page end
+check("the page it sends you to for another goal exists", there, page)
+
 -- The hint of the first thing to do is drawn under the list, about 40 letters a line: three or four lines, not nine
 local function short(what, hint) if #hint > 150 then check(what .. " explains itself in a few lines", false, #hint .. ": " .. hint) end end
 for _, m in ipairs(data.milestones) do

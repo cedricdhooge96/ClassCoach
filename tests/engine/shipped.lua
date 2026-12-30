@@ -41,6 +41,11 @@ for _, p in ipairs(ns.Profiles.list) do
       if not talents[ns.API.talentKey(step.name)] then check(p.class .. " " .. b.name .. ": a talent of Forever", false, step.name) end
     end
   end
+  if p.group then   -- a line that asks for a spell under a name the profile does not have never shows
+    local s = ns.Engine.newState({ level = 60, spells = setmetatable({}, { __index = function(_, key) return p.spells[key] end }), meta = p.spells, check = {} })
+    local said = type(p.group) == "function" and p.group(s) or type(p.group) == "string" and p.group
+    check(p.class .. "/" .. p.spec .. ": its line for a dungeon group shows at 60", type(said) == "string" and #said > 0, tostring(said))
+  end
   local sites = {}
   for _, src in ipairs(p.sources) do if src.url and src.read then sites[src.site] = true end end
   local first = next(sites)

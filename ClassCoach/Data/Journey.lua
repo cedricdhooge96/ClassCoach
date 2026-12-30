@@ -94,9 +94,9 @@ ns.JourneyData = {
     { id = "hyjal", text = "the quests of Mount Hyjal", why = "They give gear and gold, and they lead you to the raid entrances." },
     { id = "amulet", text = "the Drakefire Amulet", item = "Drakefire Amulet", why = "A long quest, partly with a group. You need it only for the raid Onyxia's Lair." },
     { id = "dungeons", text = "dungeons, for better gear", why = "Take what is better in your weakest slot. Your mouse here: which dungeons." },
-    { id = "raid", text = "the raid Barrow Deeps", why = "Ten players, and nobody needs a key: the easiest first raid." },
+    { id = "raid", text = "the raid Barrow Deeps", why = "Ten players, and nobody needs a key: a good first raid." },
   },
-  week = "Every week you can do each raid again, and Dire Maul and Gadgetzan have quests that come back.",
+  week = "Every week you can do each raid again. One guide also names weekly quests in Dire Maul and Gadgetzan.",
 
   -- What you do in a dungeon group, by role: `why` stands on the journey list, the rest in its tooltip and on the page
   -- "What to use". `stops`: only for who can stop a cast. All of it but the numbers stands in at least two guides (Lore
@@ -109,7 +109,7 @@ ns.JourneyData = {
       { "It casts a spell? Stop it: the ring shows your key.", stops = true } },
     tank = { name = "tank", why = "One group of enemies at a time. Before each pull, look at the healer's mana.",
       { "Look at the healer's mana before every pull. One group at a time, and look for enemies that walk around." },
-      { "Right-click your target to put a skull on it: that one dies first." },
+      { "Target an enemy and right-click its picture (not the enemy itself) to put a skull on it: that one dies first." },
       { "Something runs to the healer? Bring that one back first." },
       { "To see how well you hold your target as a number, type /console threatShowNumeric 1" } },
     heal = { name = "healer", why = "The tank first, then yourself, then the others.",

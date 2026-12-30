@@ -533,7 +533,7 @@ local AFFLICTION_DEMON = {
 
 -- The line of this class in the card "Your job" of a dungeon group.
 local function GROUP(s)
-  return s:known("Create Healthstone") and "Give everybody a Healthstone."
+  return s.level >= 10 and "Give everybody a Healthstone."
     .. (s:known("Hellfire") and " Hellfire hurts you too: only when the healer agrees." or "") or nil
 end
 
