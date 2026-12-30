@@ -40,6 +40,13 @@ ClassCoachCharDB.specChoice = "auto"; D.look(ns, 3)
 check("and back to what your talents say", spec(ns) == "Mender", spec(ns))
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
 
+-- A respec: with every point taken back the old spec must not hold on (a Mage going from Arcane to Frost)
+local before = spec(ns)
+talents({ ["Common Ground"] = 0, ["Soft Hands"] = 0 }); M.fire("PLAYER_TALENT_UPDATE"); D.look(ns, 3)
+check("a respec: the default profile until your points say more", before == "Mender" and spec(ns) ~= "Mender", spec(ns))
+talents({ ["Common Ground"] = 2, ["Soft Hands"] = 0 }); M.fire("PLAYER_TALENT_UPDATE"); D.look(ns, 3)
+check("also with the first shared points", spec(ns) ~= "Mender", spec(ns))
+
 -- 4. Every class of the addon: a finished build picks its own profile
 ns = T.load()
 for _, p in ipairs(ns.Profiles.list) do

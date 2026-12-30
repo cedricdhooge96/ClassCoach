@@ -62,6 +62,8 @@ local function chooseProfile()
   C.specSeen = choice
   local have = API.talents()
   for _, t in ipairs(have and have.list or {}) do t.rank = t.bought end   -- not a point you clicked and may undo
+  -- After a respec every spec ties, and the old one would win it at the moment you pick your new points.
+  if have and have.spent == 0 then ClassCoachCharDB.specUsed = nil end
   local profile, why = Profiles.choose(class, choice ~= "auto" and choice or nil,
     have and function(p) return Engine.pointsOutside(buildsFor(p), have) end, ClassCoachCharDB.specUsed)
   if profile ~= C.profile then C.manaLevel = nil end
