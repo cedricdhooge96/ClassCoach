@@ -209,7 +209,7 @@ ns.SpellData = {
     ["Mind-numbing Poison II"] = { ids = { 8694 }, level = 38 },
     ["Mind-numbing Poison III"] = { ids = { 11400 }, level = 52 },
     ["Mutilate"] = { ids = { 399956, 1241582, 1241584 }, level = 40, talent = true },
-    ["Pick Lock"] = { ids = { 1804 }, level = 1 },
+    ["Pick Lock"] = { ids = { 1804 }, level = 16 },
     ["Pick Pocket"] = { ids = { 921 }, level = 4 },
     ["Poised"] = { ids = { 1328825 }, level = 18 },
     ["Poisons"] = { ids = { 2842 }, level = 20, taughtBy = "quest" },

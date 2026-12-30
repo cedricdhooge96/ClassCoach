@@ -39,6 +39,8 @@ QUESTS = {"Summon Imp", "Holy Light", "Cat Form", "Claw", "Prowl", "Rip", "Growl
 # the others nobody says it.
 TOP_RANKS = dict.fromkeys(["Arcane Missiles", "Fireball", "Eviscerate", "Backstab", "Feint", "Holy Light",
                            "Blessing of Might", "Blessing of Wisdom"], "book") | {"Conjure Water": "quest"}
+# The site has the client's own level 1, the trainer teaches it at 16 (Warcraft Tavern and Maxroll, read 27 December 2026).
+LEVELS = {"Pick Lock": 16}
 # The game's own names (UnitRace's second answer). Both kinds of Skyborne are "Skyborne" there.
 RACES = {"Night Elf": "NightElf", "Undead": "Scourge", "High Order Skyborne": "Skyborne", "Windshaper Skyborne": "Skyborne"}
 
@@ -100,6 +102,7 @@ def spells(html, cls):
         elif spell["level"] != 1 and not spell["talent"] and not sold[0]:
             spell["taughtBy"] = "unknown" if name in UNKNOWN else "quest"
         if any(sold) and not sold[-1]: spell["topRank"] = TOP_RANKS.get(name, "unknown")
+        spell["level"] = LEVELS.get(name, spell["level"])
     if len(book) < 20 or not prices:
         raise Broken(f"{len(book)} spells and {len(prices)} prices read (if the page looks well in a browser, its format changed: fix spells())")
     day = re.search(r'"data-updated":"spellbook","data-stamp":"[^"]*?(\d{4}-\d\d-\d\d)', text)

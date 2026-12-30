@@ -43,6 +43,11 @@ class Reading(unittest.TestCase):
         self.assertEqual((None, None, ["Gnome", "Human", "Skyborne"]), got("mage", "Portal: Stormwind"))
         self.assertEqual((None, None, None), got("shaman", "Riptide"))
 
+    def test_a_level_the_site_has_wrong(self):
+        rogue = self.table["rogue"]
+        site = page("rogue", rogue | {"Pick Lock": rogue["Pick Lock"] | {"level": 1}})
+        self.assertEqual(rogue, forever.spells(site, "rogue")[0])
+
     def test_a_label_or_a_text_is_no_change(self):
         other = page("mage", self.table["mage"]).replace('\\"status\\":\\"same\\"', '\\"status\\":\\"changed\\"').replace("Hits.", "Hits hard.")
         self.assertNotEqual(page("mage", self.table["mage"]), other)
