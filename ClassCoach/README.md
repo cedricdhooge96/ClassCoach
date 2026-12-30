@@ -112,5 +112,4 @@ If a mistake is hard to find, you can record a **debug trace**. It is off until 
 - The profession steps follow the Forever guides on **wow-professions.com**.
 - The advice on Legacy points follows **Method**, **Icy Veins** and **Spawnwise**; its page names them, with their dates.
 - The guides behind each class are named on the page *What to use*, with their dates.
-- Fonts (optional, off by default): **Inter** by The Inter Project Authors and **Marcellus** by Astigmatic, both under the SIL Open Font License. The licences are in the folder `Fonts`.
 - ClassCoach itself: MIT License.

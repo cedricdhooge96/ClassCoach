@@ -63,13 +63,13 @@ local function slot(f, ringed)
     edge:SetPoint("TOPLEFT", -3, 3)
     edge:SetPoint("BOTTOMRIGHT", 3, -3)
     s.edge = S.shape(edge, "ring_bold", "OVERLAY")
-    s.badgeText = S.text(edge, "bold", 11, S.COLORS.ink, "OUTLINE")
+    s.badgeText = S.text(edge, 11, S.COLORS.ink, "OUTLINE")
     s.badgeText:SetPoint("CENTER")
     s.badgeText:SetJustifyH("CENTER")
   end
   s.key = S.badge(s, 15)
   s.key:SetPoint("BOTTOMRIGHT", 7, -6)
-  s.timer = S.text(s, "body", 11, S.COLORS.ink, "OUTLINE")
+  s.timer = S.text(s, 11, S.COLORS.ink, "OUTLINE")
   s.timer:SetJustifyH("CENTER")
   s.timer:SetPoint("TOP", s, "BOTTOM", 0, -3)
   s:EnableMouse(true)
@@ -106,7 +106,7 @@ local function dotIcon(f)
     end
     d.sweep = sweep
   end
-  d.timer = S.text(d, "body", 10, S.COLORS.ink, "OUTLINE")
+  d.timer = S.text(d, 10, S.COLORS.ink, "OUTLINE")
   d.timer:SetJustifyH("CENTER")
   d.timer:SetPoint("TOP", d, "BOTTOM", 0, -2)
   d:Hide()
@@ -207,7 +207,7 @@ function Panel.create(charDB, db)
   barBg:SetPoint("TOPLEFT", -1, 1)
   barBg:SetPoint("BOTTOMRIGHT", 1, -1)
   barBg:SetColorTexture(C.dark[1], C.dark[2], C.dark[3], 0.9)
-  local barText = S.text(bar, "body", 11, C.ink, "OUTLINE")
+  local barText = S.text(bar, 11, C.ink, "OUTLINE")
   barText:SetPoint("LEFT", bar, "RIGHT", 6, 0)
   f.bar, f.barText = bar, barText
 
@@ -232,9 +232,9 @@ function Panel.create(charDB, db)
   -- Above the ring: your damage over time on this enemy
   f.dotIcons = {}
   for i = 1, MAX_DOTS do f.dotIcons[i] = dotIcon(f) end
-  f.leftLabel = S.text(f, "body", 11, C.muted, "OUTLINE")
+  f.leftLabel = S.text(f, 11, C.muted, "OUTLINE")
   f.leftLabel:SetJustifyH("RIGHT")
-  f.chainLabel = S.text(f, "body", 11, C.muted, "OUTLINE")
+  f.chainLabel = S.text(f, 11, C.muted, "OUTLINE")
 
   -- Under the ring: a dark plate, then the name, why, and whatever else needs saying
   local words = CreateFrame("Frame", nil, f)
@@ -242,17 +242,17 @@ function Panel.create(charDB, db)
   words:SetPoint("TOP", f, "CENTER", 0, -62)
   f.words = words
   S.skin(words)
-  local function line(plate, face, size, color)
-    local fs = S.text(plate, face, size, color)
+  local function line(plate, size, color)
+    local fs = S.text(plate, size, color)
     fs:SetWidth(TEXT_WIDTH - 20)
     fs:SetJustifyH("CENTER")
     fs:SetWordWrap(true)
     return fs
   end
-  f.name = line(words, "title", 19, C.ink)
-  f.why = line(words, "body", 12, C.ink)
-  f.status = line(words, "body", 12, C.warn)
-  f.dots = line(words, "body", 11, C.muted)
+  f.name = line(words, 19, C.ink)
+  f.why = line(words, 12, C.ink)
+  f.status = line(words, 12, C.warn)
+  f.dots = line(words, 11, C.muted)
 
   -- Above the ring, growing up: the fight report, a level-up, what the demo plays. Under the
   -- ring its last lines, the goal for the next fight among them, ended behind the action bars.
@@ -261,8 +261,8 @@ function Panel.create(charDB, db)
   note:SetPoint("BOTTOM", f, "TOP", 0, NOTE_ABOVE)
   f.note = note
   S.skin(note)
-  f.msg = line(note, "body", 12, C.ink)
-  f.hint = line(note, "body", 11, C.muted)
+  f.msg = line(note, 12, C.ink)
+  f.hint = line(note, 11, C.muted)
   f.demoEnd = S.button(note, "", 170)
   f.demoEnd:SetPoint("BOTTOM", note, "BOTTOM", 0, 8)
   S.on(f.demoEnd, "OnClick", function() if Panel.demo then Panel.demo.click() end end)
@@ -294,7 +294,7 @@ local function place(fs, y, value, gap)
     fs:Hide()
     return y
   end
-  ns.Style.set(fs, value)
+  fs:SetText(value)
   fs:SetPoint("TOP", fs:GetParent(), "TOP", 0, y)
   fs:Show()
   return y - (fs:GetStringHeight() or 12) - (gap or 4)
@@ -603,7 +603,7 @@ function Panel.render(view)
   if Panel.msgUntil and GetTime() > Panel.msgUntil then Panel.msgUntil = nil end
   local demo = Panel.demo
   f.demoEnd:SetShown(demo ~= nil)
-  if demo then S.set(f.demoEnd.label, demo.label) end
+  if demo then f.demoEnd.label:SetText(demo.label) end
   fillPlate(f.note, db, { { f.msg, Panel.msgUntil and Panel.msgText },
     { f.hint, demo and not db.locked and "Drag the ring to move the coach" } }, demo and 32)
 end

@@ -1,4 +1,4 @@
--- The ring: fonts, the cue, the lit bar button, click to cast, the demo
+-- The ring: its texts, the cue, the lit bar button, click to cast, the demo
 local T = ...
 local M = T.M
 M.readable.mana = "rest"   -- this test sets your mana and looks at the advice that follows
@@ -23,74 +23,15 @@ local ns = load()
 local f = tick(ns)
 local C = ns.Style.COLORS
 
--- Text: the game's own fonts unless you ask for ClassCoach's typefaces
-check("by default every text is one of the game's own fonts, picked by size, and no font file is set on it",
-  f.name.template == "GameFontHighlightLarge" and f.why.template == "GameFontHighlight" and f.barText.template == "GameFontHighlightSmallOutline"
-  and rawget(f.name, "font") == nil and rawget(f.why, "font") == nil and rawget(f.key, "font") == nil, tostring(f.name.template) .. " / " .. tostring(f.barText.template))
+-- Text: always the game's own fonts, picked by size
+check("every text is one of the game's own fonts, picked by size", f.name.template == "GameFontHighlightLarge" and f.why.template == "GameFontHighlight"
+  and f.barText.template == "GameFontHighlightSmallOutline", tostring(f.name.template) .. " / " .. tostring(f.barText.template))
 check("a size the game has no font for takes the next one down, and never a font that does not exist",
   f.key.template == "GameFontHighlight" and f.dots.template == "GameFontHighlightSmall" and _G.GameFontHighlightMedium == nil, tostring(f.key.template))
 local S = ns.Style
-ClassCoachDB.ownFonts = true; tick(ns)
-check("ClassCoach's typefaces are never set while the addon loads", not S.ownFonts and rawget(f.name, "font") == nil)
-M.advance(4); f = tick(ns)
-check("a few seconds after login they go on: the name in Marcellus, the rest in Inter", S.ownFonts and f.name.font[1]:find("Marcellus%-Regular%.ttf$") ~= nil and f.name.font[2] == 19
-  and f.why.font[1]:find("Inter%-Regular%.ttf$") ~= nil and f.key.font[1]:find("Inter%-Bold%.ttf$") ~= nil and f.barText.font[3] == "OUTLINE"
-  and S.dressed > 40 and S.plain == 0, tostring(S.dressed) .. "/" .. tostring(S.plain))
-check("the level is not set in Marcellus, whose 1 reads as a capital I", ns.Journey.frame.title.font[1]:find("Inter%-Bold%.ttf$") ~= nil)
-ClassCoachDB.ownFonts = false; f = tick(ns)
-check("switched off, every text is back on its game font at once", not S.ownFonts and rawget(f.name, "font") == nil and rawget(f.name, "fontObject") == GameFontHighlightLarge
-  and S.dressed == 0, tostring(S.dressed))
--- a client that refuses the files
-M.refuseFonts = true
-ClassCoachDB.ownFonts = true; f = tick(ns)
-check("a typeface the game refuses: the text keeps its game font", rawget(f.name, "font") == nil and rawget(f.name, "fontObject") == GameFontHighlightLarge
-  and S.fontMissing ~= nil and S.dressed == 0 and S.pending == true, tostring(S.fontMissing))
-local sets = 0
-local realSetFont = f.name.SetFont
-f.name.SetFont = function(...) sets = sets + 1; return realSetFont(...) end
-for _ = 1, 20 do M.advance(2.1); tick(ns) end
-check("it is tried a few more times, then left alone", sets == 4 and S.pending == false, sets)
-M.refuseFonts = false
-ClassCoachDB.ownFonts = false; tick(ns); ClassCoachDB.ownFonts = true; f = tick(ns)
-check("switching the setting off and on tries again", f.name.font ~= nil and S.plain == 0, tostring(S.plain))
--- seen in game (0.18.2): one text the game keeps secret raised an error in the middle of
--- the pass, and the journey rows, which already held their words, drew nothing
-ClassCoachDB.ownFonts = false; tick(ns)
-local secretText = S.text(UIParent, "body", 12)
-secretText.GetText = function() error("attempt to compare local 'text' (a secret string value)") end
-local row = ns.Journey.frame.rows[1].label
-local history = {}
-local realSetText = row.SetText
-row.SetText = function(self, t) history[#history + 1] = t; return realSetText(self, t) end
-ClassCoachDB.ownFonts = true; M.advance(2.1); f = tick(ns)
-check("a text that cannot be read does not stop the others from taking their typeface", f.name.font ~= nil and row.font ~= nil
-  and S.plain == 0, tostring(S.plain))
-local relaid = false
-for i = 2, #history - 1 do
-  if history[i] == "" and history[i - 1] == history[i + 1] and history[i + 1] ~= "" then relaid = true end
-end
-check("a text that held its words is laid out again in its new typeface", relaid and history[#history] == row.text, table.concat(history, "|"))
-row.SetText = nil
-secretText.GetText = function() return "" end
--- what the first test in the game showed: a typeface that is set and still draws nothing
-f.why.GetStringWidth = function(self) return rawget(self, "font") and 0 or 40 end
-M.advance(1); f = tick(ns)
-check("a text that comes out with no width is put back on the game's font, once", rawget(f.why, "fontObject") == GameFontHighlight and rawget(f.why, "font") == nil
-  and f.why.text ~= "" and S.healed == 1, tostring(S.healed))
-for _ = 1, 5 do M.advance(2.1); tick(ns) end
-check("and is left alone after that", S.healed == 1 and rawget(f.why, "font") == nil)
-check("one text in words, for /coach check", S.describe(f.name):find("^Marcellus%-Regular%.ttf 19, %d+ letters, width %?, shown$") ~= nil, S.describe(f.name))
-f.why.GetStringWidth = nil
--- seen in game: the settings window measured its rows in the game's font, then they were drawn in Inter and ran out of their place
-local fresh = S.text(UIParent, "body", 12)
-check("once the typefaces are on, a new text wears its own at once (measured as it will be drawn)", rawget(fresh, "font") ~= nil and fresh.font[1]:find("Inter") ~= nil)
-ClassCoachDB.ownFonts = false; f = tick(ns)
-local plainPage = ns.Window.show("Action bars")
-ClassCoachDB.ownFonts = true; M.advance(2.1); f = tick(ns)
-local dressedPage = ns.Window.show("Action bars")
-check("a page laid out before the typefaces changed is built again", dressedPage ~= plainPage and not plainPage.shown and dressedPage.shown)
-check("...and is not built again while nothing changed", ns.Window.show("Action bars") == dressedPage)
-local tile = dressedPage.previews[1]
+check("one text in words, for /coach check", S.describe(f.name):find("^FRIZQT__%.TTF 12, %d+ letters, width %?, shown$") ~= nil, S.describe(f.name))
+local barsPage = ns.Window.show("Action bars")
+local tile = barsPage.previews[1]
 check("the preview shows its highlight while in view", tile.glow.shown)
 ns.Window.scrollBy(400)
 check("scrolled out of view, the preview's highlight goes too (it is drawn above the window)", not tile.glow.shown and ns.Window.offset > 0, tostring(ns.Window.offset))
@@ -98,7 +39,7 @@ ns.Window.scrollBy(-1000)
 check("scrolled back, it is there again", tile.glow.shown)
 ns.Window.close()
 -- /coach layout: the game itself says which texts do not fit
-local a, b, cut = S.text(UIParent, "body", 12), S.text(UIParent, "body", 12), S.text(UIParent, "body", 12)
+local a, b, cut = S.text(UIParent, 12), S.text(UIParent, 12), S.text(UIParent, 12)
 for _, t in ipairs({ a, b, cut }) do t:SetText("Show my build beside the talent window"); t.IsVisible = function() return true end end
 a.GetLeft, a.GetRight, a.GetTop, a.GetBottom = function() return 0 end, function() return 200 end, function() return 100 end, function() return 70 end
 b.GetLeft, b.GetRight, b.GetTop, b.GetBottom = function() return 0 end, function() return 200 end, function() return 80 end, function() return 60 end
@@ -113,12 +54,7 @@ for _, t in ipairs({ a, b, cut }) do t:SetText("") end
 M.printed = {}
 SlashCmdList.CLASSCOACH("layout")
 check("and says so when everything fits", table.concat(M.printed, " "):find("fits", 1, true) ~= nil, table.concat(M.printed, " "))
-ClassCoachDB.ownFonts = false; f = tick(ns)
-local card = S.probe()
-check("/coach fonts: a line of results per typeface and for the game's own font, every size plain and with a width", #card == 5 and card[1]:find("^Inter%-Regular  9:") ~= nil
-  and card[4]:find("^game font") ~= nil and select(2, card[3]:gsub("%d+:%u%w%p/%u%w%p", "")) == 10 and S.probeFrame.shown, card[3])
-check("typing it again hides the card", #S.probe() == 0 and not S.probeFrame.shown)
-SlashCmdList.CLASSCOACH("fonts"); SlashCmdList.CLASSCOACH("fonts")
+f = tick(ns)
 check("icons are cut round with the game's mask", rawget(f.icon, "mask") ~= nil and rawget(f.done[1].icon, "mask") ~= nil)
 check("the ring is gold and the mana bar is the game's status bar, 100 by 5", f.ring.color[1] == C.accent[1] and rawget(f.bar, "width") == 100 and rawget(f.bar, "height") == 5)
 

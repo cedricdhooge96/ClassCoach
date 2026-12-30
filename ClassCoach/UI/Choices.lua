@@ -37,10 +37,10 @@ local function newRow(box)
   r.ring = S.shape(edge, "ring_bold", "OVERLAY")
   S.tint(r.ring, C.accent)
   local width = Choices.width - TEXT_X - RIGHT_W - 12
-  r.name = S.text(r, "bold", 13, C.ink)
+  r.name = S.text(r, 13, C.ink)
   r.name:SetPoint("TOPLEFT", TEXT_X, -PAD)
   r.name:SetWidth(width)
-  r.text = S.text(r, "body", 11, C.muted)
+  r.text = S.text(r, 11, C.muted)
   r.text:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
   r.text:SetWidth(width)
   r.text:SetWordWrap(true)
@@ -50,10 +50,10 @@ local function newRow(box)
   r.pill:SetSize(38, 18)
   r.pill:SetPoint("TOPRIGHT", -12, -PAD)
   S.tint(r.pill, C.accent)
-  r.now = S.text(r, "bold", 11, C.dark)
+  r.now = S.text(r, 11, C.dark)
   r.now:SetPoint("CENTER", r.pill, "CENTER", 0, 0)
   r.now:SetShadowColor(0, 0, 0, 0)   -- the game's fonts have a black shadow: on dark letters it is a smudge
-  r.later = S.text(r, "body", 11, C.muted)
+  r.later = S.text(r, 11, C.muted)
   r.later:SetPoint("TOPRIGHT", -12, -PAD - 1)
   return r
 end
@@ -76,10 +76,10 @@ local function fillRow(r, look, first)
   r.icon:SetAlpha(look.off and 0.5 or 1)
   ink(r.name, picked and C.accent or look.off and C.muted or C.ink)
   ink(r.text, picked and C.ink or C.muted)
-  S.set(r.name, look.name)
-  S.set(r.text, look.text or "")
-  S.set(r.now, look.picked or "")
-  S.set(r.later, look.right or "")
+  r.name:SetText(look.name)
+  r.text:SetText(look.text or "")
+  r.now:SetText(look.picked or "")
+  r.later:SetText(look.right or "")
   local height = PAD + math.max(ICON, r.name:GetStringHeight() + 3 + r.text:GetStringHeight()) + PAD
   r:SetHeight(height)
   return height
@@ -123,8 +123,8 @@ end
 
 local function newFamily(page)
   local f = { rows = {} }
-  f.head = S.text(page, "bold", 13, C.ink)
-  f.status = S.text(page, "body", 11, C.muted)
+  f.head = S.text(page, 13, C.ink)
+  f.status = S.text(page, 11, C.muted)
   f.status:SetPoint("RIGHT", f.head, "LEFT", Choices.width, 0)   -- level with the name, at the page's right edge
   f.box = newBox(page)
   f.note = ns.Window.para(page, 0, 0, "", 11, C.muted)
@@ -132,9 +132,9 @@ local function newFamily(page)
 end
 
 local function fillFamily(f, family, s)
-  S.set(f.head, (family.name:gsub("^%l", string.upper)))   -- the profile writes it as in "No weapon buff"
+  f.head:SetText((family.name:gsub("^%l", string.upper)))   -- the profile writes it as in "No weapon buff"
   local text, tone = status(family)
-  S.set(f.status, text)
+  f.status:SetText(text)
   ink(f.status, tone)
   local looks = {}
   for i, row in ipairs(family.rows) do
@@ -142,7 +142,7 @@ local function fillFamily(f, family, s)
       right = not row.known and whenLearned(row.key, s) or nil, off = not row.known }
   end
   fillBox(f.box, f.rows, looks)
-  S.set(f.note, family.note or "")
+  f.note:SetText(family.note or "")
 end
 
 local function hideFamily(f)
@@ -187,7 +187,7 @@ local function update(page)
   local sig = signature(profile, list, s, job)
   if sig == page.signature then return end
   page.signature = sig
-  S.set(page.about, #list > 0 and "Only one of each can be on at a time. Gold is the one for now, and why. The page follows your level, your talents and your group."
+  page.about:SetText(#list > 0 and "Only one of each can be on at a time. Gold is the one for now, and why. The page follows your level, your talents and your group."
     or "There is nothing to choose between yet. When you learn a second armor, blessing or stance, this page says which one to use.")
   page.flow = { { page.about, 0, 18 } }
   for i = 1, math.max(#list, #page.families) do
@@ -203,13 +203,13 @@ local function update(page)
       hideFamily(f)
     end
   end
-  S.set(page.jobHead, job ~= "" and "Your job in a dungeon group: " .. card.name or "")
-  S.set(page.job, job)
+  page.jobHead:SetText(job ~= "" and "Your job in a dungeon group: " .. card.name or "")
+  page.job:SetText(job)
   page.flow[#page.flow + 1] = { page.jobHead, 0, 7 }
   page.flow[#page.flow + 1] = { page.job, 0, 22 }
   local from = sources(profile.sources)
-  S.set(page.sourceHead, from ~= "" and "Where this comes from" or "")
-  S.set(page.sources, from)
+  page.sourceHead:SetText(from ~= "" and "Where this comes from" or "")
+  page.sources:SetText(from)
   page.flow[#page.flow + 1] = { page.sourceHead, 0, 5 }
   page.flow[#page.flow + 1] = { page.sources, 0, 0 }
   ns.Window.arrange(page)

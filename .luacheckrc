@@ -31,8 +31,8 @@ end
 read_globals = needs()
 -- Not functions, so not in NEEDS: the game's frames, font objects, tables and constants.
 for _, name in ipairs({
-  "CreateFrame", "UIParent", "GameTooltip", "GameFontNormal", "GameFontHighlightSmall", "ChatFontNormal",
-  "STANDARD_TEXT_FONT", "SOUNDKIT", "RAID_CLASS_COLORS", "Enum", "CurveConstants", "Constants",
+  "CreateFrame", "UIParent", "GameTooltip", "GameFontHighlightSmall", "ChatFontNormal",
+  "SOUNDKIT", "RAID_CLASS_COLORS", "Enum", "CurveConstants", "Constants",
   "WOW_PROJECT_ID", "WOW_PROJECT_CAMELOT", "C_AssistedCombat", "date",
 }) do read_globals[#read_globals + 1] = name end
 

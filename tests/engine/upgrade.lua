@@ -145,6 +145,10 @@ login({ schema = 3, remindSecondary = true }, { schema = 3 })
 check("who never touched them sees what he saw", lists():find("Also learn First Aid", 1, true) ~= nil and lists():find("Learn Tailoring and Enchanting", 1, true) ~= nil, lists())
 for _, key in ipairs({ "professionA", "professionB", "remindSecondary" }) do check(key .. " is no setting any more", ns.Options.find(key) == nil) end
 
+-- 7. What went in 1.6
+login({ schema = 3, ownFonts = true }, { schema = 4 })
+check("ClassCoach's own typefaces: the setting is gone, and nothing is said about it", ClassCoachDB.ownFonts == nil and ns.Options.find("ownFonts") == nil and #M.printed == 0)
+
 -- never in a fight, and not again and again when the game refuses
 local db = { schema = 3, smartKeyTook = { ["3"] = "ACTIONBUTTON3" } }
 login(db, nil, {}); M.P.bindings[SMART] = "3"; saves, M.printed = {}, {}

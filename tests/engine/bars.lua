@@ -260,7 +260,7 @@ ClassCoachDB.log = nil   -- the incidents above were written to the log on purpo
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1); target(nil); M.advance(1); tick(ns)
 
 -- 7. A whole fight, a level up, the talent window, the demo and every command: still hands off
-for _, command in ipairs({ "check", "macros", "bar", "smart", "pages", "demo", "demo", "fonts", "fonts", "reset", "professions", "bars" }) do SlashCmdList.CLASSCOACH(command) end
+for _, command in ipairs({ "check", "macros", "bar", "smart", "pages", "demo", "demo", "reset", "professions", "bars" }) do SlashCmdList.CLASSCOACH(command) end
 ClassCoachDB.barGlow = "sparkles"
 target({ name = "Gnoll", level = 9, hostile = true, guid = "Creature-81" }); M.advance(1); tick(ns)
 cast(980); M.advance(0.4); M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true

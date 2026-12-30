@@ -38,7 +38,6 @@ ClassCoach/            the addon (this folder is what gets installed)
                        (bar highlight, spellbook light, talent window), the settings window (Window), every setting and its default (Options), "What to use" (Choices), "Legacy points" (Legacy),
                        the debug trace and the window to copy a report from (Trace)
   Media/*.tga          ClassCoach's own shapes, made by tools/gen_textures.py
-  Fonts/               Inter and Marcellus (SIL Open Font License), with their licences
   ClassCoach.lua       wiring: scanning, events, refresh loop
   Game/*.lua           added to it: the bars (Bars), /coach (Commands), the demo (Demo)
 docs/EXTENDING.md      the profile format, for who adds a class or spec; docs/ProfileTemplate.lua is the file to copy
@@ -102,13 +101,12 @@ The tests run offline. Nothing is proven in the real game until Cedric has tried
 
 ## Drawing in the game
 
-The coach is drawn only with what Forever has: flat colour textures, texture files (32-bit TGA, sides a power of two, white on transparent and tinted in game), a mask for round icons, status bars, and fonts shipped in `Fonts/`. There are no vector shapes and no letter-spacing. A design is drawn on a 1365 x 768 grid so sizes copy straight into the code.
+The coach is drawn only with what Forever has: flat colour textures, texture files (32-bit TGA, sides a power of two, white on transparent and tinted in game), a mask for round icons, status bars, and the game's own fonts. There are no vector shapes and no letter-spacing. A design is drawn on a 1365 x 768 grid so sizes copy straight into the code.
 
 - **Mana is a status bar.** In combat the value is hidden; `StatusBar:SetValue` is the call that accepts it. Do not build a mana ring.
 - **Secure frames** (the click-to-cast buttons) are created, shown, hidden, moved and given attributes out of combat only, and are never anchored to an insecure frame that moves. `tests/mock.lua` raises an error when a test breaks that rule.
 - **Frames over the game's own buttons** (talent marks, bar highlight) are children of `UIParent`, anchored to the button, with the mouse off.
-- **Text starts on the game's own font objects** (`Style.text` picks one by size). ClassCoach's typefaces are opt-in (`ownFonts`) and are never set at creation: on 0.13.0, set while the addon loaded, they drew on some texts and nothing on others, while the `/coach fonts` card (same session, later) drew every typeface at every size with and without `SetWidth`. `Style.dress` applies them a few seconds after login, verifies each text with `GetFont` and its measured width, and restores the game font where that fails. Do not make them the default until Cedric has seen them survive a `/reload`.
-- Marcellus draws the digit 1 like a capital I: never use it for text with numbers.
+- **Text uses the game's own font objects** (`Style.text` picks one by size). ClassCoach had typefaces of its own up to 1.5: set while the addon loaded they drew nothing on some texts. Do not add them again.
 
 ## Sigil
 
@@ -143,7 +141,7 @@ Forever hides mana from addons in combat, and on Cedric's client out of combat t
 
 **Releasing** to CurseForge (project 1843170, `## X-Curse-Project-ID` in the .toc) is a separate, public step: only when Cedric asks. First write what is new for players in `CHANGELOG.md`, under a heading `## <version>`. Tag the commit with the .toc version and push the tag (`git tag v0.23.0 && git push origin v0.23.0`). `.github/workflows/release.yml` checks that the tag matches `## Version:` and that the changelog names it, runs the tests and the lint, then the BigWigs packager uploads to CurseForge (secret `CF_API_KEY`) and makes a GitHub release. A tag with `alpha` or `beta` in it uploads as that file type.
 
-No tool outside the game draws its fonts (Blizzard ships none; community emulators such as WoWBench, wowless and Mechanic's sandbox run the Lua but measure no text), so text layout is checked in the game itself: `Style.layoutCheck` (`/coach layout`, and after every settings page is shown) asks the client which ClassCoach texts are cut short (`IsTruncated`), measure nothing, or overlap another text of the same frame, and logs them (saved log and trace). Lay out from measured heights, measured in the font the text will be drawn in (a text created after the typefaces went on wears its own at once; a settings page laid out before a typeface change is rebuilt).
+No tool outside the game draws its fonts (Blizzard ships none; community emulators such as WoWBench, wowless and Mechanic's sandbox run the Lua but measure no text), so text layout is checked in the game itself: `Style.layoutCheck` (`/coach layout`, and after every settings page is shown) asks the client which ClassCoach texts are cut short (`IsTruncated`), measure nothing, or overlap another text of the same frame, and logs them (saved log and trace). Lay out from measured heights.
 
 Diagnosing in game: `/coach debug` opens one report to copy (problems, what the addon reads, bars, texts that do not fit, no player names) with the address of the issues page; players are sent there. Not in `/coach help`, but they work: `/coach check` prints what the addon can read and any Forever function the client lacks; `/coach errors` prints what the addon caught in itself; `/coach errors on` shows every addon's Lua errors on screen.
 

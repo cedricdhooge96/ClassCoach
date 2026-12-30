@@ -742,12 +742,6 @@ local function tick()
   if not s.inCombat then view.restMacro = API.macroExists("CC Rest") and "CC Rest" or nil end
   if C.trouble then view.status, view.statusKind = C.trouble, "warn" end
   safely("bar watch", C.watchBars, now)
-  -- ClassCoach's own typefaces: put on or taken off when the setting changes, and tried again for a text that did not take one.
-  local ownFonts = ClassCoachDB.ownFonts == true
-  if now >= (C.fontsFrom or 0) and (ownFonts ~= (ns.Style.ownFonts == true) or (ownFonts and ns.Style.pending and now >= (C.nextDress or 0))) then
-    C.nextDress = now + 2
-    safely("fonts", ns.Style.dress, ownFonts)
-  end
   C.lastView = view
   if ns.Trace.recording() then safely("trace", C.traceView, view, s) end   -- here: the line under the ring is part of it
   if C.demo then
@@ -1279,6 +1273,9 @@ local UPGRADES = {   -- ClassCoachDB, for every character
       "welcomed" }) do db[key] = nil end   -- welcomed: the setup is per character now (below)
   end,
   function(db) db.smartKey = nil end,   -- 1.1: the smart key is gone; its key is given back by C.returnSmartKey
+  function(db)   -- 1.6
+    db.ownFonts = nil
+  end,
 }
 local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character
   function(char)   -- before 0.19
@@ -1371,13 +1368,12 @@ local function start()
   if not ok then log("first scan error: %s", tostring(err)) end
   savedMana()
   savedCasts()
-  C.fontsFrom = GetTime() + 3   -- ClassCoach's typefaces go on a few seconds after login, never while the addon loads
   ns.Panel.classTint = { API.classColor() }   -- the lantern light under the coach takes your class colour
   ns.Panel.create(ClassCoachCharDB, ClassCoachDB)
   ns.Journey.create(ClassCoachCharDB, ClassCoachDB)
   ns.Options.register(function() safely("settings window", ns.Window.show, "Coach") end)
   -- The debug trace records on this computer if you said yes to it (UI/Trace.lua).
-  -- Ten seconds in (the typefaces are on by then) it notes what /coach check says, and the
+  -- Ten seconds in it notes what /coach check says, and the
   -- texts on screen that do not fit; then every minute the texts again (each problem once).
   C_Timer.After(4, function()
     safely("trace", ns.Trace.onLogin, { version = API.addonVersion(),

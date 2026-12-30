@@ -93,16 +93,16 @@ local function picker(parent, o, changed)
     local a = CreateFrame("Button", nil, f)
     a:SetSize(22, 22)
     a:SetPoint(point)
-    a.label = S.text(a, "bold", 13, C.muted)
+    a.label = S.text(a, 13, C.muted)
     a.label:SetPoint("CENTER")
-    S.set(a.label, text)
+    a.label:SetText(text)
     S.on(a, "OnEnter", function() color(a.label, C.accent) end)
     S.on(a, "OnLeave", function() color(a.label, C.muted) end)
     S.on(a, "OnClick", function() f.step(step) end)
     return a
   end
   f.prev, f.next = arrow("<", "LEFT", -1), arrow(">", "RIGHT", 1)
-  f.text = S.text(f, "body", 11, C.ink)
+  f.text = S.text(f, 11, C.ink)
   f.text:SetPoint("CENTER")
   f.text:SetJustifyH("CENTER")
   f.text:SetWidth(CONTROL_W - 44)
@@ -117,7 +117,7 @@ local function picker(parent, o, changed)
   function f.refresh()
     local label = tostring(value(o))
     for _, c in ipairs(o.choices()) do if c[1] == value(o) then label = c[2] end end
-    S.set(f.text, label)
+    f.text:SetText(label)
   end
   local hit = CreateFrame("Button", nil, f)
   hit:SetPoint("TOPLEFT", 22, 0)
@@ -149,13 +149,13 @@ local function slider(parent, o, changed)
   f.fill:SetPoint("LEFT")
   f.fill:SetHeight(3)
   f.fill:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1)
-  f.text = S.text(f, "body", 12, C.ink)
+  f.text = S.text(f, 12, C.ink)
   f.text:SetPoint("RIGHT")
   f.text:SetJustifyH("RIGHT")
   local function show(v)
     local share = (v - o.min) / (o.max - o.min)
     f.fill:SetWidth(math.max(1, share * (CONTROL_W - 52)))
-    S.set(f.text, o.unit == "x" and ("%.2fx"):format(v) or ("%d%s"):format(v, o.unit or ""))
+    f.text:SetText(o.unit == "x" and ("%.2fx"):format(v) or ("%d%s"):format(v, o.unit or ""))
   end
   f.refreshing = false
   S.on(sl, "OnValueChanged", function(_, v)
@@ -183,11 +183,11 @@ local CONTROLS = { check = switch, slider = slider, choice = picker }
 
 -- Text that wraps in the text column. Returns the font string and its height.
 local function para(parent, x, y, text, size, c, width)
-  local fs = S.text(parent, size >= 13 and "bold" or "body", size, c)
+  local fs = S.text(parent, size, c)
   fs:SetPoint("TOPLEFT", x, y)
   fs:SetWidth(width or BODY_W)
   fs:SetWordWrap(true)
-  S.set(fs, text)
+  fs:SetText(text)
   local h = fs:GetStringHeight()
   return fs, (type(h) == "number" and h > 0) and h or size + 2
 end
@@ -231,11 +231,11 @@ local function preview(page, y, icon, style, caption)
   tile.icon:SetAllPoints()
   tile.icon:SetTexture(icon)
   tile.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  tile.caption = S.text(tile, "body", 11, C.muted)
+  tile.caption = S.text(tile, 11, C.muted)
   tile.caption:SetPoint("LEFT", tile.button, "RIGHT", 26, 0)
   tile.caption:SetWidth(BODY_W - 120)
   tile.caption:SetWordWrap(true)
-  S.set(tile.caption, caption)
+  tile.caption:SetText(caption)
   tile.glow = ns.Glow.new()
   function tile.refresh()
     ns.Glow.show(tile.glow, tile.button, style(db()), db().glowColor)
@@ -391,8 +391,8 @@ local function startPage(content)
   end
   local function step(title, body, under)
     local n = #page.steps + 1
-    local num = S.text(page, "bold", 20, C.accent)
-    S.set(num, tostring(n))
+    local num = S.text(page, 20, C.accent)
+    num:SetText(tostring(n))
     add(num, 0, 0, { beside = true, lift = 2 })
     add(para(page, 0, 0, title, 13, C.ink, BODY_W - 30), 30, 4)
     page.steps[n] = { num = num, body = add(para(page, 0, 0, body, 11, C.muted, BODY_W - 30), 30, under or 5),
@@ -401,7 +401,7 @@ local function startPage(content)
   end
   -- a step's own answer, green when it is done and amber when it needs you
   local function answer(s, done, text)
-    S.set(s.line, text or "")
+    s.line:SetText(text or "")
     color(s.line, done and C.ok or C.warn)
     color(s.num, done and C.ok or C.accent)
   end
@@ -417,9 +417,9 @@ local function startPage(content)
   local spot = step("Place the coach", "Drag the ring, under this window, to where you like it, then lock it. The demo plays everything the coach can show.")
   local lock = switch(page, ns.Options.find("locked"), function() refreshPage(page) end)
   add(lock, 196, 0, { frame = true, beside = true, lift = -3 })
-  local lockText = S.text(page, "body", 11, C.muted)
+  local lockText = S.text(page, 11, C.muted)
   lockText:SetPoint("LEFT", lock, "RIGHT", 8, 0)
-  S.set(lockText, "Locked in place")
+  lockText:SetText("Locked in place")
   add(button(page, "Play the demo", 0, 0, run("demo"), 144), 30, 0, { frame = true })
   page.controls[#page.controls + 1] = lock
 
@@ -437,7 +437,7 @@ local function startPage(content)
       if state.plan.readable and state.plan.next then text = text .. " Next: " .. ns.Engine.nextTalent(state.plan) .. "." end
       text = text .. " Open your talent window: the next talent is lit there."
     end
-    S.set(page.buildLine, text)
+    page.buildLine:SetText(text)
     answer(build, state ~= nil)
     answer(spot, db().locked == true or charDB().focusPos ~= nil)
     arrange(page)
@@ -477,7 +477,7 @@ local function sharePage(content)
   y = y - h3 - 8
   page.inBox = box(y)
   y = y - 28 - 8
-  page.result = S.text(page, "body", 11, C.muted)
+  page.result = S.text(page, 11, C.muted)
   page.result:SetPoint("TOPLEFT", 162, y - 6)
   page.result:SetWidth(BODY_W - 162)
   button(page, "Use these settings", 0, y, function()
@@ -485,10 +485,10 @@ local function sharePage(content)
     local more = #skipped - 5   -- a line of an older version can name twenty settings that are gone
     if more > 0 then skipped = { skipped[1], skipped[2], skipped[3], skipped[4], ("%s and %d more"):format(skipped[5], more) } end
     if not taken then
-      S.set(page.result, "That is not a ClassCoach settings line.")
+      page.result:SetText("That is not a ClassCoach settings line.")
       color(page.result, C.warn)
     else
-      S.set(page.result, ("%d setting%s used."):format(taken, taken == 1 and "" or "s")
+      page.result:SetText(("%d setting%s used."):format(taken, taken == 1 and "" or "s")
         .. (#skipped > 0 and (" Not used: " .. table.concat(skipped, ", ") .. ".") or ""))
       color(page.result, #skipped > 0 and C.warn or C.ok)
       page:update()
@@ -547,9 +547,9 @@ local function navItem(f, info, i)
   b.hover:SetAllPoints()
   b.hover:SetColorTexture(1, 1, 1, 0.05)
   b.hover:Hide()
-  b.label = S.text(b, "body", 13, C.muted)
+  b.label = S.text(b, 13, C.muted)
   b.label:SetPoint("LEFT", 14, 0)
-  S.set(b.label, info.name)
+  b.label:SetText(info.name)
   S.on(b, "OnEnter", function() b.hover:Show() end)
   S.on(b, "OnLeave", function() b.hover:Hide() end)
   S.on(b, "OnClick", function() Window.show(info.id) end)
@@ -585,10 +585,10 @@ local function create()
   f.headRule = f:CreateTexture(nil, "BORDER")
   f.headRule:SetPoint("TOPLEFT", 0, -HEAD); f.headRule:SetPoint("TOPRIGHT", 0, -HEAD); f.headRule:SetHeight(1)
   f.headRule:SetColorTexture(C.line[1], C.line[2], C.line[3], 1)
-  f.title = S.text(f, "title", 20, C.accent)
+  f.title = S.text(f, 20, C.accent)
   f.title:SetPoint("TOPLEFT", 22, -12)
-  S.set(f.title, "ClassCoach")
-  f.sub = S.text(f, "body", 11, C.muted)
+  f.title:SetText("ClassCoach")
+  f.sub = S.text(f, 11, C.muted)
   f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
   f.close = closeButton(f)
   f.nav = {}
@@ -674,20 +674,12 @@ function Window.show(id)
   info = info or Window.PAGES[2]
   for _, p in pairs(f.pages) do p:Hide() end
   local page = f.pages[info.id]
-  -- A page laid out before the typefaces changed has the wrong line heights: build it again.
-  local epoch = S.fontEpoch or 0
-  if page and page.fontEpoch ~= epoch then
-    page:Hide()
-    for _, t in ipairs(page.previews) do ns.Glow.hide(t.glow) end
-    page = nil
-  end
   if not page then
     if info.id == "start" then page = startPage(f.content)
     elseif info.id == "use" then page = ns.Choices.page(f.content)
     elseif info.id == "legacy" then page = ns.Legacy.page(f.content)
     elseif info.id == "share" then page = sharePage(f.content)
     else page = sectionPage(f.content, info) end
-    page.fontEpoch = epoch
     f.pages[info.id] = page
   end
   page:Show()
@@ -702,7 +694,7 @@ function Window.show(id)
   Window.current, Window.offset = info.id, 0
   charDB().page = info.id
   refreshPage(page)   -- measures it, so the page has to be shown and current by now
-  S.set(f.sub, subtitle())
+  f.sub:SetText(subtitle())
   -- the game itself measures the page once it is drawn: anything that does not fit is noted (/coach layout)
   if C_Timer and ns.C and ns.C.noteLayout then C_Timer.After(0.5, function() pcall(ns.C.noteLayout, "settings, " .. info.name) end) end
   if not f:IsShown() then

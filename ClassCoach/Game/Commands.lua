@@ -126,9 +126,6 @@ local function checkLines(quiet)
   add("click to cast: buttons made %s%s; clickable now: %s", tostring(ns.Click.holder ~= nil), ns.Click.error and (" (" .. ns.Click.error .. ")") or "",
     #clicks > 0 and table.concat(clicks, ", ") or "nothing")
   add("bar highlight: style %s, on slot %s; cues played %s", tostring(ClassCoachDB.barGlow), tostring(ns.BarGlow.slot), tostring(ns.Panel.cues or 0))
-  add("fonts: %s", not ns.Style.ownFonts and "the game's own (ClassCoach's typefaces are off: /coach set ownFonts on)"
-    or ("ClassCoach's own on %d texts, the game's on %d; last refused: %s; put back because they drew nothing: %d"):format(ns.Style.dressed or 0,
-      ns.Style.plain or 0, tostring(ns.Style.fontMissing or "none"), ns.Style.healed or 0))
   local pf, jf = ns.Panel.frame, ns.Journey.frame
   if pf and jf then
     for _, t in ipairs({ { "name", pf.name }, { "why", pf.why }, { "next key", pf.upcoming[1].key.text }, { "list line", jf.rows[1].label }, { "list hint", jf.hint } }) do
@@ -377,12 +374,6 @@ COMMANDS = {
       local lines = Engine.professionReport(API.professions(), who, C.journeyOptions())
       say(lines[1])
       for i = 2, #lines do print(lines[i]) end
-    end },
-  { "fonts",
-    run = function()
-      local lines = ns.Style.probe()
-      if #lines > 0 then say("Font test card shown at the top of the screen. Its results:") end
-      for _, line in ipairs(lines) do print("  " .. line) end
     end },
   { "reset",
     run = function() ns.Panel.resetPosition(); ns.Journey.reset(); say("Both panels are back where they started.") end },

@@ -85,7 +85,7 @@ check("next login: it records again by itself, without a line in chat", ns.Trace
 M.printed = {}
 M.advance(6); tick(ns)
 check("ten seconds in, what /coach check says goes into the trace, quietly", all():find("check   client build", 1, true) ~= nil
-  and all():find("check   fonts:", 1, true) ~= nil and not table.concat(M.printed, " "):find("client build", 1, true), all():sub(-400))
+  and all():find("check     text name: FRIZQT__", 1, true) ~= nil and not table.concat(M.printed, " "):find("client build", 1, true), all():sub(-400))
 SlashCmdList.CLASSCOACH("check")
 local now = ns.Trace.text()
 check("/coach check also lands in the trace", select(2, now:gsub("check   client build", "")) == 2, select(2, now:gsub("check   client build", "")))

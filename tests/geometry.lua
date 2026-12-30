@@ -2,7 +2,7 @@
 -- The plain mock (mock.lua) answers "12 high" for every text and knows no place at all, so a
 -- text laid over another one passed every test. With this, Style.layoutCheck has something to read.
 --   dofile("tests/geometry.lua")(M)     before the addon loads; then M.rect(widget) and M.widgets
--- It is an estimate: letters are as wide as in Inter, which is wider than the game's own
+-- It is an estimate: letters are a little wider than in the game's own
 -- font. Only the game itself can prove a layout (/coach layout).
 local SCREEN_W, SCREEN_H = 1365, 768   -- another height: M.screenHigh(1080)
 local PIXELS = { GameFontHighlightLarge = 16, GameFontHighlightMedium = 14, GameFontHighlight = 12, GameFontHighlightOutline = 12 }   -- the rest: 10
@@ -27,10 +27,7 @@ return function(M)
     while w and w ~= UIParent do s = s * (rawget(w, "scale") or 1); w = place[w] and place[w].parent end
     return s
   end
-  local function font(w)
-    local f = rawget(w, "font")
-    return f and f[2] or PIXELS[rawget(w, "template")] or 10
-  end
+  local function font(w) return PIXELS[rawget(w, "template")] or 10 end
   -- The lines a text takes, and the widest of them.
   local function wrapped(w)
     local px, limit = font(w), rawget(w, "width")
