@@ -200,6 +200,49 @@ for i = 1, 3 do
 end
 done()
 
+for _, spec in ipairs({ "Discipline", "Shadow" }) do
+  local at = TALENTS[spec]["Inner Focus"]
+  TALENTS[spec]["Inner Focus"] = 25   -- the Shadow builds take it later or not at all
+  login(spec, 30)
+  TALENTS[spec]["Inner Focus"] = at
+  M.P.mana = 200; look(ns, 3); enemy({ elite = true }); begin(); look(ns)
+  local seen = {}
+  for i = 1, 2 do seen[i] = ring(); press(seen[i]) end
+  is(spec .. ": on low mana the free cast is not lost", table.concat(seen, " > "), line("Inner Focus", MB))
+  done()
+end
+
+for _, spec in ipairs({ "Discipline", "Holy", "Shadow" }) do
+  login(spec, 30); M.P.mana = 200; look(ns, 3); enemy(); look(ns)
+  check(spec .. ": on low mana the pull is the wand", ring() == W and why():find("Little mana", 1, true) ~= nil, ring() .. " " .. why())
+  target(nil)
+  login(spec, 30, { wand = false }); M.P.mana = 200; look(ns, 3); enemy(); look(ns)
+  check(spec .. ": ...without one Smite", ring() == "Smite", ring())
+  target(nil)
+end
+
+-- The ring must not call an enemy nearly dead and long-lived in the same moments.
+for _, spec in ipairs({ "Discipline", "Shadow" }) do
+  login(spec, 52, { kill = 20 })
+  enemy(); look(ns)
+  local wrong, from
+  for _ = 1, 40 do
+    local name = ring()
+    from = from or M.P.combat and M.now
+    local part = from and (M.now - from) / 20 or 0
+    if part > 0.85 and part < 1.2 and (name == P or name == "Devouring Plague") then wrong = name .. " at " .. part end
+    if ID[name] then press(name) else M.advance(1.5); look(ns) end
+    if part > 1.3 then break end
+  end
+  check(spec .. ": no new damage over time while the last blow is due", wrong == nil, wrong)
+  done()
+end
+
+login("Shadow", 20)
+check("Shadow Word: Pain: 18 seconds", ns.C.lastState:duration(P) == 18, ns.C.lastState:duration(P))
+login("Shadow", 20, { tree = { { name = "Improved Shadow Word: Pain", max = 2, rank = 2 } } })
+check("...24 with the talent, whatever language the client speaks", ns.C.lastState:duration(P) == 24, ns.C.lastState:duration(P))
+
 login("Discipline", 12, { race = "NightElf" })
 starts("a Night Elf: Starshards behind the shield", play(16), line(S, MB, P, "Starshards", W))
 
@@ -210,7 +253,7 @@ login("Discipline", 40, { group = true })
 enemy(); look(ns)
 check("the tank pulls", why():find("let the tank hit it first", 1, true) ~= nil, why())
 target(nil); begin(); look(ns)
-check("nobody targeted: look at the health bars, do not go looking for an enemy", ring() == "Heal" and why():find("health bars", 1, true) ~= nil, ring() .. " " .. why())
+check("nobody targeted: look at the health bars, do not go looking for an enemy", ring() == "Watch their health" and why():find("Click the player", 1, true) ~= nil, ring() .. " " .. why())
 local boar = enemy({ fighting = true }); look(ns)
 press(ring())
 check("an enemy targeted: the wand, mana is for the others", ring() == W and why():find("nobody needs you", 1, true) ~= nil, ring() .. " " .. why())
@@ -231,6 +274,15 @@ check("less mana: Inner Focus first", ring() == "Inner Focus", ring())
 press("Inner Focus")
 M.advance(16); look(ns)
 check("Penance is back, and after 15 seconds the shield", ring() == "Penance" or ring() == S, ring())
+done()
+login("Discipline", 40, { group = true, tree = { { name = "Renewed Hope", max = 5, rank = 5 } } }); begin(); friend.guid = "Player-3"; target(friend); look(ns)
+check("Renewed Hope: heals bring the shield back sooner", ring() == S and why():find("sooner", 1, true) ~= nil, ring() .. " " .. why())
+M.P.mana = 60; look(ns, 3)
+press("Inner Focus")
+check("nearly no mana: the smaller heal is called cheap, not normal", ring() == "Heal" and why():find("cheap", 1, true) ~= nil, ring() .. " " .. why())
+done()
+login("Discipline", 16, { group = true, wand = false }); begin(); M.P.mana = 450; look(ns, 3); enemy({ fighting = true }); look(ns)
+check("a healer without a wand keeps half his mana for the others", ring() == "Watch their health", ring())
 done()
 login("Discipline", 6, { group = true, wand = false }); begin(); target(friend); look(ns); press(S)
 check("level 6: Lesser Heal, and no spell from later", ring() == "Lesser Heal" and not why():find("Flash", 1, true), ring() .. " " .. why())
@@ -279,7 +331,8 @@ M.shape(1); look(ns)
 is("...and is on", missing(ns), "")
 login("Shadow", 39)
 check("before the talent nobody asks for it", family("form") == nil and missing(ns) == "", missing(ns))
-for spec, wanted in pairs({ Discipline = { [6] = "Lesser Heal", [20] = "Heal", [38] = "Penance" }, Holy = { [20] = "Heal", [40] = "Greater Heal", [58] = "Prayer of Mending" } }) do
+for spec, wanted in pairs({ Discipline = { [6] = "Lesser Heal", [20] = "Heal", [38] = "Penance" }, Holy = { [20] = "Heal", [40] = "Greater Heal", [58] = "Prayer of Mending" },
+  Shadow = { [20] = "Heal", [44] = "Greater Heal" } }) do
   for level, key in pairs(wanted) do
     login(spec, level)
     local f = family("heal")
@@ -296,9 +349,24 @@ for _, spec in ipairs({ "Discipline", "Holy", "Shadow" }) do
     login(spec, level)
     local seq = key().sequence or ""
     check(("%s %d: the smart key reaches the wand"):format(spec, level), seq:find("!Shoot", 1, true) ~= nil, seq)
-    for _, own in ipairs({ S, "Holy Fire", "Shadow Word: Death", "Mind Flay", "Fade", "Inner Focus", "Shadowform" }) do
+    for _, own in ipairs({ S, "Holy Fire", "Shadow Word: Death", "Fade", "Inner Focus", "Shadowform" }) do
       check(("%s %d: %s keeps its own key"):format(spec, level, own), not seq:find(own, 1, true), seq)
     end
+  end
+end
+-- On a healer's own word ("Watch their health") the key ended after one spell and cast it for ever.
+for _, spec in ipairs({ "Discipline", "Holy" }) do
+  for _, level in ipairs({ 5, 14, 24, 60 }) do
+    login(spec, level, { group = true })
+    check(("%s %d in a group: the smart key reaches the wand"):format(spec, level), (key().sequence or ""):find("!Shoot", 1, true) ~= nil, key().sequence)
+  end
+end
+for _, level in ipairs({ 24, 44, 60 }) do
+  for _, wand in ipairs({ true, false }) do
+    login("Shadow", level, { wand = wand })
+    local seq = key().sequence or ""
+    check(("Shadow %d, %s: Mind Flay between two Mind Blasts"):format(level, wand and "a wand" or "no wand"),
+      seq:find("Mind Flay", 1, true) ~= nil and seq:find(P, 1, true) ~= nil and not seq:find("Mind Blast, Mind Blast", 1, true), seq)
   end
 end
 login("Discipline", 40)
@@ -323,7 +391,8 @@ local function tip(what, f, wanted)
 end
 local NOTREE = { { name = "Soul Warding", max = 1, rank = 0 } }
 login("Discipline", 30, { tree = NOTREE })
-tip("no wand used", { castCount = { [S] = 1 }, endPct = 40 }, "Finish enemies with your wand")
+tip("no wand used", { castCount = { [S] = 1 }, endPct = 40, duration = 20 }, "Finish enemies with your wand")
+tip("...before the ring asks for it", { castCount = { [S] = 1 }, endPct = 40 }, nil)
 tip("Smite all the time", { castCount = { [S] = 1, Shoot = 1, Smite = 4 }, endPct = 30 }, "Smite ×4")
 tip("Flash Heal", { castCount = { [S] = 1, Shoot = 1, ["Flash Heal"] = 2 }, endPct = 30 }, "Use Heal when")
 tip("no shield", { castCount = { Shoot = 1, [MB] = 2 } }, "Shield yourself before you pull")
@@ -332,10 +401,29 @@ tip("a good fight", { castCount = { Shoot = 1, [S] = 1, [MB] = 1, [P] = 1 } }, n
 login("Discipline", 40, { tree = { { name = "Soul Warding", max = 1, rank = 1 } } })
 tip("two shields with Soul Warding are fine", { castCount = { Shoot = 1, [S] = 2 } }, nil)
 tip("Shadow Word: Death twice", { castCount = { Shoot = 1, [S] = 1, ["Shadow Word: Death"] = 2 } }, "30% of your health")
+login("Discipline", 30, { group = true })
+tip("a healer who healed needs no wand", { castCount = { Heal = 5 }, endPct = 40, duration = 40 }, nil)
+login("Shadow", 44, { group = true })
+tip("Shadow who only helped his group", { castCount = { [S] = 2 }, endPct = 60, duration = 40 }, nil)
 login("Shadow", 44)
 tip("a heal ends Shadowform", { castCount = { Shoot = 1, [S] = 1, Renew = 1 } }, "ended your Shadowform")
 login("Holy", 60, { group = true })
 tip("Prayer of Mending", { castCount = { Shoot = 1 }, duration = 30 }, "Prayer of Mending on the tank")
+
+-- Who presses what the ring says hears no goal against it.
+for _, spec in ipairs({ "Discipline", "Holy", "Shadow" }) do
+  for _, level in ipairs({ 1, 14, 24, 44 }) do
+    for _, how in ipairs({ "a wand", "no wand", "an elite" }) do
+      login(spec, level, { wand = how ~= "no wand" and level >= 5 })
+      for _, seconds in ipairs({ 12, 30 }) do
+        ns.C.lastReport = nil
+        local pressed = play(seconds, { elite = how == "an elite" or nil })
+        local goal = ns.C.lastReport and ns.C.lastReport.goal
+        check(("%s %d, %s, %d seconds: no scolding"):format(spec, level, how, seconds), goal == nil or goal:find("Drink", 1, true) == 1, tostring(goal) .. " after " .. pressed)
+      end
+    end
+  end
+end
 
 ---------------------------------------------------------------------------
 -- Builds and milestones
@@ -352,7 +440,7 @@ for _, m in ipairs(profile.milestones) do
     if m.text == name then check("milestone " .. name .. " at the level of the build", m.level == takes(profile.builds[1], talent), m.level) end
   end
 end
-check("the wand build is followed first", profile.builds[1].name:find("wand", 1, true) ~= nil and takes(profile.builds[1], "Spirit Tap") == 12)
+check("the wand build is followed first", profile.builds[1].name:lower():find("wand", 1, true) ~= nil and takes(profile.builds[1], "Spirit Tap") == 12)
 for _, p in ipairs(ns.Profiles.forClass("PRIEST")) do
   if p.spec == "Shadow" then check("Shadowform at 40, right after the change", takes(p.builds[1], "Shadowform") == 40, takes(p.builds[1], "Shadowform")) end
 end
