@@ -68,7 +68,7 @@ What the trainer teaches at each level, whether to buy mana potions, and which L
 | `offGcd = true` | takes no time in the plan |
 | `auto = true` | repeats by itself once started (a wand, Auto Shot) |
 | `needsPet = true` | needs a living pet. `summons = "Imp"`: brings that one (`s.demon`) |
-| `totem = "fire"`, `lasts = 55` | a totem: `s:totemUp("fire")` |
+| `totem = "fire"`, `lasts = 55` | a totem: `s:totemUp("fire")`. `totem = "all"`: one cast that plants one of each element (Call of the Elements) |
 | `restores = 0.15` | gives back that part of your mana; with `channel`: bit by bit while it runs |
 | `core = true` | a main spell: no tip says you used it too much |
 | `worth = 0.25` | with `debuff`: cast it when this part of it still has time to tick (default 0.4) |

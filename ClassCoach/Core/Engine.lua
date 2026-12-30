@@ -598,7 +598,7 @@ function Sim:pressed(key, cost, left, away)
     self.virtual[key] = (self.virtual[key] or 0) + 1
     self.virtualAt[key] = at
   end
-  if meta.totem then self.virtualTotems[meta.totem] = true end
+  if meta.totem then self.virtualTotems[meta.totem] = true end   -- "all" too
   if meta.cd then self.virtualCd[meta.cd == true and key or meta.cd] = at + (self:cooldown(key) or math.huge) end
   if not away then self:affect(key, meta, at) end
   local step = (meta.offGcd or meta.queued) and 0 or sp.powerKind == "energy" and FAST_STEP or STEP
@@ -665,7 +665,7 @@ function Sim:buffLeft(keyOrName)
   return b and b.lasts and math.max(0, at + b.lasts - self.now) or math.huge
 end
 function Sim:totemUp(element)
-  if self.virtualTotems[element] then return true end
+  if self.virtualTotems[element] or self.virtualTotems.all then return true end
   return State.totemUp(self, element)
 end
 function Sim:sinceCast(key)
@@ -774,7 +774,7 @@ local function later(profile, s, sim)
     left = meta.buff and sp and not sim.virtualEnds[key] and sim:buffLeft(key)
     if left and left > 0 and left < math.huge then times[#times + 1] = sim.now + left end
     -- a totem of before this plan ends
-    local totem = meta.totem and not sim.virtualTotems[meta.totem] and s.tracker.totems[meta.totem]
+    local totem = meta.totem and not (sim.virtualTotems[meta.totem] or sim.virtualTotems.all) and s.tracker.totems[meta.totem]
     if totem and totem.expires > sim.now then times[#times + 1] = totem.expires end
     -- there is energy enough again
     local short = sim.power and sp and sp.power and sp.power - sim.power or 0
@@ -875,7 +875,8 @@ local function nextFight(s)
   end
   local lastCast = {}
   for key, at in pairs(s.tracker.lastCast) do
-    if s:cooldown(key) and long(key) then lastCast[key] = at end
+    local meta = s.meta and s.meta[key]
+    if s:cooldown(key) and long(key) or meta and meta.totem then lastCast[key] = at end   -- a totem still stands there
   end
   return setmetatable({
     -- false, not nil: these hide the real ones

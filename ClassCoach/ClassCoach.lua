@@ -7,7 +7,7 @@ local API, Mana, Tracker, Engine, Profiles = ns.API, ns.Mana, ns.Tracker, ns.Eng
 local KILL_SAMPLES = 5   -- fights needed before the "enemy nearly dead" guess is used
 local KILL_KEEP = 7      -- the usual kill time is the middle one of your last this many
 
-local C = {}   -- runtime state
+local C = { totemTimes = {} }   -- runtime state
 ns.C = C
 
 local function say(text) print("|cff8fc7ffClassCoach:|r " .. text) end
@@ -115,6 +115,11 @@ local function rescan()
   end
   table.sort(probes, function(a, b) return a.cost < b.cost end)
   C.spells, C.idToKey, C.costById, C.probes, C.book = spells, idToKey, costById, probes, book
+  C.totemTimes = {}   -- the longest a totem of each element stands, of those you know
+  for key in pairs(spells) do
+    local meta = profile.spells[key]
+    if meta.totem and meta.totem ~= "all" then C.totemTimes[meta.totem] = math.max(C.totemTimes[meta.totem] or 0, meta.lasts or 60) end
+  end
   C.keys = API.scanKeys()
   C.slots = API.barSlots or {}
   C.lendMacroKeys()   -- also when the macros are not rewritten now (automatic updates off, or just done)
@@ -531,7 +536,10 @@ local function buildState(now)
     C.buffsAt, C.aurasDirty = now, false
     C.buffs = API.aurasReadable(false) and API.buffs("player") or nil
     C.readWeapons()
-    for element in pairs(API.TOTEM_SLOT) do C.tracker:setTotem(element, API.totemUp(element), now) end
+    for element in pairs(API.TOTEM_SLOT) do
+      local up, left = API.totemUp(element)
+      C.tracker:setTotem(element, up, now, left, C.totemTimes[element])
+    end
   end
   local manaPct, exact = readMana(now, inCombat, casting ~= nil and casting.channel == true)   -- after the buffs: a drink counts from its first second
   local manaPad = inCombat and not exact and Mana.FIGHT_PAD or Mana.PAD
@@ -907,7 +915,7 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
   end
   -- how long it lasts as the last picture has it: this cast may have spent the points that decide it
   C.tracker:cast(GetTime(), key, cost or 0, meta, onKey, { lasts = C.lastState and meta and C.lastState:duration(key),
-    friend = friend, given = given, enemy = castOn(t) })
+    friend = friend, given = given, enemy = castOn(t), totems = C.totemTimes })
   C.party = nil   -- it may have been for somebody of your group
   -- In a fight nobody reads your buffs again: a recast starts the time read before it anew.
   local buff = C.buffs and C.buffs[sp and sp.name or key]

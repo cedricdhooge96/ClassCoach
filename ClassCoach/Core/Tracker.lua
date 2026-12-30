@@ -94,6 +94,7 @@ end
 --   friend  the key of the friend it went to, for a heal over time
 --   given   it went to a friend: it is not on you
 --   enemy   the key of the enemy in front of you, whose combo points it builds or spends
+--   totems  { [element] = seconds }, for a cast that plants one of each
 function Tracker:cast(now, name, cost, meta, targetKey, o)
   self.lastCast[name] = now
   meta, o = meta or {}, o or {}
@@ -132,7 +133,9 @@ function Tracker:cast(now, name, cost, meta, targetKey, o)
   local points = self.points
   if meta.builds then self.points = { [enemy] = math.min(MOST_POINTS, (points[enemy] or 0) + meta.builds) }   -- on one enemy at a time
   elseif meta.spends then self.points = {} end
-  if meta.totem then self.totems[meta.totem] = { name = name, expires = now + (meta.lasts or 60) } end
+  if meta.totem == "all" then
+    for element, seconds in pairs(o.totems or {}) do self.totems[element] = { name = name, expires = now + seconds } end
+  elseif meta.totem then self.totems[meta.totem] = { name = name, expires = now + (meta.lasts or 60) } end
   local c = { name = name, cost = cost, meta = meta, target = targetKey, at = now, dotKey = timed and lasts and dotKey or nil, before = before,
     ended = ended, points = points }
   list[#list + 1] = c
@@ -330,16 +333,20 @@ function Tracker:totemChanged(element, now)
   for i = #self.recentCasts, 1, -1 do
     local c = self.recentCasts[i]
     if now - c.at > 1 then break end
-    if c.meta.totem == element or next(c.meta) == nil then return end
+    if c.meta.totem == element or c.meta.totem == "all" or next(c.meta) == nil then return end
   end
   self.totems[element] = nil
 end
 
--- Totem state read from the game out of combat beats our own timer.
-function Tracker:setTotem(element, up, now)
+-- Totem state read from the game out of combat beats our own timer. left: its seconds, when the game says
+-- them. lasts: the longest a totem of this element can stand. A guess of 30 seconds was here, and half a
+-- minute into a fight the coach asked a healer for all four again.
+function Tracker:setTotem(element, up, now, left, lasts)
   if up == false then self.totems[element] = nil
+  elseif up == true and left and left > 0 then
+    self.totems[element] = { name = "?", expires = now + left }
   elseif up == true and not self:totemUp(element, now) then
-    self.totems[element] = { name = "?", expires = now + 30 }
+    self.totems[element] = { name = "?", expires = now + (lasts or 60) }
   end
 end
 

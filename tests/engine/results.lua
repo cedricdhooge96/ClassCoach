@@ -75,4 +75,38 @@ D.go("Banner"); D.look(ns, 3); M.P.spells[8143] = { name = "Tremor Totem", cost 
 M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 8143); M.fire("PLAYER_TOTEM_UPDATE", 2); D.look(ns)
 check("a totem the coach does not know took its place: he leaves it", up() == true)
 D.leave()
+
+-- 3. Totems you planted before the coach looked: how long they stand
+M.P.totems = { [2] = true }; D.look(ns, 2)
+target(D.enemy()); D.look(ns, 1); D.pull(); D.look(ns, 60)
+check("a totem of an unknown kind: as long as the longest of that element you know", up() == true)
+D.look(ns, 70)
+check("...and no longer", up() == false)
+D.leave(); M.P.totems = { [2] = { from = M.now - 60, lasts = 120 } }; D.look(ns, 2); target(D.enemy()); D.look(ns, 1); D.pull(); D.look(ns, 45)
+check("the game says how long it still stands", up() == true)
+D.look(ns, 20)
+check("...that goes before the length in the profile", up() == false)
+D.leave(); M.P.totems = {}; D.look(ns, 2)
+
+-- 4. One cast that plants them all
+local profile = ns.C.profile
+profile.spells.Tonic.totem = "all"
+local s = ns.C.lastState
+check("the plan: after it the single totem is not asked for", s:totemUp("earth") == false and ns.Engine.chain(setmetatable({ opener = {
+  { spell = "Tonic", when = function(st) return not st:totemUp("earth") end }, { spell = "Banner", when = function(st) return not st:totemUp("earth") end }, { spell = "Jolt" } } },
+  { __index = profile }), setmetatable({ target = { exists = true, hostile = true, key = "x" } }, { __index = s }), 3)[2].key == "Jolt")
+D.go("Tonic"); M.fire("PLAYER_TOTEM_UPDATE", 2); D.look(ns)
+target(D.enemy()); D.pull(); D.look(ns, 60)
+check("it is cast: they stand", up() == true)
+D.look(ns, 70)
+check("...as long as the totem of that element", up() == false)
+D.leave()
+local seen
+ns.Engine.plan(setmetatable({ opener = { { spell = "Jolt", when = function(st) seen = st:sinceCast("Tonic") return true end } } }, { __index = profile }), ns.C.lastState)
+check("the plan for the next pull knows when you cast it", seen < 200, seen)
+profile.spells.Tonic.cdTime = nil
+ns.Engine.plan(setmetatable({ opener = { { spell = "Jolt", when = function(st) seen = st:sinceCast("Tonic") return true end } } }, { __index = profile }), ns.C.lastState)
+check("...also when it has no cooldown", seen < 200, seen)
+profile.spells.Tonic.totem, profile.spells.Tonic.cdTime = nil, 120
+
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

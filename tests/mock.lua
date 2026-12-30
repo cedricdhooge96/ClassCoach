@@ -506,7 +506,15 @@ C_UnitAuras = {
       sourceUnit = b.from == nil and "player" or b.from or nil }
   end,
 }
-function GetTotemInfo(slot) return hidden(P.totems[slot] == true) end
+-- P.totems[slot] = true, or { from, lasts }: then the game also says how long it stands
+function GetTotemInfo(slot)
+  local t = P.totems[slot]
+  if type(t) == "table" then
+    if M.now >= t.from + t.lasts then return hidden(false), "", hidden(0), hidden(0) end
+    return hidden(true), "Totem", hidden(t.from), hidden(t.lasts)
+  end
+  return hidden(t == true)
+end
 C_Item = {
   GetItemCount = function(id) return P.items[id] or 0 end,   -- by id or by name
   -- P.coldItems: the client just started and has no item data yet

@@ -813,12 +813,15 @@ end
 
 -- slot 1 fire, 2 earth, 3 water, 4 air
 API.TOTEM_SLOT = { fire = 1, earth = 2, water = 3, air = 4 }
+-- Does a totem of this element stand? true / false / nil. Second answer: its seconds left, when the game says.
 function API.totemUp(element)
   local slot = API.TOTEM_SLOT[element]
   if not slot then return nil end
-  local have = plain(try(GetTotemInfo, slot))
+  local have, _, from, lasts = try(GetTotemInfo, slot)
+  have, from, lasts = plain(have), plain(from), plain(lasts)
   if have == nil then return nil end
-  return have == true
+  local left = type(from) == "number" and type(lasts) == "number" and lasts > 0 and from + lasts - GetTime() or nil
+  return have == true, left
 end
 
 function API.itemCount(itemID)
