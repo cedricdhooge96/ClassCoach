@@ -4,7 +4,7 @@
 -- way to upset the action bars in combat), so this window is ClassCoach's own
 -- plain frame: a sidebar of pages, each option on one row with its control
 -- on the right, a live preview where a setting is about looks, a first-time
--- setup page, "What to use" (UI/Choices.lua), and a page to share your settings
+-- setup page, "What to use" (UI/Choices.lua), "Legacy points" (UI/Legacy.lua), and a page to share your settings
 -- and to report a mistake.
 -- Every control writes straight into the saved settings; the coach picks the
 -- change up on its next refresh.
@@ -27,6 +27,7 @@ Window.PAGES = {
   { id = "Coach", name = "Coach", section = true, about = "The ring under your character: what to press now, what you already cast, what comes next." },
   { id = "Action bars", name = "Action bars", section = true, about = "Your bars by purpose: the fight on the main bar, emergencies on Action Bar 2, buffs on Action Bar 3." },
   { id = "Talents", name = "Talents", section = true, about = "Your build, followed inside the game's talent window." },
+  { id = "legacy", name = "Legacy points" },
   { id = "Journey", name = "Journey", section = true, about = "The list beside the coach: XP, rested XP and what to do between fights." },
   { id = "Professions", name = "Professions", section = true, about = "Which two professions suit your class, and what to make next in each." },
   { id = "Look", name = "Look", section = true, about = "How the coach and the journey list are drawn." },
@@ -351,7 +352,15 @@ local function live(page)
   end)
   return page
 end
-Window.arrange, Window.live, Window.para, Window.newPage, Window.WIDTH = arrange, live, para, newPage, BODY_W
+-- The control of one setting, for such a page.
+local function control(page, key)
+  local o = ns.Options.find(key)
+  local c = CONTROLS[o.kind](page, o, function() refreshPage(page) end)
+  page.controls[#page.controls + 1] = c
+  page.byKey[key] = c
+  return c
+end
+Window.arrange, Window.live, Window.para, Window.newPage, Window.control, Window.WIDTH = arrange, live, para, newPage, control, BODY_W
 
 -- Are the coach's fight spells on your bars? (Where does not matter.) Unknown counts as done: no nagging.
 local function barsDone()
@@ -696,6 +705,7 @@ function Window.show(id)
   if not page then
     if info.id == "start" then page = startPage(f.content)
     elseif info.id == "use" then page = ns.Choices.page(f.content)
+    elseif info.id == "legacy" then page = ns.Legacy.page(f.content)
     elseif info.id == "share" then page = sharePage(f.content)
     else page = sectionPage(f.content, info) end
     page.fontEpoch = epoch

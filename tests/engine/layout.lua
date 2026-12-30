@@ -62,6 +62,19 @@ end
 W.show("start")
 W.listen(true); fits("the setup page waiting for a key"); W.listen(false)
 
+-- the longest that page gets: points elsewhere, two perks that fade, and long challenges
+M.P.legacy = { earned = 16, ranks = { [110301] = 5, [110298] = 5 } }
+for _, level in ipairs({ 24, 60 }) do
+  ns.C.level = level
+  for _ = 1, 9 do
+    ns.C.legacyStale = true
+    local page = W.show("legacy")
+    fits("Legacy points, level " .. level .. ", " .. ClassCoachCharDB.legacyGoal); inside("Legacy points", page)
+    page.byKey.legacyGoal.step(1)
+  end
+end
+ns.C.level, M.P.legacy = 24, nil
+
 local share = W.show("share")
 share.inBox:SetText("ClassCoach1 showMana=off readyAlpha=20 lantern=off threat=off smartDots=off spellbookGlow=off remindSupplies=off remindProfessions=off")
 for _, b in ipairs(M.frames) do if rawget(b, "label") and b.label.text == "Use these settings" then b.scripts.OnClick(b) end end

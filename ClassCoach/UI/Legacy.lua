@@ -1,0 +1,139 @@
+-- "Legacy points": the page of the settings window (and /coach legacy) that says which perk to take
+-- next, why, and in what order the rest comes. It only advises: a point you applied can only be taken
+-- back at a trainer for gold, so the click stays yours, in the game's own window.
+-- What to say comes from Engine.legacy and Data/Legacy.lua.
+local _, ns = ...
+
+local Legacy = {}
+ns.Legacy = Legacy
+
+local S, C = ns.Style, ns.Style.COLORS
+
+local function points(n) return n == 1 and "1 point" or n .. " points" end
+
+local function yourPoints(plan)
+  if plan.none then
+    return "You have no Legacy points yet. The first one opens the Legacy window: for most players at level 25, or when a crafting profession reaches 150."
+  end
+  local parts = {}
+  if plan.earned then parts[1] = ("Your account earned %s."):format(points(plan.earned)) end
+  if plan.spent and plan.free then
+    parts[#parts + 1] = ("This character spent %d and has %d free."):format(plan.spent, plan.free)
+    if plan.cap then parts[#parts + 1] = ("One character can spend %d; every other character can spend the same points again."):format(plan.cap) end
+  else
+    parts[#parts + 1] = "The game does not say what this character has spent."
+  end
+  if plan.clicked then parts[#parts + 1] = "Perks you clicked still wait: press Apply in the Legacy window (Y) to keep them." end
+  return table.concat(parts, " ")
+end
+
+-- The line in gold, and the one under it.
+local function nextStep(plan)
+  local name = ns.Engine.nextLegacy(plan)
+  if plan.none then
+    return "With your first point: " .. plan.rows[1].name, plan.rows[1].why
+  elseif not plan.readable then
+    return "", "I cannot see which perks you have. Take the first one on this list that you do not have yet."
+  elseif not name then
+    return "You have everything on this list", (plan.free or 0) > 0 and "You have a point left: pick another goal above, or take what you like." or ""
+  elseif plan.waiting then
+    return "Next: " .. name, "The game does not let you take it right now. Look in the Legacy window (Y)."
+  elseif plan.full then
+    return "All your points are spent", "The rest of this list needs points that you have in other perks."
+  end
+  return ((plan.free or 0) > 0 and "Take now: " or "With your next point: ") .. name, plan.next.why
+end
+
+-- What to know about points that are not where this list wants them, and about taking points back.
+local function warnings(plan, have, level)
+  local lines = {}
+  if #plan.faded > 0 then
+    lines[#lines + 1] = ("%s %s nothing at level 60. Your class trainer can take your Legacy points back, all at once; then follow this list."):format(
+      table.concat(plan.faded, " and "), #plan.faded == 1 and "does" or "do")
+  elseif #plan.outside > 0 then
+    local names = {}
+    for _, o in ipairs(plan.outside) do names[#names + 1] = ("%s (%d)"):format(o.name, o.ranks) end
+    lines[#lines + 1] = ("Not on this list: %s. Keep them: taking points back costs gold.%s"):format(table.concat(names, ", "),
+      plan.short > 0 and (" The last %s of the list will not fit."):format(points(plan.short)) or "")
+  end
+  lines[#lines + 1] = "Choose with care: a point you applied can only be taken back at your class trainer. Players pay about 10 gold for the first time."
+  if level < 60 and have and have.perks.talented and (have.perks.talented.rank or 0) > 0 then
+    lines[#lines + 1] = "Keep Talented until level 60: take it back sooner and the game may ask you to unlearn your class talents too."
+  end
+  return table.concat(lines, " ")
+end
+
+local function looks(plan)
+  local out = {}
+  for i, row in ipairs(plan.rows) do
+    local isNext = row == plan.next and not plan.full
+    local name = row.name
+    if row.from > 1 then name = ("%s, ranks %d to %d"):format(name, row.from, row.to) end
+    out[i] = { name = isNext and ns.Engine.nextLegacy(plan) or name, icon = row.icon, text = row.why .. " (" .. row.tree .. ")",
+      picked = isNext and ((plan.free or 0) > 0 and not plan.waiting and "now" or "next") or nil,
+      right = not isNext and (row.have == nil and points(row.count) or row.taken and "done" or ("%d of %d"):format(row.have, row.count)) or nil }
+  end
+  return out
+end
+
+-- Everything that decides what the page shows: it is only laid out again when that changes.
+local function signature(plan, who, challenges)
+  local out = { plan.goal, plan.about, tostring(plan.reason), tostring(plan.earned), tostring(plan.spent), tostring(plan.free), tostring(plan.cap),
+    tostring(plan.waiting), tostring(plan.clicked), tostring(plan.none), tostring(plan.readable), who.level, tostring(plan.short), table.concat(plan.faded, ",") }
+  for _, row in ipairs(plan.rows) do out[#out + 1] = row.name .. tostring(row.have) .. tostring(row.icon) end
+  for _, o in ipairs(plan.outside) do out[#out + 1] = o.name .. o.ranks end
+  return table.concat(out, ";") .. table.concat(challenges, ";")
+end
+
+local function update(page)
+  local data = ns.LegacyData
+  local have = ns.C.legacyNow(GetTime())
+  -- in a fight the professions of the last journey list still hold
+  local who = { level = ns.C.level or 1, class = ns.C.class, professions = ns.C.journey and ns.C.journey.professions or ns.API.professions() }
+  local plan = ns.Engine.legacy(data, who, have, ClassCoachCharDB.legacyGoal)
+  local challenges = ns.Engine.legacyChallenges(data, who, have, 3)
+  local sig = signature(plan, who, challenges)
+  if sig == page.signature then return end
+  page.signature = sig
+  S.set(page.points, yourPoints(plan))
+  S.set(page.reason, (plan.reason and plan.reason .. " This is the list for: " .. plan.goalName .. ". " or "") .. plan.about)
+  local head, why = nextStep(plan)
+  S.set(page.nextHead, head)
+  S.set(page.nextWhy, why)
+  ns.Choices.fillBox(page.box, page.rows, looks(plan))
+  S.set(page.warning, warnings(plan, have, who.level))
+  S.set(page.earnHead, #challenges > 0 and "The easiest points for you now" or "How to earn points")
+  S.set(page.earn, #challenges > 0 and table.concat(challenges, "\n") or data.earn)
+  ns.Window.arrange(page)
+end
+
+function Legacy.page(content)
+  local Window = ns.Window
+  local para, WIDTH = Window.para, Window.WIDTH
+  local page = Window.newPage(content)
+  page.rows = {}
+  page.points = para(page, 0, 0, "", 12, C.muted)
+  page.goalHead = para(page, 0, 0, ns.Options.find("legacyGoal").name, 13, C.ink, WIDTH - 240)
+  page.goal = Window.control(page, "legacyGoal")
+  page.reason = para(page, 0, 0, "", 11, C.muted)
+  page.nextHead = para(page, 0, 0, "", 13, C.accent)
+  page.nextWhy = para(page, 0, 0, "", 12, C.ink)
+  page.box = ns.Choices.newBox(page)
+  page.warning = para(page, 0, 0, "", 11, C.muted)
+  page.earnHead = para(page, 0, 0, "", 13, C.ink)
+  page.earn = para(page, 0, 0, "", 11, C.muted)
+  page.sourceHead = para(page, 0, 0, "Where this comes from", 11, C.ink)
+  page.sources = para(page, 0, 0, ns.Choices.sources(ns.LegacyData.sources), 11, C.muted)
+  page.flow = {
+    { page.points, 0, 16 },
+    { page.goalHead, 0, 0, beside = true }, { page.goal, WIDTH - page.goal:GetWidth(), 8, frame = true, lift = 4 },
+    { page.reason, 0, 16 },
+    { page.nextHead, 0, 4 }, { page.nextWhy, 0, 12 },
+    { page.box, 0, 10, frame = true },
+    { page.warning, 0, 20 },
+    { page.earnHead, 0, 5 }, { page.earn, 0, 20 },
+    { page.sourceHead, 0, 5 }, { page.sources, 0, 0 },
+  }
+  page.update = update
+  return Window.live(page)
+end

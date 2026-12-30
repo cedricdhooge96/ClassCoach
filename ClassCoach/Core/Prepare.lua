@@ -329,7 +329,7 @@ end
 -- old order of the code hid "Quest in" behind "Also learn First Aid".
 local ORDER = {}
 for i, what in ipairs({
-  "vendor", "talents", "gear", "bags", "empty", "train", "tip", "milestone", "cap", "bed", "tent", "food", "learn",
+  "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "tip", "milestone", "cap", "bed", "tent", "food", "learn",
   "soon", "camp", "slots", "potion", "rest", "step", "rested", "supply", "later", "free",
 }) do ORDER[what] = i end
 
@@ -404,6 +404,14 @@ function Engine.journey(profile, s, options)
     local pick = plan and plan.readable and Engine.nextTalent(plan) or Engine.talentFor(plan, s.level)
     add("talents", "do", unspent == true and "Talent points to spend" or unspent == 1 and "1 talent point to spend" or (unspent .. " talent points to spend"),
       pick and ("Suggested: " .. pick .. ".") or "Open your talents (N) and spend it.", ICON.talent)
+  end
+
+  -- Only while a point can be spent, and only when the game says on what: a Legacy point is hard to take back.
+  local legacy = j.legacy and options.legacyData and Engine.legacy(options.legacyData,
+    { level = s.level, class = options.class, professions = j.professions }, j.legacy, options.legacyGoal)
+  if legacy and legacy.next and not legacy.waiting and (legacy.free or 0) > 0 then
+    add("legacy", "do", (legacy.free == 1 and "Legacy point: " or legacy.free .. " Legacy points: ") .. legacy.next.name,
+      legacy.next.why .. " Press Y to take it. More: /coach legacy.", legacy.next.icon or options.legacyData.icon)
   end
 
   if s.bookReady then

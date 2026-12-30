@@ -84,6 +84,9 @@ local function checkLines(quiet)
   end
   add("talents read by name: %s; talent window found: %s; build: %s", have and (#have.list .. " (" .. have.spent .. " points spent)") or "none",
     tostring(ns.Talents.window() ~= nil), C.talentState and C.talentState.build.name or "none")
+  local legacy = Engine.legacy(ns.LegacyData, { level = C.level or 1, class = C.class, professions = API.professions() }, C.legacyNow(GetTime()), ClassCoachCharDB.legacyGoal)
+  add("Legacy points: earned %s, spent %s, free %s, most %s; perks readable %s; list %s, next %s", tostring(legacy.earned), tostring(legacy.spent), tostring(legacy.free),
+    tostring(legacy.cap), tostring(legacy.readable), legacy.goal, tostring(Engine.nextLegacy(legacy)))
   local profs = {}
   for _, p in ipairs(API.professions() or {}) do profs[#profs + 1] = ("%s %s/%s"):format(p.name, tostring(p.skill), tostring(p.max)) end
   add("professions: %s", #profs > 0 and table.concat(profs, ", ") or "none read")
@@ -251,6 +254,9 @@ COMMANDS = {
   { "use",
     help = "/coach use - which buff, armor or stance to use now, and why",
     run = function() ns.Window.show("use") end },
+  { "legacy",
+    help = "/coach legacy - your Legacy points: which perk to take next, and why",
+    run = function() ns.Window.show("legacy") end },
   { "smart",
     help = "/coach smart 1 - one key for the whole fight, here on 1. Any key works",
     run = function(arg)

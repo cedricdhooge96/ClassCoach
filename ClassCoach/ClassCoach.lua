@@ -398,6 +398,20 @@ end
 -- The update loop
 ---------------------------------------------------------------------------
 
+-- Your Legacy points, as the game says them. They change a few times in a character's life and an event says so:
+-- between those the last reading stands, for half a minute in case an event was missed. After a login the
+-- game may not have them yet; then they are asked for again sooner. Never read in a fight.
+function C.legacyNow(now)
+  local l = C.legacy
+  if API.inCombat() then return l end
+  if l and not C.legacyStale and now - C.legacyAt < (C.legacyWhole and 30 or 10) then return l end
+  l = API.legacy(ns.LegacyData)
+  C.legacyWhole = l.free ~= nil
+  for _, perk in pairs(l.perks) do if not perk.rank then C.legacyWhole = false end end
+  C.legacy, C.legacyAt, C.legacyStale = l, now, false
+  return l
+end
+
 -- Slow-changing things for the journey panel: read every couple of seconds, never in combat.
 function C.journeyData(now)
   local j = C.journey
@@ -416,7 +430,7 @@ function C.journeyData(now)
   j = { at = now, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(),
     talentsSpent = talents and talents.have and talents.have.spent or nil, professions = API.professions(),
     race = API.race(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
-    atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false }
+    legacy = C.legacyNow(now), atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false }
   C.journey = j
   return j
 end
@@ -530,7 +544,7 @@ end
 function C.journeyOptions()
   return { data = ns.JourneyData, professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks, class = C.class, faction = C.faction, goal = ClassCoachDB.professionGoal,
     first = ClassCoachCharDB.professionA, second = ClassCoachCharDB.professionB, secondary = ClassCoachDB.remindSecondary,
-    readable = API.professionsReadable }
+    readable = API.professionsReadable, legacyData = ns.LegacyData, legacyGoal = ClassCoachCharDB.legacyGoal }
 end
 
 -- After a /reload in a fight no event says that a fight is on: start it when the game has been
@@ -1066,12 +1080,14 @@ function handlers.PLAYER_LEVEL_UP(level)
   safely("talents", C.refreshTalents)
   local state = C.talentState
   local plan = state and state.plan
-  local lines = Engine.levelUp(C.profile, level, plan and plan.readable and Engine.nextTalent(plan) or Engine.talentFor(plan, level))
+  local legacy = C.legacyNow(GetTime())
+  local early = legacy and legacy.perks.talented and legacy.perks.talented.rank or 0
+  local lines = Engine.levelUp(C.profile, level, plan and plan.readable and Engine.nextTalent(plan) or Engine.talentFor(plan, level + early), early)
   ns.Panel.flash(lines, 25)
   for _, l in ipairs(lines) do say(l) end
   -- the talent to take, as a card at the top of the screen
-  if state and state.plan.readable then
-    -- the point may not be counted yet when the level-up arrives: a level-up from 10 on brings one
+  if state and state.plan.readable and Engine.bringsTalent(level, early) then
+    -- the point may not be counted yet when the level-up arrives
     local unspent = API.unspentTalents()
     unspent = math.max(type(unspent) == "number" and unspent or 1, 1)
     safely("talent toast", ns.Talents.toast, Engine.talentSchedule(state.plan, level, 1, unspent)[1], ClassCoachDB, level)
@@ -1110,7 +1126,18 @@ function handlers.GROUP_ROSTER_UPDATE() C.party = nil end
 -- A weapon buff ran out or went on. Readable in a fight too, so this keeps it right there.
 handlers.WEAPON_ENCHANT_CHANGED = C.readWeapons
 
+local function legacyChanged()
+  C.legacyStale = true
+  C.journey = nil
+end
+handlers.TRAIT_TREE_CURRENCY_INFO_UPDATED = legacyChanged
+-- the game counts an account's Legacy points as the level of a faction
+function handlers.MAJOR_FACTION_RENOWN_LEVEL_CHANGED(faction)
+  if API.plain(faction) == ns.LegacyData.account then legacyChanged() end
+end
+
 local function talentsChanged()
+  C.legacyStale = true   -- TRAIT_CONFIG_UPDATED is also how applied Legacy points are told
   chooseProfile()
   C.talentsStale = true
   C.journey = nil

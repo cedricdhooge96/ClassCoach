@@ -17,6 +17,12 @@ local function professionChoices()
   return list
 end
 
+local function legacyChoices()
+  local list = { { "auto", "Pick one for me" } }
+  for _, goal in ipairs(ns.LegacyData.goals) do list[#list + 1] = { goal.id, goal.name } end
+  return list
+end
+
 local function layout()
   return {
     { header = "Coach" },
@@ -89,6 +95,11 @@ local function layout()
       choices = professionChoices },
     { key = "remindSecondary", kind = "check", name = "Suggest First Aid, Cooking and Fishing", default = true,
       tip = "In Forever these three use no profession slot, so every character can learn them all." },
+
+    { header = "Legacy points" },   -- drawn by its own page, UI/Legacy.lua
+    { key = "legacyGoal", perChar = true, kind = "choice", fixed = true, name = "What I want from them", default = "auto",
+      tip = "Decides the order of the perks. Your points stay where they are.",
+      choices = legacyChoices },
 
     { header = "Look" },
     { key = "opacity", kind = "slider", name = "Background behind text", default = 60, min = 0, max = 100, step = 5, unit = "%",

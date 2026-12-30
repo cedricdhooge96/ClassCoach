@@ -4,7 +4,7 @@
 -- What to say comes from Engine.choices and the profile's `choices`; nothing here knows a class.
 local _, ns = ...
 
-local Choices = {}
+local Choices = { width = ns.Window.WIDTH }
 ns.Choices = Choices
 
 local S, C = ns.Style, ns.Style.COLORS
@@ -15,6 +15,7 @@ local MONTHS = { "January", "February", "March", "April", "May", "June", "July",
 local function ink(fs, c) fs:SetTextColor(c[1], c[2], c[3]) end
 
 -- One spell of a family. The one for now wears the coach's gold ring and a "now" tag.
+-- The page "Legacy points" (UI/Legacy.lua) is made of the same rows.
 local function newRow(box)
   local r = CreateFrame("Frame", nil, box)
   r.wash = r:CreateTexture(nil, "BACKGROUND")
@@ -64,24 +65,52 @@ local function whenLearned(key, s)
   return "not learned"
 end
 
--- Fills a row and returns its height.
-local function fillRow(r, row, family, s, first)
-  local picked = row.picked == true
+-- Fills a row and returns its height. look = { name, text, icon, picked = the tag of the gold one ("now"),
+-- right = the words in that place on another one, off = not yours yet }
+local function fillRow(r, look, first)
+  local picked = look.picked ~= nil
   r.wash:SetShown(picked); r.bar:SetShown(picked); r.ring:SetShown(picked); r.pill:SetShown(picked)
   r.rule:SetShown(not first)
-  r.icon:SetTexture(row.icon or QUESTION)
-  r.icon:SetDesaturated(not row.known)
-  r.icon:SetAlpha(row.known and 1 or 0.5)
-  ink(r.name, picked and C.accent or row.known and C.ink or C.muted)
+  r.icon:SetTexture(look.icon or QUESTION)
+  r.icon:SetDesaturated(look.off == true)
+  r.icon:SetAlpha(look.off and 0.5 or 1)
+  ink(r.name, picked and C.accent or look.off and C.muted or C.ink)
   ink(r.text, picked and C.ink or C.muted)
-  S.set(r.name, row.name or row.key)
-  S.set(r.text, picked and family.why or row.text or "")
-  S.set(r.now, picked and "now" or "")
-  S.set(r.later, not row.known and whenLearned(row.key, s) or "")
+  S.set(r.name, look.name)
+  S.set(r.text, look.text or "")
+  S.set(r.now, look.picked or "")
+  S.set(r.later, look.right or "")
   local height = PAD + math.max(ICON, r.name:GetStringHeight() + 3 + r.text:GetStringHeight()) + PAD
   r:SetHeight(height)
   return height
 end
+
+-- Fills a box with rows, one under the other. rows: the frames it has; looks: what they say.
+local function fillBox(box, rows, looks)
+  local y = 0
+  for i, look in ipairs(looks) do
+    local r = rows[i] or newRow(box)
+    rows[i] = r
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", 0, -y)
+    r:SetPoint("TOPRIGHT", 0, -y)
+    r:Show()
+    y = y + fillRow(r, look, i == 1)
+  end
+  for i = #looks + 1, #rows do rows[i]:Hide() end
+  box:SetHeight(y)
+  box:Show()
+end
+
+local function newBox(page)
+  local box = CreateFrame("Frame", nil, page)
+  box:SetWidth(Choices.width)
+  box.bg = box:CreateTexture(nil, "BACKGROUND")
+  box.bg:SetAllPoints()
+  box.bg:SetColorTexture(1, 1, 1, 0.04)
+  return box
+end
+Choices.newBox, Choices.fillBox = newBox, fillBox
 
 -- Said at the right of a family's name: is the right one on you?
 local function status(family)
@@ -97,11 +126,7 @@ local function newFamily(page)
   f.head = S.text(page, "bold", 13, C.ink)
   f.status = S.text(page, "body", 11, C.muted)
   f.status:SetPoint("RIGHT", f.head, "LEFT", Choices.width, 0)   -- level with the name, at the page's right edge
-  f.box = CreateFrame("Frame", nil, page)
-  f.box:SetWidth(Choices.width)
-  f.box.bg = f.box:CreateTexture(nil, "BACKGROUND")
-  f.box.bg:SetAllPoints()
-  f.box.bg:SetColorTexture(1, 1, 1, 0.04)
+  f.box = newBox(page)
   f.note = ns.Window.para(page, 0, 0, "", 11, C.muted)
   return f
 end
@@ -111,19 +136,12 @@ local function fillFamily(f, family, s)
   local text, tone = status(family)
   S.set(f.status, text)
   ink(f.status, tone)
-  local y = 0
+  local looks = {}
   for i, row in ipairs(family.rows) do
-    local r = f.rows[i] or newRow(f.box)
-    f.rows[i] = r
-    r:ClearAllPoints()
-    r:SetPoint("TOPLEFT", 0, -y)
-    r:SetPoint("TOPRIGHT", 0, -y)
-    r:Show()
-    y = y + fillRow(r, row, family, s, i == 1)
+    looks[i] = { name = row.name or row.key, text = row.picked and family.why or row.text, icon = row.icon, picked = row.picked and "now" or nil,
+      right = not row.known and whenLearned(row.key, s) or nil, off = not row.known }
   end
-  for i = #family.rows + 1, #f.rows do f.rows[i]:Hide() end
-  f.box:SetHeight(y)
-  f.box:Show()
+  fillBox(f.box, f.rows, looks)
   S.set(f.note, family.note or "")
 end
 
@@ -138,14 +156,15 @@ local function day(iso)
 end
 
 -- The pages this advice comes from, one line each.
-local function sources(profile)
+local function sources(list)
   local lines = {}
-  for _, src in ipairs(profile.sources or {}) do
+  for _, src in ipairs(list or {}) do
     lines[#lines + 1] = ("%s%s: %sread %s"):format(src.site, src.for_ and " (" .. src.for_ .. ")" or "",
       src.updated and ("updated %s, "):format(day(src.updated)) or "", day(src.read))
   end
   return table.concat(lines, "\n")
 end
+Choices.sources = sources
 
 -- What the page would show, as one string: it is only laid out again when that changes.
 local function signature(profile, list, s)
@@ -182,7 +201,7 @@ local function update(page)
       hideFamily(f)
     end
   end
-  local from = sources(profile)
+  local from = sources(profile.sources)
   S.set(page.sourceHead, from ~= "" and "Where this comes from" or "")
   S.set(page.sources, from)
   page.flow[#page.flow + 1] = { page.sourceHead, 0, 5 }
@@ -192,7 +211,6 @@ end
 
 function Choices.page(content)
   local Window = ns.Window
-  Choices.width = Window.WIDTH
   local page = Window.newPage(content)
   page.families = {}
   page.about = Window.para(page, 0, 0, "", 12, C.muted)

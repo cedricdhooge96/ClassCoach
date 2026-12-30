@@ -208,6 +208,65 @@ C_Traits = {
     return { { quantity = P.talentPoints or 0, spent = 0 } }
   end,
 }
+-- Legacy points: three more trees, each with a config of its own. P.legacy = { earned, ranks = { [node] = n },
+-- clicked = { [node] = n } (not applied), activeIsApplied = true (activeRank leaves the clicks out; nobody has seen
+-- which of the two the client does), done = { [achievement] = true } }; without it the account has no
+-- point yet: the level is 0 and there is no config. The unlock rules are the client's (TraitCond and
+-- TraitEdge, build 1.60.1.71619): { tree, ranks, points needed in the tree, the perk that must be full }.
+local LEGACY = {
+  [110290] = { 1187, 5, 0 }, [110291] = { 1187, 5, 0 }, [110286] = { 1187, 2, 5 }, [110292] = { 1187, 3, 5, 110291 }, [110289] = { 1187, 5, 5 },
+  [110293] = { 1187, 2, 5 }, [110284] = { 1187, 1, 10, 110286 },
+  [110301] = { 1188, 5, 0 }, [110296] = { 1188, 5, 0 }, [110298] = { 1188, 5, 5, 110301 }, [110304] = { 1188, 3, 5 }, [110303] = { 1188, 2, 5 },
+  [110305] = { 1188, 2, 5 }, [110300] = { 1188, 1, 10, 110304 },
+  [110313] = { 1189, 3, 0 }, [110315] = { 1189, 2, 0 }, [110318] = { 1189, 5, 0 }, [110319] = { 1189, 5, 5 }, [110314] = { 1189, 5, 5 },
+  [110316] = { 1189, 2, 5, 110313 }, [110309] = { 1189, 1, 10, 110315 },
+}
+M.LEGACY = LEGACY
+local LEGACY_CONFIG = 500000   -- + the tree's number
+local function legacyRank(node, clicked) local l = P.legacy; return l.ranks[node] or 0, (l.ranks[node] or 0) + (clicked and l.clicked and l.clicked[node] or 0) end
+local function legacySpent(tree, clicked)
+  local all, inTree = 0, 0
+  for node, rule in pairs(LEGACY) do
+    local n = select(2, legacyRank(node, clicked))
+    all = all + n
+    if rule[1] == tree then inTree = inTree + n end
+  end
+  return all, inTree
+end
+C_MajorFactions = { GetCurrentRenownLevel = function(faction) return faction == 2802 and P.legacy and P.legacy.earned or 0 end }
+C_Traits.GetConfigIDByTreeID = function(tree)
+  if P.legacy and tree >= 1187 and tree <= 1189 then return LEGACY_CONFIG + tree end
+end
+local function legacyPoints(tree, clicked)
+  local all, inTree = legacySpent(tree, clicked)
+  return { { traitCurrencyID = 4225, quantity = math.min(P.legacy.earned, 16) - all, maxQuantity = 16, spent = all, spentInTree = inTree } }
+end
+local talentStaged = C_Traits.ConfigHasStagedChanges
+C_Traits.ConfigHasStagedChanges = function(config)
+  if config < LEGACY_CONFIG then return talentStaged(config) end
+  for node in pairs(P.legacy and P.legacy.clicked or {}) do if LEGACY[node][1] == config - LEGACY_CONFIG then return true end end
+  return false
+end
+local talentNode, talentPoints = C_Traits.GetNodeInfo, C_Traits.GetTreeCurrencyInfo
+C_Traits.GetNodeInfo = function(config, node)
+  local rule = LEGACY[node]
+  if not rule then return talentNode(config, node) end
+  if not P.legacy or config ~= LEGACY_CONFIG + rule[1] then return nil end
+  local bought, now = legacyRank(node, true)
+  local points = legacyPoints(rule[1], true)[1]
+  local open = points.spentInTree >= rule[3] and (not rule[4] or select(2, legacyRank(rule[4], true)) >= LEGACY[rule[4]][2])
+  return { ID = node, activeRank = P.legacy.activeIsApplied and bought or now, currentRank = now, ranksPurchased = now, maxRanks = rule[2], isVisible = true, isAvailable = open,
+    canPurchaseRank = open and now < rule[2] and points.quantity > 0, entryIDs = { node + 1000 } }
+end
+C_Traits.GetTreeCurrencyInfo = function(config, tree, withoutClicks)
+  if tree >= 1187 and tree <= 1189 then return P.legacy and config == LEGACY_CONFIG + tree and legacyPoints(tree, not withoutClicks) or {} end
+  return talentPoints(config, tree, withoutClicks)
+end
+-- id, name, points, completed (by any character of the account), month, day, year, description, ..., wasEarnedByMe
+function GetAchievementInfo(id)
+  local done = P.legacy ~= nil and P.legacy.done ~= nil and P.legacy.done[id] == true
+  return id, "Challenge " .. id, 0, done, nil, nil, nil, "", 0, 0, "Earn 1 Legacy Point.", false, done
+end
 C_CVar = {
   SetCVar = function(name, value) M.cvars[name] = value end,
   GetCVar = function(name) return M.cvars[name] end,

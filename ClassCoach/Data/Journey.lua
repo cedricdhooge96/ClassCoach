@@ -121,5 +121,5 @@ ns.JourneyData.tips = {
   "Sell ore, herbs, leather and spare cloth on the auction house from level 1. It is steady money for your mount.",
   "Eat cooked food before you go out: the Well Fed buff adds XP from kills. The journey list reminds you.",
   "Run each dungeon once for its quests. Grinding enemies inside gives less XP than questing outside.",
-  "Finish a zone's quest chapters. Guides say that earns Legacy Points; the non-combat branches give perks such as more rested XP.",
+  "Look at your Legacy points from level 25 on: /coach legacy says which perk to take next, and what earns the next point.",
 }
