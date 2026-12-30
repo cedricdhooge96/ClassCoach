@@ -199,15 +199,17 @@ end
 local NO_PLAN = "There is no plan to put on the smart key yet for this class and level."
 function C.bindSmartKey(key)
   if API.inCombat() then return false, "The smart key can only be set up out of combat." end
+  local name, before = ns.Smart.pretty(key), API.plain(API.try(GetBindingAction, key))
+  local does = type(before) == "string" and before ~= "" and tostring(API.plain(API.try(GetBindingName, before)) or before)
+  if does and not ns.Smart.mayTake(before) then return false, ("%s is your key for \"%s\", which you cannot do without. Pick another one."):format(name, does) end
   ClassCoachDB.smartKey, C.smartWanted = true, true
   C.syncMacros(false)   -- it uses a few CC macros (wand, demon, attack)
   if not C.syncSmart() then return false, "The smart key could not be set up on this client. /coach debug makes a report." end
   if #ns.Smart.describe() == 0 then return false, NO_PLAN end
-  local name, before = ns.Smart.pretty(key), API.plain(API.try(GetBindingAction, key))
   if not ns.Smart.bind(key) then return false, "The game does not take " .. name .. " as a key. Pick another one." end
   local said = name .. " is your smart key now."
-  if type(before) == "string" and before ~= "" and not before:find(ns.Smart.NAME, 1, true) then
-    said = ("%s It used to be \"%s\", which no longer has this key."):format(said, tostring(API.plain(API.try(GetBindingName, before)) or before))
+  if does and not before:find(ns.Smart.NAME, 1, true) then
+    said = ("%s It used to be \"%s\", which no longer has this key."):format(said, does)
   end
   return true, said
 end

@@ -304,7 +304,10 @@ local autoEdits, autoEditsSince = 0, 0
 function C.syncMacros(onlyExisting)
   local s = C.lastState
   if not s or API.inCombat() then return {} end
-  if onlyExisting and (ClassCoachDB.autoMacros == false or C.macrosPaused) then return {} end
+  if onlyExisting and (ClassCoachDB.autoMacros == false or C.macrosPaused) then
+    C.loadPlan(s)   -- the setting is about macros: the smart key stayed dead after a login with it off
+    return {}
+  end
   local now = GetTime()
   if onlyExisting then
     if C.macrosAt and now - C.macrosAt < (C.macroGap or 1.5) then return {} end   -- just done
@@ -332,9 +335,14 @@ function C.syncMacros(onlyExisting)
     end
   end
   C.lendMacroKeys()
-  C.syncSmart()
-  if s then C.planSeen, C.planNext = planLine(s), nil end   -- what the key now holds
+  C.loadPlan(s)
   return results
+end
+
+-- Loads the smart key and notes which plan it holds. Nothing is noted when that failed or there is
+-- no key yet: tick then tries again, and a key bound in the game's own menu comes to life too.
+function C.loadPlan(s)
+  C.planSeen, C.planNext = C.syncSmart() and planLine(s) or nil, nil
 end
 
 -- Loads the coach's current pull plan into the smart key (out of combat only).
@@ -580,12 +588,13 @@ local function tick()
   -- from fight to fight, and the player could not learn it.
   if not s.inCombat and now >= (C.planCheckAt or 0) then
     C.planCheckAt = now + 2
+    if ClassCoachDB.smartKey == false then
+      local freed = ns.Smart.release()
+      if #freed > 0 then say(("The smart key is off. What %s did before works again."):format(ns.Smart.pretty(table.concat(freed, " and ")))) end
+    end
     local plan = planLine(s)
-    if not C.planSeen then
-      C.planSeen = plan
-    elseif plan ~= C.planSeen and plan == C.planNext then   -- the same new plan two checks running
-      safely("plan follows mana", C.syncSmart)
-      C.planSeen = plan
+    if not C.planSeen or plan ~= C.planSeen and plan == C.planNext then   -- the same new plan two checks running
+      safely("plan follows mana", C.loadPlan, s)
     end
     C.planNext = plan
   end

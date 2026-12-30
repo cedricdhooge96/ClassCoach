@@ -122,7 +122,7 @@ M.advance(0)
 check("...from the next frame on", passes[#passes] == true)
 M.held = nil
 press(start.listen); key("G")
-check("another key: the smart key moves, the old key casts nothing any more", ns.Smart.key() == "G" and GetBindingAction("SHIFT-2") == "", tostring(ns.Smart.key()))
+check("another key: the smart key moves, the old key does again what it did before", ns.Smart.key() == "G" and GetBindingAction("SHIFT-2") == "MULTIACTIONBAR1BUTTON2", tostring(ns.Smart.key()))
 press(start.listen); key("ESCAPE")
 check("Esc stops the waiting, and the window stays", W.listening == nil and W.isOpen() and ns.Smart.key() == "G")
 local bind = SetBindingClick

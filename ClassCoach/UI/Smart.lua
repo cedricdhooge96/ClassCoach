@@ -130,23 +130,71 @@ function Smart.key()
   return type(key) == "string" and Smart.pretty(key) or nil
 end
 
+-- What each key did before the smart key took it: { [key] = action, or false for nothing }. Kept
+-- with the bindings it belongs to: set 1 is shared by the whole account, set 2 is this character's.
+local ACCOUNT_SET = 1
+local function taken()
+  local db = GetCurrentBindingSet() == ACCOUNT_SET and ClassCoachDB or ClassCoachCharDB
+  if type(db.smartKeyTook) ~= "table" then db.smartKeyTook = {} end
+  return db.smartKeyTook
+end
+local function isSmart(action) return type(action) == "string" and action:find(NAME, 1, true) ~= nil end
+-- Without this a player who tried 1, 2 and 3 was left with two dead buttons on his bar. A key that
+-- does something else by now was changed by the player: it stays his.
+local function giveBack(key)
+  local before = taken()
+  if isSmart(GetBindingAction(key)) then
+    if before[key] then SetBinding(key, before[key]) else SetBinding(key) end
+  end
+  before[key] = nil
+end
+
+-- Without these keys the character cannot walk, the mouse cannot click, or the menu cannot open:
+-- one wrong press on the setup page may not cost a beginner that.
+local NEEDED = { MOVEFORWARD = true, MOVEBACKWARD = true, TURNLEFT = true, TURNRIGHT = true, STRAFELEFT = true, STRAFERIGHT = true,
+  JUMP = true, TOGGLEGAMEMENU = true, CAMERAORSELECTORMOVE = true, TURNORACTION = true }
+function Smart.mayTake(action) return not NEEDED[action] end
+
 -- Puts the smart key on a key ("1", "SHIFT-2") and takes it off the one it had, or two keys
 -- would go on casting. Returns true when the game took it: a word that is no key ("banana")
 -- raises no error, so the binding is read back.
 function Smart.bind(key)
   if not Smart.button or inCombat() then return false end
   local ok, took = pcall(function()
-    local old = { GetBindingKey(BIND.next) }
+    local old, action = { GetBindingKey(BIND.next) }, GetBindingAction(key)
+    if not Smart.mayTake(action) then return false end
     SetBindingClick(key, NAME, "LeftButton")
     local now = {}
     for _, k in ipairs({ GetBindingKey(BIND.next) }) do now[k] = true end
     if not now[key] then return false end
-    for _, k in ipairs(old) do if k ~= key then SetBinding(k) end end
+    if not isSmart(action) then taken()[key] = type(action) == "string" and action ~= "" and action end
+    for _, k in ipairs(old) do if k ~= key then giveBack(k) end end
     SaveBindings(GetCurrentBindingSet())
     return true
   end)
   keysAt = -100   -- read the keys again
   return ok and took
+end
+
+-- The smart key is switched off: its keys do again what they did before, and the button holds
+-- nothing. Asked for at every look, not only at the switch: that can be flipped in a fight, and a
+-- login finds the binding of the session before. Returns the keys it gave back.
+function Smart.release()
+  local freed = {}
+  if inCombat() then return freed end
+  pcall(function()
+    if Smart.button and Smart.signature then
+      Smart.button:SetAttribute("cc-text", nil)
+      Smart.signature, Smart.steps, Smart.sequence, Smart.combat = nil, nil, nil, nil
+    end
+    for _, k in ipairs({ GetBindingKey(BIND.next) }) do
+      giveBack(k)
+      freed[#freed + 1] = k
+    end
+    if #freed > 0 then SaveBindings(GetCurrentBindingSet()) end
+  end)
+  if #freed > 0 then keysAt = -100 end
+  return freed
 end
 
 function Smart.describe()

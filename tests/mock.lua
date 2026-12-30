@@ -53,7 +53,7 @@ function M.player(t)
   P.spells = t.spells or {}        -- id -> { name, cost }
   P.book = t.book or {}            -- list of ids in the spellbook (all ranks)
   P.cooldowns = {}
-  P.actions, P.bindings = t.actions or {}, t.bindings or {}
+  P.actions, P.bindings, P.moreKeys = t.actions or {}, t.bindings or {}, {}
   P.pet = t.pet                    -- nil = no pet, else { dead = bool }
   P.health, P.maxHealth = t.health or 200, t.maxHealth or 200
   P.knownIds = {}
@@ -453,14 +453,21 @@ C_ActionBar = {
 }
 Constants = { MacroConsts = { MAX_CHARACTER_MACROS = 30, MAX_ACCOUNT_MACROS = 120 } }
 function ClearCursor() M.cursor = nil end
--- A key does one thing: what it did before has no key any more.
+-- A key does one thing: what it did before has no key any more. An action can have more keys: the
+-- ones after its first are in P.moreKeys = { [key] = action }, so that a test can still write P.bindings.
 function GetBindingAction(key)
   for action, k in pairs(P.bindings) do if k == key then return action end end
-  return ""
+  return P.moreKeys[key] or ""
 end
 function SetBinding(key, action)
-  for old, k in pairs(P.bindings) do if k == key then P.bindings[old] = nil end end
-  if action then P.bindings[action] = key end
+  P.moreKeys[key] = nil
+  for old, k in pairs(P.bindings) do
+    if k == key then
+      P.bindings[old] = nil
+      for more, its in pairs(P.moreKeys) do if its == old then P.bindings[old], P.moreKeys[more] = more, nil break end end
+    end
+  end
+  if action and P.bindings[action] then P.moreKeys[key] = action elseif action then P.bindings[action] = key end
   return true
 end
 function PickupMacro(name) M.cursor = { macro = name } end
@@ -600,7 +607,11 @@ end
 function UnitFactionGroup() return P.faction or "Alliance" end
 function UnitRace() return P.race, P.race end
 function CanMerchantRepair() return P.vendorRepairs == true end
-function GetBindingKey(b) return P.bindings[b] end
+function GetBindingKey(b)
+  local keys = { P.bindings[b] }
+  for key, action in pairs(P.moreKeys) do if action == b then keys[#keys + 1] = key end end
+  return unpack(keys)
+end
 function GetBuildInfo() return "1.60.1", "99999", "Nov 2026", 16001 end
 Enum = { SpellBookSpellBank = { Player = 0 } }
 
