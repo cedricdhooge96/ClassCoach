@@ -2,12 +2,16 @@
 
 ## 1.1.0
 
+**Close the game and start it again after this update:** files were removed.
+
 **The smart key is gone**
 
 - **What:** the one key that walked through the coach's plan, with its setting, its step on the setup page and its command.
 - **Why:** it was a fixed list, made before the fight. The game does not let an addon change a key in a fight, so the key could not follow what really happened. The ring can.
 - **Use instead:** press the key the ring shows. `/coach bar` puts your spells on empty buttons of your action bars, and the button to press lights up. Before a fight you can also click an icon to cast it. The `CC` macros stay.
 - **Your key comes back.** At your first login the key you used does again what it did before, and the chat says so. If that was not remembered, the chat tells you which key is free now.
+
+**Faster:** reading your talents takes much less work for your computer.
 
 ## 1.0.0
 
