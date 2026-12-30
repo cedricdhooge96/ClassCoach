@@ -638,7 +638,7 @@ function Window.show(id)
   charDB().page = info.id
   refreshPage(page)   -- measures it, so the page has to be shown and current by now
   f.sub:SetText(subtitle())
-  -- the game itself measures the page once it is drawn: anything that does not fit is noted (/coach layout)
+  -- the game itself measures the page once it is drawn: anything that does not fit is noted (/coach debug)
   if C_Timer and ns.C and ns.C.noteLayout then C_Timer.After(0.5, function() pcall(ns.C.noteLayout, "settings, " .. info.name) end) end
   if not f:IsShown() then
     f:Show()

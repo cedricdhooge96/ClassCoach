@@ -172,9 +172,13 @@ check("the page scrolls, and stops at its end", (W.offset or 0) >= 0 and W.offse
 
 -- 4b. Commands
 M.printed = {}; SlashCmdList.CLASSCOACH("help")
-check("/coach help is short", #M.printed <= 11 and said():find("/coach use", 1, true) ~= nil and said():find("/coach debug", 1, true) ~= nil and not said():find("/coach layout", 1, true), #M.printed)
+check("/coach help is short", #M.printed <= 11 and said():find("/coach use", 1, true) ~= nil and said():find("/coach debug", 1, true) ~= nil and not said():find("/coach check", 1, true), #M.printed)
 M.printed = {}; SlashCmdList.CLASSCOACH("halp")
 check("a word it does not know: one line", #M.printed == 1 and M.printed[1]:find("I don't know that one. Type /coach help.", 1, true) ~= nil, said())
+for _, gone in ipairs({ "smart", "tips", "fonts", "share", "hide", "show", "talents", "layout", "errors", "bars" }) do
+  M.printed = {}; SlashCmdList.CLASSCOACH(gone)
+  check("/coach " .. gone .. " is gone", #M.printed == 1 and M.printed[1]:find("I don't know that one", 1, true) ~= nil and ClassCoachDB.showCoach == true, said())
+end
 M.printed = {}; SlashCmdList.CLASSCOACH("set compact yse")
 check("/coach set refuses a word that is not on or off", ClassCoachDB.compact == false and said():find('"yse" does not fit', 1, true) ~= nil, said())
 SlashCmdList.CLASSCOACH("set compact yes")
@@ -188,6 +192,7 @@ local report = ns.Trace.exportFrame
 local text = report.box.text
 check("/coach debug: one text with the problems, what it reads, the bars", report.shown and text:find("client build", 1, true) ~= nil and text:find("bars: ", 1, true) ~= nil
   and text:find("blocked actions: blocked: Other", 1, true) ~= nil and text:find("== texts on screen", 1, true) ~= nil, text:sub(1, 300))
+check("...how to see the next mistake as it happens", report.help.text:find("/console scriptErrors 1", 1, true) ~= nil)
 check("...and the address to send it to, to copy", report.address.shown and report.address.text == "https://github.com/cedricdhooge96/ClassCoach/issues" and not report.save.shown)
 check("...without your character's name", text:find("<you> broke something", 1, true) ~= nil and not text:find("Marida", 1, true))
 report.box.text = "x"; report.box.scripts.OnTextChanged(report.box, true)

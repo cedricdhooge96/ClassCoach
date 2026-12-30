@@ -35,7 +35,7 @@ local function group(name)
 end
 local C_Spell, C_SpellBook, C_Item, C_Container = group("C_Spell"), group("C_SpellBook"), group("C_Item"), group("C_Container")
 local C_ActionBar, C_UnitAuras, C_Secrets = group("C_ActionBar"), group("C_UnitAuras"), group("C_Secrets")
-local C_ClassTalents, C_Traits, C_CVar = group("C_ClassTalents"), group("C_Traits"), group("C_CVar")
+local C_ClassTalents, C_Traits = group("C_ClassTalents"), group("C_Traits")
 local C_PetInfo, C_SpellActivationOverlay = group("C_PetInfo"), group("C_SpellActivationOverlay")
 local C_MajorFactions = group("C_MajorFactions")
 local C_SpecializationInfo = group("C_SpecializationInfo")
@@ -199,7 +199,7 @@ local NEEDS = {
   "UnitThreatSituation", "UnitGroupRolesAssigned", "UnitIsConnected", "UnitIsVisible", "C_PetInfo.GetPetHappiness", "C_SpellActivationOverlay.IsSpellOverlayed",
   "C_ActionBar.GetActionBarPage", "C_ActionBar.SetActionBarPage", "C_ActionBar.HasOverrideActionBar", "C_ActionBar.HasVehicleActionBar",
   "C_ActionBar.HasTempShapeshiftActionBar", "C_ActionBar.HasBonusActionBar", "C_ActionBar.GetBonusBarIndex", "C_ActionBar.GetBonusBarOffset", "C_ActionBar.GetActionText", "C_ActionBar.GetActionTexture",
-  "C_CVar.GetCVar", "C_CVar.SetCVar", "C_ClassTalents.GetActiveConfigID", "C_ClassTalents.HasUnspentTalentPoints",
+  "C_ClassTalents.GetActiveConfigID", "C_ClassTalents.HasUnspentTalentPoints",
   "C_ClassTalents.CommitConfig", "C_ClassTalents.GetLastSelectedSavedConfigID", "C_Traits.PurchaseRank", "C_Traits.CanPurchaseRank",
   "C_Traits.ConfigHasStagedChanges", "C_Traits.RollbackConfig",
   "C_Container.GetContainerItemInfo", "C_Container.GetContainerNumFreeSlots", "C_Container.GetContainerNumSlots",
@@ -225,15 +225,6 @@ function API.missing()
     if type(found) ~= "function" then out[#out + 1] = name end
   end
   return out
-end
-
--- Turns the game's own error windows on or off. Returns what the setting is
--- afterwards (true / false), or nil when the game would not say.
-function API.showErrors(on)
-  try(C_CVar.SetCVar, "scriptErrors", on and "1" or "0")
-  local now = plain(try(C_CVar.GetCVar, "scriptErrors"))
-  if now == nil then return nil end
-  return tostring(now) == "1"
 end
 
 function API.dead() return plain(try(UnitIsDeadOrGhost, "player")) end   -- also a ghost

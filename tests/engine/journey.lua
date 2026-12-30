@@ -124,9 +124,8 @@ check("City of Dalaran: the quest that opens it, by side", where({ level = 32 })
   and where({ level = 32, faction = "Horde" }).hint:find("City of Dalaran: first see Magus Wordeen Voidglare in Tarren Mill.", 1, true) ~= nil, where({ level = 32 }).hint)
 check("Ruins of Lordaeron: its quests turn grey", where({ level = 16, faction = "Horde" }).hint:find("Ruins of Lordaeron: start its quests in Undercity and Silverpine Forest soon", 1, true) ~= nil)
 check("Dire Maul from 56, the east side first", dungeon(56) == "Dire Maul, first the east side (Feralas)" and not where({ level = 55 }).hint:find("Dire Maul", 1, true), dungeon(56))
-local tips = table.concat(data.tips, "\n")
-check("the tip on dungeons says where the XP is, and when nobody gets any", tips:find("the XP is in the quests. If a friend is more than 12 levels above an enemy, nobody gets XP", 1, true) ~= nil)
-check("no tip repeats the journey list", not tips:find("cooked food", 1, true) and not tips:find("First Aid", 1, true) and not tips:find("bags", 1, true) and not tips:find("Legacy", 1, true), tips)
+check("the Hearthstone, when there is something to walk back to: at 10 and 11", line(journey({ level = 10 }), "Set your Hearthstone").kind == "info"
+  and line(journey({ level = 11 }), "Set your Hearthstone") ~= nil and line(journey({ level = 12 }), "Set your Hearthstone") == nil)
 
 -- 3. Mount and Dual Specialization are two lines, and a class that gets its mount from a quest sees its own
 local steed = { spells = {}, checklist = {}, trainer = {}, milestones = { { level = 40, text = "Felsteed quest" } } }

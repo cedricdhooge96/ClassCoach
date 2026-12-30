@@ -19,8 +19,6 @@ return { build = "1.60.1.71619", flags = {
   ["C_ActionBar.HasVehicleActionBar"] = "",
   ["C_ActionBar.SetActionBarPage"] = "",
   ["C_AddOns.GetAddOnMetadata"] = "",
-  ["C_CVar.GetCVar"] = "",
-  ["C_CVar.SetCVar"] = "",
   ["C_ClassTalents.CommitConfig"] = "",
   ["C_ClassTalents.GetActiveConfigID"] = "",
   ["C_ClassTalents.GetLastSelectedSavedConfigID"] = "",

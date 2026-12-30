@@ -83,7 +83,7 @@ for _, name in ipairs({ "EditMacro", "CreateMacro", "PlaceAction", "SetBinding" 
 end
 local realPage = C_ActionBar.SetActionBarPage
 C_ActionBar.SetActionBarPage = function(...) touched = touched + 1; return realPage(...) end
-for _, cmd in ipairs({ "macros", "bar", "bar replace", "smart", "pages", "reset", "set scale 1.2", "check", "errors", "last" }) do
+for _, cmd in ipairs({ "macros", "bar", "bar replace", "pages", "reset", "set scale 1.2", "check", "last" }) do
   guarded("/coach " .. cmd, SlashCmdList.CLASSCOACH, cmd)
 end
 for _, e in ipairs({ "SPELLS_CHANGED", "ACTIONBAR_SLOT_CHANGED", "BAG_UPDATE_DELAYED", "UPDATE_BINDINGS", "PLAYER_EQUIPMENT_CHANGED" }) do
@@ -112,7 +112,7 @@ local realBuild = ns.Engine.newState
 ns.Engine.newState = function(...) runs = runs + 1; return realBuild(...) end
 for _ = 1, 12 do refresh(1) end
 check("a failing refresh never reaches the game", escaped == 0, escaped)
-check("after ten failures it tells you on the panel", ns.C.trouble ~= nil and ns.Panel.frame.status.text:find("/coach errors") ~= nil, ns.Panel.frame.status.text)
+check("after ten failures it tells you on the panel", ns.C.trouble ~= nil and ns.Panel.frame.status.text:find("/coach debug") ~= nil, ns.Panel.frame.status.text)
 runs = 0
 for _ = 1, 20 do refresh(1) end
 check("and tries only once every five seconds", runs == 4, runs)
@@ -169,9 +169,9 @@ end
 table.sort(EVENTS)
 check("the storm knows the addon's events", listed.SPELL_UPDATE_COOLDOWN and listed.PLAYER_TOTEM_UPDATE and listed.PLAYER_LOGOUT and #EVENTS > 25, #EVENTS)
 local ARGS = { nil, SECRET, M.SECRETS.string, M.SECRETS.boolean, "player", "target", "RESIST", "IMMUNE", 980, 172, 5019, -1, 0 / 0, {}, true, "ClassCoach", 13, 60, 999 }
-local COMMANDS = { "macros", "bar", "bar replace", "bar preview", "pages", "reset", "check", "errors", "last",
-  "set compact", "set scale 1.3", "spec auto", "hide", "show", "use", "debug", "demo", "bar reset", "bar undo", "build", "build 2", "professions",
-  "bars", "layout", "setup", "legacy", "trace export", "talents", "smart 1" }
+local COMMANDS = { "macros", "bar", "bar replace", "bar preview", "pages", "reset", "check", "last",
+  "set compact", "set scale 1.3", "spec auto", "set showCoach", "use", "debug", "demo", "bar reset", "bar undo", "build", "build 2", "professions",
+  "setup", "legacy", "trace export" }
 local began, steps = os.clock(), 0
 for i = 1, 6000 do
   local r = rnd(100)

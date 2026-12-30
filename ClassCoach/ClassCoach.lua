@@ -13,7 +13,7 @@ ns.C = C
 local function say(text) print("|cff8fc7ffClassCoach:|r " .. text) end
 ns.say = say
 
--- Notes a problem in the saved log (see /coach errors). The same problem
+-- Notes a problem in the saved log (see /coach debug). The same problem
 -- repeating is counted, not stored again, so the log can never flood.
 local lastLogged, repeats = nil, 0
 local function keep(db, line)
@@ -799,7 +799,7 @@ local function onUpdate(_, dt)
     if err ~= C.lastError then C.lastError = err end
     log("refresh error: %s", err)
     if failures == 10 then
-      C.trouble = "ClassCoach hit a problem and slowed itself down. Type /coach errors."
+      C.trouble = "ClassCoach hit a problem and slowed itself down. Type /coach debug."
       pcall(ns.Panel.render, { status = C.trouble, statusKind = "warn", chain = {} })
     end
   end

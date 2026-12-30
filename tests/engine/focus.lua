@@ -38,22 +38,20 @@ check("scrolled out of view, the preview's highlight goes too (it is drawn above
 ns.Window.scrollBy(-1000)
 check("scrolled back, it is there again", tile.glow.shown)
 ns.Window.close()
--- /coach layout: the game itself says which texts do not fit
+-- The game itself says which texts do not fit
 local a, b, cut = S.text(UIParent, 12), S.text(UIParent, 12), S.text(UIParent, 12)
 for _, t in ipairs({ a, b, cut }) do t:SetText("Show my build beside the talent window"); t.IsVisible = function() return true end end
 a.GetLeft, a.GetRight, a.GetTop, a.GetBottom = function() return 0 end, function() return 200 end, function() return 100 end, function() return 70 end
 b.GetLeft, b.GetRight, b.GetTop, b.GetBottom = function() return 0 end, function() return 200 end, function() return 80 end, function() return 60 end
 cut.IsTruncated = function() return true end
 local issues = table.concat(S.layoutCheck(), " | ")
-check("/coach layout: two texts drawn over each other, and a text cut short, are named", issues:find("are drawn over each other", 1, true) ~= nil
+check("two texts drawn over each other, and a text cut short, are named", issues:find("are drawn over each other", 1, true) ~= nil
   and issues:find("is cut short", 1, true) ~= nil, issues)
-M.printed = {}
-SlashCmdList.CLASSCOACH("layout")
-check("...in chat", table.concat(M.printed, " "):find("do not fit", 1, true) ~= nil)
+SlashCmdList.CLASSCOACH("debug")
+check("...in the report of /coach debug", ns.Trace.exportFrame.box.text:find("is cut short", 1, true) ~= nil)
+ns.Trace.exportFrame:Hide()
 for _, t in ipairs({ a, b, cut }) do t:SetText("") end
-M.printed = {}
-SlashCmdList.CLASSCOACH("layout")
-check("and says so when everything fits", table.concat(M.printed, " "):find("fits", 1, true) ~= nil, table.concat(M.printed, " "))
+check("and nothing when everything fits", #S.layoutCheck() == 0, table.concat(S.layoutCheck(), " | "))
 f = tick(ns)
 check("icons are cut round with the game's mask", rawget(f.icon, "mask") ~= nil and rawget(f.done[1].icon, "mask") ~= nil)
 check("the ring is gold and the mana bar is the game's status bar, 100 by 5", f.ring.color[1] == C.accent[1] and rawget(f.bar, "width") == 100 and rawget(f.bar, "height") == 5)

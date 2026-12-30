@@ -307,10 +307,9 @@ COMMANDS = {
     help = "/coach debug - something wrong? This makes a report, and says where to send it",
     run = function()
       ns.Trace.window({ title = "Report a mistake", address = ISSUES, text = reportText(),
-        help = "1. Open this address in your browser and make a new issue.  2. Press Ctrl+C here and paste it there, with a line on what went wrong. Player names are not in it." })
+        help = "1. Open this address in your browser and make a new issue.  2. Press Ctrl+C here and paste it there, with a line on what went wrong. Player names are not in it. To see mistakes as they happen, type /console scriptErrors 1." })
     end },
   { "help", "?", run = printHelp },
-  { "smart", run = function() say("The smart key is gone. Press what the ring shows: /coach bar puts those spells on your action bars.") end },
 
   { "set",
     run = function(arg)
@@ -356,18 +355,6 @@ COMMANDS = {
       say("Open /macro, pick your character's tab and drag them onto your action bar. They update themselves when you learn new spells.")
       C.rescanSoon()
     end },
-  { "bars",
-    run = function()
-      say("The game's action bars, as ClassCoach sees them (it only looks, it never changes them):")
-      for _, line in ipairs(C.barLines(API.barState())) do print("  " .. line) end
-      print(("  seen to leave the screen this session: %d time%s"):format(C.barsLost or 0, (C.barsLost or 0) == 1 and "" or "s"))
-      if C.barsGone then for _, line in ipairs(C.barLines(C.barsGone)) do print("  when they went: " .. line) end end
-    end },
-  { "tips",
-    run = function()
-      say("Habits that Forever guides agree on:")
-      for i, tip in ipairs(ns.JourneyData.tips or {}) do print(("  %d. %s"):format(i, tip)) end
-    end },
   { "professions", "profession", "prof",
     run = function()
       local who = C.profile.class == "ANY" and (C.class or "character") or (C.profile.spec .. " " .. C.profile.class:sub(1, 1) .. C.profile.class:sub(2):lower())
@@ -377,51 +364,11 @@ COMMANDS = {
     end },
   { "reset",
     run = function() ns.Panel.resetPosition(); ns.Journey.reset(); say("Both panels are back where they started.") end },
-  { "hide",
-    run = function() ClassCoachDB.showCoach = false end },
-  { "errors",
-    run = function(arg)
-      -- "/coach errors on": let the game show Lua errors, with the addon's name on each
-      if arg:lower() == "on" or arg:lower() == "off" then
-        local shown = arg:lower() == "on"
-        local now = API.showErrors(shown)
-        if now ~= shown then
-          say("The game did not accept that. Type this instead: /console scriptErrors " .. (shown and "1" or "0"))
-        elseif shown then
-          say("The game will now show errors as they happen. The window names the addon and the line: put a screenshot of the first one in your report (/coach debug says where).")
-        else
-          say("The game no longer shows error windows.")
-        end
-        return
-      end
-      for i, line in ipairs(errorLines(8)) do if i == 1 then say(line) else print("  " .. line) end end
-      print("  To see errors from any addon as they happen: /coach errors on")
-    end },
   { "check",
     run = function() C.check() end },
   { "trace",
     run = function(arg) ns.Trace.command(arg) end },
-  { "layout",
-    run = function()
-      -- asks the game which of ClassCoach's texts on screen do not fit
-      local issues = ns.Style.layoutCheck()
-      if #issues == 0 then say("Every ClassCoach text on screen fits.")
-      else
-        say(("%d texts on screen do not fit:"):format(#issues))
-        for i = 1, math.min(#issues, 15) do print("  " .. issues[i]) end
-      end
-      for _, line in ipairs(issues) do ns.Trace.add("layout", "%s", line) end
-    end },
   { "setup", "start", run = function() safely("settings window", ns.Window.show, "start") end },
-  { "talents",
-    run = function()
-      -- what the marks on the talent window found, and anything that went wrong drawing them
-      say(ns.Talents.describe())
-      for _, line in ipairs(ClassCoachDB.log or {}) do
-        if line:lower():find("talent", 1, true) then print("  " .. line) end
-      end
-    end },
-  { "show", run = function() ClassCoachDB.showCoach = true end },
   { "spec",
     run = function(arg)
       local wanted = arg:lower()

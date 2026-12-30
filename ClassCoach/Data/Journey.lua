@@ -56,6 +56,8 @@ ns.JourneyData = {
         if s.level >= 12 or not j then return s.level >= 12 end
         return j.talentPoints == 0 or (type(j.talentsSpent) == "number" and j.talentsSpent > 0)
       end },
+    { level = 10, text = "Set your Hearthstone", icon = ICON .. "INV_Misc_Rune_01",
+      hint = "Talk to the innkeeper of the place where you do your quests, and again when you move on. It saves a lot of walking." },
     { level = 14, text = "Cozy Sleeping Bag quest chain", icon = ICON .. "INV_Misc_Bag_10",
       hint = function(s)
         return "It starts at the Burned-Out Remains, " .. (s.faction == "Horde" and "south of Camp Taurajo in The Barrens (46, 74)"
@@ -167,18 +169,4 @@ ns.JourneyData = {
     { 1, "Tough Hunk of Bread" }, { 5, "Freshly Baked Bread" }, { 15, "Moist Cornbread" }, { 25, "Mulgore Spice Bread" },
     { 35, "Soft Banana Bread" }, { 45, "Homemade Cherry Pie" },
   },
-}
-
--- /coach tips: preparation habits that Forever guides agree on. Each is one
--- line a beginner can act on, and nothing the journey list says by itself. Sources, read in November 2026: Gfinity Esports
--- "Beginner's Tips For World of Warcraft: Forever"; Icy Veins "Veteran Players
--- Share What They Wish They Knew Before WoW Forever"; Dving "WoW Forever Beginner
--- Guide"; Blizzard's forum post of 14 November (the 12 levels). Numbers come from those pages and are
--- not checked in the game by this addon.
-ns.JourneyData.tips = {
-  "Use your potions. Veterans' advice to new players: don't save consumables for a perfect moment.",
-  "Set your Hearthstone at the inn of the quest hub you are working from, from level 10 on. It saves a lot of walking.",
-  "Don't buy every spell rank. Take your main damage spells and core utility first, and save gold for riding at level 40.",
-  "Sell ore, herbs, leather and spare cloth on the auction house from level 1. It is steady money for your mount.",
-  "Run each dungeon once, with all its quests: the XP is in the quests. If a friend is more than 12 levels above an enemy, nobody gets XP for it.",
 }

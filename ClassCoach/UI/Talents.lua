@@ -337,7 +337,7 @@ function Talents.update(state, db, level)
   Talents.db = db
   local plan = state.plan
 
-  -- which talent each of the game's buttons shows (and how high they are drawn, for /coach talents)
+  -- which talent each of the game's buttons shows (and how high they are drawn, for /coach check)
   local buttons, seen, top = {}, 0, read(t, "GetFrameLevel") or 0
   for button in t:EnumerateAllTalentButtons() do
     seen = seen + 1

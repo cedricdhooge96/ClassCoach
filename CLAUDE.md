@@ -72,7 +72,7 @@ Cedric's action bars have vanished in fights more than once and no cause was fou
 - The spellbook (`PlayerSpellsFrame.SpellBookFrame.PagedSpellsFrame`) is read like the talent window: its frames and their `spellBookItemInfo`, never a page turned. In the mock it is `M.spellbook`, built from `M.gameFrame` with readable `fields`.
 - `tests/mock.lua` builds the game's bars with `M.gameFrame`: any change raises an error and lands in `M.violations`, which every scenario checks at its end. The `bars` scenario also scans the source. A new game frame the addon reads goes into the mock as a `M.gameFrame`, not as a plain widget.
 - Bar layout: `Engine.bars` numbers what you can use right now 1, 2, 3... per bar (no gaps); `barFixed` keeps each entry on the button of its place in the profile's list. `/coach bar` and the automatic fill only use free buttons and never move one; only `/coach bar reset` re-orders. What a reset replaced is remembered per talent set (`ClassCoachCharDB.barBackup[1 or 2]`) until every button is back; the items the coach placed are in `coachItems`, and only those, or a weaker one of the same kind in your bags, are ever replaced by a fill.
-- `C.watchBars` notices when the bars leave the screen and reports the frame and what the game blocked (`/coach bars`). It only reads.
+- `C.watchBars` notices when the bars leave the screen and reports the frame and what the game blocked (in `/coach debug`). It only reads.
 
 ## Tests
 
@@ -141,9 +141,9 @@ Forever hides mana from addons in combat, and on Cedric's client out of combat t
 
 **Releasing** to CurseForge (project 1843170, `## X-Curse-Project-ID` in the .toc) is a separate, public step: only when Cedric asks. First write what is new for players in `CHANGELOG.md`, under a heading `## <version>`. Tag the commit with the .toc version and push the tag (`git tag v0.23.0 && git push origin v0.23.0`). `.github/workflows/release.yml` checks that the tag matches `## Version:` and that the changelog names it, runs the tests and the lint, then the BigWigs packager uploads to CurseForge (secret `CF_API_KEY`) and makes a GitHub release. A tag with `alpha` or `beta` in it uploads as that file type.
 
-No tool outside the game draws its fonts (Blizzard ships none; community emulators such as WoWBench, wowless and Mechanic's sandbox run the Lua but measure no text), so text layout is checked in the game itself: `Style.layoutCheck` (`/coach layout`, and after every settings page is shown) asks the client which ClassCoach texts are cut short (`IsTruncated`), measure nothing, or overlap another text of the same frame, and logs them (saved log and trace). Lay out from measured heights.
+No tool outside the game draws its fonts (Blizzard ships none; community emulators such as WoWBench, wowless and Mechanic's sandbox run the Lua but measure no text), so text layout is checked in the game itself: `Style.layoutCheck` (in `/coach debug`, and after every settings page is shown) asks the client which ClassCoach texts are cut short (`IsTruncated`), measure nothing, or overlap another text of the same frame, and logs them (saved log and trace). Lay out from measured heights.
 
-Diagnosing in game: `/coach debug` opens one report to copy (problems, what the addon reads, bars, texts that do not fit, no player names) with the address of the issues page; players are sent there. Not in `/coach help`, but they work: `/coach check` prints what the addon can read and any Forever function the client lacks; `/coach errors` prints what the addon caught in itself; `/coach errors on` shows every addon's Lua errors on screen.
+Diagnosing in game: `/coach debug` opens one report to copy (problems, what the addon reads, bars, texts that do not fit, no player names) with the address of the issues page; players are sent there. Not in `/coach help`, but it works: `/coach check` prints what the addon can read and any Forever function the client lacks. The game's own `/console scriptErrors 1` shows every addon's Lua errors on screen.
 
 ## Writing for the player
 

@@ -7,9 +7,9 @@ which calls `ns.RegisterProfile({ ... })` once per spec.
    The template is a small Frost Mage that works at every level.
 2. Fill it in with this page. Use Forever's own data: Forever guides, `Data/Spells.lua`, never the original game.
 3. Add `tests/classes/<class>.lua` and run `tests/run.sh` and `luacheck .` (see "Testing" at the end).
-4. In game: `/reload`, `/coach check`, `/coach errors`.
+4. In game: `/reload`, `/coach check`, `/coach debug`.
 
-A field name that does not exist is noted in `/coach errors` and in the tests; the profile is kept. All specs of a class
+A field name that does not exist is noted in `/coach debug` and in the tests; the profile is kept. All specs of a class
 go in one file. They share a local table of spells; each takes its own copy with `Kit.spells(SHARED, { its own })`.
 `Profiles/Kit.lua` holds the pieces that several classes use: look there first (joining lists, talents, the wand, the line at low mana).
 

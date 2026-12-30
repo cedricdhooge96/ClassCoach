@@ -1,6 +1,6 @@
 -- Nothing ClassCoach draws lies over something else or is cut short: every page of the settings
 -- window, "What to use", the ring in each state of the demo, the report, the copy window. The
--- game itself has the last word (/coach layout); this catches the mistake before it gets there.
+-- game itself has the last word (/coach debug); this catches the mistake before it gets there.
 local T = ...
 local M = dofile("tests/geometry.lua")(T.M)
 local check, tick, errors = T.check, T.tick, T.errors

@@ -9,7 +9,7 @@ local _, ns = ...
 local Profiles = { list = {} }
 ns.Profiles = Profiles
 
--- A broken profile is left out and noted (see /coach errors). It must never
+-- A broken profile is left out and noted (see /coach debug). It must never
 -- stop the addon, or the game, from loading.
 Profiles.problems = {}
 local function note(p, msg)

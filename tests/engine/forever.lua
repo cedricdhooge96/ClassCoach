@@ -110,16 +110,6 @@ SetBinding("SHIFT-2", "ACTIONPAGE2")
 SlashCmdList.CLASSCOACH("pages")
 check("/coach pages goes back to page 1 through C_ActionBar", M.P.page == 1, M.P.page)
 M.printed = {}
-SlashCmdList.CLASSCOACH("errors on")
-check("/coach errors on sets the game setting through C_CVar", M.cvars.scriptErrors == "1" and table.concat(M.printed, " "):find("will now show errors") ~= nil,
-  table.concat(M.printed, " "))
-local realSet = C_CVar.SetCVar
-C_CVar.SetCVar = function() end
-M.printed = {}
-SlashCmdList.CLASSCOACH("errors off")
-check("and says so when the game refuses", table.concat(M.printed, " "):find("/console scriptErrors 0", 1, true) ~= nil, table.concat(M.printed, " "))
-C_CVar.SetCVar = realSet
-M.printed = {}
 SlashCmdList.CLASSCOACH("check")
 local report = table.concat(M.printed, "\n")
 check("/coach check names the client", report:find("WoW Forever: yes", 1, true) ~= nil and report:find("missing on this client: none", 1, true) ~= nil,

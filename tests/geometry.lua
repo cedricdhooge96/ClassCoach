@@ -3,7 +3,7 @@
 -- text laid over another one passed every test. With this, Style.layoutCheck has something to read.
 --   dofile("tests/geometry.lua")(M)     before the addon loads; then M.rect(widget) and M.widgets
 -- It is an estimate: letters are a little wider than in the game's own
--- font. Only the game itself can prove a layout (/coach layout).
+-- font. Only the game itself can prove a layout (/coach debug).
 local SCREEN_W, SCREEN_H = 1365, 768   -- another height: M.screenHigh(1080)
 local PIXELS = { GameFontHighlightLarge = 16, GameFontHighlightMedium = 14, GameFontHighlight = 12, GameFontHighlightOutline = 12 }   -- the rest: 10
 local WIDE = { { "[ijlI'|]", 0.25 }, { "[frt%(%)%.,:;!/ %-]", 0.34 }, { "[mwMW%%]", 0.88 }, { "[%u%d%+]", 0.67 } }   -- the rest: 0.57

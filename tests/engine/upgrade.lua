@@ -171,6 +171,4 @@ SetBinding = function() return false end
 said = login(db, nil, { [SMART] = "3" })
 check("a key the game does not let go of: nothing is claimed, nothing is saved", not said:find("smart key", 1, true) and #saves == 1, said)
 SetBinding, SaveBindings = bind, save
-M.printed = {}; SlashCmdList.CLASSCOACH("smart 1")
-check("/coach smart says in one line that it is gone, and takes no key", #M.printed == 1 and M.printed[1]:find("The smart key is gone", 1, true) ~= nil and does("1") == "", table.concat(M.printed, " | "))
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

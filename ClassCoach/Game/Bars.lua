@@ -112,7 +112,7 @@ local function mayFill()
   log("the action bars were being filled too often: automatic filling paused until /reload")
   return false
 end
--- The automatic pass says nothing in chat, but what it left out must be findable (/coach errors): once.
+-- The automatic pass says nothing in chat, but what it left out must be findable (/coach debug): once.
 local noted = {}
 local function noteOnce(line)
   if not noted[line] then noted[line] = true; log("%s", line) end
