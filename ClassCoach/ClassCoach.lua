@@ -1297,16 +1297,28 @@ C.UPGRADES, C.CHAR_UPGRADES, C.upgrade = UPGRADES, CHAR_UPGRADES, upgrade
 -- each character can have bindings of their own. What a key did before (smartKeyTook) stays saved for
 -- the same reason: a character that logs in next month may need it.
 function C.returnSmartKey()
+  -- Set 1 holds the account's bindings, set 2 this character's own. The notes of the set in use go over the
+  -- others; those still count, because a character's own set starts as a copy of the account's.
+  local notes = { ClassCoachDB, ClassCoachCharDB }
+  if API.plain(API.try(GetCurrentBindingSet)) == 1 then notes = { ClassCoachCharDB, ClassCoachDB } end
   local took = {}
-  for _, db in ipairs({ ClassCoachDB, ClassCoachCharDB }) do   -- what the character wrote down goes over the account's
+  for _, db in ipairs(notes) do
     for key, did in pairs(type(db.smartKeyTook) == "table" and db.smartKeyTook or {}) do took[key] = did end
   end
-  local freed, dead = API.giveBackKeys("ClassCoachSmartButton", took)
-  if #freed > 0 then say(("The smart key is gone. What %s did before works again."):format(table.concat(freed, " and "))) end
-  if #dead > 0 then
-    say(("The smart key is gone, and %s does nothing now: what it did before was not remembered. Pick a use in the game's Keybindings screen (Esc, Options)."):format(
-      table.concat(dead, " and ")))
+  local function tell(keys, one, more)
+    if #keys == 0 then return end
+    local names = {}
+    for i, key in ipairs(keys) do   -- "SHIFT-2" as a player says it: "Shift+2"
+      names[i] = key:gsub("(%u+)%-", function(held) return held:sub(1, 1) .. held:sub(2):lower() .. "+" end)
+    end
+    say("The smart key is gone" .. (#keys == 1 and one or more):format(table.concat(names, " and ")))
   end
+  local freed, unused, dead = API.giveBackKeys("ClassCoachSmartButton", took)
+  local again = ". What %s did before works again."
+  tell(freed, again, again)
+  tell(unused, ". %s did nothing before, so that key is free now.", ". %s did nothing before, so those keys are free now.")
+  tell(dead, ", and %s does nothing now: what it did before was not remembered. Pick a use in the game's Keybindings screen (Esc, Options).",
+    ", and %s do nothing now: what they did before was not remembered. Pick a use in the game's Keybindings screen (Esc, Options).")
 end
 
 local function start()

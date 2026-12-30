@@ -1124,11 +1124,12 @@ end
 -- For a button of ClassCoach that is gone (named `button`): its keys would do nothing for ever, since
 -- the game keeps a binding without asking whether its button still exists.
 --   took  what each key did before: { [key] = action, or false for nothing }; a key that is not in it was not written down
--- Returns the keys that do again what they did, and the ones left without a use. Out of combat only.
+-- Returns the keys that do again what they did, the ones that did nothing before and do nothing now, and the ones
+-- that lost a use nobody wrote down. Out of combat only.
 local BAR_KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" }
 function API.giveBackKeys(button, took)
-  local freed, dead, keys, changed = {}, {}, {}, false
-  if API.inCombat() then return freed, dead end
+  local freed, unused, dead, keys = {}, {}, {}, {}
+  if API.inCombat() then return freed, unused, dead end
   local function bound(key)
     local action = plain(try(GetBindingAction, key))
     return type(action) == "string" and action:find("CLICK " .. button .. ":", 1, true) == 1
@@ -1147,13 +1148,13 @@ function API.giveBackKeys(button, took)
       if did == nil and ofBar[key] and plain((try(GetBindingKey, ofBar[key]))) == nil then did = ofBar[key] end
       if type(did) == "string" then try(SetBinding, key, did) else try(SetBinding, key) end
       if not bound(key) then
-        changed = true
-        if did then freed[#freed + 1] = key elseif did == nil then dead[#dead + 1] = key end
+        local list = did and freed or did == false and unused or dead
+        list[#list + 1] = key
       end
     end
   end
-  if changed then try(SaveBindings, plain(try(GetCurrentBindingSet)) or 1) end
-  return freed, dead
+  if #freed + #unused + #dead > 0 then try(SaveBindings, plain(try(GetCurrentBindingSet)) or 1) end
+  return freed, unused, dead
 end
 
 -- The item on an action button, if it holds one.

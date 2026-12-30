@@ -94,8 +94,11 @@ check("the setting is gone too", ClassCoachDB.smartKey == nil and ClassCoachDB.l
 SetBinding("3", "JUMP")
 said = login(ClassCoachDB, ClassCoachCharDB, { JUMP = "3" })
 check("the next login changes nothing: what you gave the key since stays", does("3") == "JUMP" and #saves == 1 and said == "", said)
-login({ schema = 2, smartKeyTook = { F8 = false, G = "TOGGLEBACKPACK" } }, nil, { [SMART] = "F8" })
-check("a key that did nothing does nothing again", does("F8") == "")
+said = login({ schema = 2, smartKeyTook = { F8 = false, G = "TOGGLEBACKPACK" } }, nil, { [SMART] = "F8" })
+check("a key that did nothing does nothing again, and the player hears why it stopped", does("F8") == ""
+  and said:find("F8 did nothing before, so that key is free now.", 1, true) ~= nil, said)
+said = login({ schema = 2 }, nil, { [SMART] = "F8", ["CLICK ClassCoachSmartButton:RightButton"] = "F9" })
+check("two keys that nobody wrote down", said:find("F8 and F9 do nothing now: what they did", 1, true) ~= nil, said)
 login({ schema = 2 }, nil, { [SMART] = "1" })
 check("a number key of 0.25, which wrote nothing down: the game's own use of it", does("1") == "ACTIONBUTTON1", does("1"))
 login({ schema = 2 }, nil, { ["CLICK ClassCoachSmartButton:RightButton"] = "2" })
@@ -104,8 +107,9 @@ said = login({ schema = 2 }, nil, { [SMART] = "1", ACTIONBUTTON1 = "Q" })
 check("button 1 has another key: 1 is free, and the player hears it", does("1") == "" and does("Q") == "ACTIONBUTTON1" and said:find("1 does nothing now", 1, true) ~= nil, said)
 local list = GetBindingKey
 GetBindingKey = function(action) if action ~= SMART then return list(action) end end
-login({ schema = 2, smartKeyTook = { ["SHIFT-F"] = "ACTIONBUTTON4" } }, nil, { [SMART] = "SHIFT-F" })
+said = login({ schema = 2, smartKeyTook = { ["SHIFT-F"] = "ACTIONBUTTON4" } }, nil, { [SMART] = "SHIFT-F" })
 check("a client that no longer lists the keys of a button that is gone", does("SHIFT-F") == "ACTIONBUTTON4", does("SHIFT-F"))
+check("the key is named as a player says it", said:find("What Shift+F did", 1, true) ~= nil, said)
 GetBindingKey = list
 
 -- a character with keys of its own started with a copy of the account's
@@ -117,6 +121,8 @@ check("the account knows what the key did, the character's own bindings are save
 login(ClassCoachDB, ClassCoachCharDB, { [SMART] = "H" })
 check("what the character wrote down goes first", does("H") == "TOGGLEWORLDMAP", does("H"))
 GetCurrentBindingSet = set
+login({ schema = 3, smartKeyTook = { G = "TOGGLEBACKPACK" } }, { schema = 3, smartKeyTook = { G = "TOGGLEWORLDMAP" } }, { [SMART] = "G" })
+check("back on the account's bindings: an old note of the character does not go over the account's", does("G") == "TOGGLEBACKPACK", does("G"))
 
 -- never in a fight, and not again and again when the game refuses
 local db = { schema = 3, smartKeyTook = { ["3"] = "ACTIONBUTTON3" } }
