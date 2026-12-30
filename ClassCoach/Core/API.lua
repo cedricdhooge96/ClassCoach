@@ -1539,12 +1539,18 @@ local function eachStance(fn)
   end
 end
 -- What stands on the twelve buttons from this slot on: { [name] = true }. Without one: on every bar that
--- stays when your form changes, the game's stance bar too.
+-- stays when your form changes, the game's stance bar too. Of a bar that is off or hidden only what has a
+-- key: whoever turns Action Bar 4 off again has no other way to reach what stood there.
 function API.namesOn(first)
   local out = {}
-  local function take(from) for slot = from, from + 11 do local name = nameOn(slot); if name then out[name] = true end end end
+  local function take(from, keys)
+    for i = 1, 12 do
+      local name = nameOn(from + i - 1)
+      if name and (not keys or plain((try(GetBindingKey, keys .. i))) ~= nil) then out[name] = true end
+    end
+  end
   if first then take(first) return out end
-  for _, bar in ipairs(BARS) do if bar.first then take(bar.first) end end
+  for i, bar in ipairs(BARS) do if bar.first then take(bar.first, API.barTrouble(i) and bar.keys) end end
   eachStance(function(name) out[name] = true end)
   return out
 end

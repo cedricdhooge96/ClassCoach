@@ -203,6 +203,11 @@ coach("bar reset")
 check("a second reset leaves it so", barRow(25) == once, barRow(25))
 coach("bar undo")
 check("undo: as it was", barRow(49) == behind and barRow(25) == "77002 - - Mine", barRow(49) .. " / " .. barRow(25))
+coach("bar reset"); GetActionBarToggles = function() return true, true, false end
+SetBinding("F9", "MULTIACTIONBAR3BUTTON2"); coach("bar")
+check("Action Bar 4 switched off again: what stood there gets a button you can see", has1(49, "Slow Fall") and item(49) == 2, barRow(49) .. " / " .. barRow(25))
+check("...but not a spell that still has a key there", A[26] == id["Conjure Water"] and not has1(49, "Conjure Water"), barRow(49) .. " / " .. barRow(25))
+SetBinding("F9"); coach("bar undo")
 GetActionBarToggles = function() end
 check("a client that does not say whether it is on: as when it is off", #ns.C.barPlan(ns.C.lastState).bag == 0)
 GetActionBarToggles = function() return true, true, true end
