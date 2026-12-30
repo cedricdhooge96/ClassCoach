@@ -41,6 +41,20 @@ t = Tracker.new(); t:startFight(0)
 t:cast(1, "Fire", 0, BURN, "t:1"); t:castMissed(1.1, false, "t:1"); t:rename("t:1", "np:1")
 check("the resist moves along with it", t.lastMiss.target == "np:1", t.lastMiss.target)
 
+t = Tracker.new(); t:startFight(0)
+t:cast(1, "Fire", 0, BURN, "t:1"); t:castMissed(1.1, true, "t:1", nil, true); t:rename("t:1", "np:1")
+t:cast(3, "Fire", 0, BURN, "np:1"); t:castMissed(3.1, true, "np:1", nil, true)
+check("so does the first 'immune' of the two it takes with a pet", t:isImmune("np:1", "Fire"))
+
+t:endFight(4); t:startFight(5); t:cast(6, "Fire", 0, BURN, "np:1"); t:castMissed(6.1, true, "np:1", nil, true)
+check("...and the next fight starts counting anew", not t:isImmune("np:1", "Fire"))
+
+-- 5b. A bolt that flies is answered late. With a pet that late answer can be the pet's.
+local BOLT = { debuff = 10, travel = true }
+t = Tracker.new(); t:startFight(0); t:cast(1, "Bolt", 0, BOLT, "a")
+check("with a pet a late resist is not taken for yours", t:castMissed(2, false, "a", nil, true) == nil and t:debuffLeft("a", "Bolt", 2) == 9)
+check("alone it is", t:castMissed(2, false, "a") ~= nil and t:debuffLeft("a", "Bolt", 2) == 0)
+
 -- 6. The computer slept, or the game loaded for an hour: that is no hour of rest
 local L = Mana.ledger()
 L.max = 1e5; Mana.set(L, 0, 0); Mana.tick(L, 3600, { idle = 1 })

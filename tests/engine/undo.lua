@@ -123,6 +123,12 @@ login({}); ns = start()
 M.cursor = { item = 6948 }
 check("a spell you do not have, while something else hangs on the mouse", ns.API.placeAction(5, { spell = 999999 }) == false and A[5] == nil, type(A[5]))
 
+M.cursor = nil; M.P.spells[687687] = { name = "Shadow Bolt", cost = 30 }
+local drop = PlaceAction
+PlaceAction = function(slot) if M.cursor then M.cursor.spell = 687687 end drop(slot) end
+check("the game puts your newest rank there instead: that is the same spell", ns.API.placeAction(5, { spell = 686 }) == true and A[5] == 687687, tostring(A[5]))
+PlaceAction = drop; A[5], M.P.spells[687687] = nil, nil
+
 -- 9. Something empties the bars again and again: the automatic fill gives up
 ClassCoachDB.autoBar = true
 local fills = 0

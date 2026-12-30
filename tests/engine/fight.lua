@@ -120,6 +120,23 @@ M.advance(1.6); M.P.cast = nil; cast(348)
 check("and also once it landed on the first", tick(ns).name.text == "Immolate" and here("Immolate") == 0)
 leave(); target(nil); run(ns, 6)
 
+-- ...before a fight too: a cast at another enemy is not the pull of this one, but a buff on yourself is on you
+target(first); run(ns, 1)
+local function asked(spell, at, meta)
+  local yours = setmetatable({ opener = { { spell = "Corruption" } }, priority = { { spell = "Shadow Bolt" } }, choices = {},
+    spells = setmetatable({ Ward = meta }, { __index = ns.C.profile.spells }) }, { __index = ns.C.profile })
+  if meta then yours.opener = { { spell = "Ward", when = function(s) return s:buffLeft("Ward") == 0 end }, { spell = "Corruption" } } end
+  local state = setmetatable({ inCombat = false, meta = yours.spells, spells = setmetatable({ Ward = { name = "Ward", id = 172 } }, { __index = ns.C.lastState.spells }),
+    casting = { key = spell, name = spell, left = 1, target = at } }, { __index = ns.C.lastState })
+  local step = ns.Engine.next(yours, state)
+  return step and step.key
+end
+check("your pull is on its way: the fight has begun", asked("Immolate", ns.C.targetKey) == "Shadow Bolt", asked("Immolate", ns.C.targetKey))
+check("on its way to another enemy: here it has not", asked("Immolate", "np:elsewhere") == "Corruption", asked("Immolate", "np:elsewhere"))
+check("a buff begun with another enemy in front of you is not asked for again", asked("Ward", "np:elsewhere", { buff = 300, self = true }) == "Corruption",
+  asked("Ward", "np:elsewhere", { buff = 300, self = true }))
+target(nil); run(ns, 1)
+
 -- 6c. Somebody of your group dies
 M.P.group = true; pull(); run(ns, 1)
 target({ name = "Friend", level = 12, player = true, class = "MAGE", dead = true, guid = "Player-1" })
@@ -133,6 +150,9 @@ check("a dead enemy that the game no longer calls an enemy is still a kill", tra
 leave(); run(ns, 1); target(nil)
 check("no errors so far", ns.C.lastError == nil and T.errors() == 0, ns.C.lastError)
 
+target({ name = "Rival", level = 13, hostile = true, player = true, dead = true, guid = "Player-8" }); M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); f = tick(ns)
+check("so is a dead player of the other side", tracker:sinceDeath(M.now) < 1)
+leave(); run(ns, 1); target(nil)
 -- 6d. The report: whom you fought, and what it must not push away
 local function said() return tick(ns).msg.text end
 target(enemy({ name = "Old Boar", level = 11 })); run(ns, 1); pull(); cast(980); run(ns, 5); leave(); run(ns, 1)

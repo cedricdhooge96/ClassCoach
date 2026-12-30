@@ -67,10 +67,17 @@ journeyAfter(6)
 local sup = ns.C.suppliesCache
 check("a moment later they are read, without anything changing in them", sup.best.healingpotion ~= nil and sup.best.drink ~= nil and GetMacroIndexByName("CC Rest") == 0)
 SlashCmdList.CLASSCOACH("macros"); check("so CC Rest can be made", GetMacroIndexByName("CC Rest") > 0)
+local function rest() return GetMacroBody(GetMacroIndexByName("CC Rest")) end
+bags(true); M.P.bag[2].id, M.P.bag[2].name = 1205, "Melon Juice"; M.fire("BAG_UPDATE_DELAYED"); journeyAfter(6)
+check("another drink the game cannot name yet: CC Rest stays as it is", rest():find("item:1179", 1, true) ~= nil, rest())
+M.P.coldItems = nil; journeyAfter(6)
+check("...and follows by itself once it has a name", rest():find("item:1205", 1, true) ~= nil, rest())
 bags(true); M.fire("BAG_UPDATE_DELAYED")
 local reads, read = 0, ns.API.supplies
 ns.API.supplies = function(...) reads = reads + 1; return read(...) end
 local later = journeyAfter(120)
 check("an item that never gets a name does not keep the addon reading", reads <= 16, reads)
 check("...nor the list silent", later:find("No healing potion", 1, true) ~= nil, later)
+M.fire("BAG_UPDATE_DELAYED"); later = journeyAfter(6)
+check("other things in the bags: the reading starts again before anything is called missing", not later:find("No healing potion", 1, true), later)
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
