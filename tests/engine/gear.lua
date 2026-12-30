@@ -140,7 +140,16 @@ local function threat(diff, more)
   local said = E.threat(ns.C.lastState, ns.C.profile)
   return said and said.hint or ""
 end
+at(20); item(100, SWORD, 25)
 check("far above you: no source says that most attacks miss", threat(6) == "Red: it hits very hard and you miss more. Walk away.", threat(6))
+local ALSO = "Your weapon is also old for your level."
+item(100, SWORD, 17)
+check("an old weapon is named next to the hard enemy", threat(6):find(ALSO, 1, true) ~= nil and threat(3):find(ALSO, 1, true) ~= nil and threat(0, { elite = true }):find(ALSO, 1, true) ~= nil, threat(3))
+check("...not next to an easy one", threat(1) == "" and not threat(-12):find("weapon", 1, true), threat(-12))
+M.P.broken = { [16] = true }
+check("a broken one", threat(3):find("Some of your gear is also broken.", 1, true) ~= nil and not threat(3):find(ALSO, 1, true), threat(3))
+M.P.broken = nil; item(100, SWORD, 25)
+check("a good weapon: nothing added", not threat(3):find("Your weapon", 1, true), threat(3))
 M.P.target = nil; M.fire("PLAYER_TARGET_CHANGED")
 
 -- 5. Who shoots needs a better wand or bow, not a better staff

@@ -105,9 +105,41 @@ local function greyLevel(level)
   return 51
 end
 
+local OLD_FROM = 12
+-- An item is made for the level five below its own number: true for 81% of the items up to level 55 (GearQuest's list, 30 December 2026).
+local MADE = 5
+-- A weapon made for less than this part of your level does about a quarter less damage, and a quest or a vendor has a better
+-- one at every level (measured in the same list; no guide gives a number). A fixed number of levels is much at 15 and little at 50.
+local OLD = 0.75
+local HEIRLOOM = 7
+
+-- What you hold as your main weapon (API.worn). Who shoots all day needs a better wand or bow, not a better staff.
+local function mainWeapon(profile, s)
+  local slot = 16
+  for key, spell in pairs(profile.spells or {}) do if spell.auto and s:known(key) then slot = 18 end end
+  return s.journey and s.journey.worn and s.journey.worn[slot] or nil
+end
+
+-- Your main weapon when it is old for your level, and the level it was made for. nil: it is not, or nobody knows.
+local function oldWeapon(profile, s)
+  local worn = mainWeapon(profile, s)
+  local weapon = worn and worn.weapon
+  if not weapon or s.level < OLD_FROM or weapon.quality == HEIRLOOM or weapon.kind == "fishing pole" then return nil end
+  local made = math.max(1, weapon.level - MADE)
+  if made < OLD * s.level then return weapon, made end
+end
+
+-- Your gear as a part of why an enemy is hard, for the end of a sentence about that enemy.
+local function gearToo(profile, s)
+  for _, item in pairs(s.journey and s.journey.worn or {}) do
+    if item and item.broken then return " Some of your gear is also broken." end
+  end
+  return oldWeapon(profile, s) and " Your weapon is also old for your level." or ""
+end
+
 -- "Should I fight this?": the targeted enemy against your level.
 -- Returns one checklist item, or nil when it is a fair fight (or unknown).
-function Engine.threat(s)
+function Engine.threat(s, profile)
   local t = s.target
   if not t or not t.exists or not t.hostile or t.dead or type(t.level) ~= "number" then return nil end
   local diff = t.level - s.level
@@ -119,15 +151,15 @@ function Engine.threat(s)
   if t.level < 0 or diff >= 5 then
     return { kind = "danger", text = t.level < 0 and "Far above your level" or (diff .. " levels above you"),
       badge = t.level < 0 and "??" or ("+" .. diff), icon = ICON.skull,
-      hint = "Red: it hits very hard and you miss more. Walk away." }
+      hint = "Red: it hits very hard and you miss more. Walk away." .. gearToo(profile, s) }
   end
   if t.elite and not s.inGroup and diff >= -3 then
     return { kind = "danger", text = "Elite enemy", badge = diff > 0 and ("+" .. diff) or nil, icon = ICON.elite,
-      hint = "Elites are far tougher than a normal enemy of the same level. Skip it or bring a friend." }
+      hint = "Elites are far tougher than a normal enemy of the same level. Skip it or bring a friend." .. gearToo(profile, s) }
   end
   if diff >= 3 then
     return { text = diff .. " levels above you", badge = "+" .. diff, icon = ICON.skull,
-      hint = "Orange: you will miss more and it hits harder. Go in at full health and mana, or pick something closer to your level." }
+      hint = "Orange: you will miss more and it hits harder. Go in at full health and mana, or pick something closer to your level." .. gearToo(profile, s) }
   end
   if t.level <= greyLevel(s.level) then
     return { kind = "info", text = "Grey to you: no XP", icon = ICON.grey,
@@ -146,7 +178,7 @@ function Engine.checklist(profile, s, options)
     missing[#missing + 1] = { kind = "danger", text = "Main bar is on page " .. s.barPage, badge = "P" .. s.barPage, icon = ICON.page,
       hint = "Your spells are on page 1. Press Shift+1 to go back. /coach pages stops Shift+number from switching pages." }
   end
-  local threat = Engine.threat(s)
+  local threat = Engine.threat(s, profile)
   if threat and not threat.soft then missing[#missing + 1] = threat end
   for _, entry in ipairs(profile.checklist) do
     if not entry.tip then
@@ -506,31 +538,9 @@ local function xpLines(add, s, j, options)
   return bar
 end
 
+local BARE_FROM = 12
 local SLOTS = { { 1, "head" }, { 3, "shoulders" }, { 5, "chest", true }, { 6, "waist", true }, { 7, "legs", true }, { 8, "feet", true }, { 9, "wrists", true },
   { 10, "hands", true }, { 15, "back", true }, { 16, "main hand" }, { 17, "off hand" }, { 18, "ranged weapon" } }   -- true: a piece exists for everybody at BARE_FROM
-
-local OLD_FROM, BARE_FROM = 12, 12
--- An item is made for the level five below its own number: true for 81% of the items up to level 55 (GearQuest's list, 30 December 2026).
-local MADE = 5
--- A weapon made for less than this part of your level does about a quarter less damage, and a quest or a vendor has a better
--- one at every level (measured in the same list; no guide gives a number). A fixed number of levels is much at 15 and little at 50.
-local OLD = 0.75
-local HEIRLOOM = 7
-
--- Where your main weapon is: who shoots all day needs a better wand or bow, not a better staff.
-local function weaponSlot(profile, s)
-  for key, spell in pairs(profile.spells or {}) do if spell.auto and s:known(key) then return 18 end end
-  return 16
-end
-
--- Your main weapon when it is old for your level, and the level it was made for. nil: it is not, or nobody knows.
-local function oldWeapon(profile, s)
-  local worn = s.journey and s.journey.worn and s.journey.worn[weaponSlot(profile, s)]
-  local weapon = worn and worn.weapon
-  if not weapon or s.level < OLD_FROM or weapon.quality == HEIRLOOM or weapon.kind == "fishing pole" then return nil end
-  local made = math.max(1, weapon.level - MADE)
-  if made < OLD * s.level then return weapon, made end
-end
 
 -- The best of the same kind in your bags: another kind can take a hand or a skill you do not have.
 local function carriedWeapon(weapon, s, j)
@@ -568,7 +578,7 @@ local function gearLines(add, profile, s, j, options)
     if item and item.broken then broken[#broken + 1] = slot[2] end
     if item == false and slot[3] then bare[#bare + 1] = slot[2] end
   end
-  local mine = worn[weaponSlot(profile, s)]
+  local mine = mainWeapon(profile, s)
   if j.canRepair and (#broken > 0 or j.durability and j.durability < 90) then
     add("vendor", "do", "Repair here" .. (j.durability and (" (gear at %d%%)"):format(math.floor(j.durability)) or ""), "This vendor repairs: click the anvil button.", ICON.repair)
   elseif mine and mine.broken then
