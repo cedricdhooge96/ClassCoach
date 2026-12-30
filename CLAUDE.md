@@ -123,6 +123,10 @@ Points of the account, at most 16 to spend per character (for now: read `maxQuan
 
 `UI/Trace.lua` works like QuestieTrace (idea only; its code is GPL and is not used): off until the player switches it on (the settings page "Share and report", or `/coach trace consent`; nothing asks at login), sessions of every character recorded into `ClassCoachTrace.sessions` (the account's saved variables, written at /reload and logout), at most 10 sessions of 3000 lines, `/coach trace` status/export/clear/consent. Never record a player's name, a realm name or a player GUID (`Trace.clean`, `Trace.unit`). With Cedric's approval Claude reads `_forever_\WTF\Account\<account>\SavedVariables\ClassCoach.lua` to debug.
 
+## Macros
+
+A `CC` macro is rewritten only while it still holds exactly the text ClassCoach last wrote (`ClassCoachCharDB.macros`): up to 1.1 a macro the player had changed was overwritten at the next login. A macro that ClassCoach stops making is never deleted or emptied, because it may sit on a button the player uses.
+
 ## Mana
 
 Forever hides mana from addons in combat, and on Cedric's client out of combat too. `Core/Mana.lua` keeps a ledger: exact readings when there are any, else the cost of every own cast, Life Tap's gift, regen from `GetManaRegen` (not `GetPowerRegen`: that is energy or rage in a form) (or a guess) outside the five-second rule, faster while drinking, what a channel such as Evocation gives as it runs (`Mana.pour`), fenced by which spells are affordable. After a login it is unknown (nil), not 100%, until a rest, a full drink or a spell you cannot pay for; it is saved over a `/reload`. In a fight the level may rise again, past a wide line (`Mana.FIGHT_PAD`). `Engine.plan` and the chain spend each step's cost from it (`Sim:pressed`, `Sim:usable`), so the pull plan on the ring follows the mana you have. The `CC Pull` macro does not follow the plan: it is written from the spells you know, so its key does the same thing every fight.
