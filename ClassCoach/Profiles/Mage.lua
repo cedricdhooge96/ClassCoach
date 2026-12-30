@@ -208,16 +208,16 @@ local CHECKLIST = {
 local WAND_WHY = "Your wand is free: let it finish the enemy while your mana comes back."
 
 -- Your own cast is stopped first: whether Forever asks for that is unconfirmed, and it never hurts here.
-local function stopThen(key, name, about)
-  return { name = name, about = about, body = function(s)
+local function stopThen(key, name, about, why)
+  return { name = name, about = about, why = why, body = function(s)
     local spell = s.spells[key]
     return spell and ("#showtooltip %s\n/stopcasting\n/cast %s"):format(spell.name, spell.name) or nil
   end }
 end
 local MACROS = {
   Kit.wandMacro(),
-  stopThen("Counterspell", "CC Stop", "Stops your own cast, then the enemy's."),
-  stopThen("Ice Block", "CC Block", "Stops your cast and hides you in ice: nothing can hurt you for 10 seconds."),
+  stopThen("Counterspell", "CC Stop", "Stops your own cast, then the enemy's.", "Counterspell cannot wait until your cast is done."),
+  stopThen("Ice Block", "CC Block", "Stops your cast and puts you in ice: nothing can hurt you for 10 seconds.", "When you are about to die, your cast must not come first."),
 }
 
 -- one: the first two buttons

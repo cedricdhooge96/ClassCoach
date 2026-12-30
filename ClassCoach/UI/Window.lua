@@ -303,10 +303,22 @@ local function sectionPage(content, info)
     button(page, "Reset to the coach's layout", 162, y, run("bar reset"), 210)
     y = y - 32
     button(page, "Undo the reset", 0, y, run("bar undo"), 150)
-    button(page, "Refresh the CC macros", 162, y, run("macros"), 210)
     y = y - 32
     button(page, "Stop Shift+number from changing my main bar", 0, y, run("pages"), 372)
-    y = y - 32
+    y = y - 32 - 6
+    local _, h3 = para(page, 0, y, "Your macros", 13, C.ink)
+    y = y - h3 - 8
+    local list, top = para(page, 0, y, "", 11, C.muted), y
+    page.macros = list
+    local make = button(page, "Make my macros", 0, 0, run("macros"), 150)
+    make:ClearAllPoints()
+    make:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -10)
+    function page.update()
+      local lines = ns.C.macroList()
+      S.set(list, #lines > 0 and table.concat(lines, "\n\n") or "None yet: you do not know the spells for them.")
+      local h = list:GetStringHeight()
+      page:SetHeight(-top + (type(h) == "number" and h or 14) + 10 + 24 + 12)
+    end
   elseif info.id == "Professions" then
     button(page, "Show the whole plan in chat", 0, y - 6, run("professions"), 220)
     y = y - 38
@@ -318,7 +330,7 @@ local function sectionPage(content, info)
     y = y - 32
   end
   page:SetHeight(-y + 12)
-  return page
+  return page.update and Window.live(page) or page
 end
 
 -- A page whose texts change while it is open lists its pieces in page.flow, top to bottom, and

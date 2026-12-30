@@ -355,14 +355,11 @@ COMMANDS = {
         say(one and ("The coach has no macro called \"%s\" for you."):format(one) or "Nothing to make yet: you don't know the spells for them.")
         return
       end
-      local WORDS = { created = "created", updated = "updated", same = "already up to date",
-        yours = "this text is not the coach's, so it stays yours",
-        full = "not made: your character macro list is full", combat = "not made: in combat" }
       for _, r in ipairs(results) do
-        say(("%s: %s.%s"):format(r.name, WORDS[r.result] or "could not be made", r.about and (" " .. r.about) or ""))
+        say(C.macroLine(r, r.result))
         if r.result == "yours" then print(("  Do you want the coach's text instead of yours? Type /coach macros %s"):format(r.name)) end
       end
-      say("Open /macro, pick your character's tab and drag them onto your action bar. They update themselves when you learn new spells.")
+      say("/coach bar gives them a button, or drag them there from /macro. They follow the spells you learn.")
       C.rescanSoon()
     end },
   { "bars",

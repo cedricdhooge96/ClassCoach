@@ -42,7 +42,7 @@ local ICON = {
   grey = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", map = "Interface\\Icons\\INV_Misc_Map_01",
   potion = "Interface\\Icons\\INV_Potion_51", manaPotion = "Interface\\Icons\\INV_Potion_72", bandage = "Interface\\Icons\\INV_Misc_Bandage_15",
   page = "Interface\\Icons\\INV_Misc_Book_11", quest = "Interface\\Icons\\INV_Misc_Note_01",
-  camp = "Interface\\Icons\\Spell_Fire_Fire", heal = "Interface\\Icons\\Spell_Holy_FlashHeal",
+  camp = "Interface\\Icons\\Spell_Fire_Fire", key = "Interface\\Icons\\INV_Misc_Key_03", heal = "Interface\\Icons\\Spell_Holy_FlashHeal",
 }
 
 -- The spell that fixes a checklist entry: `fix` on the entry (a key, or a
@@ -348,7 +348,7 @@ end
 -- old order of the code hid "Quest in" behind "Also learn First Aid".
 local ORDER = {}
 for i, what in ipairs({
-  "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "rank", "tip", "milestone", "cap", "bed", "tent", "food", "learn",
+  "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "rank", "macro", "tip", "milestone", "cap", "bed", "tent", "food", "learn",
   "cast", "soon", "camp", "slots", "potion", "rest", "step", "rested", "supply", "later", "free",
 }) do ORDER[what] = i end
 
@@ -456,6 +456,13 @@ function Engine.journey(profile, s, options)
   if #old > 0 then
     add("rank", "do", #old == 1 and ("Your %s button casts an old rank"):format(old[1]) or "Old ranks on your bars: " .. sentence(old),
       ("Drag %s from your spellbook onto your bar: the new rank does more."):format(sentence(old)), ICON.trainer, quiet)
+  end
+
+  for _, m in ipairs(j.macros or {}) do   -- one at a time: a beginner learns one key at a time
+    if not hushed["macro:" .. m.name] then
+      add("macro", "do", "New key: " .. m.name, ("%s %s /coach bar gives it a button."):format(m.about, m.why), ICON.key, { "macro:" .. m.name })
+      break
+    end
   end
 
   -- Two options of the game that work on every button. The key and the switch are read, because a line that

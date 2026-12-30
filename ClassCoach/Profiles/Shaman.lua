@@ -264,7 +264,8 @@ local function lowest(s, key)
 end
 local MACROS = {
   -- rank 1 stops a spell just as well as the dearest rank, for a tenth of the mana
-  { name = "CC Interrupt", about = "Stops what you cast and breaks off the enemy's spell with the cheapest Earth Shock.",
+  { name = "CC Interrupt", about = "Stops your own cast, then the enemy's, with the cheapest Earth Shock.",
+    why = "The plain button waits for your own cast, and costs much more.",
     body = function(s)
       return s:known("Earth Shock") and "#showtooltip " .. s.spells["Earth Shock"].name .. "\n/stopcasting\n/cast " .. lowest(s, "Earth Shock") or nil
     end },
@@ -428,9 +429,11 @@ ns.RegisterProfile({
   },
 
   macros = join({
-    { name = "CC Pull", about = "Lightning Bolt at rank 1: it brings the enemy to you for very little mana.",
+    { name = "CC Pull", about = "Lightning Bolt at rank 1.",
+      why = "It only has to bring the enemy to you, so save your mana.",
       body = function(s) return s:known("Lightning Bolt") and "#showtooltip\n/cast " .. lowest(s, "Lightning Bolt") or nil end },
-    { name = "CC Strike", about = "Stormstrike, and it makes sure you are swinging.",
+    { name = "CC Strike", about = "Stormstrike, and it starts your swings.",
+      why = "Your swings go on when Stormstrike is not ready.",
       body = function(s) return s:known("Stormstrike") and "#showtooltip\n/startattack\n" .. castLine(s, "Stormstrike") or nil end },
   }, MACROS),
   bars = {
@@ -701,7 +704,8 @@ ns.RegisterProfile({
 
   macros = join({
     -- the tooltip shows Nature's Swiftness, so the button shows the one cooldown that matters
-    { name = "CC Swift Heal", about = "One big heal at once, every 3 minutes: for somebody who is about to die.",
+    { name = "CC Swift Heal", about = "One big heal at once, every 3 minutes.",
+      why = "Two presses are too slow when somebody is about to die.",
       body = function(s)
         if not (s:known("Nature's Swiftness") and s:known("Healing Wave")) then return nil end
         local swift = s.spells["Nature's Swiftness"].name

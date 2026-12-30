@@ -386,7 +386,6 @@ local TIP = {
 -- Buttons
 ---------------------------------------------------------------------------
 
-local FREE_SHOTS = "Starts your free shots. A second press does not stop them."
 local function shoot(s)
   if not s:known("Auto Shot") then return nil end
   local shot = s.spells["Auto Shot"].name
@@ -395,20 +394,22 @@ end
 local MACROS = {
   -- The mark starts no fight and the pet needs a head start, so one key for both (Icy Veins, Maxroll).
   -- In a group the pet stays until the fight: the tank pulls.
-  { name = "CC Pull",
-    about = function(s)
-      if not s:known("Hunter's Mark") then return FREE_SHOTS end
-      return "Marks your target" .. (s:known("Call Pet") and " and sends your pet at it (in a group only once the fight is on)." or ".")
-    end,
+  { name = "CC Pull", about = "Marks your target and sends your pet.", why = "Your pet gets a head start. In a group it waits for the fight.",
     body = function(s)
-      if not s:known("Hunter's Mark") then return shoot(s) end
+      if not (s:known("Hunter's Mark") and s:known("Call Pet")) then return nil end
       local mark = s.spells["Hunter's Mark"].name
-      return "#showtooltip " .. mark .. "\n" .. (s:known("Call Pet") and "/petattack [nogroup,harm,nodead][combat,harm,nodead]\n" or "") .. "/cast [harm,nodead] " .. mark
+      return ("#showtooltip %s\n/petattack [nogroup,harm,nodead][combat,harm,nodead]\n/cast [harm,nodead] %s"):format(mark, mark)
+    end,
+    was = function(s, now)   -- before the pet it was the mark alone, before the mark the shots
+      local mark, shot = s.spells["Hunter's Mark"].name, s.spells["Auto Shot"].name
+      return now == ("#showtooltip %s\n/cast [harm,nodead] %s"):format(mark, mark) or now == ("#showtooltip %s\n/cast !%s"):format(shot, shot)
     end },
-  { name = "CC Shoot", about = function(s) return FREE_SHOTS .. (s:known("Call Pet") and " In a fight it also sends your pet." or "") end, body = shoot },
-  { name = "CC Pet Back", about = "Calls your pet back to you. It then waits until you send it again.",
+  { name = "CC Shoot", about = function(s) return "Starts Auto Shot." .. (s:known("Call Pet") and " In a fight it also sends your pet." or "") end,
+    why = "On the plain button a second press stops your shots.", body = shoot },
+  { name = "CC Pet Back", about = "Calls your pet back. It then waits until you send it.", why = "The follow button alone lets it run off again.",
     body = function(s) return s:known("Call Pet") and "/petstopattack\n/petpassive\n/petfollow" or nil end },
-  { name = "CC Pet", about = "One key for your pet: revives it, calls it, or heals it.",
+  { name = "CC Pet", about = "Heals your pet, calls it, or revives it.",
+    why = "One key instead of three. If it says your pet is dead, use Revive Pet.",
     body = function(s)
       if not (s:known("Call Pet") and s:known("Revive Pet") and s:known("Mend Pet")) then return nil end
       return ("#showtooltip\n/cast [@pet,dead] %s; [nopet] %s; %s"):format(s.spells["Revive Pet"].name, s.spells["Call Pet"].name, s.spells["Mend Pet"].name)

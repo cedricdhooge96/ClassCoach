@@ -460,6 +460,7 @@ do
     macros = {
       -- Icy Veins shows Judgement sharing one press with another spell
       { name = "CC Strike", about = "Judgement and Holy Strike in one press.",
+        why = "Judgement takes no time, so you lose nothing.",
         body = function(s)
           return s:known("Holy Strike") and s:known("Judgement")
             and ("#showtooltip %s\n/startattack [harm,nodead]\n/cast %s\n/cast %s"):format(name(s, "Holy Strike"), name(s, "Judgement"), name(s, "Holy Strike")) or nil

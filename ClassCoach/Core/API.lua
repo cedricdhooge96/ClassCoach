@@ -443,9 +443,7 @@ function API.saveMacro(name, body)
   if index > 0 then
     return plain(try(EditMacro, index, name, nil, body)) and "updated" or nil
   end
-  local own = API.ownMacros()
-  local most = field(Constants and Constants.MacroConsts, "MAX_CHARACTER_MACROS")
-  if own and most and own >= most then return "full" end
+  if API.macroRoom() == 0 then return "full" end
   return plain(try(CreateMacro, name, "INV_MISC_QUESTIONMARK", body, true)) and "created" or nil
 end
 
@@ -454,6 +452,12 @@ function API.ownMacros()
   local _, own = try(GetNumMacros)
   own = plain(own)
   return type(own) == "number" and own or nil
+end
+
+-- How many it can still get; as many as you like when the game won't say.
+function API.macroRoom()
+  local own, most = API.ownMacros(), field(Constants and Constants.MacroConsts, "MAX_CHARACTER_MACROS")
+  return own and most and math.max(0, most - own) or math.huge
 end
 
 function API.macroExists(name)
@@ -1474,6 +1478,12 @@ function API.keysNow()
     if name and API.onScreen(_G[button]) then add(name, "SHAPESHIFTBUTTON" .. i, button) end
   end
   return keys
+end
+
+-- Is this macro on any button, the bars of your other stances included?
+function API.macroOnBar(name)
+  for _, on in pairs(held) do if on.name == "macro:" .. name then return true end end
+  return false
 end
 
 -- The spells on the bars you see now, each rank by its own id: { [id] = true }.

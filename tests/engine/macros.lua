@@ -170,8 +170,8 @@ check("CC Travel of 1.1 now works indoors", since("#showtooltip\n/cast [swimming
   == "#showtooltip\n/cast [swimming] Aquatic Form; [outdoors] Travel Form; Cat Form", text("CC Travel"))
 local SHAMAN = known("SHAMAN", "Restoration", 40, { "Healing Wave", "Nature's Swiftness", "Lightning Bolt" })
 check("CC Swift Heal of 1.1 now stops your own cast", since("#showtooltip Nature's Swiftness\n/cast Nature's Swiftness\n/cast Healing Wave", "CC Swift Heal", SHAMAN):find("/stopcasting", 1, true) ~= nil, text("CC Swift Heal"))
-local WARLOCK = known("WARLOCK", "Affliction", 30, { "Shadow Bolt", "Bane of Agony", "Amplify Curse" })
-check("CC Pull of an Affliction Warlock now amplifies", since("#showtooltip\n/cast Bane of Agony", "CC Pull", WARLOCK):find("/cast Amplify Curse\n/cast Bane of Agony", 1, true) ~= nil, text("CC Pull"))
+local WARLOCK = known("WARLOCK", "Affliction", 30, { "Shadow Bolt", "Bane of Agony", "Amplify Curse", "Summon Imp" })
+check("CC Pull of an Affliction Warlock now amplifies", since("#showtooltip\n/petattack [harm,nodead]\n/cast Bane of Agony", "CC Pull", WARLOCK):find("/cast Amplify Curse\n/cast Bane of Agony", 1, true) ~= nil, text("CC Pull"))
 
 -- 8. Charge: only for a Warrior who has a stance to leave
 local function charge(level, names, talents)
@@ -186,4 +186,50 @@ check("two: the macro goes to Battle Stance first", charge(20, { "Charge", "Batt
   == "#showtooltip Charge\n/startattack [harm,nodead]\n/cast [nocombat,stance:2/3] Battle Stance\n/cast Charge")
 check("Vanguard: no macro", charge(30, { "Charge", "Battle Stance", "Defensive Stance" }, 1) == nil)
 check("...nor while the talents cannot be read", charge(30, { "Charge", "Battle Stance", "Defensive Stance" }, nil) == nil)
+
+-- 9. Offered one at a time, made when it gets a button, and explained in three places
+local MAGE = known("MAGE", "Frost", 30, { "Frostbolt", "Fireball", "Counterspell", "Ice Block" })
+MAGE.spells[5019], MAGE.book[#MAGE.book + 1], MAGE.equipped = { name = "Shoot", cost = 0 }, 5019, { [18] = 1 }
+local function newKeys() return select(2, T.journey(ns):gsub("New key: ", "")) end
+M.macros = {}
+login({ schema = 99, welcomed = true }, T.load, MAGE)
+check("a macro that became possible is on the journey list, one at a time", newKeys() == 1 and T.journey(ns):find("New key: CC Wand", 1, true) ~= nil, T.journey(ns))
+check("...with what it does, why, and how to get it", hintOf("New key"):find("Starts your wand. On the plain button a second press stops the wand. /coach bar gives it a button.", 1, true) ~= nil, hintOf("New key"))
+check("nothing is made by itself", #M.macros == 0, #M.macros)
+local page = ns.Window.show("Action bars")
+check("the settings window lists them", page.macros.text:find("CC Stop (not made yet): Stops your own cast, then the enemy's. Counterspell cannot wait", 1, true) ~= nil, page.macros.text)
+for i = 1, 12 do M.P.actions[i] = { item = 1 } end   -- no room on the main bar, where the wand belongs, nor on the others but for one
+for i = 49, 72 do M.P.actions[i] = { item = 1 } end
+M.P.actions[64] = nil; M.fire("ACTIONBAR_SLOT_CHANGED"); wait(3)
+run("bar")
+check("/coach bar makes only the macro that gets a button", #M.macros == 1 and M.P.actions[64].macro == M.macros[1].name, #M.macros)
+for i = 1, 72 do M.P.actions[i] = nil end
+M.fire("ACTIONBAR_SLOT_CHANGED"); wait(3); run("bar"); wait(3)
+page.scripts.OnUpdate(page, 0.6)
+check("the open page follows", page.macros.text:find("CC Stop (on your bar)", 1, true) ~= nil, page.macros.text)
+check("...with room, all of them", text("CC Wand") and text("CC Stop") and text("CC Block") and #M.macros == 3, #M.macros)
+check("then the list has no more to say", newKeys() == 0, T.journey(ns))
+edit("CC Stop", "/dance")
+M.P.actions[64] = nil
+for slot, a in pairs(M.P.actions) do if type(a) == "table" and a.macro == "CC Block" then M.P.actions[slot] = nil end end
+M.fire("ACTIONBAR_SLOT_CHANGED"); wait(3)
+said = run("macros")
+check("/coach macros says where each one is", said:find("CC Wand (on your bar)", 1, true) and said:find("CC Stop (changed by you)", 1, true) and said:find("CC Block (not on a bar)", 1, true), said)
+table.remove(M.macros, GetMacroIndexByName("CC Wand")); wait(3)
+check("a macro the player deleted is not offered again", newKeys() == 0, T.journey(ns))
+
+M.macros = {}
+for i = 1, 29 do own("Mine " .. i, "/dance") end
+login({ schema = 99, welcomed = true }, T.load, MAGE)
+said = run("bar")
+check("room for one more: one macro, plain spells for the rest, and a line that says so", #M.macros == 30 and said:find("Your list of macros is full", 1, true) ~= nil
+  and T.barRow(61):find("2139", 1, true) ~= nil, said .. " / " .. T.barRow(61))
+wait(3); check("...and nothing new is offered then", newKeys() == 0)
+
+-- 10. The whole list
+local kinds, names = 0, {}
+for _, p in ipairs(ns.Profiles.list) do
+  for _, m in ipairs(p.macros or {}) do if not names[m.name] then names[m.name], kinds = true, kinds + 1 end end
+end
+check("eighteen names in the classes, and CC Rest", kinds == 18, kinds)
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

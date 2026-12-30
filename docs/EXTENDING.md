@@ -329,10 +329,13 @@ stance or form has one on the game's own stance bar, Stealth and Prowl need an e
 
 ```lua
 macros = {
-  { name = "CC Stop", about = "Stops your own cast, then the enemy's.",
+  { name = "CC Stop", about = "Stops your own cast, then the enemy's.", why = "Counterspell cannot wait until your cast is done.",
     body = function(s) return s:known("Counterspell") and "#showtooltip Counterspell\n/stopcasting\n/cast " .. s.spells["Counterspell"].name or nil end },
 },
 ```
+
+`about` says what it does, `why` why it is no plain button: one short sentence each, for the journey list, `/coach macros` and the settings window.
+Return nil while a plain button does the same, or the player cannot use it yet. Five for each character at most, `CC Rest` included.
 
 A macro stays only when a plain button cannot do the same: it works in the middle of a cast or in the wrong stance, it does two things that belong in
 one press, or it stops a second press from undoing the first. "On myself" and "on who is under my mouse" are options of the game for every button.

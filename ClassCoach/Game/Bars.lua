@@ -2,15 +2,26 @@
 local _, ns = ...
 local C, API, Engine, say, log = ns.C, ns.API, ns.Engine, ns.say, ns.API.log
 
--- What the coach would put on your three bars right now.
-function C.barPlan(s)
+-- What the coach would put on your three bars right now. making: a macro that is not there yet counts too,
+-- as long as there is room for one: `place` makes it. Second answer: there was no room for them all.
+function C.barPlan(s, making)
   local supplies = s.journey and s.journey.supplies
-  return Engine.bars(C.profile, s, {
-    macro = API.macroExists,
+  local offered, room, full = {}, making and API.macroRoom() or 0, false
+  for _, m in ipairs(Engine.macros(C.profile, s)) do offered[m.name] = true end
+  local plan = Engine.bars(C.profile, s, {
+    macro = function(name)
+      if not offered[name] then return false end
+      if API.macroExists(name) then return true end
+      full = full or making and room < 1
+      room = room - 1
+      return room >= 0
+    end,
     book = function(name) local entry = C.book and C.book[name]; return entry and entry.ids[#entry.ids] or nil end,
     item = function(kind) return supplies and supplies.best[kind] end,
   }, ClassCoachDB.barFixed)
+  return plan, full
 end
+local FULL = "Your list of macros is full, so you get the plain spell where a CC macro would be. Delete one in /macro and do this again."
 
 local function sameAction(a, b)
   return a ~= nil and b ~= nil and ((a.spell ~= nil and a.spell == b.spell) or (a.macro ~= nil and a.macro == b.macro) or (a.item ~= nil and a.item == b.item))
@@ -70,6 +81,7 @@ end
 -- Puts an entry of the layout on a button. An item is remembered with its kind: once it is used up
 -- your bags no longer say what it was, and only the coach's own may be replaced by a better one.
 local function place(slot, e)
+  if e.macro and not API.macroExists(e.macro) then C.syncMacros(false, e.macro) end
   if not API.placeAction(slot, e) then return false end
   if e.item then
     ClassCoachCharDB.coachItems = ClassCoachCharDB.coachItems or {}
@@ -147,7 +159,6 @@ function C.setupBar(mode, quiet)
   if API.inCombat() then report("The action bars can only be changed out of combat.") return end
   if mode ~= "preview" and not quiet then
     if handsFull() then return end
-    C.syncMacros(false)   -- the layout uses the CC macros
   end
   local supplies = s.journey and s.journey.supplies
   local fixed = ClassCoachDB.barFixed
@@ -162,7 +173,7 @@ function C.setupBar(mode, quiet)
       if old and old ~= e.item and (kinds[old] or used[old]) == e.kindOfItem then return i end
     end
   end
-  local plan = C.barPlan(s)
+  local plan, full = C.barPlan(s, not quiet)
   local total, off, unsorted = 0, {}, false
   local shown, results, homeless = {}, {}, {}
   local function put(info, e, button, list)
@@ -264,6 +275,7 @@ function C.setupBar(mode, quiet)
     report(switchedOff(off))
     if quiet then noteOnce("automatic bar fill: switched off, so left out: " .. table.concat(off, "; ")) end
   end
+  if full then report(FULL) end
   local others = otherBars(s)
   if others then report(others) end
   if mode == "preview" then report("That is the plan. /coach bar fills empty buttons; /coach bar reset makes your bars exactly this.")
@@ -286,8 +298,7 @@ function C.resetBars()
   if not s then say("Still loading: try again in a moment.") return false end
   if API.inCombat() then say("The action bars can only be changed out of combat.") return false end
   if handsFull() then return false end
-  C.syncMacros(false)   -- the layout uses the CC macros
-  local plan = C.barPlan(s)
+  local plan, full = C.barPlan(s, true)
   local backup = memory() or { slots = {}, placed = {} }
   local off, lost, failed = {}, 0, {}
   for _, group in ipairs(Engine.BAR_GROUPS) do
@@ -336,6 +347,7 @@ function C.resetBars()
     say(("%d button%s held something undo cannot put back (for example a mount, or one of two macros with the same name): drag %s onto a bar again yourself."):format(lost,
       lost == 1 and "" or "s", lost == 1 and "it" or "those"))
   end
+  if full then say(FULL) end
   local others = otherBars(s)
   if others then say(others) end
   say("Your bars are now the coach's layout. Changed your mind? /coach bar undo puts your own buttons back.")

@@ -268,7 +268,8 @@ local TIPS = {
 }
 
 -- Penance hurts an enemy and heals a friend: with an enemy targeted its own button never heals you.
-local HEAL_ME = { name = "CC Heal Me", about = "Heals you with Penance without dropping your target.",
+local HEAL_ME = { name = "CC Heal Me", about = "Penance on yourself, also with an enemy targeted.",
+  why = "The plain button hurts the enemy instead.",
   body = function(s) return s:known("Penance") and "#showtooltip\n/cast [@player] " .. s.spells["Penance"].name or nil end }
 
 local RACE_FIGHT = { "Starshards", "book:Hex of Weakness", "book:Chastise", "book:Feedback" }

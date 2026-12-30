@@ -89,7 +89,8 @@ The coach picks your profile from your talents. You can pick one yourself: `/coa
 - **Nobody's health can be read in a fight.** A healer gets advice on spells and mana. Whom to heal is your choice.
 - **An icon can be clicked before a fight only.** In a fight, press your keys.
 - **Your action bars are never hidden, moved or resized by ClassCoach.** If they disappear, `/reload` brings them back, and `/coach debug` has the game's own report on what was blocked.
-- **`CC` macros.** The settings window makes a few macros for your class. Open `/macro` and drag them to a bar. One press still does one thing.
+- **`CC` macros.** Up to five for each character, only where a plain button cannot do the same. `/coach macros` makes them and says what each does and why. `/coach bar` puts them on a button. If you change one, it is yours: ClassCoach leaves it alone.
+- **Heal yourself, or a friend you point at.** Hold Alt and press any heal: it goes to you. For a friend, switch on Mouseover Cast in Esc > Options > Combat. Both are options of the game itself.
 - **Other languages.** A spell is found by its number, then by its English name. In another language a spell can be missing from the advice.
 
 ## Something is wrong

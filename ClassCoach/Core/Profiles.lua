@@ -35,7 +35,7 @@ for what, names in pairs({
   bars = "fight react prep forms",
   build = "name link points",
   source = "site url read updated for_",
-  macro = "name about body was",
+  macro = "name about why body was",
   supply = "item items name needs minLevel when low from hint icon",
   milestone = "level text hint icon done",
 }) do

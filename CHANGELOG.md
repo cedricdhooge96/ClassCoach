@@ -4,6 +4,8 @@
 
 **Your own macros are safe.** If you changed a `CC` macro, ClassCoach put its own text back at your next login. Now it leaves every text that is not its own. Do you want the coach's text again? Type `/coach macros` and the name, for example `/coach macros CC Pull`.
 
+**Every macro says what it does and why.** You find it in `/coach macros`, in the settings (page Action bars), and on the journey list when a new one becomes possible. `/coach bar` now only makes the macros that get a button. You have five at most.
+
 **An old rank on your bar** is now on the journey list. For a class with mana, a spell you learned again at the trainer may not replace the old one on your button. The list names the button; drag the new spell from your spellbook. On purpose? Right-click the line and it does not come back.
 
 **Fewer macros**

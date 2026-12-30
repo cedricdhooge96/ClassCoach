@@ -114,7 +114,8 @@ end
 Engine.GENERIC_MACROS = {
   -- One key to rest: drinks and eats the best you carry. It rewrites itself
   -- when your bags change, so the button on your bar is always current.
-  { name = "CC Rest", about = "Drinks and eats the best you carry, in one press.",
+  { name = "CC Rest", about = "Drinks and eats the best you carry.",
+    why = "Two buttons in one, and it changes by itself when you carry something better.",
     body = function(s)
       local sup = s.journey and s.journey.supplies
       local best = sup and sup.best
@@ -146,7 +147,7 @@ function Engine.macros(profile, s)
   for _, def in ipairs(defs) do
     local body = build(def.body)
     if type(body) == "string" and body ~= "" and #body <= 255 then
-      out[#out + 1] = { name = def.name, body = body, about = build(def.about),
+      out[#out + 1] = { name = def.name, body = body, about = build(def.about) or "", why = build(def.why) or "",
         was = def.was and function(now)
           local fine, ours = pcall(def.was, s, now)
           return fine and ours == true

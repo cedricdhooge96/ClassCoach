@@ -205,14 +205,16 @@ local function maybeVanguard(s)
   if points then return points > 0 end
   return s.role == "tank" and s.level >= 25   -- the talents cannot be read yet: the level at which a tank takes it
 end
-local PULL_MACRO = { name = "CC Pull", about = "Charges at the enemy and starts your swings. In a stance without Charge it changes that first.",
+local PULL_MACRO = { name = "CC Pull", about = "Goes to Battle Stance, then charges. You may have to press twice.",
+    why = "Charge does not work in your other stances.",
     body = function(s)
       if not (s:known("Charge") and s:known("Battle Stance") and s:have({ "Defensive Stance", "Berserker Stance" })) or maybeVanguard(s) then return nil end
       return ("#showtooltip %s\n/startattack [harm,nodead]\n/cast [nocombat,stance:2/3] %s\n/cast %s")
         :format(s.spells["Charge"].name, s.spells["Battle Stance"].name, s.spells["Charge"].name)
     end }
 -- Method (one source): in Forever a strike you cannot pay for does not start your swings.
-local STRIKE_MACRO = { name = "CC Strike", about = "Heroic Strike, and it starts your swings when you have no rage yet.",
+local STRIKE_MACRO = { name = "CC Strike", about = "Heroic Strike, and it starts your swings.",
+  why = "Without enough rage the plain button does not start your swings.",
   body = function(s)
     local name = s:known("Heroic Strike") and s.spells["Heroic Strike"].name
     return name and ("#showtooltip %s\n/cast %s\n/startattack"):format(name, name) or nil

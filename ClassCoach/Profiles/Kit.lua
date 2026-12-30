@@ -96,7 +96,8 @@ end
 -- The CC Wand macro. The "!" keeps the wand firing when the key is pressed again.
 --   first  function(s) returning a macro line to run before it, or nil; optional
 function Kit.wandMacro(about, first)
-  return { name = "CC Wand", about = about or "Starts your wand; pressing it again won't stop it.",
+  return { name = "CC Wand", about = about or "Starts your wand.",
+    why = "On the plain button a second press stops the wand.",
     body = function(s)
       if not s:known("Shoot") then return nil end
       local shoot, line = s.spells["Shoot"].name, first and first(s)

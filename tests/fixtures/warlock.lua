@@ -209,8 +209,10 @@ ns.RegisterProfile({
         if s:have(DEMONS) then said = said .. " and sends your demon in" end
         return said .. "."
       end,
+      why = "Your demon does not stand idle.",
       body = pullBody },
     { name = "CC Wand", about = "Starts your wand and keeps your demon on the enemy.",
+      why = "On the plain button a second press stops the wand.",
       body = function(s)
         if not s:known("Shoot") then return nil end
         local shoot = s.spells["Shoot"].name

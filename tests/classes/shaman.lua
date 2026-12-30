@@ -39,9 +39,9 @@ M.advance(2); f = tick(ns)   -- the journey list is read every two seconds
 check("no missing list in words", not f.status.text:find("No shield"), f.status.text)
 check("food is a journey to-do, not a pull blocker", journey(ns):find("No food buff") ~= nil and not f.status.text:find("food"), journey(ns))
 check("journey: xp and rested", journey(ns):find("0%% · not rested") ~= nil and journey(ns):find("No rested XP") ~= nil, journey(ns))
-local foodRow
-for _, r in ipairs(ns.Journey.frame.rows) do if r.shown and r.label.text:find("No food buff") then foodRow = r end end
-check("journey rows carry icons", foodRow and foodRow.icon.texture == "Interface\\Icons\\INV_Misc_Food_15", journey(ns))
+local questRow
+for _, r in ipairs(ns.Journey.frame.rows) do if r.shown and r.label.text:find("^Quest in") then questRow = r end end
+check("journey rows carry icons", questRow and questRow.icon.texture == "Interface\\Icons\\INV_Misc_Map_01", journey(ns))
 check("journey: next trainer level", journey(ns):find("New spells at level 16") ~= nil, journey(ns))
 M.P.xp, M.P.rested, M.P.talentPoints, M.P.durability, M.P.freeSlots = 430, 180, 1, 12, 1
 M.P.buffs["Well Fed XP Boost"] = true; M.fire("UNIT_AURA", "player")

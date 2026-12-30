@@ -206,21 +206,22 @@ local function macros(order)
   local function amplified(s, key) return key == "Bane of Agony" and s:known("Amplify Curse") end
   local function pull(s, plain)
     local key = firstKnown(s, order(s))
-    if not key then return nil end
+    if not (key and pet(s)) then return nil end   -- without a demon it is the plain button
     local more = not plain and amplified(s, key)
-    return "#showtooltip" .. (more and " " .. s.spells[key].name or "") .. "\n" .. (pet(s) and pet(s) .. "\n" or "")
-      .. (more and "/cast " .. s.spells["Amplify Curse"].name .. "\n" or "") .. "/cast " .. s.spells[key].name
+    return "#showtooltip" .. (more and " " .. s.spells[key].name or "") .. "\n" .. pet(s) .. "\n" .. (more and "/cast " .. s.spells["Amplify Curse"].name .. "\n" or "") .. "/cast " .. s.spells[key].name
   end
   return {
     { name = "CC Pull", body = function(s) return pull(s) end,
       about = function(s)
         local key = firstKnown(s, order(s))
-        return key and "Casts " .. s.spells[key].name .. " at your target" .. (pet(s) and " and sends your demon in" or "") .. "."
+        return key and "Sends your demon in and casts " .. s.spells[key].name .. "."
           .. (amplified(s, key) and " Amplify Curse goes first when it is ready." or "")
       end,
+      why = "Your demon does not stand idle.",
       was = function(s, now) return now == pull(s, true) end },
-    Kit.wandMacro("Starts your wand and keeps your demon on the enemy.", pet),
-    { name = "CC Shard", about = "The cheapest Drain Soul: finish an enemy with it for a Soul Shard.",
+    Kit.wandMacro("Starts your wand, and your demon attacks too.", pet),
+    { name = "CC Shard", about = "The cheapest Drain Soul. Finish an enemy with it.",
+      why = "You get the Soul Shard for very little mana.",
       body = function(s)
         local soul = s.spells["Drain Soul"]
         return soul and ("#showtooltip %s\n/cast %s(Rank 1)"):format(soul.name, soul.name) or nil

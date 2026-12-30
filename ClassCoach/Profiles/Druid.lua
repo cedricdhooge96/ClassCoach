@@ -134,7 +134,8 @@ local IDOL_TIP = { tip = true, slot = 18, minLevel = 18, label = "No idol", icon
   hint = "A Druid wears an idol where others have a wand. The quest for the water form gives your first one." }
 
 -- Travel Form is refused indoors: there the cat is the fast one.
-local TRAVEL = { name = "CC Travel", about = "The fast form: for the water when you swim, for the road, or for indoors.",
+local TRAVEL = { name = "CC Travel", about = "The fast form for the water, for the road, or for indoors.",
+  why = "One key instead of three.",
   body = function(s)
     if not s:known("Travel Form") then return nil end
     return "#showtooltip\n/cast " .. (s:known("Aquatic Form") and "[swimming] " .. name(s, "Aquatic Form") .. "; " or "")
@@ -725,7 +726,8 @@ ns.RegisterProfile({
     end,
   },
   macros = { TRAVEL,
-    { name = "CC Emergency", about = "A big heal at once, every 3 minutes: for somebody who is about to die.",
+    { name = "CC Emergency", about = "One big heal at once, every 3 minutes.",
+      why = "Two presses are too slow when somebody is about to die.",
       body = function(s)
         if not (s:known("Nature's Swiftness") and s:known("Healing Touch")) then return nil end
         return ("#showtooltip %s\n/stopcasting\n/cast %s\n/cast [@mouseover,help,nodead][help,nodead][@player] %s")

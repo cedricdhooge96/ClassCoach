@@ -146,7 +146,9 @@ local function macroRules(level, opts, variant)
   local s = ns.C.lastState
   local tag = ("%s L%d wand=%s pet=%s mana=%d %s"):format(SPEC, level, tostring(opts.wand), tostring(opts.pet), opts.mana, variant)
   local pull
+  check(tag .. ": five macros at most", #ns.Engine.macros(profile, s) <= 5, #ns.Engine.macros(profile, s))
   for _, m in ipairs(ns.Engine.macros(profile, s)) do   -- one that is too long for the game is not among them
+    check(tag .. ": " .. m.name .. " says what it does and why it is a macro", m.about ~= "" and m.why ~= "")
     check(tag .. ": " .. m.name .. " has no modifier clause", not m.body:find("[mod", 1, true) and not m.body:find("[nomod", 1, true), m.body)
     if m.name == "CC Pull" then pull = m.body end
   end

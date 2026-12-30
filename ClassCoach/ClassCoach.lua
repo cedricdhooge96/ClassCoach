@@ -350,6 +350,29 @@ function C.saveMacro(m, how)
   return result
 end
 
+-- One macro for the player to read: what it does, why it is no plain button, and where it is now.
+-- m = { name, about, why }, how = an answer of C.saveMacro or C.macroState
+local WHERE = { none = "not made yet", yours = "changed by you", full = "not made: your list of macros is full", combat = "not made: you are in a fight" }
+function C.macroLine(m, how)
+  local where = WHERE[how] or how and (API.macroOnBar(m.name) and "on your bar" or "not on a bar") or "the game does not say what it holds"
+  return ("%s (%s): %s %s"):format(m.name, where, m.about, m.why)
+end
+-- All of them, for the settings window.
+function C.macroList()
+  local lines = {}
+  for _, m in ipairs(C.lastState and Engine.macros(C.profile, C.lastState) or {}) do lines[#lines + 1] = C.macroLine(m, C.macroState(m)) end
+  return lines
+end
+-- The ones you could have and never had, for the journey list.
+local function newMacros()
+  local out = {}
+  if not C.lastState or not C.profile.bars or API.macroRoom() == 0 then return out end
+  for _, m in ipairs(Engine.macros(C.profile, C.lastState)) do
+    if not wrote()[m.name] and not API.macroExists(m.name) then out[#out + 1] = m end
+  end
+  return out
+end
+
 -- 1.2 stopped making these. What the player still has works on and is his: the addon never deletes a macro.
 -- Said once to who played before. Not in the upgrade step: the game may not have his macros yet then.
 local RETIRED = { "CC Agony", "CC Armor", "CC Burst", "CC Crit", "CC Demon", "CC Drop Bubble", "CC Flash", "CC Heal", "CC Innervate", "CC Kick", "CC Open",
@@ -391,7 +414,7 @@ function C.syncMacros(onlyExisting, renew)
   for _, m in ipairs(Engine.macros(C.profile, s)) do
     if not renew or m.name:lower() == renew:lower() then
       local result = C.saveMacro(m, onlyExisting and "refresh" or renew and "renew" or nil)
-      results[#results + 1] = { name = m.name, about = m.about, result = result }
+      results[#results + 1] = { name = m.name, about = m.about, why = m.why, result = result }
       if onlyExisting and result == "updated" then
         autoEdits = autoEdits + 1
         if autoEdits > AUTO_EDITS_PER_MINUTE then
@@ -504,7 +527,7 @@ function C.journeyData(now)
   j = { at = now, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(),
     talentsSpent = talents and talents.have and talents.have.spent or nil, professions = API.professions(),
     race = API.race(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
-    legacy = C.legacyNow(now), oldRanks = C.oldRanks(),
+    legacy = C.legacyNow(now), oldRanks = C.oldRanks(), macros = newMacros(),
     selfCast = API.castKey("SELFCAST"), mouseoverKey = API.castKey("MOUSEOVERCAST"), mouseoverCast = API.mouseoverCast(), atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false }
   C.journey = j
   return j
