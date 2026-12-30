@@ -20,7 +20,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,16 +40,7 @@ jobs:
             echo "CHANGELOG.md has no heading '## $version': write what is new for players first" >&2
             exit 1
           fi
-      - name: Lua 5.1 and luacheck
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y lua5.1 luarocks
-          sudo luarocks --lua-version=5.1 install luacheck 1.2.0
-      - name: Tests
-        # The default of a third of the cores spares a player's PC; here it would run into the time limit.
-        run: JOBS=$(nproc) tests/run.sh
-      - name: Lint
-        run: luacheck .
+      - uses: ./.github/actions/check
       # Only a warning: a wrong value on somebody else's site must not block an urgent repair.
       - name: Is this Forever's spellbook of today?
         run: python3 tools/forever_spells.py || echo "::warning::Data/Spells.lua is not what Forever's spellbooks say today, or they cannot be read. Look for the pull request on forever-data."

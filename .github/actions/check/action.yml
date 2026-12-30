@@ -1,0 +1,27 @@
+# Everything that must be right before a change goes on: the same for a push, a pull request and a release.
+# Steps in the caller's job and not a job of their own, because every job waits for a machine of GitHub's:
+# on the day of 1.0.0 that wait was longer than an hour, for tests of half a minute.
+name: check
+description: The tests, the lint and the tests of the daily Forever check
+runs:
+  using: composite
+  steps:
+    - name: Lua 5.1 and luacheck
+      shell: bash
+      # luacheck's own program, because luarocks builds it from source again in every run
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -yq --no-install-recommends lua5.1
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/luacheck" https://github.com/lunarmodules/luacheck/releases/download/v1.2.0/luacheck
+        echo "d68da17fca0697d9e2fb04201f3884abd259fa558b3a449bccaed47f1390defc  $RUNNER_TEMP/luacheck" | sha256sum --check
+        chmod +x "$RUNNER_TEMP/luacheck"
+    - name: Lint
+      shell: bash
+      run: '"$RUNNER_TEMP/luacheck" .'
+    - name: Tests
+      shell: bash
+      # the default of a third of the cores is there to spare a player's PC
+      run: JOBS=$(nproc) tests/run.sh
+    - name: Tests of the daily Forever check
+      shell: bash
+      run: python3 tools/test_forever.py
