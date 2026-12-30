@@ -314,14 +314,15 @@ end
 -- Was it there when the fight began? Else the ring never asked for it, and a tip would blame the player.
 local function unused(f, s, key) return s:known(key) and s:sinceCast(key) > (s:cooldown(key) or 0) + f.duration end
 local TIP = {
+  -- For each enemy: the points on one that dies are lost, and nobody can help that.
   points = function(f)
-    if builders(f) >= 7 and finishers(f) == 0 then return "An enemy holds five combo points at most: spend them with Eviscerate before you build more." end
+    if builders(f) >= 7 * f.targets and finishers(f) == 0 then return "An enemy holds five combo points at most: spend them with Eviscerate before you build more." end
   end,
   early = function(f)
     if builders(f) >= 6 and n(f, "Eviscerate") > builders(f) / 2 then return "Wait for more combo points before Eviscerate: it grows with each one." end
   end,
   slice = function(f, s)
-    if s:known("Slice and Dice") and f.duration >= 20 and n(f, "Slice and Dice") == 0 and s:buffLeft("Slice and Dice") == 0 then
+    if s:known("Slice and Dice") and f.targets == 1 and f.duration >= 20 and n(f, "Slice and Dice") == 0 and s:buffLeft("Slice and Dice") == 0 then
       return "Slice and Dice was never on: two combo points make you swing faster for 12 seconds."
     end
   end,
@@ -580,7 +581,8 @@ ns.RegisterProfile({
       why = "Ghostly Strike lets you use it without Stealth, for a few seconds." },
     { spell = "Shank", when = function(s) return roomForShank(s) and (rank(s, "Boot Knife") == 0 or s:comboPoints() <= 3) end,
       why = function(s) return rank(s, "Boot Knife") > 0 and "It gives you energy, and often two combo points." or SHANK.why(s) end },
-    { spell = "Premeditation", when = function(s) return facing(s) and tough(s) and s:comboPoints() <= 3 end, why = "Two combo points for nothing." },
+    -- Hidden, the strike comes first: Stealth has its own bar, and this has no button there.
+    { spell = "Premeditation", when = function(s) return not s.stealthed and facing(s) and tough(s) and s:comboPoints() <= 3 end, why = "Two combo points for nothing." },
     -- In a tough fight the bleed first: Death Mark counts it double (Icy Veins, Warcraft Tavern, Timesaver).
     -- Only once a talent makes it last: before, it is over so soon that it takes every point, and Death Mark is
     -- the main finisher (Maxroll, Icy Veins' leveling page). A normal enemy dies before the bleed pays.
@@ -612,7 +614,7 @@ ns.RegisterProfile({
   checklist = CHECKLIST,
   tips = { TIP.points,
     function(f, s) if s:known("Hemorrhage") and n(f, "Sinister Strike") >= 2 then return "Hemorrhage does the work of Sinister Strike for less energy, and hits harder." end end,
-    function(f, s) if s:known("Death Mark") and f.elite and f.duration >= 20 and n(f, "Death Mark") <= 1 and n(f, "Rupture") > n(f, "Death Mark") then return "Death Mark is ready again after 10 seconds: use it with four or five combo points." end end,
+    function(f, s) if s:known("Death Mark") and f.targets == 1 and f.elite and f.duration >= 20 and n(f, "Death Mark") <= 1 and n(f, "Rupture") > n(f, "Death Mark") then return "Death Mark is ready again after 10 seconds: use it with four or five combo points." end end,
     TIP.evasion, TIP.shank,
     -- not at one: until the coach knows how long your fights take, the ring asks for it too
     function(f) if n(f, "Rupture") >= 2 and f.duration < 12 then return "It died before Rupture did its work: use Eviscerate on weak enemies." end end },

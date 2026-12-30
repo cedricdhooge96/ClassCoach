@@ -419,6 +419,14 @@ for _, x in ipairs({ { "Combat", 60, SWORD, "Cheap Shot" }, { "Combat", 16, SWOR
   login(x[1], x[2], { main = x[3] })
   check(("CC Pull, %s %d: the strike of the ring"):format(x[1], x[2]), made("CC Pull"):find("[stealth] " .. x[4] .. ";", 1, true) ~= nil, made("CC Pull"))
 end
+-- Its button is on the bar of the open, and its place is after the strike
+login("Subtlety", 24); M.P.group = true
+local tanked = enemy({ inMelee = true, threat = 0, fighting = true })
+target(tanked); M.stealth(true, 1); look(ns); M.P.cooldowns[id["Garrote"]] = M.now + 5; look(ns)
+check("hidden: no Premeditation", ring() ~= "Premeditation", ring())
+M.stealth(false); pull(); look(ns)
+check("...in the open it comes", ring() == "Premeditation", ringWhy())
+leave(); M.P.group = nil; target(nil)
 login("Combat", 8); check("CC Pull: nothing for a sword at 8", not made("CC Pull"):find("[stealth]", 1, true), made("CC Pull"))
 
 local function tips(spec, level, summary, before)
@@ -432,6 +440,7 @@ end
 local good = { ["Sinister Strike"] = 5, ["Eviscerate"] = 1, ["Slice and Dice"] = 1, ["Shank"] = 2 }
 check("a good fight: nothing to say", tips("Combat", 60, { castCount = good }) == "", tips("Combat", 60, { castCount = good }))
 has("points never spent", tips("Combat", 8, { castCount = { ["Sinister Strike"] = 8 } }), "five combo points at most")
+never("...three enemies died on them, which nobody can help", tips("Combat", 1, { targets = 3, castCount = { ["Sinister Strike"] = 14 } }), "five combo points")
 has("spent too early", tips("Combat", 8, { castCount = { ["Sinister Strike"] = 6, ["Eviscerate"] = 4 } }), "Wait for more combo points")
 has("two enemies", tips("Combat", 60, { targets = 2, castCount = good }), "Blade Flurry")
 never("...but it was not ready", tips("Combat", 60, { targets = 2, castCount = good }, "Blade Flurry"), "Blade Flurry")
@@ -441,6 +450,10 @@ cold["Eviscerate"] = nil
 never("...without the points for it", tips("Assassination", 60, { elite = true, castCount = cold }), "Cold Blood")
 never("one Rupture on a weak enemy: the ring asked for it", tips("Subtlety", 32, { duration = 11, castCount = { ["Hemorrhage"] = 4, ["Rupture"] = 1 } }), "Rupture")
 has("Slice and Dice, Shank", tips("Combat", 60, { castCount = { ["Sinister Strike"] = 4, ["Eviscerate"] = 1 } }), "Slice and Dice was never on", "Shank gives you")
+never("...not with several enemies: the points go to each of them", tips("Combat", 60, { targets = 3, castCount = { ["Sinister Strike"] = 9, ["Eviscerate"] = 1 } }), "Slice and Dice")
+local mark = { ["Hemorrhage"] = 9, ["Rupture"] = 3, ["Death Mark"] = 1, ["Shank"] = 2 }
+has("Death Mark", tips("Subtlety", 60, { elite = true, castCount = mark }), "Death Mark is ready again")
+never("...not with several enemies", tips("Subtlety", 60, { elite = true, targets = 3, castCount = mark }), "Death Mark")
 has("Mutilate", tips("Assassination", 60, { castCount = { ["Sinister Strike"] = 4, ["Mutilate"] = 1, ["Eviscerate"] = 1 } }), "Mutilate gives two")
 has("Hemorrhage", tips("Subtlety", 60, { castCount = { ["Sinister Strike"] = 4, ["Eviscerate"] = 1 } }), "Hemorrhage does the work")
 check("no errors logged", T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
