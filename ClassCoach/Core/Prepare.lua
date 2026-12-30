@@ -320,6 +320,18 @@ end
 -- The journey: everything outside the fight that makes leveling smoother
 ---------------------------------------------------------------------------
 
+-- How many you carry of what a `supplies` entry names, all its items together. nil when one cannot be counted.
+local function carried(s, want)
+  local ids, total = text(want.items or want.item, s), 0
+  if not (ids and s.itemCount) then return nil end
+  for _, id in ipairs(type(ids) == "table" and ids or { ids }) do
+    local count = s.itemCount(id)
+    if type(count) ~= "number" then return nil end
+    total = total + count
+  end
+  return total
+end
+
 -- Is a buff on whose name holds these words? Names differ a little between ranks,
 -- foods and clients. nil when buffs can't be read.
 local function buffWith(s, words)
@@ -519,9 +531,12 @@ function Engine.journey(profile, s, options)
         ("You carry %s. %s restores much more."):format(best.name or "low-level water", water[2]), ICON.drink)
     end
     for _, want in ipairs(profile.supplies or {}) do
-      if (not want.needs or s:known(want.needs)) and s.itemCount then
-        local count = s.itemCount(want.item)
-        if type(count) == "number" then stock(count, want.name, want.icon, want.low or 2) end
+      local count = needsMet(want, s) and (not want.when or text(want.when, s)) and carried(s, want) or nil
+      local name, from, why = text(want.name, s), want.from or "a reagent vendor", want.hint and " " .. want.hint or ""
+      if name and count and j.atVendor and count < (want.low or 2) then
+        add("vendor", "do", ("Buy %s: %d left"):format(name, count), ("You are at a vendor. If this one doesn't sell it, %s does.%s"):format(from, why), want.icon)
+      elseif name and count == 0 then
+        add("empty", "do", "Out of " .. name, ("Buy some from %s.%s"):format(from, why), want.icon)
       end
     end
     -- For emergencies: a healing potion (instant, works in a fight), a mana potion, bandages.

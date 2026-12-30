@@ -37,7 +37,7 @@ for what, names in pairs({
   build = "name link points",
   source = "site url read updated for_",
   macro = "name about body keepOnly",
-  supply = "item name needs low icon",
+  supply = "item items name needs minLevel when low from hint icon",
   milestone = "level text hint icon done",
 }) do
   FIELDS[what] = {}

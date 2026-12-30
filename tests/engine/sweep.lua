@@ -33,6 +33,7 @@ end
 for _, choice in ipairs(profile.choices) do for _, field in ipairs({ "pick", "also", "friend", "note" }) do watch(choice, field, "choice " .. choice.id) end end
 for key, spell in pairs(profile.spells) do for _, field in ipairs({ "cdTime", "debuff", "mark", "buff", "hot" }) do watch(spell, field, key) end end
 watch(profile, "smart", "the profile")
+for i, want in ipairs(profile.supplies or {}) do for _, field in ipairs({ "item", "items", "name", "when" }) do watch(want, field, "supplies " .. i) end end
 
 local hasWand, hasPet = profile.spells["Shoot"] ~= nil, false
 for _, spell in pairs(profile.spells) do if spell.summons then hasPet = true end end

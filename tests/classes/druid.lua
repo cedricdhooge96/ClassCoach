@@ -581,12 +581,14 @@ check("...the healer keeps it", macro("CC Innervate"):find("/cast [@player] Inne
 check("the emergency: both in one press", macro("CC Emergency") and macro("CC Emergency"):find("/cast Nature's Swiftness\n/cast [@mouseover,help,nodead][help,nodead][@player] Healing Touch", 1, true) ~= nil)
 check("the water form only when you swim", macro("CC Travel") == "#showtooltip\n/cast [swimming] Aquatic Form; Travel Form", macro("CC Travel"))
 
-local tip = ns.C.profile.checklist[1]
-check("alone: no word about seeds", tip.check(s()) == false)
-M.P.group = true; look(ns)
-check("in a group: the seed for your rank", tip.check(s()) == true and tip.hint(s()):find("Ashwood Seed", 1, true) ~= nil, tip.hint(s()))
-M.P.items = { [17036] = 1 }; look(ns)
-check("...you carry one", tip.check(s()) == false)
+M.P.bag = { { id = 159, count = 20, class = 0, sub = 5, use = "Drink", name = "Refreshing Spring Water", min = 1 } }; M.fire("BAG_UPDATE_DELAYED"); look(ns, 3)
+check("alone: no word about seeds", not T.journey(ns):find("Seed", 1, true), T.journey(ns))
+M.fire("MERCHANT_SHOW"); look(ns, 3)
+check("...but at a vendor", T.journey(ns):find("Buy Ashwood Seed: 0 left", 1, true) ~= nil, T.journey(ns))
+M.fire("MERCHANT_CLOSED"); M.P.group = true; look(ns, 3)
+check("in a group: the seed for your rank", T.journey(ns):find("Out of Ashwood Seed", 1, true) ~= nil, T.journey(ns))
+M.P.items = { [17036] = 1 }; look(ns, 3)
+check("...you carry one", not T.journey(ns):find("Seed", 1, true), T.journey(ns))
 
 -- Every build can be taken in the order it is written: five points in a tree open its next row.
 local ROW = { ["Starlight Wrath"] = "B1", Genesis = "B1", Moonglow = "B2", ["Moon and Stars"] = "B2", ["Nature's Majesty"] = "B2", ["Nature's Reach"] = "B2",

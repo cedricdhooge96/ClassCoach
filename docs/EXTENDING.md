@@ -134,6 +134,7 @@ Known, ready and affordable are checked for you. So are these, so do not write t
 | `s:enemies()`, `s:timeOnTarget()`, `s.killTime` | living enemies in this fight; seconds on this one; how long you usually need |
 | `s:swingsSince(key)`, `s.swingSpeed`, `s:totemUp("fire")` | |
 | `s.casting` | `{ key, name, channel, left }` or nil |
+| `s.atVendor` | a vendor's window is open |
 | `s.dead`, `s.flying` | you are dead or a ghost; on a flight path. The checklist is empty then |
 | `s.pet`, `s.hasPet`, `s.demon` | `{ out, dead, happy }` (`happy` 1 to 3); alive at your side; which one |
 | `s.mainHand`, `s.twoHand`, `s.offHand`, `s.offHandType`, `s.ranged`, `s.hasWand` | `"dagger"`, `"sword"`, `"axe"`...; both hands; `"shield"` or `"weapon"`; which weapon that is, as for the main hand; `"bow"`, `"gun"`, `"wand"`... |
@@ -358,6 +359,10 @@ milestones = {
   { level = 10, text = "Your first pet", hint = "Do Taming the Beast at your class trainer.", done = function(s) return s:known("Call Pet") end },
 },
 ```
+
+Supplies: at a vendor "Buy Arcane Powder: 2 left" when you have fewer than `low` (default 2), elsewhere "Out of Arcane Powder" at 0. `item` and `name` may be a
+`function(s)`, for a reagent that changes with the rank. `items = { ids }`, or a function that gives them: several that count together (all kinds of arrows).
+`when`: `function(s)`, true when it matters. `needs` and `minLevel`: as in the checklist. `from`: who sells it (default "a reagent vendor"). `hint`: a sentence to add, what it is for.
 
 A milestone with `done` stays until it is done, the others for two levels. Keep a hint under 150 letters: the first one is drawn under the list. The fight racials (Blood Fury, Berserking...) are put in `priority` for every profile.
 

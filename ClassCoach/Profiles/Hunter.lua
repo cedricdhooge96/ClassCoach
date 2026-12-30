@@ -288,8 +288,9 @@ end
 -- From foreverchanges.pro and the client's tables: first what vendors sell, then what is crafted, dropped or a reward.
 local ARROWS = { 2512, 2515, 3030, 11285, 3464, 9399, 10579, 12654, 18042, 19316, 274387 }
 local BULLETS = { 2516, 2519, 3033, 11284, 3465, 4960, 8067, 8068, 8069, 10512, 10513, 13377, 15997, 19317, 274388 }
+local function kinds(s) return s.ranged == "gun" and BULLETS or (s.ranged == "bow" or s.ranged == "crossbow") and ARROWS or nil end
 local function ammunition(s)
-  local ids = s.ranged == "gun" and BULLETS or (s.ranged == "bow" or s.ranged == "crossbow") and ARROWS
+  local ids = kinds(s)
   if not (ids and s.itemCount) then return nil end
   local count = 0
   for _, id in ipairs(ids) do
@@ -301,11 +302,15 @@ local function ammunition(s)
 end
 local function ammoWord(s) return s.ranged == "gun" and "bullets" or "arrows" end
 
+-- 0 can also mean a kind this file does not know: then the checklist below asks you to look
+local SUPPLIES = { { items = kinds, name = ammoWord, low = 400, from = "a general goods vendor", hint = "Better ones come at levels 10, 25 and 40.",
+  when = function(s) return (ammunition(s) or 0) > 0 end, icon = "Interface\\Icons\\ability_hunter_focusedaim" } }
+
 local CHECKLIST = {
   { slot = 18, label = "No bow or gun", hint = "You shoot with it all day: put one on. Weapon vendors sell them.", icon = "Interface\\Icons\\ability_hunter_focusedaim" },
   -- 0 can also mean a kind of ammunition this file does not know, so it is only said in the journey list
   { tip = true, icon = "Interface\\Icons\\ability_hunter_focusedaim",
-    check = function(s) local count = ammunition(s) return count ~= nil and count < 200 end,
+    check = function(s) local count = ammunition(s) return count ~= nil and count < 200 and (count == 0 or not s.atVendor) end,
     label = function(s) return ammunition(s) == 0 and ("Check your %s"):format(ammoWord(s)) or ("Only %d %s left"):format(ammunition(s), ammoWord(s)) end,
     hint = function(s)
       return (ammunition(s) == 0 and "I see none I know. " or "") .. ("Without %s you cannot shoot. General goods vendors sell them; better ones come at levels 10, 25 and 40."):format(ammoWord(s))
@@ -479,7 +484,7 @@ ns.RegisterProfile({
   filler = SHOOTER_FILLER,
 
   choices = choices(rangedTrap),
-  checklist = CHECKLIST,
+  checklist = CHECKLIST, supplies = SUPPLIES,
   advice = { low = low, medium = medium },
   tips = {
     TIP.pet, TIP.reached, TIP.sting,
@@ -545,7 +550,7 @@ ns.RegisterProfile({
   filler = SHOOTER_FILLER,
 
   choices = choices(rangedTrap),
-  checklist = CHECKLIST,
+  checklist = CHECKLIST, supplies = SUPPLIES,
   advice = { low = low, medium = medium },
   tips = {
     TIP.pet, TIP.reached, TIP.sting,
@@ -633,7 +638,7 @@ ns.RegisterProfile({
   },
 
   choices = choices(meleeTrap),
-  checklist = CHECKLIST,
+  checklist = CHECKLIST, supplies = SUPPLIES,
   advice = {
     low = function(s)
       return fighter(s) and "Mana low: Raptor Strike, Strider Kick and your swings. Leave the traps out." or low(s)

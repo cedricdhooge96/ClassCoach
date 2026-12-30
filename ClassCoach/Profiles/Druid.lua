@@ -127,17 +127,9 @@ local CASTER_FORM = { id = "form", name = "form", kind = "info",
   },
   note = "Changing form costs mana, but it also frees you when something holds or slows you." }
 
--- The seed changes with the rank of Rebirth, so `supplies` cannot name it.
-local SEED_TIP = { tip = true, needs = "Rebirth", fix = "Rebirth", label = "No seed for Rebirth",
-  check = function(s)
-    local id = seed(s)
-    local count = s.inGroup and id and s.itemCount(id)
-    return count == 0
-  end,
-  hint = function(s)
-    local _, name = seed(s)
-    return ("Buy a %s from a reagent vendor: with it you bring a dead friend back in the middle of a fight."):format(name or "seed")
-  end }
+-- Only in a group: at a vendor also alone, because the shopping is done before you meet the others.
+local SUPPLIES = { { needs = "Rebirth", item = seed, name = function(s) return (select(2, seed(s))) end, low = 1, icon = "Interface\\Icons\\Spell_Nature_Reincarnation",
+  when = function(s) return s.inGroup or s.atVendor end, hint = "With it you bring a dead friend back in the middle of a fight." } }
 local IDOL_TIP = { tip = true, slot = 18, minLevel = 18, label = "No idol", icon = "Interface\\Icons\\INV_Relics_IdolofRejuvenation",
   hint = "A Druid wears an idol where others have a wand. The quest for the water form gives your first one." }
 
@@ -458,7 +450,8 @@ ns.RegisterProfile({
   priority = join(BEFORE_THE_BEAR, BEAR, CAT, WITHOUT_A_FORM),
   filler = FERAL_FILLER,
   choices = { MARK, THORNS, FERAL_FORM },
-  checklist = { SEED_TIP, IDOL_TIP,
+  supplies = SUPPLIES,
+  checklist = { IDOL_TIP,
     { tip = true, label = "Are you the tank?", check = function(s) return s.inGroup and s.form == "bear" end, fix = bearKey,
       hint = "Then type /coach spec Feral Tank: the coach lets you pull, and keeps you a bear. /coach spec auto brings this back." } },
   advice = { low = feralAdvice, medium = function(s)
@@ -500,7 +493,8 @@ ns.RegisterProfile({
   priority = join(BEFORE_THE_BEAR, BEAR, WITHOUT_A_FORM),
   filler = FERAL_FILLER,
   choices = { MARK, THORNS, FERAL_FORM },
-  checklist = { SEED_TIP, IDOL_TIP },
+  supplies = SUPPLIES,
+  checklist = { IDOL_TIP },
   advice = { low = feralAdvice, medium = feralAdvice },
   tips = join(BEAR_TIPS, {
     function(f, s)
@@ -638,7 +632,8 @@ ns.RegisterProfile({
   }),
   filler = { CASTER_MELEE },
   choices = { MARK, THORNS, CASTER_FORM },
-  checklist = { SEED_TIP, IDOL_TIP },
+  supplies = SUPPLIES,
+  checklist = { IDOL_TIP },
   advice = CASTER_ADVICE,
   tips = {
     function(f, s)
@@ -734,7 +729,8 @@ ns.RegisterProfile({
     { spell = "Healing Touch", when = function(s) return s.inCombat end, why = "Your big heal, for somebody who is badly hurt." },
   },
   choices = { MARK, THORNS, CASTER_FORM },
-  checklist = { SEED_TIP, IDOL_TIP },
+  supplies = SUPPLIES,
+  checklist = { IDOL_TIP },
   advice = CASTER_ADVICE,
   tips = {
     function(f, s)

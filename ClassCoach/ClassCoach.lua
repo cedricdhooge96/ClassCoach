@@ -599,7 +599,7 @@ local function buildState(now)
     manaPad = manaPad, manaRegen = C.regen and C.regen.idle,
     power = power, maxPower = maxPower, powerKind = powerKind, points = points,
     form = form, stealthed = stealthed, barForm = swapped and (stealthed and lists.stealth and "stealth" or form) or nil,
-    dead = API.dead(), flying = API.flying(),
+    atVendor = C.atVendor == true, dead = API.dead(), flying = API.flying(),
     healthPct = (not inCombat) and API.healthPct() or nil, pet = API.pet(), hasPet = hasPet,
     casting = casting, target = target, targetCasting = targetCasting, tanking = tanking,
     fighting = inCombat and API.enemiesFighting() or 0, friend = currentFriend(target, inCombat), party = currentParty(now, inCombat),
