@@ -166,7 +166,7 @@ local MILESTONES = {
   { level = 16, text = "The quest for Aquatic Form", hint = "A long trip. You swim faster, never have to breathe, and get your first idol.", icon = "Interface\\Icons\\Ability_Druid_AquaticForm" },
   { level = 20, text = "The quest for Cat Form", hint = "Ask your Druid trainer. It sends you to Moonglade: you can teleport there.", icon = "Interface\\Icons\\Ability_Druid_CatForm" },
   { level = 30, text = "Travel Form", hint = "40% faster outdoors: you do not need a mount yet.", icon = "Interface\\Icons\\Ability_Druid_TravelForm" },
-  { level = 40, text = "Innervate and a second specialization", hint = "Innervate gives a lot of mana back. Your trainer sells a second set of talents for 50 gold." },
+  { level = 40, text = "Innervate", hint = "It gives a lot of mana back, to you or to a friend." },
   { level = 44, text = "Barkskin", hint = "Costs nothing and works in every form: you take 20% less damage from weapons and claws.", icon = "Interface\\Icons\\Spell_Nature_StoneClawTotem" },
   { level = 50, text = "Your class quest for the Sunken Temple", hint = "It starts with A Better Ingredient. Learn to put animals to sleep first: your trainer teaches it." },
 }

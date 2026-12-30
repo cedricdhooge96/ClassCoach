@@ -314,7 +314,7 @@ local MILESTONES = {
     hint = "Your trainer starts it. A long trip: do it bit by bit and finish by level 26, for the totem that gives mana back." },
   { level = 20, text = "Ghost Wolf and Totemic Recall", hint = "The wolf runs faster. Moving on? Totemic Recall takes your totems back and returns a quarter of their mana." },
   { level = 30, text = "Air Totem quest", hint = "Your trainer starts it, and it is short. Carry an Ankh from now on: with it you can stand up again after you die." },
-  { level = 40, text = "Mail armor and a second specialization", hint = "Mail protects better than leather. A second set of talents lets you fight alone and heal in dungeons." },
+  { level = 40, text = "Mail armor", hint = "Mail protects better than leather. You cannot wear it yet? Ask your trainer." },
   { level = 50, text = "Class quest for the Sunken Temple",
     hint = "It starts with Bath'rah in the Alterac Mountains. Horde: a trainer in a capital city sends you. Do it when you go to that dungeon anyway." },
 }
