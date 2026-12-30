@@ -4,15 +4,26 @@
 
 A large update. Your settings, your talent build link and the place of the ring and the journey list come with you.
 
+**Restart the game after this update.** There are new files, and `/reload` does not load those.
+
+**Few people have played with this version yet.** It was tested with a copy of the game's rules on a computer, class by class and level by level, but hardly in the real game. Does the coach say something odd? Type `/coach debug`: it makes a report to copy, and gives the address to send it to.
+
 **New**
 
-- **All nine classes.** Warrior, Rogue, Hunter and Druid are new, and every class now has a guide for each of its specs (the Druid has two for Feral: cat and tank). The coach finds yours from your talents.
-- **What to use** (`/coach use`): which blessing, armor, aura, stance or weapon buff to use now, why, and when another one is better. It also says when a friend or your group has none.
+- **All nine classes.** Warrior, Rogue, Hunter and Druid are new, and every class now has a guide for each of its specs (the Druid has two for Feral: cat and tank). The coach finds yours from your talents, or you pick it: `/coach`, page Coach.
+- **What to use** (`/coach use`): which Blessing, armor, aura, stance or weapon buff to use now, why, and when another one is better. Click a friend before a fight, and the ring says which Blessing or other buff he needs. The coach also says how many in your group have none.
+- **Legacy points** (`/coach legacy`): which perk to take next for what you like to do, why, and which points are the least work to earn. The coach never spends one for you.
 - **A setup page.** It opens once for each new character and helps you with your action bars, your smart key, your talent build and the place of the ring.
 - **Rage, energy, combo points, stances and forms** are understood, so the ring also works for fighters and shapeshifters.
 - **"Step closer"** when a spell does not reach, "pick an enemy" when you have none, and in a group the ring waits for the tank.
-- **`/coach debug`** makes a report when something is wrong, and says where to send it. No player names are in it.
+- **`/coach debug`** makes that report. No player names are in it.
 - **The journey list** knows the zones and dungeons of both sides and the starting zone of your race.
+
+**Different**
+
+- **A new Mage starts as Frost**, no longer as Arcane: it is the safest way to play alone. With points in Arcane talents you stay Arcane.
+- **A macro does one thing.** The `CC` macros no longer do something else with Shift or Ctrl, and `CC Pull` casts the same spell in every fight.
+- Did you pick a talent build by its number? Then pick it again with `/coach build`: the lists are new.
 
 **Better**
 
@@ -26,7 +37,7 @@ A large update. Your settings, your talent build link and the place of the ring 
 
 **Simpler: these switches are gone**
 
-There were 47 settings, now there are 29. What these switched is always on now, also if you had it off:
+There were 47 settings, now there are 30. What these switched is always on now, also if you had it off:
 
 - the mana bar, the soft light under the coach, and how far it fades when you are ready
 - the warning about an enemy you should not fight, and no new damage over time on an enemy that is nearly dead

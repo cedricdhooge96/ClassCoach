@@ -22,6 +22,8 @@ It works in Forever (patch 1.60.x) and in no other version of the game. There it
 2. Copy the folder `ClassCoach` into `World of Warcraft\_forever_\Interface\AddOns\`. The file `ClassCoach.toc` must be directly in it: `AddOns\ClassCoach\ClassCoach.toc`.
 3. Start the game. On the character screen, open AddOns and tick **ClassCoach**.
 
+An update works the same way. Close the game first: `/reload` does not load new files.
+
 ## The first five minutes
 
 The setup page opens by itself the first time you log in with a character. `/coach setup` opens it again. It has four steps:
@@ -101,6 +103,8 @@ One key for the whole fight. Each press casts one spell, the next one of the coa
 - **Other languages.** A spell is found by its number, then by its English name. In another language a spell can be missing from the advice.
 
 ## Something is wrong
+
+Few people have played with version 1.0 yet. It was tested outside the game, for every class and level, so a mistake in the real game is possible. Please tell us.
 
 Type `/coach debug`. A window opens with a report and an address: github.com/cedricdhooge96/ClassCoach/issues. Copy the report and paste it there. No player names are in it.
 
