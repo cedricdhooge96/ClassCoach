@@ -979,8 +979,9 @@ function Engine.wayBack(s)
   if battleground(s) then return "You are dead." end
   if s.ghost then
     return "Walk to your body: it is on the map. The Spirit Healer costs 25% of the durability of all your gear"
-      .. (s.level > 10 and ", and leaves you weak for up to 10 minutes." or ".")
+      .. (s.level > 10 and ", and leaves you weak for some minutes." or ".")
   end
+  if s.selfRes then return ("You can come back to life right here: click \"%s\" in the game's window."):format(s.selfRes) end
   for _, class in ipairs({ "PRIEST", "PALADIN", "SHAMAN", "DRUID" }) do
     if s:groupHas(class) then return "Wait a moment: somebody may bring you back. Is everybody dead? Then release your spirit and walk to your body." end
   end

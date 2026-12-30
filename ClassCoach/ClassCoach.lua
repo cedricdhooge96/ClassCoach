@@ -577,7 +577,7 @@ local function buildState(now)
     manaPad = manaPad, manaRegen = C.regen and C.regen.idle,
     power = power, maxPower = maxPower, powerKind = powerKind, points = points,
     form = form, stealthed = stealthed, barForm = swapped and (stealthed and lists.stealth and "stealth" or form) or nil,
-    atVendor = C.atVendor == true, dead = API.dead(), ghost = API.ghost(), place = API.place(), flying = API.flying(),
+    atVendor = C.atVendor == true, dead = API.dead(), ghost = API.ghost(), selfRes = API.selfRes(), place = API.place(), flying = API.flying(),
     healthPct = (not inCombat) and API.healthPct() or nil, pet = API.pet(), hasPet = hasPet,
     casting = casting, target = target, targetCasting = targetCasting, tanking = tanking, onYouFor = C.onYou and now - C.onYou.since or 0,
     fighting = inCombat and API.enemiesFighting() or 0, friend = currentFriend(target, inCombat), party = currentParty(now, inCombat),
@@ -980,7 +980,7 @@ function handlers.PLAYER_REGEN_DISABLED()
   C.petAtPull = C.lastState and C.lastState.hasPet
   C.demonAtPull = C.lastState and C.lastState.demon
   C.tracker:startFight(GetTime(), {
-    target = t.hostile and (t.name or C.targetName) or nil, player = t.hostile and t.player, targetLevel = t.level or C.targetLevel, elite = t.elite,
+    target = t.hostile and (t.name or C.targetName) or nil, player = t.hostile and t.player, targetLevel = t.hostile and (t.level or C.targetLevel) or nil, elite = t.elite,
     manaStart = C.ledger.known and C.ledger.mana or nil, manaMax = C.manaMax, hasPet = C.petAtPull, demon = C.demonAtPull,
   })
   local pct = C.lastState and tonumber(C.lastState.manaPct)

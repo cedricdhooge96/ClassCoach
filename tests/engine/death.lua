@@ -50,6 +50,12 @@ check("four levels above you", said:find("It was 4 levels above you. Pick one of
 said = die({ level = -1 })
 check("a skull has no level to count with", said:find("It was far above your level.", 1, true) ~= nil, said); up()
 
+target(duel.enemy()); run(1); duel.pull(); duel.go("Cut"); run(5); M.P.dead, M.P.feign = true, true; duel.over(); run(1)
+check("a Hunter who plays dead did not die", not f.msg.text:find("You died", 1, true) and not (f.status.text or ""):find("Release", 1, true), f.msg.text .. " / " .. f.status.text)
+M.P.feign = nil; up()
+target(duel.enemy({ level = 24 })); run(1); target(nil); run(1); duel.pull(); duel.go("Cut"); run(5); M.P.dead = true; M.fire("PLAYER_DEAD"); duel.over(); run(1)
+check("attacked by something you never targeted: not the level of the enemy you looked at before", f.msg.text:find("Leave sooner", 1, true) ~= nil and not f.msg.text:find("24", 1, true), f.msg.text); up()
+
 local E = ns.Engine
 local function cause(fight, state)
   local s = setmetatable(state or {}, { __index = ns.C.lastState })
@@ -68,12 +74,17 @@ check("in a group others choose what is pulled", cause({ most = 5 }, { inGroup =
 target(duel.enemy()); M.P.dead = true; run(1.5)
 check("alone: release, then walk", f.status.shown and f.status.text == "Release your spirit, then walk to your body.", f.status.text)
 check("the ring shows no spell, and nothing is lit", f.name.text == "" and ns.BarGlow.slot == nil and #ns.C.lastView.chain == 0, f.name.text)
+M.P.selfRes = { { name = "Reincarnation", canUse = true } }; run(1.5)
+check("a Soulstone or Reincarnation: use it, do not release", f.status.text == "You can come back to life right here: click \"Reincarnation\" in the game's window.", f.status.text)
+M.P.selfRes[1].canUse = false; run(1.5)
+check("...not when it cannot be used", f.status.text:find("^Release") ~= nil, f.status.text)
+M.P.selfRes = nil
 M.P.party = { { class = "WARRIOR", level = 20 } }; M.fire("GROUP_ROSTER_UPDATE"); run(1.5)
 check("nobody in the group can bring you back", f.status.text == "Release your spirit, then walk to your body.", f.status.text)
 M.P.party[2] = { class = "PRIEST", level = 20 }; M.fire("GROUP_ROSTER_UPDATE"); run(1.5)
 check("a Priest can: wait", f.status.text:find("^Wait a moment: somebody may bring you back%.") ~= nil, f.status.text)
 M.P.ghost = true; run(1.5)
-check("released: where to go, and what the Spirit Healer costs", f.status.text == "Walk to your body: it is on the map. The Spirit Healer costs 25% of the durability of all your gear, and leaves you weak for up to 10 minutes.", f.status.text)
+check("released: where to go, and what the Spirit Healer costs", f.status.text == "Walk to your body: it is on the map. The Spirit Healer costs 25% of the durability of all your gear, and leaves you weak for some minutes.", f.status.text)
 M.P.level = 10; M.fire("PLAYER_LEVEL_UP", 10); run(1.5)
 check("up to level 10 he does not leave you weak", f.status.text:find("all your gear.", 1, true) ~= nil and not f.status.text:find("weak", 1, true), f.status.text)
 M.P.instance = "pvp"; run(1.5)

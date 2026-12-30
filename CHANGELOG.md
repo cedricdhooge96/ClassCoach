@@ -8,7 +8,7 @@
 - **"It attacks you".** You are not the tank, and the enemy turns to you? The line under the ring says what to do.
 - **Quiet.** In a group the report after a fight only comes when it has advice, or after a long fight with an elite. `/coach last` has every report.
 
-**When you die,** the report says why, as one thing to do differently: too many enemies at once, an enemy far above you, too little mana. Under the ring stands how to get back, and what the Spirit Healer costs.
+**When you die,** the report says why, as one thing to do differently: too many enemies at once, an enemy far above you, too little mana. Under the ring stands how to get back: also when a Soulstone or Reincarnation can do it, and what the Spirit Healer costs.
 
 **At level 60** the journey list no longer talks about XP and leveling. The first line is what to do next. Done, or not for you? Right-click it, and the next thing takes its place.
 

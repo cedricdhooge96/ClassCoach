@@ -37,7 +37,7 @@ local C_Spell, C_SpellBook, C_Item, C_Container = group("C_Spell"), group("C_Spe
 local C_ActionBar, C_UnitAuras, C_Secrets = group("C_ActionBar"), group("C_UnitAuras"), group("C_Secrets")
 local C_ClassTalents, C_Traits = group("C_ClassTalents"), group("C_Traits")
 local C_PetInfo, C_SpellActivationOverlay = group("C_PetInfo"), group("C_SpellActivationOverlay")
-local C_MajorFactions = group("C_MajorFactions")
+local C_MajorFactions, C_DeathInfo = group("C_MajorFactions"), group("C_DeathInfo")
 local C_SpecializationInfo = group("C_SpecializationInfo")
 
 local issecret = issecretvalue or function() return true end   -- never on Forever; elsewhere the addon is off
@@ -193,7 +193,7 @@ local NEEDS = {
   "PickupMacro", "ClearCursor", "CreateMacro", "EditMacro", "GetMacroBody", "GetMacroIndexByName", "GetMacroInfo", "GetNumMacros",
   "GetBindingKey", "GetBindingAction", "SetBinding", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
   "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
-  "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsGhost", "UnitOnTaxi", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
+  "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsFeignDeath", "UnitIsGhost", "C_DeathInfo.GetSelfResurrectOptions", "UnitOnTaxi", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
   "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata",
   "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetManaRegen", "GetComboPoints", "IsStealthed", "GetNumShapeshiftForms", "GetShapeshiftFormInfo",
   "UnitThreatSituation", "UnitGroupRolesAssigned", "UnitIsConnected", "UnitIsVisible", "C_PetInfo.GetPetHappiness", "C_SpellActivationOverlay.IsSpellOverlayed",
@@ -227,7 +227,17 @@ function API.missing()
   return out
 end
 
-function API.dead() return plain(try(UnitIsDeadOrGhost, "player")) end   -- also a ghost
+-- Also a ghost. Not a Hunter who plays dead: whether the client calls him dead too, nobody confirmed.
+function API.dead()
+  if plain(try(UnitIsFeignDeath, "player")) == true then return false end
+  return plain(try(UnitIsDeadOrGhost, "player"))
+end
+-- What brings you back on the spot (a Soulstone, Reincarnation), as the game's own window names it; nil: nothing, or unknown.
+function API.selfRes()
+  for _, option in ipairs(plain(try(C_DeathInfo.GetSelfResurrectOptions)) or {}) do
+    if plain(option.canUse) == true then return plain(option.name) end
+  end
+end
 function API.ghost() return plain(try(UnitIsGhost, "player")) end
 function API.flying() return plain(try(UnitOnTaxi, "player")) end       -- on a flight path
 
@@ -316,7 +326,7 @@ function API.person(unit, look)
   for name, buff in pairs(look and API.buffs(unit) or {}) do who.has[name] = buff.mine == false and "other" or "you" end
   return who
 end
--- Which classes the others in your group are and whether one of them has the role of tank; the game tells both
+-- Which classes the others in your group are and whether one of them is a living tank; the game tells both
 -- in a fight too: { classes = { WARRIOR = true }, tank = true / false / nil, whole = nobody is missing }. In a
 -- raid only your own part of it can be read.
 function API.groupKinds()
@@ -330,7 +340,7 @@ function API.groupKinds()
       class = plain(class)
       if type(class) == "string" then out.classes[class] = true else out.whole = false end
       local role = ROLE[plain(try(UnitGroupRolesAssigned, unit)) or ""]
-      if role == "tank" then out.tank = true elseif not role and not out.tank then out.tank = nil end
+      if role == "tank" then out.tank = out.tank or plain(try(UnitIsDeadOrGhost, unit)) ~= true elseif not role and not out.tank then out.tank = nil end
     end
   end
   return out

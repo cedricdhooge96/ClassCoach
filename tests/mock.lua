@@ -165,6 +165,9 @@ function UnitIsDead(u) local who = unitOf(u); return who ~= nil and who.dead == 
 local function ofYou(v) if M.readable.life == false then return SECRET_FLAG end return v == true end
 function UnitIsDeadOrGhost(u) return u == "player" and ofYou(P.dead or P.ghost) or u ~= "player" and UnitIsDead(u) end
 function UnitIsGhost(u) return u == "player" and ofYou(P.ghost) end
+function UnitIsFeignDeath(u) return u == "player" and P.feign == true end
+-- P.selfRes = { { name, canUse } }: a Soulstone or Reincarnation. Without one the client answers an empty list.
+C_DeathInfo = { GetSelfResurrectOptions = function() return P.dead and P.selfRes or {} end }
 -- P.instance: true (a dungeon), or "raid", "pvp", "arena"
 function IsInInstance() return P.instance ~= nil and P.instance ~= false, P.instance == true and "party" or P.instance or "none" end
 function UnitOnTaxi(u) return u == "player" and ofYou(P.taxi) end
