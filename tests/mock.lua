@@ -209,7 +209,8 @@ C_Traits = {
   end,
 }
 -- Legacy points: three more trees, each with a config of its own. P.legacy = { earned, ranks = { [node] = n },
--- clicked = { [node] = n } (not applied), done = { [achievement] = true } }; without it the account has no
+-- clicked = { [node] = n } (not applied), activeIsApplied = true (activeRank leaves the clicks out; nobody has seen
+-- which of the two the client does), done = { [achievement] = true } }; without it the account has no
 -- point yet: the level is 0 and there is no config. The unlock rules are the client's (TraitCond and
 -- TraitEdge, build 1.60.1.71619): { tree, ranks, points needed in the tree, the perk that must be full }.
 local LEGACY = {
@@ -240,6 +241,12 @@ local function legacyPoints(tree, clicked)
   local all, inTree = legacySpent(tree, clicked)
   return { { traitCurrencyID = 4225, quantity = math.min(P.legacy.earned, 16) - all, maxQuantity = 16, spent = all, spentInTree = inTree } }
 end
+local talentStaged = C_Traits.ConfigHasStagedChanges
+C_Traits.ConfigHasStagedChanges = function(config)
+  if config < LEGACY_CONFIG then return talentStaged(config) end
+  for node in pairs(P.legacy and P.legacy.clicked or {}) do if LEGACY[node][1] == config - LEGACY_CONFIG then return true end end
+  return false
+end
 local talentNode, talentPoints = C_Traits.GetNodeInfo, C_Traits.GetTreeCurrencyInfo
 C_Traits.GetNodeInfo = function(config, node)
   local rule = LEGACY[node]
@@ -248,7 +255,7 @@ C_Traits.GetNodeInfo = function(config, node)
   local bought, now = legacyRank(node, true)
   local points = legacyPoints(rule[1], true)[1]
   local open = points.spentInTree >= rule[3] and (not rule[4] or select(2, legacyRank(rule[4], true)) >= LEGACY[rule[4]][2])
-  return { ID = node, activeRank = bought, currentRank = now, ranksPurchased = now, maxRanks = rule[2], isVisible = true, isAvailable = open,
+  return { ID = node, activeRank = P.legacy.activeIsApplied and bought or now, currentRank = now, ranksPurchased = now, maxRanks = rule[2], isVisible = true, isAvailable = open,
     canPurchaseRank = open and now < rule[2] and points.quantity > 0, entryIDs = { node + 1000 } }
 end
 C_Traits.GetTreeCurrencyInfo = function(config, tree, withoutClicks)

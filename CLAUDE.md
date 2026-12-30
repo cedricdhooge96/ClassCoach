@@ -115,7 +115,7 @@ Forever's talent window is `PlayerSpellsFrame.TalentsFrame`; talents live in the
 
 ## Legacy points
 
-Points of the account, at most 16 to spend per character (for now: read `maxQuantity`), in three trees with a traits config of their own (`C_Traits.GetConfigIDByTreeID`, never `C_ClassTalents`). `API.legacy` reads them, `Engine.legacy` picks the order, `/coach legacy` shows it. The coach never spends one: an applied point only comes back at a trainer for gold. Perks are found by node number, never by name. When the client does not say which perks you have, the page shows the order without "you have" and the journey list says nothing. The perk Talented moves talent points forward: `Engine.bringsTalent`. Written from the client's interface code (build 1.60.1.71619), not yet tried in game; `/coach check` prints what it reads.
+Points of the account, at most 16 to spend per character (for now: read `maxQuantity`), in three trees with a traits config of their own (`C_Traits.GetConfigIDByTreeID`, never `C_ClassTalents`). `API.legacy` reads them, `Engine.legacy` picks the order, `/coach legacy` shows it. The coach never spends one: an applied point only comes back at a trainer for gold. Perks are found by node number, never by name. A clicked perk that waits for Apply counts as spent, in the ranks and in the points (`excludeStagedChanges` false, as the game's own window). When the client does not say which perks you have, the page shows the order without "you have" and the journey list says nothing. The perk Talented moves talent points forward: `Engine.bringsTalent`. Written from the client's interface code (build 1.60.1.71619), not yet tried in game; `/coach check` prints what it reads.
 
 ## Debug trace
 

@@ -23,6 +23,7 @@ local function yourPoints(plan)
   else
     parts[#parts + 1] = "The game does not say what this character has spent."
   end
+  if plan.clicked then parts[#parts + 1] = "Perks you clicked still wait: press Apply in the Legacy window (Y) to keep them." end
   return table.concat(parts, " ")
 end
 
@@ -36,7 +37,7 @@ local function nextStep(plan)
   elseif not name then
     return "You have everything on this list", (plan.free or 0) > 0 and "You have a point left: pick another goal above, or take what you like." or ""
   elseif plan.waiting then
-    return "Next: " .. name, "The game does not let you take it right now. Look in the Legacy window (Y): maybe you clicked a perk and did not press Apply yet."
+    return "Next: " .. name, "The game does not let you take it right now. Look in the Legacy window (Y)."
   elseif plan.full then
     return "All your points are spent", "The rest of this list needs points that you have in other perks."
   end
@@ -57,7 +58,7 @@ local function warnings(plan, have, level)
   end
   lines[#lines + 1] = "Choose with care: a point you applied can only be taken back at your class trainer. Players pay about 10 gold for the first time."
   if level < 60 and have and have.perks.talented and (have.perks.talented.rank or 0) > 0 then
-    lines[#lines + 1] = "Before level 60 the game may then ask you to unlearn your class talents too, because of Talented."
+    lines[#lines + 1] = "Keep Talented until level 60: take it back sooner and the game may ask you to unlearn your class talents too."
   end
   return table.concat(lines, " ")
 end
@@ -78,7 +79,7 @@ end
 -- Everything that decides what the page shows: it is only laid out again when that changes.
 local function signature(plan, who, challenges)
   local out = { plan.goal, plan.about, tostring(plan.reason), tostring(plan.earned), tostring(plan.spent), tostring(plan.free), tostring(plan.cap),
-    tostring(plan.waiting), tostring(plan.none), tostring(plan.readable), who.level, tostring(plan.short), table.concat(plan.faded, ",") }
+    tostring(plan.waiting), tostring(plan.clicked), tostring(plan.none), tostring(plan.readable), who.level, tostring(plan.short), table.concat(plan.faded, ",") }
   for _, row in ipairs(plan.rows) do out[#out + 1] = row.name .. tostring(row.have) .. tostring(row.icon) end
   for _, o in ipairs(plan.outside) do out[#out + 1] = o.name .. o.ranks end
   return table.concat(out, ";") .. table.concat(challenges, ";")

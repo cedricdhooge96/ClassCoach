@@ -12,6 +12,12 @@ local function pairFits(data, have)
   return have.free + rested.rank + talented.rank >= data.perks.rested.max + data.perks.talented.max
 end
 
+-- Nothing left to train: a perk that only brings skill points is wasted then. No profession known is no.
+local function allTrained(professions, top)
+  for _, p in ipairs(professions or {}) do if p.skill < top then return false end end
+  return #(professions or {}) > 0
+end
+
 -- data   ns.LegacyData
 -- who    { level, class, professions }
 -- have   API.legacy(data): what the game says; a part it does not say is nil
@@ -23,7 +29,7 @@ end
 --   next      the row to buy from now, with `rank` (the rank that comes)
 --   none      the account has no point yet (nil when the game does not say)
 --   full      this character can spend no more, so `next` is only what the list still misses
---   earned, spent, free, cap, waiting (the game says you cannot buy `next`, though a point is free)
+--   earned, spent, free, cap, clicked (perks that wait for Apply), waiting (the game says you cannot buy `next`, though a point is free)
 --   outside   points in perks that are not on the list: { { name, ranks } }
 --   short     how many points of the list no longer fit under the cap
 --   faded     names of perks you have that do nothing at your level }
@@ -36,9 +42,12 @@ function Engine.legacy(data, who, have, choice)
     id, reason = data.auto(who)
     for _, g in ipairs(data.goals) do if g.id == id then goal = g end end
   end
-  local order = data.orders[goal.order({ level = who.level, class = who.class, pair = pairFits(data, have) })]
+  local ranks = {}
+  for id in pairs(data.perks) do ranks[id] = have.perks[id] and have.perks[id].rank or 0 end
+  local order = data.orders[goal.order({ level = who.level, class = who.class, pair = pairFits(data, have), ranks = ranks,
+    trained = allTrained(who.professions, data.topSkill) })]
   local plan = { goal = goal.id, goalName = goal.name, reason = reason, about = order.about, rows = {}, readable = true,
-    earned = have.earned, spent = have.spent, free = have.free, cap = have.cap, outside = {}, faded = {}, short = 0 }
+    earned = have.earned, spent = have.spent, free = have.free, cap = have.cap, clicked = have.clicked, outside = {}, faded = {}, short = 0 }
   if have.earned then plan.none = have.earned == 0 and (have.spent or 0) == 0 and (have.free or 0) == 0 end
   plan.full = have.cap ~= nil and have.spent ~= nil and have.spent >= have.cap
   local wanted, left = {}, 0

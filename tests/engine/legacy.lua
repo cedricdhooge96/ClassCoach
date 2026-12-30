@@ -74,6 +74,44 @@ check("halfway to Talented: go on", next_(30) == "Talented, rank 3 of 5", next_(
 has(5, { [THRILL] = 2 })
 check("the next rank of a perk you have", next_(20) == "Thrill of Adventure, rank 3 of 5", next_(20))
 
+-- Well Rested without the points for Talented: not from level 40 on
+for _, level in ipairs({ 40, 45, 49 }) do
+  has(6, { [THRILL] = 5 })
+  check("level " .. level .. ", six points: a perk that lasts", next_(level) == "Field Medicine, rank 1 of 2", next_(level))
+  check("...also on a PvP realm", next_(level, "MAGE", "rivals") == "High Alert, rank 1 of 2", next_(level, "MAGE", "rivals"))
+end
+check("...below 40 there is time for both", next_(39) == "Well Rested, rank 1 of 5", next_(39))
+has(6, { [WELL_RESTED] = 2 })
+check("...started already: the list stays", plan(45).rows[2].id == "rested")
+-- The finished list stays right until 60
+has(16, { [WELL_RESTED] = 5, [TALENTED] = 5, [THRILL] = 5, [MEDICINE] = 1 })
+for _, level in ipairs({ 50, 55, 59 }) do
+  local done = plan(level)
+  check("level " .. level .. ": a finished list stays finished", done.next == nil and #done.outside == 0 and done.short == 0)
+end
+check("...at 60 it is over", plan(60, "MAGE", "level").rows[1].id == "thrill" and #plan(60, "MAGE", "level").faded == 2)
+-- Working Overtime with nothing left to train
+local OVERTIME = 110290
+local top = { { name = "Tailoring", skill = 300, primary = true }, { name = "Cooking", skill = 300 } }
+local function holds(q, id) for _, row in ipairs(q.rows) do if row.id == id then return true end end return false end
+has(16)
+for _, goal in ipairs({ "trainee", "crafter" }) do
+  check(goal .. ", everything at 300: no Working Overtime", not holds(plan(60, "PRIEST", goal, top), "overtime"))
+  check(goal .. ", one profession lower, or none known: it stays", holds(plan(60, "PRIEST", goal, { top[1], { name = "Cooking", skill = 299 } }), "overtime") and holds(plan(60, "PRIEST", goal, {}), "overtime"))
+  local at = 0
+  while at < 16 do
+    local q = plan(60, "PRIEST", goal, top)
+    if not q.next or q.waiting then break end
+    local node = data.perks[q.next.id].node
+    M.P.legacy.ranks[node] = (M.P.legacy.ranks[node] or 0) + 1
+    at = at + 1
+  end
+  check(goal .. " at 300: every step can be bought", at == 16, at)
+  has(16, { [OVERTIME] = 5 })
+  check(goal .. ": points already in it are not called wrong", #plan(60, "PRIEST", goal, top).outside == 0)
+  has(16)
+end
+
 -- 4. The goal picked by itself, and by you
 has(16)
 local two = { { name = "Mining", skill = 300, primary = true }, { name = "Herbalism", skill = 300, primary = true } }
@@ -106,9 +144,17 @@ check("one hidden rank: no next, not a wrong one", p.readable == false and p.nex
 C_Traits.GetNodeInfo = function() error("no") end
 check("an error in the game: the same", plan(30).readable == false)
 C_Traits.GetNodeInfo = real
-has(3, {}, { clicked = { [THRILL] = 3 } })
-p = plan(30)
-check("clicked and not applied: still free, and the coach waits", p.free == 3 and p.spent == 0 and p.next.have == 0 and p.waiting == true)
+for _, applied in ipairs({ false, true }) do
+  local way = applied and " (activeRank without clicks)" or " (activeRank with clicks)"
+  has(9, {}, { clicked = { [THRILL] = 5 }, activeIsApplied = applied })
+  p = plan(30)
+  check("clicked and not applied counts once, as spent" .. way, p.spent == 5 and p.free == 4 and p.clicked == true and p.next.id == "rested", tostring(p.spent) .. " " .. tostring(p.free))
+  has(9, {}, { clicked = { [WELL_RESTED] = 1 }, activeIsApplied = applied })
+  p = plan(30)
+  check("...and a click does not make the points for another list" .. way, p.spent + p.free == 9 and p.rows[1].id == "thrill", p.spent + p.free)
+end
+has(9, { [THRILL] = 5 })
+check("nothing clicked: no word about Apply", plan(30).clicked == nil)
 local config = C_Traits.GetConfigIDByTreeID
 for _, gone in ipairs({ 1187, 1188, 1189 }) do
   has(3)
@@ -198,6 +244,8 @@ page.byKey.legacyGoal.step(1)
 check("another goal: the picker writes it, the page follows", ClassCoachCharDB.legacyGoal == "level" and not page.reason.text:find("Picked for you", 1, true), page.reason.text)
 for _ = 1, 3 do page.byKey.legacyGoal.step(1) end
 check("...and another list", ClassCoachCharDB.legacyGoal == "crafter" and page.rows[1].name.text == "Working Overtime, rank 1 of 5" and page.warning.text:find("Not on this list: Thrill", 1, true) == nil, page.rows[1].name.text)
+M.P.legacy.clicked = { [WELL_RESTED] = 1 }; look()
+check("clicked, not applied: the page says to press Apply", page.points.text:find("press Apply", 1, true) ~= nil, page.points.text)
 ns.Options.set(ClassCoachDB, ClassCoachCharDB, "legacyGoal", "group"); M.P.level = 60; ns.C.level = 60
 has(16, { [WELL_RESTED] = 5, [TALENTED] = 5 }); look()
 check("a Warlock buys no reagents: his own list", page.rows[4].name.text == "Reinforce" and page.rows[5].name.text == "Diplomat", page.rows[5].name.text)

@@ -1234,7 +1234,10 @@ end
 --   free, spent, cap   of this character, cap = the most one character may spend
 --   perks    { [id] = { rank, can (you could buy the next rank now), name, icon } }
 --   done     { [achievement] = true / false }, for the whole account
--- Only what is applied counts, not a click that waits for Apply: the coach would name the perk after it.
+--   clicked  true when a perk is clicked and still waits for Apply
+-- Such a click counts as spent, in the ranks and in the points alike: the game's own Legacy window counts it
+-- so. Mixing the two ways counts a click twice. Which of the two rank fields holds the click is not
+-- documented, so the higher one stands.
 -- Not C_ClassTalents: these three trees each have a config of their own.
 function API.legacy(data)
   local function count(v, most) return type(v) == "number" and v >= 0 and v <= most and math.floor(v) or nil end
@@ -1243,18 +1246,20 @@ function API.legacy(data)
   for name, tree in pairs(data.trees) do
     local id = plain(try(C_Traits.GetConfigIDByTreeID, tree))
     config[name] = type(id) == "number" and id or nil
+    if config[name] and plain(try(C_Traits.ConfigHasStagedChanges, id)) == true then out.clicked = true end
   end
   local ranks = 0
   for id, perk in pairs(data.perks) do
     local info = config[perk.tree] and try(C_Traits.GetNodeInfo, config[perk.tree], perk.node)
-    local got = { rank = count(field(info, "activeRank"), perk.max), can = field(info, "canPurchaseRank"), name = API.spellName(perk.spell),
+    local active, bought = count(field(info, "activeRank"), perk.max), count(field(info, "ranksPurchased"), perk.max)
+    local got = { rank = active and bought and math.max(active, bought), can = field(info, "canPurchaseRank"), name = API.spellName(perk.spell),
       icon = API.texture(perk.spell) }
     ranks = ranks + (got.rank or 0)
     out.perks[id] = got
   end
   -- one currency for the three trees: any of them has the answer
   for name, tree in pairs(data.trees) do
-    local points = config[name] and field(try(C_Traits.GetTreeCurrencyInfo, config[name], tree, true), 1)
+    local points = config[name] and field(try(C_Traits.GetTreeCurrencyInfo, config[name], tree, false), 1)
     local free = count(field(points, "quantity"), 1000)
     if free then
       out.free, out.spent, out.cap = free, count(field(points, "spent"), 1000), count(field(points, "maxQuantity"), 1000)
