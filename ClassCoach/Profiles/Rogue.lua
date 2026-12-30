@@ -373,7 +373,7 @@ local MILESTONES = {
   { level = 24, text = "Shank", hint = "It gives you energy. It needs a weapon in your left hand.", icon = ICON .. "Ability_Rogue_Eviscerate" },
   { level = 26, text = "Cheap Shot", hint = "From now on, alone: start from Stealth with it.", icon = ICON .. "Ability_CheapShot" },
   { level = 30, text = "Choose your way", hint = "Stay Combat, the easiest. Or move your talents to Subtlety: its main attack comes now.", icon = ICON .. "Ability_Marksmanship" },
-  { level = 40, text = "The big talents", hint = "Combat gets Adrenaline Rush. With two daggers, Assassination is a good choice from now on.", icon = ICON .. "Spell_Shadow_ShadowWordDominate" },
+  { level = 40, text = "The big talents", hint = "Your build gets its strongest ability about now. With two daggers, Assassination is a good choice from here on.", icon = ICON .. "Spell_Shadow_ShadowWordDominate" },
   { level = 50, text = "A class quest for a good reward", hint = "A Simple Request: it starts at Ravenholdt and ends in the Sunken Temple.", icon = ICON .. "INV_Misc_Note_01" },
 }
 
