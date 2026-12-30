@@ -100,6 +100,9 @@ check("...but one you gave another job since keeps it", does("SHIFT-4") == "JUMP
 check("...and it can be done again", page.shift.label.text == "Use Shift+1 to 6 for Action Bar 2" and ClassCoachDB.shiftTook == nil, page.shift.label.text)
 coach("pages undo")
 check("nothing to undo: said", has("were not changed by the coach"), said)
+coach("pages"); M.P.bindings = {}   -- all keys back to the game's own, in its menu
+page.shift.refresh()
+check("keys that were reset in the game: offered again, not an undo of nothing", page.shift.label.text == "Use Shift+1 to 6 for Action Bar 2", page.shift.label.text)
 -- the setup page asks for keys once the spells are there
 M.P.bindings = {}; coach("bar"); wait()
 local start = ns.Window.show("start")

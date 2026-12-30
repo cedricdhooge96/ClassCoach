@@ -446,7 +446,10 @@ end
 
 -- What the Shift keys did before is kept with the bindings themselves: one set for the account, or one for this character.
 local function shiftNote() return API.ownBindings() and ClassCoachCharDB or ClassCoachDB end
-function C.shifted() return type(shiftNote().shiftTook) == "table" end
+function C.shifted()
+  local took = shiftNote().shiftTook
+  return type(took) == "table" and API.shiftKeysOn(took)
+end
 -- Shift+1 to 6 for the emergencies on Action Bar 2, or (undo) what they did before.
 function C.shiftKeys(undo)
   if API.inCombat() then say("Key bindings can only be changed out of combat.") return end

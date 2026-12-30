@@ -1203,6 +1203,14 @@ function API.unshiftKeys(took)
   saveBindings()
   return true
 end
+-- Does one of them still press an emergency? Not after a reset of all keys in the game's menu.
+function API.shiftKeysOn(took)
+  for i = 1, SHIFTED do
+    local key = "SHIFT-" .. i
+    if took[key] ~= nil and plain(try(GetBindingAction, key)) == BARS[2].keys .. i then return true end
+  end
+  return false
+end
 -- Has one of the first six buttons of this bar a key?
 function API.barHasKeys(bar)
   for i = 1, SHIFTED do if plain((try(GetBindingKey, BARS[bar].keys .. i))) ~= nil then return true end end
