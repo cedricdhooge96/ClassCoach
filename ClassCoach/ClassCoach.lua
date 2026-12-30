@@ -617,8 +617,11 @@ local function tick()
   if not s.inCombat and now >= (C.planCheckAt or 0) then
     C.planCheckAt = now + 2
     if ClassCoachDB.smartKey == false then
-      local freed = ns.Smart.release()
-      if #freed > 0 then say(("The smart key is off. What %s did before works again."):format(ns.Smart.pretty(table.concat(freed, " and ")))) end
+      local freed, dead = ns.Smart.release()
+      if #freed + #dead > 0 then
+        for i, k in ipairs(freed) do freed[i] = ns.Smart.pretty(k) end
+        say("The smart key is off." .. (#freed > 0 and (" What %s did before works again."):format(table.concat(freed, " and ")) or "") .. ns.Smart.deadKeys(dead))
+      end
     end
     local plan = planLine(s)
     if not C.planSeen or plan ~= C.planSeen and plan == C.planNext then   -- the same new plan two checks running
@@ -1245,9 +1248,6 @@ local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character
       char.build = "auto"
       news[#news + 1] = "Your talent build is picked automatically again, from the talents you have. /coach build shows the list, to pick one yourself."
     end
-    -- the memory of a bar reset is kept per talent set now (Game/Bars.lua)
-    local backup = char.barBackup
-    if type(backup) == "table" and backup.slots then char.barBackup = { [API.talentSet()] = backup } end
   end,
   function(char)   -- 1.0: places are saved in the units of the screen, the ring's by its middle (UI/Style.lua, Style.put)
     local HALF = 42   -- of the ring then

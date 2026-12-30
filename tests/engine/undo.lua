@@ -53,10 +53,23 @@ check("...and undo gives your buttons back", A[1] == 5782 and macro(2) == "Mine"
 login({ [51] = { macro = "CC Pull" }, [52] = { macro = "New one" }, [1] = 686, [2] = 687 }); own("Mount"); own("New one"); own("CC Pull")
 ClassCoachCharDB = { welcomed = true, schema = 1, barBackup = { slots = { [51] = { macro = "Mount" }, [52] = false, [2] = { macro = "Mount" } } } }
 ns = start()
-check("it is kept under the talent set that is on", ClassCoachCharDB.barBackup[1] ~= nil and ClassCoachCharDB.barBackup.slots == nil)
 coach("bar reset"); wait(ns, 3); coach("bar undo")
 check("reset again in this version, then undo: your macro is back", macro(51) == "Mount" and macro(2) == "Mount", barRow(1) .. " / " .. barRow(49))
 check("and so is one you placed after the old reset", macro(52) == "New one", barRow(49))
+
+-- ...and the game may not know which talent set is on while the addon loads
+login({ [1] = 686 }); own("Mount")
+ClassCoachCharDB = { welcomed = true, schema = 1, barBackup = { slots = { [1] = { macro = "Mount" } } } }
+local whichSet = C_SpecializationInfo.GetActiveSpecGroup
+C_SpecializationInfo.GetActiveSpecGroup = function() end
+ns = load(); C_SpecializationInfo.GetActiveSpecGroup = whichSet; M.P.talentSet = 2; wait(ns, 3)
+coach("bar undo")
+check("an undo in the second set finds the memory of 0.25", macro(1) == "Mount" and ClassCoachCharDB.barBackup == nil, said)
+
+-- A second macro with the name of one of the coach's
+login({ [1] = { macro = "Mine" } }); own("Mine"); own("CC Pull"); own("CC Pull")
+ns = start(); coach("bar reset"); wait(ns, 3); coach("bar reset"); wait(ns, 3); coach("bar undo")
+check("two resets, with two macros called CC Pull: your own button is still the one that comes back", macro(1) == "Mine", tostring(macro(1)))
 
 -- 5. Two talent sets, in a game that gives each its own buttons
 login({ [1] = 980, [2] = 172 }); ns = start()

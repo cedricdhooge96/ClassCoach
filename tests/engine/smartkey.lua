@@ -52,10 +52,29 @@ check("picking a key switches it on again", ClassCoachDB.smartKey == true and do
 -- 3. A login finds the binding of before with the setting off
 ns = login({ smartKey = false, smartKeyTook = { ["1"] = "ACTIONBUTTON1" } }, nil, { bindings = { [SMART] = "1" } }); wait(ns, 4)
 check("at login too: no key is left on a button that is not there", does("1") == "ACTIONBUTTON1", does("1"))
+-- ...a key taken by version 0.25, which did not write down what it took
+M.printed = {}
+ns = login({ smartKey = false }, nil, { bindings = { [SMART] = "1" } }); wait(ns, 4)
+check("a number key of 0.25 is its button's again: the game's own use of it", does("1") == "ACTIONBUTTON1", does("1"))
+M.printed = {}
+ns = login({ smartKey = false }, nil, { bindings = { [SMART] = "F" } }); wait(ns, 8)
+local told = table.concat(M.printed, " ")
+check("another key is free, and the player hears that it does nothing", does("F") == "" and told:find("F does nothing now", 1, true) ~= nil and not told:find("works again", 1, true), told)
+check("...once", select(2, told:gsub("The smart key is off", "")) == 1, told)
+ns = login(nil, nil, { bindings = { [SMART] = "1", ACTIONBUTTON1 = "Q" } }); wait(ns, 3)
+M.printed = {}; SlashCmdList.CLASSCOACH("smart 2"); told = table.concat(M.printed, " ")
+check("button 1 has another key: 1 is not given to it, and that is said", does("1") == "" and does("Q") == "ACTIONBUTTON1" and told:find("1 does nothing now", 1, true) ~= nil, told)
+local setKey = SetBinding
+SetBinding = function() return false end
+ns = login({ smartKey = false }, nil, { bindings = { [SMART] = "1" } }); M.printed = {}; wait(ns, 8)
+check("a key the game does not let go of: no line at every look", not table.concat(M.printed, " "):find("smart key is off", 1, true), table.concat(M.printed, " "))
+SetBinding = setKey
 local set = GetCurrentBindingSet
 GetCurrentBindingSet = function() return 2 end
 ns = login(); wait(ns, 3); SlashCmdList.CLASSCOACH("smart 1")
 check("keys of this character only are remembered with the character", ClassCoachCharDB.smartKeyTook["1"] == "ACTIONBUTTON1" and ClassCoachDB.smartKeyTook == nil)
+ns = login({ smartKeyTook = { ["G"] = "TOGGLEBACKPACK" } }, nil, { bindings = { [SMART] = "G" } }); wait(ns, 3); SlashCmdList.CLASSCOACH("smart 1")
+check("taken for the whole account, then the character got keys of its own: still remembered", does("G") == "TOGGLEBACKPACK", does("G"))
 GetCurrentBindingSet = set
 
 -- 4. A bound key always holds the plan

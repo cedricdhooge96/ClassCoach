@@ -206,12 +206,13 @@ function C.bindSmartKey(key)
   C.syncMacros(false)   -- it uses a few CC macros (wand, demon, attack)
   if not C.syncSmart() then return false, "The smart key could not be set up on this client. /coach debug makes a report." end
   if #ns.Smart.describe() == 0 then return false, NO_PLAN end
-  if not ns.Smart.bind(key) then return false, "The game does not take " .. name .. " as a key. Pick another one." end
+  local bound, dead = ns.Smart.bind(key)
+  if not bound then return false, "The game does not take " .. name .. " as a key. Pick another one." end
   local said = name .. " is your smart key now."
   if does and not before:find(ns.Smart.NAME, 1, true) then
     said = ("%s It used to be \"%s\", which no longer has this key."):format(said, does)
   end
-  return true, said
+  return true, said .. ns.Smart.deadKeys(dead)
 end
 
 -- The settings are ClassCoach's own window (UI/Window.lua). The addon never

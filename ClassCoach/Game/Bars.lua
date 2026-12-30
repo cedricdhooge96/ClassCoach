@@ -25,6 +25,12 @@ end
 -- does, an undo in the other set would write the wrong bars; if not, this does no harm.
 local function memory(set)
   local all = ClassCoachCharDB.barBackup
+  -- One of 0.25, from before there were sets. It gets its set here and not when the addon loads:
+  -- then the game may not tell yet which set is on, and an undo in set 1 would write the bars of set 2.
+  if type(all) == "table" and all.slots then
+    all = { [API.talentSet()] = all }
+    ClassCoachCharDB.barBackup = all
+  end
   local m = type(all) == "table" and all[set or API.talentSet()]
   if type(m) ~= "table" or type(m.slots) ~= "table" then return nil end
   if type(m.placed) ~= "table" then m.placed = {} end
@@ -57,10 +63,11 @@ local function handsFull()
   return true
 end
 -- Does the button still hold what the coach left there? The game puts a new rank on the button
--- by itself, so a spell counts by its name.
+-- by itself, so a spell counts by its name. A CC macro you also have a second one of is read as
+-- "one of two macros": not yours either, or a second reset would forget your real button.
 local function untouched(had, placed)
   if not had or not placed then return not had and not placed end
-  return sameAction(had, placed) or (had.spell and placed.spell and API.spellName(had.spell) == API.spellName(placed.spell)) or false
+  return sameAction(had, placed) or (had.other ~= nil and had.other == placed.other) or (had.spell and placed.spell and API.spellName(had.spell) == API.spellName(placed.spell)) or false
 end
 
 -- In a stance or a form your main bar is another set of twelve buttons, and only the one you see can

@@ -143,14 +143,31 @@ local function smartKeys()
   return keys
 end
 local function isSmart(action) return type(action) == "string" and action:find(NAME, 1, true) ~= nil end
--- Without this a player who tried 1, 2 and 3 was left with two dead buttons on his bar. A key that
--- does something else by now was changed by the player: it stays his.
-local function giveBack(key)
-  local before = taken()
-  if isSmart(actionOf(key)) then
-    if before[key] then SetBinding(key, before[key]) else SetBinding(key) end
+-- What the key did before; nil when nobody wrote it down, as for every key taken before 1.0.
+local BAR_KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" }
+local function before(key)
+  local did = taken()[key]
+  -- a character's own set starts as a copy of the account's, with the smart key already in it
+  if did == nil and type(ClassCoachDB.smartKeyTook) == "table" then did = ClassCoachDB.smartKeyTook[key] end
+  if did ~= nil then return did end
+  for i, k in ipairs(BAR_KEYS) do
+    local button = "ACTIONBUTTON" .. i
+    -- the game's own use of the key, and nearly always what was lost: only while no other key does it
+    if k == key and ns.API.plain((ns.API.try(GetBindingKey, button))) == nil then return button end
   end
-  before[key] = nil
+end
+-- Without this a player who tried 1, 2 and 3 was left with two dead buttons on his bar. A key that
+-- does something else by now was changed by the player: it stays his. Returns false when the key is
+-- left without a use that nobody remembers: the player has to hear that.
+local function giveBack(key)
+  local known = true
+  if isSmart(actionOf(key)) then
+    local did = before(key)
+    if did then SetBinding(key, did) else SetBinding(key) end
+    known = did ~= nil
+  end
+  taken()[key] = nil
+  return known
 end
 
 -- Without these keys the character cannot walk, the mouse cannot click, or the menu cannot open:
@@ -161,9 +178,10 @@ function Smart.mayTake(action) return not NEEDED[ns.API.plain(action) or ""] end
 
 -- Puts the smart key on a key ("1", "SHIFT-2") and takes it off the one it had, or two keys
 -- would go on casting. Returns true when the game took it: a word that is no key ("banana")
--- raises no error, so the binding is read back.
+-- raises no error, so the binding is read back. Also returns the old keys that do nothing now.
 function Smart.bind(key)
   if not Smart.button or inCombat() then return false end
+  local dead = {}
   local ok, took = pcall(function()
     local old, action = smartKeys(), actionOf(key)
     if not Smart.mayTake(action) then return false end
@@ -172,33 +190,44 @@ function Smart.bind(key)
     for _, k in ipairs(smartKeys()) do now[k] = true end
     if not now[key] then return false end
     if not isSmart(action) then taken()[key] = type(action) == "string" and action ~= "" and action end
-    for _, k in ipairs(old) do if k ~= key then giveBack(k) end end
+    for _, k in ipairs(old) do if k ~= key and not giveBack(k) then dead[#dead + 1] = k end end
     SaveBindings(GetCurrentBindingSet())
     return true
   end)
   keysAt = -100   -- read the keys again
-  return ok and took
+  return ok and took, dead
 end
 
 -- The smart key is switched off: its keys do again what they did before, and the button holds
 -- nothing. Asked for at every look, not only at the switch: that can be flipped in a fight, and a
--- login finds the binding of the session before. Returns the keys it gave back.
+-- login finds the binding of the session before. Returns the keys that do again what they did, and
+-- the ones that do nothing now.
 function Smart.release()
-  local freed = {}
-  if inCombat() then return freed end
+  local freed, dead = {}, {}
+  if inCombat() then return freed, dead end
   pcall(function()
     if Smart.button and Smart.signature then
       Smart.button:SetAttribute("cc-text", nil)
       Smart.signature, Smart.steps, Smart.sequence, Smart.combat = nil, nil, nil, nil
     end
     for _, k in ipairs(smartKeys()) do
-      giveBack(k)
-      freed[#freed + 1] = k
+      local list = giveBack(k) and freed or dead
+      -- a key the game does not let go of is not told as freed, or it was said again at every look
+      if not isSmart(actionOf(k)) then list[#list + 1] = k end
     end
-    if #freed > 0 then SaveBindings(GetCurrentBindingSet()) end
+    if #freed + #dead > 0 then SaveBindings(GetCurrentBindingSet()) end
   end)
-  if #freed > 0 then keysAt = -100 end
-  return freed
+  if #freed + #dead > 0 then keysAt = -100 end
+  return freed, dead
+end
+
+-- For the chat: keys that lost their use, and where to give them one.
+function Smart.deadKeys(dead)
+  if #dead == 0 then return "" end
+  local names = {}
+  for i, k in ipairs(dead) do names[i] = Smart.pretty(k) end
+  return (" %s %s nothing now, because it was not remembered what %s did before: pick a use in the game's Keybindings screen (Esc, Options)."):format(
+    table.concat(names, " and "), #dead == 1 and "does" or "do", #dead == 1 and "it" or "they")
 end
 
 function Smart.describe()
