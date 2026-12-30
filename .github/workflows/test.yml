@@ -3,7 +3,7 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - name: Lua 5.1 and luacheck
@@ -12,7 +12,8 @@ jobs:
           sudo apt-get install -y lua5.1 luarocks
           sudo luarocks --lua-version=5.1 install luacheck 1.2.0
       - name: Tests
-        run: tests/run.sh
+        # The default of a third of the cores spares a player's PC; here it would run into the time limit.
+        run: JOBS=$(nproc) tests/run.sh
       - name: Lint
         run: luacheck .
       - name: Tests of the daily Forever check
