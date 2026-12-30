@@ -1254,7 +1254,6 @@ local function mainBarChanged()
   C.slots = API.barSlots
   refreshIcons()
   C.lendMacroKeys()
-  C.barPending = true
   C.refreshNow()
 end
 handlers.UPDATE_BONUS_ACTIONBAR, handlers.ACTIONBAR_PAGE_CHANGED = mainBarChanged, mainBarChanged

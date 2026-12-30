@@ -6,15 +6,18 @@ local C, API, Engine, say, log = ns.C, ns.API, ns.Engine, ns.say, ns.API.log
 -- as long as there is room for one: `place` makes it. Second answer: there was no room for them all.
 function C.barPlan(s, making)
   local supplies = s.journey and s.journey.supplies
-  local offered, room, full = {}, making and API.macroRoom() or 0, false
+  local offered, room, full, given = {}, making and API.macroRoom() or 0, false, {}
   for _, m in ipairs(Engine.macros(C.profile, s)) do offered[m.name] = true end
   local plan = Engine.bars(C.profile, s, {
     macro = function(name)
       if not offered[name] then return false end
       if API.macroExists(name) then return true end
-      full = full or making and room < 1
-      room = room - 1
-      return room >= 0
+      if given[name] == nil then   -- the bar of each form asks for it
+        full = full or making and room < 1
+        room = room - 1
+        given[name] = room >= 0
+      end
+      return given[name]
     end,
     book = function(name) local entry = C.book and C.book[name]; return entry and entry.ids[#entry.ids] or nil end,
     item = function(kind) return supplies and supplies.best[kind] end,
@@ -103,22 +106,7 @@ local function untouched(had, placed)
   return sameAction(had, placed) or (had.other ~= nil and had.other == placed.other) or (had.spell and placed.spell and API.spellName(had.spell) == API.spellName(placed.spell)) or false
 end
 
--- In a stance or a form your main bar is another set of twelve buttons, and only the one you see can
--- be filled. How to get to the others, or nil.
-local function otherBars(s)
-  local names = {}
-  for form in pairs(C.profile.bars.forms or {}) do
-    for _, key in ipairs(form ~= s.barForm and C.profile.forms[form] or {}) do
-      if s.spells[key] then names[#names + 1] = s.spells[key].name break end
-    end
-  end
-  table.sort(names)
-  if #names > 0 then names = { "change to " .. table.concat(names, " or ") } end
-  if s.barForm and next(C.profile.bars.fight or {}) then names[#names + 1] = s.barForm == "stealth" and "leave stealth" or "leave your form" end
-  return #names > 0 and ("Your main bar is another one in each form or stance: %s, and type it again for that bar."):format(table.concat(names, " or ")) or nil
-end
-
--- Lays out the profile's suggested bars: the fight on your main bar, reactions
+-- Lays out the profile's suggested bars: the fight on your main bar (that of each stance or form too), reactions
 -- on Action Bar 2, preparation on Action Bar 3. mode:
 --   nil        fill only empty buttons; a taken spot sends the entry to the
 --              next free button of the same bar, so nothing you use moves,
@@ -144,6 +132,28 @@ function C.barsMissing(groups)
     out[#out + 1] = ("%s: on, but hidden. Esc > %s, click the bar, %s: %s."):format(table.concat(names.hidden, " and "), API.word("editMode"), API.word("visible"), API.word("always"))
   end
   return #out > 0 and table.concat(out, " ") or nil
+end
+-- Every bar the plan fills: { group, title, info = its place (API.barInfo), entries, other = true for the main bar of a
+-- form you are not in }. Those can be filled as well: the game has a slot number for each of their buttons.
+local function targets(plan, s)
+  local out, main, taken = {}, API.barInfo(1), {}
+  local function add(group, info, other)
+    if taken[info.first] then return end   -- two forms that share a bar: the one you are in
+    taken[info.first] = true
+    out[#out + 1] = { group = group, title = BAR_TITLE[group], info = info, entries = other or plan[group], other = other ~= nil }
+  end
+  add("fight", main)
+  local forms = {}
+  for form in pairs(plan.forms or {}) do forms[#forms + 1] = form end
+  table.sort(forms)
+  for _, form in ipairs(forms) do
+    local name
+    for _, key in ipairs(C.profile.forms[form] or {}) do name = name or s.spells[key] and s.spells[key].name end
+    local first = API.formBar(form)
+    if first then add("fight", { first = first, size = main.size, name = name and "your main bar in " .. name or "your normal main bar" }, plan.forms[form]) end
+  end
+  for _, group in ipairs(Engine.BAR_GROUPS) do if group ~= "fight" then add(group, API.barInfo(BAR_OF[group])) end end
+  return out
 end
 local function fewButtons(info)
   return info.size < 12 and ("%s shows %d buttons. For more: Esc > %s, click the bar, %s."):format(info.name:gsub("^%l", string.upper), info.size, API.word("editMode"), API.word("icons")) or nil
@@ -192,7 +202,7 @@ function C.setupBar(mode, quiet)
   end
   local plan, full = C.barPlan(s, not quiet)
   local total, off, few, unsorted = 0, {}, {}, false
-  local shown, results, homeless = {}, {}, {}
+  local shown, open = {}, {}   -- open: a bar you see, also for what has no room on its own
   local function put(info, e, button, list)
     if not place(info.first + button - 1, e) then return false end
     notePlaced(info.first + button - 1)
@@ -205,37 +215,47 @@ function C.setupBar(mode, quiet)
       if API.slotEmpty(info.first + i - 1) then return i end
     end
   end
-  for _, group in ipairs(Engine.BAR_GROUPS) do
-    local entries, bar = plan[group], BAR_OF[group]
-    local info = API.barInfo(bar)
-    shown[group] = API.barTrouble(bar) == nil
-    if #entries > 0 and not shown[group] then
-      off[#off + 1] = group
+  -- Read before anything is placed: what this fill puts on the bar of one form says nothing about the others.
+  local all, beside, on = targets(plan, s), API.namesOn(), {}
+  for _, t in ipairs(all) do if t.group == "fight" then on[t] = API.namesOn(t.info.first) end end
+  local function already(t, name)
+    if beside[name] or on[t] and on[t][name] then return true end
+    for _, names in pairs(not on[t] and on or {}) do if names[name] then return true end end
+    return false
+  end
+  for _, t in ipairs(all) do
+    local entries, info = t.entries, t.info
+    local unseen = t.group ~= "fight" and API.barTrouble(BAR_OF[t.group])
+    if not (unseen or t.other) then open[#open + 1] = t end
+    if #entries > 0 and unseen then
+      off[#off + 1] = t.group
     elseif #entries > 0 then
-      local r = { info = info, placed = {}, moved = {}, already = {}, full = {}, spilled = {} }
-      results[group], homeless[group] = r, {}
+      shown[#shown + 1] = t
+      t.placed, t.moved, t.already, t.full, t.spilled, t.refused, t.homeless = {}, {}, {}, {}, {}, {}, {}
       if mode == "preview" then
         for _, e in ipairs(entries) do
-          if e.index and e.index <= info.size then r.placed[#r.placed + 1] = ("%d %s"):format(e.index, e.label) else r.full[#r.full + 1] = e.label end
+          if e.index and e.index <= info.size then t.placed[#t.placed + 1] = ("%d %s"):format(e.index, e.label) else t.full[#t.full + 1] = e.label end
         end
       else
         local waiting = {}
         for _, e in ipairs(entries) do
-          local keyName = e.item and ("item:" .. e.item) or e.macro and ("macro:" .. e.macro) or e.label
-          local onBar = C.keys and C.keys[keyName] ~= nil and not (C.lentFor == C.keys and C.lent[keyName])
-          if onBar then
-            r.already[#r.already + 1] = e.label
+          if already(t, e.item and "item:" .. e.item or e.macro and "macro:" .. e.macro or e.label) then
+            t.already[#t.already + 1] = e.label
           else
             -- with fixed buttons an entry goes to its own button when that is free
             local button = weaker(info, e) or (fixed and e.index and e.index <= info.size and API.slotEmpty(info.first + e.index - 1) and e.index)
-            if button then put(info, e, button, r.placed) else waiting[#waiting + 1] = e end
+            if not (button and put(info, e, button, t.placed)) then waiting[#waiting + 1] = e end
           end
         end
         -- the rest, in the layout's order: the first free button of the bar, so
         -- a gap is filled first and nothing you already use has to move
         for _, e in ipairs(waiting) do
           local free = firstFree(info)
-          if not (free and put(info, e, free, fixed and r.moved or r.placed)) then homeless[group][#homeless[group] + 1] = e end
+          if not (free and put(info, e, free, fixed and t.moved or t.placed)) then
+            -- nobody has seen yet that Forever takes a button of a bar that is not on screen
+            local list = t.other and (free and t.refused or t.full)
+            if list then list[#list + 1] = e.label else t.homeless[#t.homeless + 1] = e end
+          end
         end
       end
     end
@@ -244,49 +264,35 @@ function C.setupBar(mode, quiet)
   -- takes a free button on another coach bar (fight, react, prep order) rather
   -- than not being on any bar. The key then means a different kind of thing,
   -- which is the lesser harm; /coach bar reset sorts it out.
-  for _, group in ipairs(Engine.BAR_GROUPS) do
-    local r = results[group]
-    for _, e in ipairs(homeless[group] or {}) do
+  for _, t in ipairs(shown) do
+    for _, e in ipairs(t.homeless) do
       local done = false
-      if mode == nil then
-        for _, other in ipairs(Engine.BAR_GROUPS) do
-          local info = API.barInfo(BAR_OF[other])
-          -- an item that spilled before is upgraded where it is, or each upgrade
-          -- would take one more button
-          local free = other ~= group and shown[other] and (weaker(info, e) or firstFree(info))
-          if free and place(info.first + free - 1, e) then
-            notePlaced(info.first + free - 1)
-            r.spilled[info.name] = r.spilled[info.name] or {}
-            table.insert(r.spilled[info.name], e.label)
-            unsorted, done = true, true
-            break
-          end
+      for _, other in ipairs(open) do
+        local info = other.info
+        -- an item that spilled before is upgraded where it is, or each upgrade
+        -- would take one more button
+        local free = other ~= t and (weaker(info, e) or firstFree(info))
+        if free and place(info.first + free - 1, e) then
+          notePlaced(info.first + free - 1)
+          t.spilled[#t.spilled + 1] = ("moved to a free button on %s: %s"):format(info.name, e.label)
+          unsorted, done = true, true
+          break
         end
       end
-      if not done then r.full[#r.full + 1] = e.label end
+      if not done then t.full[#t.full + 1] = e.label end
     end
   end
-  for _, group in ipairs(Engine.BAR_GROUPS) do
-    local r = results[group]
-    if r then
-      local spilled = 0
-      local parts = {}
-      if #r.placed > 0 then parts[#parts + 1] = table.concat(r.placed, ", ") end
-      if #r.moved > 0 then parts[#parts + 1] = "moved to a free button: " .. table.concat(r.moved, ", ") end
-      for _, other in ipairs(Engine.BAR_GROUPS) do
-        local name = API.barInfo(BAR_OF[other]).name
-        local labels = r.spilled[name]
-        if labels then
-          spilled = spilled + #labels
-          parts[#parts + 1] = ("moved to a free button on %s: %s"):format(name, table.concat(labels, ", "))
-        end
-      end
-      if #r.already > 0 then parts[#parts + 1] = "already on your bars: " .. table.concat(r.already, ", ") end
-      if #r.full > 0 then parts[#parts + 1] = "no room for: " .. table.concat(r.full, ", "); few[#few + 1] = fewButtons(r.info) end
-      if mode ~= "preview" then total = total + #r.placed + #r.moved + spilled end
-      if #parts > 0 then report(("%s, %s: %s."):format(BAR_TITLE[group], r.info.name, table.concat(parts, "; "))) end
-      if quiet and #r.full > 0 then noteOnce(("automatic bar fill: %s, %s: no room for %s"):format(BAR_TITLE[group], r.info.name, table.concat(r.full, ", "))) end
-    end
+  for _, t in ipairs(shown) do
+    local parts = {}
+    if #t.placed > 0 then parts[#parts + 1] = table.concat(t.placed, ", ") end
+    if #t.moved > 0 then parts[#parts + 1] = "moved to a free button: " .. table.concat(t.moved, ", ") end
+    for _, line in ipairs(t.spilled) do parts[#parts + 1] = line end
+    if #t.already > 0 then parts[#parts + 1] = "already on your bars: " .. table.concat(t.already, ", ") end
+    if #t.refused > 0 then parts[#parts + 1] = "only while you see that bar: " .. table.concat(t.refused, ", ") end
+    if #t.full > 0 then parts[#parts + 1] = "no room for: " .. table.concat(t.full, ", "); few[#few + 1] = fewButtons(t.info) end
+    if mode ~= "preview" then total = total + #t.placed + #t.moved + #t.spilled end
+    if #parts > 0 then report(("%s, %s: %s."):format(t.title, t.info.name, table.concat(parts, "; "))) end
+    if quiet and #t.full > 0 then noteOnce(("automatic bar fill: %s, %s: no room for %s"):format(t.title, t.info.name, table.concat(t.full, ", "))) end
   end
   if #off > 0 then
     report(C.barsMissing(off) .. " Then do this again.")
@@ -294,8 +300,6 @@ function C.setupBar(mode, quiet)
   end
   for _, line in ipairs(few) do report(line) end
   if full then report(FULL) end
-  local others = otherBars(s)
-  if others then report(others) end
   if mode == "preview" then report("That is the plan. /coach bar fills empty buttons; /coach bar reset makes your bars exactly this.")
   elseif total == 0 and #off == 0 then report("Your bars already have everything.")
   elseif unsorted then report("Nothing you already use was moved, so the order is not the coach's. /coach bar reset sorts all three bars.") end
@@ -319,15 +323,15 @@ function C.resetBars()
   local plan, full = C.barPlan(s, true)
   local backup = memory() or { slots = {}, placed = {} }
   local off, few, lost, failed = {}, {}, 0, {}
-  for _, group in ipairs(Engine.BAR_GROUPS) do
-    local entries, bar = plan[group], BAR_OF[group]
-    local info = API.barInfo(bar)
-    if #entries > 0 and API.barTrouble(bar) then
-      off[#off + 1] = group
+  for _, t in ipairs(targets(plan, s)) do
+    local entries, info = t.entries, t.info
+    if #entries > 0 and t.group ~= "fight" and API.barTrouble(BAR_OF[t.group]) then
+      off[#off + 1] = t.group
     elseif #entries > 0 then
       local wanted = {}
+      local function fail(e) failed[#failed + 1] = t.other and ("%s (%s)"):format(e.label, info.name) or e.label end
       for _, e in ipairs(entries) do
-        if e.index and e.index <= info.size then wanted[e.index] = e else failed[#failed + 1] = e.label; few[1] = few[1] or fewButtons(info) end
+        if e.index and e.index <= info.size then wanted[e.index] = e else fail(e); few[1] = few[1] or fewButtons(info) end
       end
       local set, kept, cleared = 0, 0, 0
       for i = 1, info.size do
@@ -348,14 +352,14 @@ function C.resetBars()
           kept = kept + 1
         elseif e then
           if had and had.other then lost = lost + 1 end
-          if place(slot, e) then set = set + 1 else failed[#failed + 1] = e.label end
+          if place(slot, e) then set = set + 1 else fail(e) end
         elseif had then
           if had.other then lost = lost + 1 end
           if API.clearAction(slot) then cleared = cleared + 1 end
         end
         backup.placed[slot] = API.slotContent(slot) or false
       end
-      say(("%s, %s: %d set, %d already right, %d emptied."):format(BAR_TITLE[group], info.name, set, kept, cleared))
+      say(("%s, %s: %d set, %d already right, %d emptied."):format(t.title, info.name, set, kept, cleared))
     end
   end
   if next(backup.slots) then remember(backup) end
@@ -367,8 +371,6 @@ function C.resetBars()
       lost == 1 and "" or "s", lost == 1 and "it" or "those"))
   end
   if full then say(FULL) end
-  local others = otherBars(s)
-  if others then say(others) end
   say("Your bars are now the coach's layout. Changed your mind? /coach bar undo puts your own buttons back.")
   C.rescanKeysSoon()
   return true

@@ -746,7 +746,9 @@ function API.stealthed() return plain(try(IsStealthed)) end
 
 -- The two other signs the client gives of a form: the bar that stands in the main bar's place, and
 -- the resource you fight with. (The numbers are the client's own, SpellShapeshiftForm.)
-local SIGNS = { battle = { bar = 1 }, defensive = { bar = 2 }, berserker = { bar = 3 }, cat = { bar = 1, power = 3 }, bear = { bar = 3, power = 1 } }
+local FORM_BAR = { battle = 1, defensive = 2, berserker = 3, cat = 1, bear = 3, stealth = 1 }
+local FORM_POWER = { cat = 3, bear = 1 }
+local BY_SIGN = { "battle", "defensive", "berserker", "cat", "bear" }   -- not stealth: a cat that prowls keeps the cat's bar
 
 -- Your form or stance by the profile's name for it, "none", or nil when the game does not say.
 --   nameOf  function(spell id) -> the form that spell brings, or nil
@@ -764,10 +766,10 @@ function API.form(nameOf, forms)
   end
   if sure then return "none" end
   local bar, power = plain(try(C_ActionBar.GetBonusBarOffset)), plain(try(UnitPowerType, "player"))
-  for name, sign in pairs(SIGNS) do
+  for _, name in ipairs(BY_SIGN) do
     if forms[name] then
-      if sign.power then if sign.power == power then return name end
-      elseif sign.bar == bar then return name end
+      if FORM_POWER[name] then if FORM_POWER[name] == power then return name end
+      elseif FORM_BAR[name] == bar then return name end
     end
   end
 end
@@ -1098,6 +1100,10 @@ function API.mainBar()
   end
   return 1, false
 end
+-- The first slot of the main bar of a form that you may not be in now ("none": without one). The six
+-- pages before it are the bars themselves. Bartender4's table for Forever has the same numbers.
+function API.formBar(form) return form == "none" and 1 or FORM_BAR[form] and (5 + FORM_BAR[form]) * 12 + 1 or nil end
+
 -- One bar: its first slot, its name, and how many buttons it draws (Edit Mode can take that down to
 -- six; nobody sees a spell on a button after those).
 function API.barInfo(bar)
@@ -1478,6 +1484,35 @@ local function shortKey(key)
   return key
 end
 
+-- What a button holds, as the coach calls it, and the id of its spell. Nil: nothing it has a name for.
+local function nameOn(slot)
+  local kind, id = try(GetActionInfo, slot)
+  kind, id = plain(kind), plain(id)
+  if kind == "spell" and id then return API.spellName(id), id end
+  if kind == "item" and id then return "item:" .. id end
+  if kind == "macro" then
+    local name = plain(try(C_ActionBar.GetActionText, slot)) or id and plain(try(GetMacroInfo, id))
+    return name and "macro:" .. name
+  end
+end
+local function eachStance(fn)
+  for i = 1, upTo(try(GetNumShapeshiftForms), 10) do
+    local _, _, _, id = try(GetShapeshiftFormInfo, i)
+    local name, button = plain(id) and API.spellName(plain(id)), "StanceButton" .. i
+    if name and API.onScreen(_G[button]) then fn(name, "SHAPESHIFTBUTTON" .. i, button) end
+  end
+end
+-- What stands on the twelve buttons from this slot on: { [name] = true }. Without one: on every bar that
+-- stays when your form changes, the game's stance bar too.
+function API.namesOn(first)
+  local out = {}
+  local function take(from) for slot = from, from + 11 do local name = nameOn(slot); if name then out[name] = true end end end
+  if first then take(first) return out end
+  for _, bar in ipairs(BARS) do if bar.first then take(bar.first) end end
+  eachStance(function(name) out[name] = true end)
+  return out
+end
+
 -- What every button holds, all the sets of the main bar included: { [slot] = { name, icon, spell = id } }, with
 -- "item:<id>" and "macro:<name>" (so its key can stand in for the spells inside it) as names.
 -- Read out of a fight. A change of stance in a fight then only looks at another part of it.
@@ -1485,16 +1520,8 @@ local held = {}
 function API.scanKeys()
   held = {}
   for slot = 1, 180 do
-    local kind, id = try(GetActionInfo, slot)
-    kind, id = plain(kind), plain(id)
-    local name
-    if kind == "spell" and id then name = API.spellName(id)
-    elseif kind == "item" and id then name = "item:" .. id
-    elseif kind == "macro" then
-      name = plain(try(C_ActionBar.GetActionText, slot)) or id and plain(try(GetMacroInfo, id))
-      name = name and "macro:" .. name
-    end
-    if name then held[slot] = { name = name, spell = kind == "spell" and id or nil, icon = kind == "spell" and picture(try(C_ActionBar.GetActionTexture, slot)) or nil } end
+    local name, spell = nameOn(slot)
+    if name then held[slot] = { name = name, spell = spell, icon = spell and picture(try(C_ActionBar.GetActionTexture, slot)) or nil } end
   end
   return API.keysNow()
 end
@@ -1517,11 +1544,7 @@ function API.keysNow()
   for slot = main, main + 11 do take(slot) end   -- first: a key of the main bar wins over the same spell elsewhere
   for slot = 1, 180 do take(slot) end
   -- a stance or a form also sits on the game's own stance bar
-  for i = 1, upTo(try(GetNumShapeshiftForms), 10) do
-    local _, _, _, id = try(GetShapeshiftFormInfo, i)
-    local name, button = plain(id) and API.spellName(plain(id)), "StanceButton" .. i
-    if name and API.onScreen(_G[button]) then add(name, "SHAPESHIFTBUTTON" .. i, button) end
-  end
+  eachStance(add)
   return keys
 end
 

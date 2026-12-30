@@ -28,16 +28,28 @@ local Engine = ns.Engine
 -- another set of twelve buttons (s.barForm says which one shows now); its list stands in for `fight`.
 Engine.BAR_GROUPS = { "fight", "react", "prep" }
 
--- Returns { fight = { { index, label, macro = name } | { index, label, spell = id } }, react = ..., prep = ... }.
--- index is the button on that bar (1-12). Nothing appears twice. An entry past
+-- The main bars this character has: { [form, or "none"] = the profile's list }. Of a form you have not learned: no bar.
+local function mainBars(layout, forms, s)
+  local out = { none = layout.fight }
+  for form, list in pairs(layout.forms or {}) do
+    for _, key in ipairs(forms and forms[form] or {}) do if s.spells[key] then out[form] = list end end
+  end
+  local now = s.barForm or "none"
+  out[now] = layout.forms and layout.forms[now] or layout.fight
+  return out, now
+end
+
+-- Returns { fight = { { index, label, macro = name } | { index, label, spell = id } }, react = ..., prep = ...,
+-- forms = { [form] = the main bar of a form you are not in now, "none" for no form } }.
+-- index is the button on that bar (1-12). Nothing appears twice where you see it: what every main bar has
+-- is on no other bar. An entry past
 -- the twelfth has no index: a bar has 12 buttons, and button 13 would be the
 -- first button of another bar (C.setupBar finds it a free button, or says no room).
 function Engine.bars(profile, s, has, fixed)
   local layout = profile.bars or {}
-  local out, seen = {}, {}
-  for _, group in ipairs(Engine.BAR_GROUPS) do
+  local function lay(wanted, seen)
     local list = {}
-    for place, candidates in ipairs(group == "fight" and layout.forms and layout.forms[s.barForm] or layout[group] or {}) do
+    for place, candidates in ipairs(wanted or {}) do
       for _, c in ipairs(type(candidates) == "table" and candidates or { candidates }) do
         local macro, book, item = c:match("^macro:(.+)$"), c:match("^book:(.+)$"), c:match("^item:(.+)$")
         local racial = c:match("^racial:(.+)$")
@@ -69,8 +81,21 @@ function Engine.bars(profile, s, has, fixed)
         end
       end
     end
-    out[group] = list
+    return list
   end
+  local mains, now = mainBars(layout, profile.forms, s)
+  local names, out, everywhere = {}, { forms = {} }, nil
+  for form in pairs(mains) do if form ~= now then names[#names + 1] = form end end
+  table.sort(names)
+  table.insert(names, 1, now)   -- first: with room for one more macro it goes to the bar you see
+  for _, form in ipairs(names) do
+    local seen = {}
+    local list = lay(mains[form], seen)
+    if form == now then out.fight = list else out.forms[form] = list end
+    for label in pairs(everywhere or {}) do if not seen[label] then everywhere[label] = nil end end
+    everywhere = everywhere or seen
+  end
+  for _, group in ipairs(Engine.BAR_GROUPS) do out[group] = out[group] or lay(layout[group], everywhere) end
   return out
 end
 

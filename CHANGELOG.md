@@ -6,6 +6,8 @@
 
 **The same emergency on the same button for every class.** Action Bar 2 now starts with what stops an enemy's cast, then your defence, what holds an enemy, what gets you away, your strongest save, and the healing potion. **A Holy Priest** finds the heals on the main bar, as the other healers do. Your own bars do not move: `/coach bar reset` gives you the new order, and `/coach bar undo` takes it back.
 
+**Every stance and form at once.** `/coach bar` and `/coach bar reset` now also fill the main bar of the stances and forms you are not in. A Warrior, Druid or Rogue types it once. Undo gives all of them back.
+
 **The coach says which bar is missing, and why.** "Turn on Action Bar 2 (emergencies): Esc > Options > Action Bars", in the words of your own game. It also sees a bar that Edit Mode hides or makes shorter. It never switches a bar on for you: on Forever an addon that does that can make your main bar disappear in fights.
 
 ## 1.2.0

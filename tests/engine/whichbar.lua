@@ -115,4 +115,43 @@ coach("pages undo")
 GetCurrentBindingSet, SaveBindings = function() return 1 end, realSave
 ns.Window.close()
 
+-- 5. Every stance in one go
+local WARRIOR = { "Battle Stance", "Defensive Stance", "Charge", "Rend", "Overpower", "Thunder Clap", "Sunder Armor", "Heroic Strike", "Cleave", "Revenge", "Shield Block",
+  "Shield Bash", "Taunt", "Hamstring", "Mocking Blow", "Demoralizing Shout", "Battle Shout", "Bloodrage" }
+local function warrior()
+  login("WARRIOR", 29, WARRIOR, { mana = 0, maxMana = 0 })
+  M.forms({ { id = id["Battle Stance"], bar = 1 }, { id = id["Defensive Stance"], bar = 2 } }); M.shape(1)
+  M.gameFrames.StanceButton1.shown, M.gameFrames.StanceButton2.shown = true, true
+  A[85], A[86], A[100] = id["Rend"], 77001, id["Taunt"]   -- your own, on the bar of Defensive Stance and on one you have not learned
+  M.P.spells[77001] = { name = "Something of yours", cost = 0 }; M.P.knownIds[77001] = true
+  M.fire("SPELLS_CHANGED"); wait(); wait()
+end
+local function holds(first, name)
+  for slot = first, first + 11 do if A[slot] == id[name] then return slot end end
+end
+warrior()
+coach("bar")
+check("from Battle Stance the bar of Defensive Stance is filled too", holds(73, "Overpower") ~= nil and holds(85, "Revenge") ~= nil and holds(85, "Shield Block") ~= nil and holds(85, "Overpower") == nil,
+  barRow(73) .. " / " .. barRow(85))
+check("...your own buttons there stay", A[85] == id["Rend"] and A[86] == 77001, barRow(85))
+check("...a stance you have not learned gets nothing", barRow(97) == "- - - " .. id["Taunt"], barRow(97))
+check("...slots 1 to 12, which a Warrior never sees, neither", barRow(1) == "", barRow(1))
+check("...and nothing asks you to change stance", not has("change to") and has("your main bar in Defensive Stance"), said)
+local first, second, third = barRow(73), barRow(85), barRow(61)
+M.shape(2); wait(); coach("bar")
+check("from the other stance: nothing left to do", barRow(73) == first and barRow(85) == second and barRow(61) == third and has("already have everything"), said)
+coach("bar reset")
+check("a reset sorts both", A[73] ~= nil and A[86] == id["Revenge"] and holds(85, "Rend") ~= nil and holds(85, "Rend") ~= 85, barRow(85))
+coach("bar undo")
+check("undo gives each stance its own buttons back", barRow(73) == first and barRow(85) == second, barRow(73) .. " / " .. barRow(85))
+-- a client that only takes a button you see
+warrior()
+local realPlace = PlaceAction
+PlaceAction = function(slot) if slot < 85 or slot > 96 then realPlace(slot) end end
+coach("bar")
+check("the game refuses a bar that is not on screen: said, and those spells do not fill another bar", holds(73, "Overpower") ~= nil and barRow(85) == id["Rend"] .. " 77001"
+  and has("only while you see that bar: ") and holds(61, "Revenge") == nil and holds(49, "Revenge") == nil, said)
+PlaceAction = realPlace
+M.gameFrames.StanceButton1.shown, M.gameFrames.StanceButton2.shown = false, false
+
 check("no errors", T.errors() == 0 and ns.C.lastError == nil, (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. tostring(ns.C.lastError))

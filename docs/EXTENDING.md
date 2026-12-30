@@ -326,7 +326,7 @@ At most twelve entries a bar. An entry is a list: the first one you can use gets
 `book:` is a spell that is not in `spells`, `item:` the best `healingpotion`, `manapotion`, `healthstone`, `bandage`, `food`, `drink`, `tea` (Thistle Tea) or `hearth` you carry, `racial:` your race's ability.
 
 In a stance, a form and stealth the game shows another main bar. Name every one that has its own (`battle`, `defensive`, `berserker`, `bear`, `cat`, `stealth`) in `forms`, also
-when two hold the same: each has to be filled. `/coach bar` fills the one you see and says which are left. A Moonkin keeps the normal bar. Every spell the ring can name needs a button; a
+when two hold the same. `/coach bar` fills them all, of each form the player has learned (`FORM_BAR` in `Core/API.lua` says which buttons). A Moonkin keeps the normal bar. Every spell the ring can name needs a button; a
 stance or form has one on the game's own stance bar, Stealth and Prowl need an entry.
 
 ## Macros
