@@ -196,6 +196,19 @@ ClassCoachDB.clickable = false; tick(ns)
 check("switched off in the settings: no buttons", #click.describe() == 0)
 ClassCoachDB.clickable = true; tick(ns)
 check("and back on", ring.on and #click.describe() >= 2, #click.describe())
+-- the mouse on such a button: only a left click that is let go in the same place casts
+for _, setting in ipairs({ "0", "1" }) do
+  M.cvars.ActionButtonUseKeyDown = setting
+  local left, right = M.click(ring, "LeftButton"), M.click(ring, "RightButton")
+  check("cast on key down = " .. setting .. ": a left click casts once, turning the camera over it casts nothing", #left == 1 and left[1] == "Bane of Agony" and #right == 0,
+    #left .. "/" .. #right)
+  check("...and dragging the coach casts nothing, also when it refreshes on the way", #M.click(ring, "LeftButton", function() M.advance(0.5); tick(ns) end) == 0)
+  tick(ns)
+  check("...after which the icon casts again", M.click(ring, "LeftButton")[1] == "Bane of Agony")
+end
+M.cvars.ActionButtonUseKeyDown = nil
+ring.scripts.OnDragStart(ring); tick(ns)
+check("a drag whose end was never told does not switch the icons off for good", M.click(ring, "LeftButton")[1] == "Bane of Agony")
 cast(980); M.advance(0.4); M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true
 local escaped = 0
 for _ = 1, 20 do

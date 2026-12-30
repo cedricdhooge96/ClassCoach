@@ -108,6 +108,7 @@ return { build = "1.60.1.71619", flags = {
   ["InCombatLockdown"] = "",
   ["IsInGroup"] = false,
   ["IsKeyPressIgnoredForBinding"] = false,
+  ["IsMouseButtonDown"] = "",
   ["IsResting"] = "",
   ["IsStealthed"] = "",
   ["LEARNED_SPELL_IN_SKILL_LINE"] = "",

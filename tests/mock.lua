@@ -594,6 +594,30 @@ function M.press(b, click)
   end
   return nil
 end
+-- One mouse click on a secure button, by the client's own rules (SecureTemplates.lua: an addon's button acts on
+-- the way down when useOnKeyDown says so, or without that attribute the player's setting). drag: the mouse
+-- moves in between. Returns what was cast, in order: { "Corruption" }.
+M.mouse = {}
+function IsMouseButtonDown(button) return M.mouse[button] == true end
+function M.click(b, button, drag)
+  local cast = {}
+  local function moves(down)
+    local wanted = false
+    for _, c in ipairs(rawget(b, "clicks") or { "LeftButtonUp" }) do
+      wanted = wanted or c == button .. (down and "Down" or "Up") or c == (down and "AnyDown" or "AnyUp")
+    end
+    local onDown = b:GetAttribute("useOnKeyDown")
+    if onDown == nil then onDown = M.cvars.ActionButtonUseKeyDown == "1" end
+    local kind = b:GetAttribute("type")
+    if wanted and onDown == down and kind then cast[#cast + 1] = b:GetAttribute(kind) end
+  end
+  M.mouse[button] = true
+  moves(true)
+  if drag then b.scripts.OnDragStart(b); drag(); b.scripts.OnDragStop(b) end
+  M.mouse[button] = nil
+  moves(false)
+  return cast
+end
 -- The state driver noticing there is no living enemy targeted.
 function M.secureReset(b)
   local fn = assert(loadstring("return function(self, newstate) " .. b:GetAttribute("_onstate-ccreset") .. "\nend"))()
@@ -693,6 +717,7 @@ local function widget()
       if not rawget(self, "attrs") then rawset(self, "attrs", {}) end
       self.attrs[k] = v
     end,
+    RegisterForClicks = function(self, ...) rawset(self, "clicks", { ... }) end,
     GetAttribute = function(self, k) local a = rawget(self, "attrs"); return a and a[k] end,
     WrapScript = function(self, _, script, body)
       if not rawget(self, "wrapped") then rawset(self, "wrapped", {}) end

@@ -215,7 +215,7 @@ local NEEDS = {
   "C_Traits.GetConfigInfo", "C_Traits.GetDefinitionInfo", "C_Traits.GetEntryInfo", "C_Traits.GetNodeInfo",
   "C_Traits.GetTreeCurrencyInfo", "C_Traits.GetTreeNodes",
   "C_UnitAuras.GetAuraDataByIndex", "PlayerUtil.GetCurrentSpecID", "C_SpecializationInfo.GetActiveSpecGroup",
-  "GetCursorInfo",
+  "GetCursorInfo", "IsMouseButtonDown",
 }
 function API.missing()
   local out = {}
@@ -1101,6 +1101,9 @@ end
 -- Something hangs on your mouse: a spell you are dragging to another button. Putting anything on a
 -- bar now would drop it, and its old button is empty already.
 function API.cursorBusy() return plain((try(GetCursorInfo))) ~= nil end
+
+-- Is the left mouse button held down? In doubt it is not.
+function API.mouseHeld() return plain(try(IsMouseButtonDown, "LeftButton")) == true end
 
 -- Which of your two talent sets is on (1 or 2); 1 when the game won't say.
 function API.talentSet()
