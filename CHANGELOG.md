@@ -11,7 +11,7 @@
 - **The Cozy Sleeping Bag** quests start at the Burned-Out Remains for both sides. The place it named for the Alliance was wrong.
 - **Professions** say who sells a recipe that no trainer teaches.
 
-**Do not want a line? Right-click it.** It goes away for this character. Right-click the last line to bring it back. Lines you need every time, such as "Bags full", stay.
+**Do not want a line? Right-click it.** It goes away for this character. Right-click "1 put away" at the bottom to bring it back. Lines you need every time, such as "Bags full", stay.
 
 **Gone:** the settings "My first profession", "My second profession" and "Suggest First Aid, Cooking and Fishing". What you chose there still counts, until you pick another goal for your professions. Five tips in `/coach tips` that the list already says are gone too.
 

@@ -108,7 +108,7 @@ check("a Warrior at 40: a mount and Dual Specialization", line(at40, "Your first
 -- most can pay for the mount at 42 to 45: the two lines stay until they are done
 local function at(level, o) o.level, o.class = level, "WARRIOR"; return journey(o) end
 local poor = at(44, { riding = false, twoSets = false })
-check("at 44 without a mount: both are still there, the mount first", line(poor, "Your first mount") and line(poor, "Dual Specialization").hint:find("Buy the mount first.", 1, true) ~= nil)
+check("at 44 without a mount: both are still there, the mount first", line(poor, "Your first mount") and line(poor, "Dual Specialization").hint:find("Get your mount first.", 1, true) ~= nil)
 local rider = at(41, { riding = true, twoSets = false })
 check("you can ride: only the second set of talents is left", line(rider, "first mount") == nil and line(rider, "Dual Specialization") ~= nil and not line(rider, "Dual Specialization").hint:find("mount", 1, true))
 check("both done: nothing to say", line(at(41, { riding = true, twoSets = true }), "Dual Specialization") == nil)
@@ -289,6 +289,19 @@ check("right-click there brings back what you put away", seen("Cozy") and not f.
 M.P.talentPoints, M.P.durability = 1, 10; ns.C.journey = nil; M.advance(3); tick(ns)
 rightClick(rowOf("talent point")); rightClick(rowOf("Gear at 10%"))
 check("what needs you every time cannot be put away, and does not offer it", rowOf("talent point") ~= nil and rowOf("Gear at 10%") ~= nil and rowOf("Gear at 10%").rightClick == nil)
+-- What is put away stays away for as long as it is the same thing, in the real profiles
+local function played(level, putAway, skill)
+  local s = E.newState({ level = level, faction = "Horde", spells = {}, keys = {}, buffs = {}, check = {}, pet = {}, forms = {},
+    journey = { riding = false, twoSets = false, professions = { { name = "Mining", skill = skill or 1, max = skill or 75, primary = true } } } })
+  local profile = ns.Profiles.list[1]
+  return E.journey(profile, s, { data = data, professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks, class = "MAGE", faction = "Horde", putAway = putAway })
+end
+local coming = { [(line(played(36, {}), "At level 40: Your first mount") or {}).key or "?"] = true }
+check("what comes at 40, put away at 36, does not come back at 37", line(played(36, coming), "Your first mount") == nil and line(played(37, coming), "Your first mount") == nil)
+check("...but at 40 it is there", line(played(40, coming), "Your first mount") ~= nil)
+local rank = { [(line(played(30, {}, 75), "Mining 75 of 75") or {}).key or "?"] = true }
+check("a rank you did not want to train: the next cap is news again", line(played(30, rank, 75), "Mining 75 of 75") == nil and line(played(30, rank, 150), "Mining 150 of 150") ~= nil)
+
 -- nobody could try yet whether the game answers "yes" once you ride: the player has the last word
 local rides = E.newState({ level = 43, faction = "Alliance", spells = {}, keys = {}, check = {}, journey = { riding = false } })
 local mountKey = line(E.journey(BARE, rides, { data = data, class = "MAGE" }), "Your first mount").key

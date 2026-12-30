@@ -300,7 +300,7 @@ function Engine.professionLines(professions, level, options)
     if p.max and p.max < 300 and p.skill >= p.max - 5 then
       local tier
       for _, t in ipairs(guide and guide.tiers or {}) do if t.cap == p.max then tier = t end end
-      lines[#lines + 1] = { what = "cap", which = p.name, kind = "do", text = ("%s %d of %d: train the next rank"):format(p.name, p.skill, p.max), icon = p.icon,
+      lines[#lines + 1] = { what = "cap", which = p.name .. " " .. p.max, kind = "do", text = ("%s %d of %d: train the next rank"):format(p.name, p.skill, p.max), icon = p.icon,
         hint = tier and ("%s. You need %s."):format(forSide(tier.how, options.faction), tier.needs) or ("A %s trainer teaches it."):format(p.name) }
     elseif guide and nextLines < 2 then
       local from, to, what, seller = Engine.professionStep(guide, p.skill, options.faction)
@@ -354,6 +354,8 @@ for i, what in ipairs({
 
 -- What needs you every time it is true again: these lines cannot be put away.
 local STAYS = { talents = true, train = true, gear = true, bags = true, vendor = true }
+-- Three levels before a milestone its line only moves up: under another name it would come back to who put it away.
+local SAME = { soon = "later" }
 
 local MOST, MOST_DO = 5, 3   -- lines on the list, and how many of them are for now
 
@@ -683,7 +685,7 @@ function Engine.journey(profile, s, options)
   local putAway = options.putAway or {}
   if where and putAway[where.key] then away[1], where = where.key, nil end
   for _, line in ipairs(lines) do
-    if not STAYS[line.what] then line.key = line.what .. (line.which and " " .. line.which or "") end
+    if not STAYS[line.what] then line.key = (SAME[line.what] or line.what) .. (line.which and " " .. line.which or "") end
     if line.key and putAway[line.key] then away[#away + 1] = line.key else left[#left + 1] = line end
   end
   local shown

@@ -68,7 +68,7 @@ ns.JourneyData = {
     { level = 40, text = "Dual Specialization", icon = ICON .. "Ability_Marksmanship",
       hint = function(s)
         return "Your class trainer sells a second set of talents for about 50 gold: one for alone, one for dungeons."
-          .. (s.journey and s.journey.riding == false and " Buy the mount first." or "")
+          .. (s.journey and s.journey.riding == false and " Get your mount first." or "")
       end,
       done = function(s) return s.journey and s.journey.twoSets end },
   },
