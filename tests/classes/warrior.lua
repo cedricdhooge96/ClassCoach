@@ -39,7 +39,7 @@ do
 end
 
 -- A Warrior who follows the leveling build and has been to the trainer.
---   stance (default: battle), weapons, talents = false: the game does not show them
+--   stance (default: battle), weapons, talents = false: the game does not show them, without = { a spell he did not get yet }
 local function login(spec, level, stance, o)
   o = o or {}
   local spells, book, ranks, tree = {}, {}, {}, {}
@@ -48,6 +48,7 @@ local function login(spec, level, stance, o)
   for name, data in pairs(DATA.SpellData.WARRIOR) do
     local has = ranks[name] ~= nil
     if not data.talent then has = data.level <= level end
+    for _, missing in ipairs(o.without or {}) do has = has and missing ~= name end
     if has then
       local spell = { name = name }
       for k, v in pairs(GAME[name] or {}) do spell[k] = v end
@@ -64,7 +65,7 @@ local function login(spec, level, stance, o)
   for _, name in ipairs(PROCS) do M.P.unusable[id[name]] = true end
   local forms = { { id = id["Battle Stance"], bar = 1 } }
   if level >= 10 then forms[2] = { id = id["Defensive Stance"], bar = 2 } end
-  if level >= 30 then forms[3] = { id = id["Berserker Stance"], bar = 3 } end
+  if spells[id["Berserker Stance"]] then forms[3] = { id = id["Berserker Stance"], bar = 3 } end
   M.forms(forms); M.shape(FORM[stance or "battle"])
   ClassCoachDB, ClassCoachCharDB = nil, { specChoice = spec }
   local ns = T.load()
@@ -202,7 +203,7 @@ ns = login("Protection", 40, "defensive"); shouted()
 target(enemy({ yards = 20 }))
 is(ns, "Vanguard: Charge from Defensive Stance", "Charge")
 check("...which is the right stance", pick(ns, "stance") == "Defensive Stance")
-check("...and the macro stays in it", macro(ns, "CC Pull") == "#showtooltip Charge\n/startattack [harm,nodead]\n/cast Charge", macro(ns, "CC Pull"))
+check("...and the macro stays in it, or goes to it", macro(ns, "CC Pull") == "#showtooltip Charge\n/startattack [harm,nodead]\n/cast [nocombat,stance:3] Defensive Stance\n/cast Charge", macro(ns, "CC Pull"))
 M.P.group = true
 is(ns, "the tank pulls, also in a group", "Bloodrage")   -- rage for the first Thunder Clap
 rage(20)
@@ -236,6 +237,7 @@ says("tip: block", goal(ns, { ["Charge"] = 1 }), "Shield Block")
 says("tip: several enemies", goal(ns, { ["Shield Block"] = 2 }, { targets = 3 }), "Thunder Clap")
 says("tip: rage on Heroic Strike", goal(ns, { ["Shield Block"] = 2, ["Heroic Strike"] = 3, ["Revenge"] = 1 }), "Revenge first")
 says("tip: Shield Slam", goal(ns, { ["Shield Block"] = 2, ["Revenge"] = 3 }), "every 6 seconds")
+check("...not for an elite, which gets the other effects first", not goal(ns, { ["Shield Block"] = 2, ["Revenge"] = 3 }, { elite = true }):find("Shield Slam"))
 says("tip: Charge", goal(ns, { ["Shield Block"] = 2, ["Revenge"] = 3, ["Shield Slam"] = 3 }), "Charge")
 check("a good fight: no complaint", goal(ns, { ["Shield Block"] = 2, ["Revenge"] = 3, ["Shield Slam"] = 3, ["Charge"] = 1 }) == "")
 
@@ -298,6 +300,12 @@ says("tip: rage for Mortal Strike", goal(ns, { ["Heroic Strike"] = 4, ["Rend"] =
 says("tip: Rend", goal(ns, { ["Mortal Strike"] = 3 }), "Put Rend on it")
 says("tip: two enemies", goal(ns, { ["Mortal Strike"] = 3, ["Rend"] = 2, ["Overpower"] = 2, ["Spearing Strike"] = 2 }, { targets = 2 }), "Sweeping Strikes")
 says("tip: stances", goal(ns, { ["Mortal Strike"] = 3, ["Rend"] = 1, ["Overpower"] = 2, ["Spearing Strike"] = 2, ["Berserker Stance"] = 2, ["Battle Stance"] = 2 }), "stance 4 times")
+local obeyed = { ["Charge"] = 1, ["Mortal Strike"] = 3, ["Rend"] = 1, ["Overpower"] = 2, ["Spearing Strike"] = 1, ["Pummel"] = 2, ["Berserker Stance"] = 2, ["Battle Stance"] = 2 }
+check("...not for a Pummel the ring asked for, nor one Spearing Strike in 20 seconds", goal(ns, obeyed) == "", goal(ns, obeyed))
+obeyed["Rend"] = 2
+says("tip: Rend too soon", goal(ns, obeyed, { duration = 14 }), "Let Rend run out")
+check("...not when it had run out", goal(ns, obeyed, { duration = 24 }) == "", goal(ns, obeyed, { duration = 24 }))
+check("...nor when the first one missed", goal(ns, obeyed, { duration = 14, missedBy = { ["Rend"] = 1 } }) == "")
 
 ---------------------------------------------------------------------------
 -- Fury
@@ -329,6 +337,103 @@ reset()
 check("Fury 40: Battle Stance to start", pick(ns, "stance") == "Battle Stance")
 says("tip: Whirlwind", goal(ns, { ["Charge"] = 1 }), "Whirlwind is your hardest hit")
 says("the pull macro leaves the other stances first, but not in a fight", macro(ns, "CC Pull"), "/cast [nocombat,stance:2/3] Battle Stance")
+
+-- Level 36 comes before the trainer, and for many before the quest of level 30.
+for _, missing in ipairs({ "Whirlwind", "Berserker Stance" }) do
+  ns = login("Fury", 37, "battle", { without = { missing } }); shouted(); charge(); rage(40)
+  local what = "Fury 37 without " .. missing
+  is(ns, what, "Rend")
+  lit("Overpower")
+  is(ns, what .. ", it dodged", "Overpower")
+  lit("Overpower", false); press("Rend"); M.advance(1.5)
+  is(ns, what .. ", then", "Sunder Armor")
+  for _ = 1, 2 do press("Sunder Armor"); M.advance(1.5) end
+  is(ns, what .. ", rage to spare", "Heroic Strike")
+  local stance, because = pick(ns, "stance")
+  check(what .. ": Battle Stance, and no word about the other", stance == "Battle Stance" and not because:find("Berserker"), because)
+  reset()
+end
+
+---------------------------------------------------------------------------
+-- Moments that went wrong once, for more than one spec
+---------------------------------------------------------------------------
+-- The slow of the first Thunder Clap lasts 10 seconds, of the last one 30.
+for level, lasts in pairs({ [12] = 10, [30] = 18, [58] = 30 }) do
+  ns = login("Protection", level, "defensive", { without = { "Shield Slam" } }); shouted(); M.P.group = true
+  pull(enemy({ yards = 3, elite = true })); rage(90); M.P.cooldowns[id["Shield Block"]] = M.now + 900
+  for _ = 1, 5 do press("Sunder Armor"); M.advance(1.5) end
+  if level >= 14 then press("Demoralizing Shout") end
+  press("Rend"); press("Thunder Clap"); M.advance(lasts * 0.6)
+  local early = ring(ns)
+  press("Sunder Armor"); M.advance(lasts * 0.35)
+  check(("level %d: Thunder Clap again just before its %d seconds end"):format(level, lasts), early ~= "Thunder Clap" and ring(ns) == "Thunder Clap", early .. ", " .. ring(ns))
+  reset()
+end
+
+ns = login("Protection", 12, "defensive", { weapons = TWO_HANDER }); shouted()
+target(enemy({ yards = 20 }))
+check("level 12, to charge: nobody sends you back to Defensive Stance", ring(ns) == "Battle Stance" and not why(ns):find("Defensive"), why(ns))
+pull(); rage(5)
+is(ns, "level 12, a fight in Defensive Stance", "Battle Stance")
+M.P.group = true
+check("...in a group it stays for Taunt", ring(ns) ~= "Battle Stance", ring(ns))
+reset()
+
+ns = login("Protection", 5); shouted(); pull(); pack(2); rage(12)
+is(ns, "level 5, two enemies and no Thunder Clap yet", "Rend")
+M.P.group = true; press("Rend"); rage(60)
+is(ns, "level 5 in a group, no Sunder Armor to wait for", "Heroic Strike")
+reset()
+local _, because = pick(login("Arms", 1), "stance")
+check("level 1: no spell he does not have", not because:find("Charge") and not because:find("Overpower"), because)
+
+ns = login("Protection", 40, "berserker"); shouted()
+target(enemy({ yards = 20 }))
+check("with Vanguard you charge from Defensive Stance", ring(ns) == "Defensive Stance" and why(ns):find("Then Charge", 1, true) ~= nil, why(ns))
+pull(); rage(20); M.P.target.casts = "cast"
+check("...and stop a cast from there", ring(ns) == "Defensive Stance" and why(ns):find("Then Shield Bash", 1, true) ~= nil, why(ns))
+reset()
+
+ns = login("Protection", 40, "defensive"); shouted(); M.P.group = true
+pull(enemy({ yards = 3, elite = true })); rage(90); M.P.cooldowns[id["Shield Block"]] = M.now + 900
+for _ = 1, 5 do press("Sunder Armor"); M.advance(1.5) end
+for _, name in ipairs({ "Rend", "Thunder Clap", "Demoralizing Shout" }) do press(name) end
+M.advance(1.5); rage(16)
+is(ns, "a boss, Shield Slam is ready: save for it", "Melee")
+rage(100); press("Shield Slam"); M.advance(1.5)
+is(ns, "a boss, all is done", "Sunder Armor")
+press("Sunder Armor"); M.advance(0.3)
+is(ns, "...and rage left right after it", "Heroic Strike")
+pack(3)
+is(ns, "...with more enemies", "Cleave")
+rage(20)
+is(ns, "...but not with little", "Sunder Armor")
+reset()
+
+for spec, stance in pairs({ Protection = "defensive", Arms = "battle", Fury = "berserker" }) do
+  ns = login(spec, 40, stance); shouted(); pull(); rage(0)
+  M.P.target.dead, M.P.target.threat = true, nil
+  is(ns, spec .. ", the last enemy fell and no rage", "It is dead")
+  rage(30)
+  is(ns, spec .. ", the last enemy fell and rage to keep", "It is dead")
+  reset()
+end
+
+for _, spec in ipairs({ "Arms", "Fury" }) do
+  ns = login(spec, 40); shouted(); M.P.group = true
+  target(enemy({ yards = 20 })); M.P.target.fighting = true
+  is(ns, spec .. ", the tank has it and you are not in the fight", "Charge")
+  check("...and nobody says wait", not ns.C.lastView.next.wait, why(ns))
+  reset()
+end
+
+ns = login("Arms", 40); shouted(); pull(); rage(6); M.P.target.casts = "cast"
+check("a cast and no rage for Pummel: stay in your stance", ring(ns) ~= "Berserker Stance", why(ns))
+rage(10)
+check("...with the rage for it", ring(ns) == "Berserker Stance" and why(ns):find("Then Pummel", 1, true) ~= nil, why(ns))
+press("Berserker Stance"); M.advance(1)
+is(ns, "...there", "Pummel")
+reset()
 
 ---------------------------------------------------------------------------
 -- What to use, bars, and a client that shows no talents
