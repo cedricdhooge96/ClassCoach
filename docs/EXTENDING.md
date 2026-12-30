@@ -69,7 +69,7 @@ What the trainer teaches at each level, whether to buy mana potions, and which L
 | `channel = 5`, `cast = 2.5` | seconds; `cast` only when the game's own number is wrong for the plan |
 | `channelWhy` | the line while its `channel` runs, for one that is not safe to let finish; with `auto`: while it repeats. Text or `function(s)`. Without it, or when it gives nothing: "let it finish", "leave it running" |
 | `offGcd = true` | takes no time in the plan |
-| `auto = true` | repeats by itself once started (a wand, Auto Shot) |
+| `auto = true` | repeats by itself once started (a wand, Auto Shot). Who knows such a spell is told when the wand or bow is old, others when the main hand is |
 | `needsPet = true` | needs a living pet. `summons = "Imp"`: brings that one (`s.demon`) |
 | `needsOne = "seal"` | cannot be cast without one of that group (`one`) on you. The plan then counts the one it puts on first |
 | `totem = "fire"`, `lasts = 55` | a totem: `s:totemUp("fire")`. `totem = "all"`: one cast that plants one of each element (Call of the Elements) |

@@ -1,5 +1,19 @@
 # ClassCoach: what is new
 
+## 1.5.0
+
+**The journey list looks at your gear.** One line at most, about what helps you soonest:
+
+- **Broken gear** by name, or low durability. At a vendor who repairs you now see one line about it, not two.
+- **An old weapon.** From level 12 the list says when your weapon, wand or bow was made for a much lower level, and where to get a new one. If a better one of the same kind is in your bags, it names that one. Right-click puts the line away until you wear another old weapon.
+- **Empty slots,** from level 12.
+
+**A hard enemy:** the coach now also says when your old weapon or broken gear makes the fight harder. For an enemy far above you it no longer says that most of your attacks will miss: nothing we found proves that.
+
+**Do you have GearQuest or Pawn?** The coach points you to GearQuest's list, and does not name an item from your bags that Pawn calls no better. You need neither of them.
+
+**Gone:** the Priest's lines "A better wand" and "A much better wand". They also came when you already had that wand.
+
 ## 1.4.0
 
 **The journey list says what matters now**

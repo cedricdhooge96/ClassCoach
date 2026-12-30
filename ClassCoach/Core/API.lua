@@ -189,7 +189,7 @@ function API.locked() return plain(try(InCombatLockdown)) == true end
 -- client does not have, so a change in a Forever patch shows up by name.
 local NEEDS = {
   "issecretvalue", "GetTime", "time", "GetBuildInfo", "PlaySound", "GetProfessions", "GetProfessionInfo", "InCombatLockdown", "IsInGroup", "IsInRaid", "IsResting", "GetXPExhaustion", "GetTotemInfo",
-  "GetInventoryItemID", "GetInventoryItemDurability", "CanMerchantRepair", "GetActionInfo", "GetActionBarToggles", "PlaceAction", "PickupAction",
+  "GetInventoryItemID", "GetInventoryItemDurability", "GetInventoryItemBroken", "GetInventoryItemLink", "CanMerchantRepair", "GetActionInfo", "GetActionBarToggles", "PlaceAction", "PickupAction",
   "PickupMacro", "ClearCursor", "CreateMacro", "EditMacro", "GetMacroBody", "GetMacroIndexByName", "GetMacroInfo", "GetNumMacros",
   "GetBindingKey", "GetBindingAction", "SetBinding", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
   "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
@@ -203,7 +203,7 @@ local NEEDS = {
   "C_ClassTalents.CommitConfig", "C_ClassTalents.GetLastSelectedSavedConfigID", "C_Traits.PurchaseRank", "C_Traits.CanPurchaseRank",
   "C_Traits.ConfigHasStagedChanges", "C_Traits.RollbackConfig",
   "C_Container.GetContainerItemInfo", "C_Container.GetContainerNumFreeSlots", "C_Container.GetContainerNumSlots",
-  "C_Item.GetItemCount", "C_Item.GetItemInfo", "C_Item.GetItemInfoInstant", "C_Item.GetItemSpell", "C_Item.GetWeaponEnchantInfo",
+  "C_Item.GetDetailedItemLevelInfo", "C_Item.GetItemCount", "C_Item.GetItemInfo", "C_Item.GetItemInfoInstant", "C_Item.GetItemSpell", "C_Item.GetWeaponEnchantInfo",
   "C_Item.PickupItem", "C_Secrets.ShouldAurasBeSecret", "C_Secrets.HasSecretRestrictions", "C_Secrets.GetPowerTypeSecrecy",
   "C_Secrets.GetSpellAuraSecrecy", "C_Secrets.GetSpellCastSecrecy", "C_Secrets.GetSpellCooldownSecrecy",
   "C_Spell.GetSpellCooldown", "C_Spell.GetSpellDescription", "C_Spell.GetSpellInfo", "C_Spell.GetSpellName", "C_Spell.GetSpellPowerCost",
@@ -953,6 +953,40 @@ function API.durability()
   return lowest
 end
 
+local WEAPONS = { [0] = "axe", [1] = "axe", [2] = "bow", [3] = "gun", [4] = "mace", [5] = "mace", [6] = "polearm", [7] = "sword", [8] = "sword",
+  [10] = "staff", [13] = "fist", [15] = "dagger", [16] = "thrown", [18] = "crossbow", [19] = "wand", [20] = "fishing pole" }
+local BOTH_HANDS = { [1] = true, [5] = true, [6] = true, [8] = true, [10] = true, [20] = true }
+
+-- A weapon by its link: { id, link, name, level (the item's), minLevel, quality, kind, sub }. nil for another item, and while
+-- the client has not loaded everything about it: half of the facts would call a good weapon old.
+local function weaponFacts(id, link)
+  local _, _, _, _, _, class, sub = try(C_Item.GetItemInfoInstant, id)
+  class, sub = plain(class), plain(sub)
+  if class ~= 2 or not WEAPONS[sub] or plain(link) == nil then return nil end
+  local name, _, quality, _, minLevel = try(C_Item.GetItemInfo, link)
+  local level = plain((try(C_Item.GetDetailedItemLevelInfo, link)))
+  name, quality, minLevel = plain(name), plain(quality), plain(minLevel)
+  if name and quality and type(minLevel) == "number" and type(level) == "number" and level > 0 then
+    return { id = id, link = link, name = name, level = level, minLevel = minLevel, quality = quality, kind = WEAPONS[sub], sub = sub }
+  end
+end
+
+-- What you wear, by slot: { id, broken, weapon = weaponFacts }, false for an empty slot. A slot the game does not tell about is left out.
+function API.worn()
+  local worn, any = {}, false
+  for slot = 1, 18 do
+    local ok, id = pcall(GetInventoryItemID, "player", slot)
+    if ok and not issecret(id) then
+      worn[slot] = id ~= nil and { id = id, broken = plain(try(GetInventoryItemBroken, "player", slot)) == true }
+      any = any or id ~= nil
+    end
+  end
+  for _, slot in ipairs({ 16, 18 }) do
+    if worn[slot] then worn[slot].weapon = weaponFacts(worn[slot].id, try(GetInventoryItemLink, "player", slot)) end
+  end
+  return any and worn or {}   -- nothing on at all: the client has not loaded it yet
+end
+
 function API.freeBagSlots()
   local free, any = 0, false
   for bag = 0, 4 do
@@ -991,7 +1025,7 @@ end
 
 -- What you carry for the road. Returns
 --   { food = n, drink = n, best = { food = item, drink = item, bandage = item, healthstone = item, hearth = item,
---     healingpotion = item, manapotion = item, tea = item }, kindOf = { [itemID] = kind } }       item = { id, name, level }
+--     healingpotion = item, manapotion = item, tea = item }, kindOf = { [itemID] = kind }, weapons = { weaponFacts } }       item = { id, name, level }
 -- "best" is the strongest one you can use at your level. The game marks food
 -- and water alike as "Food & Drink". What an item is: the name of its use
 -- ("Drink", "Food"), else its name in the coach's vendor lists (`known`:
@@ -1010,7 +1044,7 @@ function API.supplies(playerLevel, known)
   known = known or {}
   if not C_Container or not C_Container.GetContainerNumSlots then return nil end
   -- unnamed: items the game could not describe yet, as happens after a cold start of the client
-  local out = { food = 0, drink = 0, best = {}, kindOf = {}, unnamed = 0 }
+  local out = { food = 0, drink = 0, best = {}, kindOf = {}, weapons = {}, unnamed = 0 }
   local any = false
   local function consider(kind, id, name, level)
     out.kindOf[id] = out.kindOf[id] or kind
@@ -1033,6 +1067,8 @@ function API.supplies(playerLevel, known)
           consider("hearth", id, name or "Hearthstone", 0)
         elseif id == THISTLE_TEA then
           if usable then consider("tea", id, name or "Thistle Tea", minLevel) end
+        elseif classID == 2 then
+          out.weapons[#out.weapons + 1] = weaponFacts(id, field(info, "hyperlink"))
         elseif classID == 0 and subID == 5 then
           local use = plain(try(C_Item.GetItemSpell, id))
           local isDrink, isFood
@@ -1065,6 +1101,15 @@ function API.supplies(playerLevel, known)
   if not any then return nil end
   return out
 end
+
+-- Two other addons that know more about gear, asked only when the player has them. Neither is a game function, so not in NEEDS.
+-- Pawn: is this item no upgrade? Only a clear "no" counts: it answers nil when it is not sure, and reports a failure when it is asked before it is ready.
+function API.pawnRefuses(link)
+  if type(_G.PawnIsReady) == "function" and plain(try(_G.PawnIsReady)) ~= true then return false end
+  return plain(try(_G.PawnShouldItemLinkHaveUpgradeArrow, link, true)) == false
+end
+-- GearQuest promises no functions to other addons, so only that it is there is used.
+function API.hasGearQuest() return type(_G.GearQuest) == "table" end
 
 function API.canRepair()
   return plain(try(CanMerchantRepair)) == true
@@ -1394,9 +1439,6 @@ end
 
 -- What kind of weapon a slot holds (16 main hand, 17 off hand, 18 ranged): "dagger", "sword",
 -- "shield"..., and whether it takes both hands. nil: nothing, something else, or unknown.
-local WEAPONS = { [0] = "axe", [1] = "axe", [2] = "bow", [3] = "gun", [4] = "mace", [5] = "mace", [6] = "polearm", [7] = "sword", [8] = "sword",
-  [10] = "staff", [13] = "fist", [15] = "dagger", [16] = "thrown", [18] = "crossbow", [19] = "wand", [20] = "fishing pole" }
-local BOTH_HANDS = { [1] = true, [5] = true, [6] = true, [8] = true, [10] = true, [20] = true }
 function API.weapon(slot)
   local item = plain(try(GetInventoryItemID, "player", slot))
   if not item then return nil end

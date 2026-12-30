@@ -42,6 +42,7 @@ local ICON = {
   grey = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", map = "Interface\\Icons\\INV_Misc_Map_01",
   potion = "Interface\\Icons\\INV_Potion_51", manaPotion = "Interface\\Icons\\INV_Potion_72", bandage = "Interface\\Icons\\INV_Misc_Bandage_15",
   page = "Interface\\Icons\\INV_Misc_Book_11", quest = "Interface\\Icons\\INV_Misc_Note_01",
+  weapon = "Interface\\Icons\\INV_Sword_04", bare = "Interface\\Icons\\INV_Chest_Cloth_17",
   camp = "Interface\\Icons\\Spell_Fire_Fire", key = "Interface\\Icons\\INV_Misc_Key_03", heal = "Interface\\Icons\\Spell_Holy_FlashHeal",
 }
 
@@ -104,9 +105,44 @@ local function greyLevel(level)
   return 51
 end
 
+local OLD_FROM = 12
+-- An item is made for the level five below its own number: true for 81% of the items up to level 55 (GearQuest's list, 30 December 2026).
+-- Some quest rewards ask for more than that (a Mage's level 40 wand has number 40): then what it asks for counts, or the line contradicts its tooltip.
+local MADE = 5
+-- A weapon made for less than this part of your level does about a quarter less damage, and a quest or a vendor has a better
+-- one at every level (measured in the same list; no guide gives a number). A fixed number of levels is much at 15 and little at 50.
+local OLD = 0.75
+local HEIRLOOM = 7
+
+-- What you hold as your main weapon (API.worn). Who shoots all day needs a better wand or bow, not a better staff.
+local function mainWeapon(profile, s)
+  local slot = 16
+  for key, spell in pairs(profile.spells or {}) do if spell.auto and s:known(key) then slot = 18 end end
+  return s.journey and s.journey.worn and s.journey.worn[slot] or nil
+end
+
+-- Your main weapon when it is old for your level, and the level it was made for. nil: it is not, or nobody knows.
+local function oldWeapon(profile, s)
+  local worn = mainWeapon(profile, s)
+  local weapon = worn and worn.weapon
+  if not weapon or s.level < OLD_FROM or weapon.quality == HEIRLOOM or weapon.kind == "fishing pole" then return nil end
+  local made = math.max(1, weapon.level - MADE, weapon.minLevel)
+  if made < OLD * s.level then return weapon, made end
+end
+
+-- Your gear as a part of why an enemy is hard, for the end of a sentence about that enemy.
+-- Who put the line about this weapon away does not want to hear it at every enemy either.
+local function gearToo(profile, s, putAway)
+  for _, item in pairs(s.journey and s.journey.worn or {}) do
+    if item and item.broken then return " Some of your gear is also broken." end
+  end
+  local weapon = oldWeapon(profile, s)
+  return weapon and not (putAway or {})["weapon " .. weapon.id] and " Your weapon is also old for your level." or ""
+end
+
 -- "Should I fight this?": the targeted enemy against your level.
 -- Returns one checklist item, or nil when it is a fair fight (or unknown).
-function Engine.threat(s)
+function Engine.threat(s, profile, putAway)
   local t = s.target
   if not t or not t.exists or not t.hostile or t.dead or type(t.level) ~= "number" then return nil end
   local diff = t.level - s.level
@@ -118,15 +154,15 @@ function Engine.threat(s)
   if t.level < 0 or diff >= 5 then
     return { kind = "danger", text = t.level < 0 and "Far above your level" or (diff .. " levels above you"),
       badge = t.level < 0 and "??" or ("+" .. diff), icon = ICON.skull,
-      hint = "Red: most of your attacks will miss or be resisted. Walk away." }
+      hint = "Red: it hits very hard and you miss more. Walk away." .. gearToo(profile, s, putAway) }
   end
   if t.elite and not s.inGroup and diff >= -3 then
     return { kind = "danger", text = "Elite enemy", badge = diff > 0 and ("+" .. diff) or nil, icon = ICON.elite,
-      hint = "Elites are far tougher than a normal enemy of the same level. Skip it or bring a friend." }
+      hint = "Elites are far tougher than a normal enemy of the same level. Skip it or bring a friend." .. gearToo(profile, s, putAway) }
   end
   if diff >= 3 then
     return { text = diff .. " levels above you", badge = "+" .. diff, icon = ICON.skull,
-      hint = "Orange: you will miss more and it hits harder. Go in at full health and mana, or pick something closer to your level." }
+      hint = "Orange: you will miss more and it hits harder. Go in at full health and mana, or pick something closer to your level." .. gearToo(profile, s, putAway) }
   end
   if t.level <= greyLevel(s.level) then
     return { kind = "info", text = "Grey to you: no XP", icon = ICON.grey,
@@ -145,7 +181,7 @@ function Engine.checklist(profile, s, options)
     missing[#missing + 1] = { kind = "danger", text = "Main bar is on page " .. s.barPage, badge = "P" .. s.barPage, icon = ICON.page,
       hint = "Your spells are on page 1. Press the small arrow beside the bar until it says 1." }
   end
-  local threat = Engine.threat(s)
+  local threat = Engine.threat(s, profile, options.putAway)
   if threat and not threat.soft then missing[#missing + 1] = threat end
   for _, entry in ipairs(profile.checklist) do
     if not entry.tip then
@@ -185,6 +221,7 @@ local function sentence(names, word)
   if #names <= 1 then return names[1] or "" end
   return ("%s %s %s"):format(table.concat(names, ", ", 1, #names - 1), word or "and", names[#names])
 end
+local function few(names) return #names <= 2 and sentence(names) or ("%s and %d more"):format(names[1], #names - 1) end
 
 -- The two primary professions to suggest for a class.
 --   picks   ns.ProfessionPicks (see Data/Professions.lua)
@@ -348,7 +385,7 @@ end
 -- old order of the code hid "Quest in" behind "Also learn First Aid".
 local ORDER = {}
 for i, what in ipairs({
-  "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "rank", "macro", "tip", "milestone", "cap", "bed", "tent", "food", "learn",
+  "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "rank", "weapon", "bare", "macro", "tip", "milestone", "cap", "bed", "tent", "food", "learn",
   "soon", "cast", "camp", "slots", "potion", "rest", "step", "rested", "supply", "later", "free",
 }) do ORDER[what] = i end
 
@@ -380,17 +417,21 @@ local function arrange(lines, where)
   return out, shown
 end
 
--- The dungeon for your level: the one that starts last of those you are high enough
--- for (the first that fits is one you outgrew), then up to three before it.
-local function dungeonLine(rows, level, faction)
+-- The dungeons for your level: the ones that start last of those you are high enough
+-- for (the first that fits is one you outgrew), then up to three before them, and every row that fits.
+local function dungeonsFor(rows, level)
   local fits, best, others = {}, {}, {}
   for _, row in ipairs(rows or {}) do if level >= row[1] and level <= row[2] then fits[#fits + 1] = row end end
-  if #fits == 0 then return nil end
   table.sort(fits, function(a, b) if a[1] ~= b[1] then return a[1] > b[1] end return a[3] < b[3] end)
   for _, row in ipairs(fits) do
     local list = row[1] == fits[1][1] and best or others
     if #others < 3 then list[#list + 1] = row[3] end
   end
+  return best, others, fits
+end
+local function dungeonLine(rows, level, faction)
+  local best, others, fits = dungeonsFor(rows, level)
+  if #fits == 0 then return nil end
   local out = ("With a group: %s.%s"):format(sentence(best, "or"), #others > 0 and (" Also in range: %s."):format(sentence(others)) or "")
   for _, row in ipairs(fits) do
     local first = row[1] == fits[1][1] and row[4] and row[4][faction]
@@ -445,7 +486,7 @@ local function trainerLines(add, profile, s, j, options)
     end
     if #untrained > 0 then
       table.sort(untrained)
-      add("train", "do", "Not trained: " .. (#untrained <= 2 and sentence(untrained) or ("%s and %d more"):format(untrained[1], #untrained - 1)),
+      add("train", "do", "Not trained: " .. few(untrained),
         "Your class trainer can teach you now: " .. sentence(untrained) .. ".", { spell = untrained[1] })
     end
   end
@@ -534,10 +575,69 @@ local function xpLines(add, s, j, options)
   return bar
 end
 
-local function gearLines(add, j)
-  if j.durability and j.durability < 25 then
-    add("gear", "do", ("Gear at %d%% durability"):format(math.floor(j.durability)), "Repair at any vendor with an anvil icon before it breaks.", ICON.repair)
+local BARE_FROM = 12
+local SLOTS = { { 1, "head" }, { 3, "shoulders" }, { 5, "chest", true }, { 6, "waist", true }, { 7, "legs", true }, { 8, "feet", true }, { 9, "wrists", true },
+  { 10, "hands", true }, { 15, "back", true }, { 16, "main hand" }, { 17, "off hand" }, { 18, "ranged weapon" } }   -- true: a piece exists for everybody at BARE_FROM
+
+-- The best of the same kind in your bags: another kind can take a hand or a skill you do not have.
+local function carriedWeapon(weapon, s, j)
+  local best
+  for _, w in ipairs(j.supplies and j.supplies.weapons or {}) do
+    if w.sub == weapon.sub and w.minLevel <= s.level and w.level >= (best and best.level + 1 or weapon.level + 5) and not (j.refused and j.refused(w.link)) then best = w end
   end
+  return best
+end
+
+local function weaponHint(weapon, made, s, j, data)
+  local carried = carriedWeapon(weapon, s, j)
+  if carried then return ("You carry a better one: %s. In your bags, right-click it to put it on, but close any shop first: there a right-click sells it."):format(carried.name) end
+  local list = j.gearQuest and "Type /gq log: GearQuest lists the best ones for you."
+  if weapon.kind == "wand" then
+    local where = list or "An enchanter makes them; look in the auction house too."
+    for _, row in ipairs(data.wands or {}) do
+      if row[1] <= s.level and row[1] > made and row[1] >= OLD * s.level then where = row[2] end
+    end
+    return "It is your free damage. " .. where
+  end
+  if list then return "A new one helps more than any other item. " .. list end
+  local dungeon = dungeonsFor(data.dungeons and data.dungeons[s.faction or ""], s.level)[1]
+  return "A new one helps more than any other item: from a quest, a weapon vendor in a city, "
+    .. (dungeon and ("the auction house, or the dungeon %s."):format(dungeon:gsub("[,(].*", ""):gsub("%s+$", "")) or "or the auction house.")
+end
+
+local WORD = { wand = "Wand", bow = "Bow", gun = "Gun", crossbow = "Crossbow" }
+
+-- One line about gear at most: what helps soonest.
+local function gearLines(add, profile, s, j, options)
+  local worn, broken, bare = j.worn or {}, {}, {}
+  for _, slot in ipairs(SLOTS) do
+    local item = worn[slot[1]]
+    if item and item.broken then broken[#broken + 1] = slot[2] end
+    if item == false and slot[3] then bare[#bare + 1] = slot[2] end
+  end
+  local mine = mainWeapon(profile, s)
+  if j.canRepair and (#broken > 0 or j.durability and j.durability < 90) then
+    add("vendor", "do", "Repair here" .. (j.durability and (" (gear at %d%%)"):format(math.floor(j.durability)) or ""), "This vendor repairs: click the anvil button.", ICON.repair)
+  elseif mine and mine.broken then
+    add("gear", "do", "Your weapon is broken", "It does not help you until you repair it, at any vendor with an anvil icon.", ICON.repair)
+  elseif #broken > 0 then
+    add("gear", "do", "Broken: " .. few(broken), ("Repair at any vendor with an anvil icon. Until then it does not help you: %s."):format(sentence(broken)), ICON.repair)
+  elseif j.durability and j.durability < 25 then
+    add("gear", "do", ("Gear at %d%% durability"):format(math.floor(j.durability)), "Repair at any vendor with an anvil icon before it breaks.", ICON.repair)
+  else
+    local weapon, made = oldWeapon(profile, s)
+    if weapon then
+      add("weapon", "do", ("%s made for level %d: you are %d"):format(WORD[weapon.kind] or "Weapon", made, s.level), weaponHint(weapon, made, s, j, options.data or {}),
+        ICON.weapon, tostring(weapon.id))
+      if not (options.putAway or {})["weapon " .. weapon.id] then return end
+    end
+    if #bare > 0 and s.level >= BARE_FROM then
+      add("bare", "do", "Nothing on: " .. few(bare), ("Any piece helps, and vendors sell plain ones. Empty: %s."):format(sentence(bare)), ICON.bare)
+    end
+  end
+end
+
+local function bagLines(add, j)
   if j.freeSlots and j.freeSlots <= 2 then
     add("bags", "do", j.freeSlots == 0 and "Bags full" or ("Bags nearly full (%d free)"):format(j.freeSlots), "Sell grey items at a vendor.", ICON.bags)
   end
@@ -617,14 +717,11 @@ local function emergencyLines(add, profile, s, j, options)
   end
 end
 
-local function vendorLines(add, j)
+local function bagSlotLines(add, j)
   if j.emptyBagSlots and j.emptyBagSlots > 0 then
     add(j.atVendor and "vendor" or "slots", j.atVendor and "do" or "info",
       j.emptyBagSlots == 1 and "A bag slot is empty" or (j.emptyBagSlots .. " bag slots are empty"),
       "Buy bags early: your backpack fills fast. Trade vendors and the auction house sell small bags for a few silver.", ICON.bags)
-  end
-  if j.atVendor and j.canRepair and j.durability and j.durability < 90 then
-    add("vendor", "do", ("Repair here (gear at %d%%)"):format(math.floor(j.durability)), "This vendor repairs: click the anvil button.", ICON.repair)
   end
 end
 
@@ -687,7 +784,7 @@ local function whereLine(add, profile, s, j, options)
   end
 end
 
--- s.journey = { xp = { cur, max, rested, resting }, talentPoints, durability (lowest %),
+-- s.journey = { xp = { cur, max, rested, resting }, talentPoints, durability (lowest %), worn (API.worn), refused(link), gearQuest,
 --   freeSlots, hasItem(name), race, riding (you can ride), twoSets (you have a second set of talents) }. Every field may be nil when the game won't say.
 -- options.putAway = { [key of a line] = true }: what the player does not want to see any more.
 -- Returns { xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon, why, key } }, away = { key } }:
@@ -702,12 +799,13 @@ function Engine.journey(profile, s, options)
   pointLines(add, s, j, options)
   trainerLines(add, profile, s, j, options)
   local xp = xpLines(add, s, j, options)
-  gearLines(add, j)
+  gearLines(add, profile, s, j, options)
+  bagLines(add, j)
   if j.supplies and s.level >= 5 then
     foodLines(add, profile, s, j, options)
     reagentLines(add, profile, s, j)
     emergencyLines(add, profile, s, j, options)
-    vendorLines(add, j)
+    bagSlotLines(add, j)
   end
   for _, line in ipairs(Engine.professionLines(j.professions, s.level, options)) do
     line.icon = line.icon or ICON.trainer

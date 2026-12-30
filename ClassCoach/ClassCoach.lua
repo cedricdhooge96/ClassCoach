@@ -523,7 +523,7 @@ function C.journeyData(now)
     readSupplies()
   end
   local talents = C.talentState
-  j = { at = now, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(),
+  j = { at = now, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(), worn = API.worn(), refused = API.pawnRefuses, gearQuest = API.hasGearQuest(),
     talentsSpent = talents and talents.have and talents.have.spent or nil, professions = API.professions(),
     race = API.race(), riding = API.riding(), twoSets = API.twoTalentSets(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
     legacy = C.legacyNow(now), oldRanks = C.oldRanks(), macros = newMacros(),
@@ -741,7 +741,7 @@ local function tick()
     view.status = Engine.advice(profile, s)
     view.statusKind = (s.manaLevel == "low" or (s.barPage and s.barPage ~= 1)) and "warn" or nil
   else
-    local missing = Engine.checklist(profile, s, { drinkAt = ClassCoachDB.drinkAt })
+    local missing = Engine.checklist(profile, s, { drinkAt = ClassCoachDB.drinkAt, putAway = ClassCoachCharDB.putAway })
     view.missing = missing
     if s.dead then
       view.status = "You are dead: walk to your body."

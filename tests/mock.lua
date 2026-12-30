@@ -326,6 +326,7 @@ function GetModifiedClick(action) return M.held[action] or "NONE" end
 -- This is the Forever client: its project id, and no functions from other versions.
 WOW_PROJECT_MAINLINE, WOW_PROJECT_CLASSIC, WOW_PROJECT_CAMELOT = 1, 2, 23
 WOW_PROJECT_ID = WOW_PROJECT_CAMELOT
+function GetInventoryItemBroken(_, slot) return P.broken ~= nil and P.broken[slot] == true end
 function GetInventoryItemDurability(slot) if slot == 16 and P.durability then return P.durability, 100 end end
 -- P.bag = { { id, count, class, sub, use } }: bag 0 holds everything
 C_Container = {
@@ -333,7 +334,7 @@ C_Container = {
   GetContainerNumSlots = function(bag) if bag == 0 then return #(P.bag or {}) end return P.bagSizes and P.bagSizes[bag] or 6 end,
   GetContainerItemInfo = function(bag, slot)
     local it = bag == 0 and P.bag and P.bag[slot]
-    if it then return { itemID = it.id, stackCount = it.count } end
+    if it then return { itemID = it.id, stackCount = it.count, hyperlink = "item:" .. it.id } end
   end,
 }
 function UnitCreatureFamily(u) if u == "pet" then return P.pet and P.pet.family end end   -- yours, so never hidden
@@ -519,12 +520,22 @@ function GetTotemInfo(slot)
   end
   return hidden(t == true)
 end
+-- The client takes an item's number or its link
+local function idOf(item) return tonumber(item) or tonumber(tostring(item):match("item:(%d+)")) or item end
 C_Item = {
   GetItemCount = function(id) return P.items[id] or 0 end,   -- by id or by name
   -- P.coldItems: the client just started and has no item data yet
+  -- P.itemData[id] = { name, level, min, quality }: an item a test made; without its level that part is not loaded yet
   GetItemInfo = function(id)
     if P.coldItems then return nil end
+    id = idOf(id)
+    local made = P.itemData and P.itemData[id]
+    if made then return made.name, "item:" .. id, made.quality, made.level, made.min end
     for _, it in ipairs(P.bag or {}) do if it.id == id then return it.name or ("item " .. id), "", 1, it.min or 1, it.min or 1 end end
+  end,
+  GetDetailedItemLevelInfo = function(id)
+    local made = not P.coldItems and P.itemData and P.itemData[idOf(id)]
+    if made and made.level then return made.level, false, made.level end
   end,
   PickupItem = function(id) M.cursor = { item = id } end,
   GetItemSpell = function(id) if P.coldItems then return nil end for _, it in ipairs(P.bag or {}) do if it.id == id then return it.use end end end,
@@ -540,12 +551,21 @@ C_Item = {
     }
   end,
   GetItemInfoInstant = function(id)
-    for _, it in ipairs(P.bag or {}) do if it.id == id then return id, "", "", "", 0, it.class, it.sub end end
+    for _, it in ipairs(P.bag or {}) do if it.id == id and it.class then return id, "", "", "", 0, it.class, it.sub end end
     local kind = P.itemClass and P.itemClass[id]   -- 2 (a weapon), or { 2, 15 } (a dagger), { 4, 6 } (a shield)
     if kind then return id, "", "", "", 0, type(kind) == "table" and kind[1] or kind, type(kind) == "table" and kind[2] or 0 end
   end,
 }
-function GetInventoryItemID(_, slot) return P.equipped[slot] end
+-- What a character always has on, unless a test takes it off (P.equipped[10] = false): chest, waist, legs, feet, wrists, hands, back.
+local CLOTHES = { [5] = 90005, [6] = 90006, [7] = 90007, [8] = 90008, [9] = 90009, [10] = 90010, [15] = 90015 }
+function GetInventoryItemID(_, slot)
+  if P.equipped[slot] == nil then return CLOTHES[slot] end
+  return P.equipped[slot] or nil
+end
+function GetInventoryItemLink(unit, slot)
+  local id = GetInventoryItemID(unit, slot)
+  return id and "item:" .. tostring(id) or nil
+end
 -- An action button holds a spell id, or { macro = name }.
 function GetActionInfo(slot)
   local a = P.actions[slot]

@@ -24,7 +24,7 @@ end
 local function where(o) local l = journey(o).lines[1]; return l and l.kind == "where" and l or { text = "", hint = "" } end
 
 -- 0. "Should I fight this?"
-local function threat(inGroup) return E.threat({ level = 15, inGroup = inGroup, target = { exists = true, hostile = true, level = 15, elite = true } }) end
+local function threat(inGroup) return E.threat({ level = 15, inGroup = inGroup, target = { exists = true, hostile = true, level = 15, elite = true } }, BARE) end
 check("an elite is not for you alone", threat(false) ~= nil and threat(false).text == "Elite enemy")
 check("with a group it is what you came for", threat(true) == nil, threat(true) and threat(true).text)
 

@@ -81,6 +81,10 @@ local function setup(level, opts)
   end
   M.player(world:player({ class = CLASS, className = className, level = level, mana = opts.mana, maxMana = 300, spells = spells, book = book,
     equipped = opts.wand and { [18] = 5240 } or {}, pet = opts.pet and {} or nil }))
+  -- all that can be wrong with the gear at once
+  M.P.equipped[10], M.P.itemClass = false, { [5240] = { 2, 19 } }
+  M.P.itemData = { [5240] = { name = "Old Wand", level = 1, min = 1, quality = 1 } }
+  M.P.durability = level % 2 == 0 and 10 or nil
   world:enter(function(key) return spells[idOf[key]] ~= nil end, idFor)
   world:bind(spells, idFor)
   M.P.buffs = { ["Well Fed"] = true }
@@ -88,6 +92,7 @@ local function setup(level, opts)
   ns.Panel.msgUntil = nil
   return spells
 end
+local GEAR, gearSaid = { gear = true, weapon = true, bare = true }, false
 local function look(level, opts, spells, where)
   local f = tick(ns)
   local tag = ("%s L%d %s wand=%s pet=%s mana=%d"):format(SPEC, level, where, tostring(opts.wand), tostring(opts.pet), opts.mana)
@@ -104,6 +109,12 @@ local function look(level, opts, spells, where)
   if not opts.wand then
     check(tag .. ": no Shoot without a wand", f.name.text ~= "Shoot" and not nextText(f):find("Shoot"), f.name.text)
   end
+  local gear = {}
+  for _, line in ipairs(ns.C.lastJourney and ns.C.lastJourney.lines or {}) do
+    if GEAR[line.what] or line.text:find("^Repair here") then gear[#gear + 1] = line.text end
+  end
+  check(tag .. ": one line about gear at most", #gear <= 1, table.concat(gear, " | "))
+  gearSaid = gearSaid or #gear > 0
   check(tag .. ": no error", ns.C.lastError == nil, ns.C.lastError)
   if ringNamed then
     ringNamed[f.name.text] = true
@@ -275,6 +286,7 @@ for i, build in ipairs(builds) do
   -- every level of the build players follow while leveling; of the others only the end matters
   for level = i == leveling and 1 or 40, 60, i == leveling and 1 or 10 do play(level) end
 end
+check("the lines about gear were there to count", gearSaid)
 check("no errors logged", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
 if os.getenv("SWEEP_PRINT") == "yes" then
   local last = {}
