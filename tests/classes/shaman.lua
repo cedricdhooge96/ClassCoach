@@ -169,7 +169,7 @@ target(nil)
 M.advance(3); tick(ns)
 check("journey: next milestone", journey(ns):find("At level 14: Cozy Sleeping Bag quest chain") ~= nil, journey(ns))
 M.P.level = 20; M.fire("PLAYER_LEVEL_UP", 20); M.advance(3); tick(ns)
-check("journey: class milestone due now", journey(ns):find("Water Totem quest and Ghost Wolf") ~= nil, journey(ns))
+check("journey: class milestone due now", journey(ns):find("Ghost Wolf and Totemic Recall") ~= nil, journey(ns))
 check("journey: a dungeon for your level", journey(ns):find("With a group: The Deadmines", 1, true) ~= nil, journey(ns))
 M.P.level = 12; M.fire("PLAYER_LEVEL_UP", 12); M.advance(3); tick(ns)
 
@@ -709,6 +709,11 @@ ns = shaman("Enhancement", 60, { talents = TALENTS, group = true })
 target(enemy({ elite = true })); line = play(ns, 8)
 check("60 in a group, before the pull: shield and all totems in one cast, nothing on the enemy", line:find("^Lightning Shield > Call of the Elements") ~= nil and not has(line, "Lightning Bolt"), line)
 check("60: Magma Totem is the Fire totem for a boss", use("fire") == "Magma Totem", use("fire"))
+target(enemy({ elite = true, yards = 3, inMelee = true })); M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); M.advance(1); local after = tick(ns).name.text
+check("...in the fight also over the totem that Call of the Elements put down", after == "Magma Totem", after)
+M.P.mana = M.P.maxMana * 0.4; M.readable.mana = true; M.advance(1); after = tick(ns).name.text
+check("...at half mana neither the ring nor the page asks for it", after ~= "Magma Totem" and use("fire") == "Searing Totem", after .. " / " .. use("fire"))
+M.readable.mana, M.P.mana = "rest", M.P.maxMana; over()
 M.P.totems = {}; M.advance(6); tick(ns)
 target(enemy({ elite = true, yards = 3, inMelee = true })); M.P.combat = true; M.P.mana = M.P.maxMana; M.fire("PLAYER_REGEN_DISABLED")
 line = play(ns, 12)
@@ -749,8 +754,19 @@ check("...unless its button lights up: then it is free", fc.name.text == "Chain 
 M.P.lit = nil; over()
 M.P.totems, M.P.cooldowns, M.P.mana, M.P.group = {}, {}, M.P.maxMana, true; M.advance(130); tick(ns)
 target(enemy({ yards = 18, elite = true })); group(ns, 4); line = play(ns, 9, { stays = true })
-starts("Elemental 60, a pack: Magma Totem, Lightning Mastery, Chain Lightning again and again", line,
-  "Magma Totem > Lightning Mastery > Chain Lightning > Chain Lightning > Chain Lightning")
+starts("Elemental 60, a pack far away: Lightning Mastery, Chain Lightning again and again", line,
+  "Searing Totem > Lightning Mastery > Chain Lightning > Chain Lightning > Chain Lightning")
+line = line .. " > " .. play(ns, 25, { stays = true })
+check("...and no Magma Totem or Fire Nova, which would hit nothing", not has(line, "Magma Totem") and not has(line, "Fire Nova") and use("fire") == "Searing Totem", line)
+M.P.target.yards, M.P.target.inMelee, M.P.mana, M.readable.mana = 3, true, M.P.maxMana, true; M.advance(1); fc = tick(ns)
+check("...next to them: Magma Totem, also over the Searing Totem", fc.name.text == "Magma Totem" and use("fire") == "Magma Totem", fc.name.text)
+M.P.cooldowns[id["Chain Lightning"]], M.P.cooldowns[id["Fire Nova"]] = nil, M.now + 20
+cast(id["Magma Totem"]); M.P.mana = M.P.maxMana * 0.4; M.advance(1); fc = tick(ns)
+check("...at half mana no Chain Lightning outside Lightning Mastery", fc.name.text ~= "Chain Lightning" and fc.name.text ~= "Magma Totem", fc.name.text)
+M.P.mana = M.P.maxMana * 0.15; M.P.target.yards, M.P.target.inMelee = 18, false; M.advance(3); fc = tick(ns)
+check("...at low mana the bolt his key casts, not a walk into the pack", fc.name.text == "Lightning Bolt" and ns.C.lastView.chain[1].rank == nil, fc.name.text)
+check("...and the line below says the same", ns.C.profile.advice.low(ns.C.lastState):find("only Lightning Bolt", 1, true) ~= nil)
+M.readable.mana = "rest"
 check("Elemental in a group: Strength of Earth and Windfury for the others", use("earth") == "Strength of Earth Totem" and use("air") == "Windfury Totem")
 over(); noErrors("Elemental 60")
 
@@ -784,9 +800,12 @@ check("...and never a spell on the enemy", not (has(line, "Flame Shock") or has(
 check("...the healing order names what you know", ns.C.profile.filler[1].why(ns.C.lastState):find("Chain Heal, first on the one with Riptide", 1, true) ~= nil)
 M.P.mana = M.P.maxMana * 0.7; M.readable.mana = true; M.P.cooldowns = { [id["Riptide"]] = M.now + 8 }; M.advance(1); fc = tick(ns)
 check("...less than four fifths of your mana left: Mana Tide Totem", fc.name.text == "Mana Tide Totem", fc.name.text)
+target(tank); M.advance(1); fc = tick(ns)
+check("...also with the tank targeted, where a heal always fits", fc.name.text == "Mana Tide Totem", fc.name.text)
+target(nil); M.advance(1); tick(ns)
 cast(id["Mana Tide Totem"]); M.P.cooldowns[id["Mana Tide Totem"]] = M.now + 300; M.advance(13); M.P.cooldowns[id["Riptide"]] = M.now + 8; fc = tick(ns)
 check("...and when it is gone, Mana Spring Totem again", fc.name.text == "Mana Spring Totem", fc.name.text)
-M.readable.mana = "rest"
+M.readable.mana = "rest"; cast(id["Mana Spring Totem"])
 M.P.cooldowns[id["Riptide"]] = nil; target(tank); M.advance(1); fc = tick(ns)
 check("the tank targeted: Riptide on him", fc.name.text == "Riptide", fc.name.text)
 cast(id["Riptide"]); M.P.cooldowns[id["Riptide"]] = M.now + 8; M.advance(1); fc = tick(ns)
@@ -794,7 +813,30 @@ check("...then Healing Wave, with the others for when they fit better", fc.name.
 local swift
 for _, m in ipairs(ns.Engine.macros(ns.C.profile, ns.C.lastState)) do if m.name == "CC Swift Heal" then swift = m.body end end
 check("CC Swift Heal: Nature's Swiftness, then Healing Wave", swift == "#showtooltip Nature's Swiftness\n/cast Nature's Swiftness\n/cast Healing Wave", tostring(swift))
-over(); M.P.party = nil; noErrors("Restoration 45")
+over(); target(tank); M.advance(2); fc = tick(ns)
+check("the tank targeted before the pull: no Riptide, and the heal only when he is hurt", fc.name.text == "Healing Wave" and fc.why.text:find("^When he is hurt") ~= nil, fc.name.text .. " / " .. fc.why.text)
+M.P.party, M.P.group = nil, nil; M.advance(2); fc = tick(ns)
+check("alone, somebody walks by: no heal", fc.name.text ~= "Healing Wave" and fc.name.text ~= "Riptide", fc.name.text)
+check("the Fire totem of a healer is Searing Totem, as on the ring", use("fire") == "Searing Totem")
+target(nil); noErrors("Restoration 45")
+
+-- An empty totem set: with nobody targeted it asked for Call of the Elements for ever
+ns = shaman("Enhancement", 22, { group = true })
+local calls = 0
+for _ = 1, 20 do if tick(ns).name.text == "Call of the Elements" then calls = calls + 1; cast(id["Call of the Elements"]) end M.advance(2) end
+check("Call of the Elements, nobody targeted: not asked for again and again", calls <= 1, tostring(calls))
+
+-- Alone a set of 5-minute totems is for a full bar
+ns = shaman("Enhancement", 40, { talents = TALENTS })
+M.P.mana = M.P.maxMana * 0.62; M.advance(3); target(enemy()); line = play(ns, 6)
+check("alone, not enough mana for a new set at every enemy: only Searing Totem", has(line, "Searing Totem") and not has(line, "Strength of Earth Totem") and not has(line, "Windfury Totem"), line)
+over()
+
+-- The totem quests stay on the list until they are done
+ns = shaman("Enhancement", 13)
+check("13, the Fire totem is there: no word about its quest", not journey(ns):find("Fire Totem quest", 1, true), journey(ns))
+SPELL["Searing Totem"].level = 61; ns = shaman("Enhancement", 13); SPELL["Searing Totem"].level = 10
+check("13, without it: still on the list", journey(ns):find("Fire Totem quest", 1, true) ~= nil, journey(ns))
 
 -- What the coach says after a fight ----------------------------------------
 local function tip(spec, level, f, state)
@@ -810,7 +852,8 @@ local function says(what, said, word) check("tip: " .. what, word and said ~= ni
 says("Stormstrike forgotten", tip("Enhancement", 40, { duration = 30, castCount = { Stormstrike = 1 } }), "Stormstrike")
 says("nothing after a good fight", tip("Enhancement", 40, { duration = 30, castCount = { Stormstrike = 4, ["Earth Shock"] = 3, ["Fire Nova"] = 2 } }))
 says("bolts up close", tip("Enhancement", 40, { duration = 30, castCount = { Stormstrike = 4, ["Lightning Bolt"] = 4 } }), "swing")
-says("a burn in a short fight", tip("Enhancement", 16, { duration = 6, castCount = { ["Flame Shock"] = 1 } }), "Flame Shock needs time")
+says("a burn in a short fight", tip("Enhancement", 16, { duration = 6, castCount = { ["Flame Shock"] = 1 } }, { killTime = 9 }), "Flame Shock needs time")
+says("...but not while the ring itself does not know how long your fights last", tip("Enhancement", 16, { duration = 6, castCount = { ["Flame Shock"] = 1 } }))
 says("no burn in a long fight", tip("Elemental", 40, { duration = 30, castCount = { ["Lightning Mastery"] = 1 } }), "Flame Shock early")
 says("the burn cast too early", tip("Elemental", 40, { duration = 30, castCount = { ["Flame Shock"] = 5 } }), "too early")
 says("Lightning Mastery left unused", tip("Elemental", 40, { duration = 50, castCount = { ["Flame Shock"] = 3 } }), "Lightning Mastery")

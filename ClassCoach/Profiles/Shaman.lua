@@ -82,26 +82,33 @@ local function airTotem(melee)
   end
 end
 
--- Totems before the fight. The 5-minute ones only on plenty of mana. In a group one cast drops all four
--- (3 seconds, which nobody hits you in); alone one by one, as Icy Veins says: each is instant.
+-- Totems before the fight. In a group one cast drops all four (3 seconds, which nobody hits you in); alone one
+-- by one, as Icy Veins says: each is instant.
+-- Alone the 5-minute ones ask for more mana than "high": a set for every enemy on the road ends in a drink after each. The
+-- guides differ: Icy Veins drops a fresh set at every place, Warcraft Tavern and Maxroll leave out what you walk away from. 70% is our own.
+local function freshSet(s) return s.inGroup or (s.manaPct or 100) >= 70 end
+local function forFive(what)
+  return function(s) return what .. ", for 5 minutes" .. (solo(s) and ": fight the next enemies here too." or ".") end
+end
 local function noTotem(s, element) return not s:totemUp(element) and s:sinceCast("Call of the Elements") > 5 end
 local function totemsFirst(melee)
   local earth, air = earthTotem(melee), airTotem(melee)
   local function when(element, pick, key)
-    return function(s) return noTotem(s, element) and (not pick or pick(s) == key) end
+    return function(s) return noTotem(s, element) and freshSet(s) and (not pick or pick(s) == key) end
   end
   return {
+    -- Only with an enemy targeted: the plan for the next pull does not remember this cast, and would ask for it again and again.
     { spell = "Call of the Elements", mana = "high",
       when = function(s)
-        return s.inGroup and not (s:totemUp("earth") or s:totemUp("water") or s:totemUp("air")) and s:sinceCast("Call of the Elements") > 60
-      end, why = "One cast drops the four totems you chose for it." },
+        return s.inGroup and s.target.exists and not (s:totemUp("earth") or s:totemUp("water") or s:totemUp("air")) and s:sinceCast("Call of the Elements") > 60
+      end, why = "One cast drops the four totems you chose on the totem bar." },
     { spell = "Strength of Earth Totem", mana = "high", when = when("earth", earth, "Strength of Earth Totem"),
-      why = "Stronger swings, for 5 minutes." },
+      why = forFive("Stronger swings") },
     { spell = "Stoneskin Totem", mana = "high", when = when("earth", earth, "Stoneskin Totem"),
-      why = "Enemies hurt you less, for 5 minutes." },
+      why = forFive("Enemies hurt you less") },
     { spell = "Windfury Totem", mana = "high", when = when("air", air, "Windfury Totem"),
-      why = "Extra swings for everybody who fights up close, for 5 minutes." },
-    { spell = "Mana Spring Totem", mana = "high", when = when("water"), why = "Mana back every few seconds, for 5 minutes." },
+      why = forFive("Extra swings up close") },
+    { spell = "Mana Spring Totem", mana = "high", when = when("water"), why = forFive("Mana back every few seconds") },
     { spell = "Healing Stream Totem", mana = "high",
       when = function(s) return s.inGroup and noTotem(s, "water") and not s:known("Mana Spring Totem") end,
       why = "Heals your group a little all the time, for 5 minutes." },
@@ -123,6 +130,8 @@ local SHIELD_AGAIN = { spell = "Water Shield", when = function(s) return s:buffL
   why = "Your shield is gone: it is free and gives mana back." }
 
 -- Levels 1 to 9 alone are the same for every spec: nobody has a talent yet.
+-- One shock for each enemy until 20, because before Shamanistic Focus a shock is a big part of the mana: wowfdb, and
+-- ConquestCapped (it refuses programs, so it is not in `sources`). Icy Veins shocks every time it is ready.
 local EARLY = {
   { spell = "Earth Shock", maxLevel = 9, mana = "medium", when = function(s) return solo(s) and s:castsOnTarget("Earth Shock") == 0 end,
     why = "One shock for each enemy, then let your weapon do the work." },
@@ -136,19 +145,29 @@ local STONECLAW = { spell = "Stoneclaw Totem", mana = "medium",
   when = function(s) return solo(s) and s:enemies() >= 2 and s:sinceCast("Stoneclaw Totem") > s.fightTime end,
   why = "Two on you: this totem draws them off for a moment." }
 
-local function magma(s) return s:enemies() >= 3 and s:known("Magma Totem") and s.manaLevel == "high" end
+-- It burns 8 yards around itself and lands at your feet: in a fight only when you stand at the enemy.
+local function canMagma(s) return s.manaLevel == "high" and (not s.inCombat or s.inMelee ~= false) end
+-- `now`: the spec's rule, the same one its Fire totem choice goes by, or the ring and that page tell two stories.
+-- Also over a Searing Totem that stands: in a group Call of the Elements puts one down before the pull.
+local function magmaTotem(now)
+  return { spell = "Magma Totem",
+    when = function(s) return now(s) and (not s:totemUp("fire") or s:sinceCast("Magma Totem") > 20 + 10 * (s:talent("Trial by Fire") or 0)) end,
+    why = "It burns everything close around it: put it next to the enemies." }
+end
 local SEARING = { spell = "Searing Totem", mana = "medium", when = function(s) return not s:totemUp("fire") and lives(s, 10) end,
   why = "It shoots the enemy for you, and costs little." }
 
+-- Nobody's health can be read: not for somebody who only walks by.
+local function mayNeedHeal(s) return s.inCombat or s.inGroup end
 local HEAL_FRIEND = {
-  { spell = "Healing Wave", when = function(s) return s.inCombat or s.inGroup end,
+  { spell = "Healing Wave", when = mayNeedHeal,
     why = function(s)
       return "Heals the player you clicked, when he is hurt." .. (s:known("Lesser Healing Wave") and " In a hurry: Lesser Healing Wave." or "")
     end },
 }
 
--- melee: which spec asks
-local function choices(melee)
+-- melee: you live off your own swings. magma: function(s), when Magma Totem is the Fire totem (none: never by itself)
+local function choices(melee, magma)
   local weapon = {
     id = "weapon", name = "weapon buff", kind = "weapon",
     of = { "Rockbiter Weapon", "Flametongue Weapon", "Frostbrand Weapon", "Windfury Weapon" },
@@ -203,12 +222,14 @@ local function choices(melee)
       note = "One totem of each element stands at a time. Walk too far away and it is gone." },
     { id = "fire", name = "Fire totem", kind = "info", of = { "Searing Totem", "Magma Totem" },
       pick = function(s)
-        if magma(s) or melee and s.level >= 60 and tough(s) then return "Magma Totem", "It burns everything around it." end
+        if magma and magma(s) then return "Magma Totem", "It burns everything around it." end
         return "Searing Totem", "It shoots one enemy, and costs little."
       end,
       rows = {
         { "Searing Totem", "One or two enemies: it shoots them for you, and costs little." },
-        { "Magma Totem", melee and "Three or more enemies, and mana to spare. At level 60 also on a boss." or "Three or more enemies, and mana to spare." },
+        { "Magma Totem", melee and "Three or more enemies, and mana to spare. At level 60 also on a boss."
+          or magma and "Three or more enemies that stand next to you, and mana to spare."
+          or "It costs a lot: only for three or more enemies, when nobody needs a heal." },
       },
       note = "Fire Nova bursts from your Fire totem: put it next to the enemies." },
     { id = "water", name = "Water totem", kind = "info", of = { "Mana Spring Totem", "Healing Stream Totem", "Poison Cleansing Totem" },
@@ -282,18 +303,25 @@ local REACT = {
 }
 local TRAVEL = { { "Call of the Elements" }, { "Totemic Recall" }, { "Ghost Wolf" }, { "book:Ancestral Spirit" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } }
 
+local function learned(key) return function(s) return s:known(key) end end
+-- The totem quests stay on the list until they are done. The one for Air teaches no spell, so nobody can see that it is.
 local MILESTONES = {
   { level = 1, text = "Rockbiter Weapon", hint = "10 copper at your trainer: your weapon hits harder for an hour. Buy it before anything else." },
-  { level = 4, text = "Earth Totem quest", hint = "Your trainer starts it. Without that totem in your bags no Earth totem works." },
-  { level = 10, text = "Fire Totem quest", hint = "Your trainer starts it. The enemies at the end are about level 14: go at 12, or bring a friend." },
-  { level = 20, text = "Water Totem quest and Ghost Wolf", hint = "A long trip, so do it bit by bit and finish by level 26. Ghost Wolf makes you run faster." },
+  { level = 4, text = "Earth Totem quest", hint = "Your trainer starts it. Without that totem in your bags no Earth totem works.", done = learned("Stoneskin Totem") },
+  { level = 10, text = "Fire Totem quest", done = learned("Searing Totem"),
+    hint = "Your trainer starts it. A fight waits at the end. Too hard? Come back two levels later, or bring a friend." },
+  { level = 20, text = "Water Totem quest", done = learned("Healing Stream Totem"),
+    hint = "Your trainer starts it. A long trip: do it bit by bit and finish by level 26, for the totem that gives mana back." },
+  { level = 20, text = "Ghost Wolf and Totemic Recall", hint = "The wolf runs faster. Moving on? Totemic Recall takes your totems back and returns a quarter of their mana." },
   { level = 30, text = "Air Totem quest", hint = "Your trainer starts it, and it is short. Carry an Ankh from now on: with it you can stand up again after you die." },
   { level = 40, text = "Mail armor and a second specialization", hint = "Mail protects better than leather. A second set of talents lets you fight alone and heal in dungeons." },
-  { level = 50, text = "Class quest for the Sunken Temple", hint = "Ask your trainer. Do it together with a visit to that dungeon." },
+  { level = 50, text = "Class quest for the Sunken Temple",
+    hint = "It starts with Bath'rah in the Alterac Mountains. Horde: a trainer in a capital city sends you. Do it when you go to that dungeon anyway." },
 }
 
-local function source(site, for_, updated, url) return { site = site, for_ = for_, read = "2026-12-27", updated = updated, url = url } end
+local function source(site, for_, updated, url) return { site = site, for_ = for_, read = "2026-12-30", updated = updated, url = url } end
 local ICY = "https://www.icy-veins.com/wow-forever/"
+local WOWFDB = "https://wowfdb.com/classes/shaman/"
 local SOURCES = {
   source("Blizzard", "what changed", "2026-12-18", "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"),
   source("foreverchanges.pro", "spells, levels and costs", "2026-12-22", "https://foreverchanges.pro/spellbook/shaman"),
@@ -321,6 +349,7 @@ local function flameShock(s)
   return s:castsOnTarget("Flame Shock") == 0 and (s.level >= 20 or s:castsOnTarget("Earth Shock") == 0) and s:sinceCast("Stormstrike") > 12
 end
 local function shocks(s) return s:castsOnTarget("Earth Shock") + s:castsOnTarget("Flame Shock") end
+local function magma(s) return canMagma(s) and (s:enemies() >= 3 or s.level >= 60 and tough(s)) end
 local function maelstrom(s) return (s:talent("Maelstrom Weapon") or 0) > 0 end
 
 ns.RegisterProfile({
@@ -332,6 +361,8 @@ ns.RegisterProfile({
     source("Icy Veins", "leveling", "2026-12-07", ICY .. "enhancement-shaman-leveling"),
     source("Icy Veins", "rotation", "2026-12-07", ICY .. "enhancement-shaman-melee-dps-pve-rotation-cooldowns-abilities"),
     source("Warcraft Tavern", "rotation", nil, "https://www.warcrafttavern.com/forever/guides/enhancement-shaman/"),
+    source("wowfdb", "leveling", "2026-12-29", WOWFDB .. "enhancement/leveling/"),
+    source("wowfdb", "rotation", "2026-12-29", WOWFDB .. "enhancement/rotation/"),
   }, SOURCES),
   spells = Kit.spells(SPELLS, {
     ["Stormstrike"] = { core = true, melee = true, harm = true },
@@ -339,11 +370,15 @@ ns.RegisterProfile({
   }),
 
   opener = list(SHIELD_FIRST, totemsFirst(true), {
-    { spell = "Lightning Bolt", rank = 1, why = "The weakest bolt is enough: it only has to bring the enemy to you." },
+    -- the ring shows the key of the strongest rank: so the text names the macro
+    { spell = "Lightning Bolt", rank = 1,
+      why = function(s)
+        local bolt = s.spells["Lightning Bolt"]
+        return bolt.lowest and bolt.lowest ~= bolt.id and "Bring the enemy to you. The weakest rank is enough: the macro CC Pull casts that one." or "It brings the enemy to you."
+      end },
   }),
   priority = list({
-    { spell = "Magma Totem", mana = "high",
-      when = function(s) return not s:totemUp("fire") and (magma(s) or s.level >= 60 and tough(s)) end, why = "It burns everything around it: put it next to the enemies." },
+    magmaTotem(magma),
     { spell = "Fire Nova", enemies = 3, mana = "high", when = function(s) return s:totemUp("fire") end,
       why = "Three or more: it hits everything around your Fire totem." },
     -- Icy Veins and Maxroll: less anger than Earth Shock
@@ -378,7 +413,7 @@ ns.RegisterProfile({
       end },
   },
   support = HEAL_FRIEND,
-  choices = choices(true),
+  choices = choices(true, magma),
   checklist = CHECKLIST,
 
   advice = {
@@ -393,7 +428,7 @@ ns.RegisterProfile({
     function(f, s)
       local count = n(f, "Earth Shock") + n(f, "Flame Shock")
       if s.level < 20 and solo(s) and not f.elite and f.targets == 1 and count >= 2 and (f.endPct or 100) < 60 then
-        return ("%d shocks on one enemy. Before level 20 one is enough: your swings are free."):format(count)
+        return ("%d shocks on one enemy. Before level 20 your mana lasts longer with one: your swings are free."):format(count)
       end
     end,
     function(f, s)
@@ -407,7 +442,9 @@ ns.RegisterProfile({
         return "A bolt cast up close costs you a swing. One Lightning Bolt to pull is enough."
       end
     end,
-    function(f)
+    -- while your usual kill time is unknown the ring asks for these itself
+    function(f, s)
+      if not s.killTime then return nil end
       local key = n(f, "Flame Shock") > 0 and "Flame Shock" or n(f, "Searing Totem") > 0 and "Searing Totem"
       if key and f.duration < 8 then return key .. " needs time to pay off, and this fight was short. Keep it for tougher enemies." end
     end,
@@ -464,14 +501,17 @@ ns.RegisterProfile({
 -- Elemental: bolts from far away. Since 7 December the talent Call of Thunder halves their cost.
 ---------------------------------------------------------------------------
 
+local function packMagma(s) return canMagma(s) and s:enemies() >= 3 end
+
 ns.RegisterProfile({
   class = "SHAMAN", spec = "Elemental", role = "damage",
   freeDamage = "your melee swings",
-  mana = { low = 25, medium = 50 },   -- ConquestCapped: Chain Lightning while you have more than half
+  mana = { low = 25, medium = 50 },   -- for Chain Lightning, below
   sources = list({
     source("Icy Veins", "leveling", "2026-11-20", ICY .. "elemental-shaman-leveling"),
     source("Icy Veins", "rotation", "2026-11-07", ICY .. "elemental-shaman-ranged-dps-pve-rotation-cooldowns-abilities"),
     source("Warcraft Tavern", "rotation", nil, "https://www.warcrafttavern.com/forever/guides/elemental-shaman/"),
+    source("wowfdb", "rotation", "2026-12-29", WOWFDB .. "elemental/rotation/"),
   }, SOURCES),
   spells = Kit.spells(SPELLS, {
     ["Lightning Mastery"] = { buff = 15 },
@@ -482,35 +522,39 @@ ns.RegisterProfile({
   }),
   priority = list({
     SHIELD_AGAIN,
-    { spell = "Magma Totem", mana = "high", when = function(s) return not s:totemUp("fire") and magma(s) end,
-      why = "Three or more: it burns everything around it." },
+    magmaTotem(packMagma),
     SEARING,
     STONECLAW,
     { spell = "Lightning Mastery", enemies = 2, when = function(s) return s:known("Chain Lightning") end,
       why = "Several enemies: for 15 seconds Chain Lightning is ready again at once." },
-    { spell = "Chain Lightning", enemies = 2, mana = "medium", why = "It jumps from one enemy to the next." },
-    { spell = "Fire Nova", enemies = 3, mana = "medium", when = function(s) return s:totemUp("fire") end,
+    -- above half your mana (ConquestCapped alone, see EARLY), and in Lightning Mastery, whose 15 seconds are for this. Maxroll: always
+    { spell = "Chain Lightning", enemies = 2, mana = "medium",
+      when = function(s) return s.manaLevel == "high" or (s:buffLeft("Lightning Mastery") or 0) > 0 end, why = "It jumps from one enemy to the next." },
+    -- it bursts 10 yards around the totem, which stands where you stand: from far away it hits nothing
+    { spell = "Fire Nova", enemies = 3, mana = "medium", when = function(s) return s:totemUp("fire") and s.inMelee ~= false end,
       why = "Three or more: it hits everything around your Fire totem." },
   }, EARLY, {
     { spell = "Flame Shock", mana = "medium", when = function(s) return not s:debuffUp("Flame Shock") and lives(s, 12) end,
       why = "It keeps burning while you cast. Again only when it has run out." },
-    -- one enemy: more bolts, not Chain Lightning, which costs nearly twice as much for a little more damage
+    -- one enemy: more bolts, not Chain Lightning, which costs more than twice as much for about half as much damage again
     { spell = "Lightning Mastery", when = function(s) return lives(s, 15) end, why = "Faster bolts for 15 seconds. Use it often: it is back in 2 minutes." },
     { spell = "Chain Lightning", when = function(s) return s:lit("Chain Lightning") == true end, why = "It lights up: this one is free." },
     { spell = "Lightning Bolt", mana = "medium", when = function(s) return s.level >= 10 or s.inGroup end, why = "Your main spell: keep casting it." },
   }),
   filler = {
-    -- no guide says what a caster in a group does without mana. Rank 1 costs next to nothing since the change of 7 December.
-    { spell = "Lightning Bolt", rank = 1, minLevel = 30, when = function(s) return s.inGroup end, why = "Mana low: the weakest bolt costs next to nothing." },
+    -- No guide says what a caster in a group does on low mana. Not swings: that sends him into the pack.
+    { spell = "Lightning Bolt", when = function(s) return s.inGroup end, why = "Mana low: only this one, from where you stand." },
     { label = "Melee", why = "Swings cost nothing, and your mana comes back." },
   },
   support = HEAL_FRIEND,
-  choices = choices(false),
+  choices = choices(false, packMagma),
   checklist = CHECKLIST,
 
   advice = {
-    low = "Mana low: let your weapon finish it, then drink.",
-    medium = function(s) return s.level >= 10 and "Mana half: Lightning Bolt, and nothing expensive on one enemy." or "Mana half: let your weapon do the work." end,
+    low = function(s) return s.inGroup and "Mana low: only Lightning Bolt now. Drink after the fight." or "Mana low: let your weapon finish it, then drink." end,
+    medium = function(s)
+      return s:known("Flame Shock") and "Mana half: Flame Shock and Lightning Bolt, nothing else on one enemy." or "Mana half: let your weapon do the work."
+    end,
   },
   tips = {
     function(f, s)
@@ -588,6 +632,18 @@ local function healOrder(s)
   return "Click the player who is hurt and cast Healing Wave."
 end
 
+-- In `priority` and in `support`: a healer fights with a friend targeted, and then only `support` is looked at.
+-- The guides: at about 80%, or some of it is wasted. Not in the first seconds: a short fight does not need it.
+local MANA_TIDE = { spell = "Mana Tide Totem",
+  when = function(s)
+    if not s.inGroup or not s.inCombat or s.fightTime < 10 then return false end
+    if s.manaPct then return s.manaPct <= 80 end
+    return s.manaLevel ~= "high"
+  end, why = "Mana back for the whole group. Do not wait until you are empty." }
+local SPRING_AGAIN = { spell = "Mana Spring Totem", mana = "medium",
+  when = function(s) return s.inGroup and s.inCombat and not s:totemUp("water") and s:sinceCast("Mana Tide Totem") < 60 end,
+  why = "Mana Tide Totem is gone: put this one back." }
+
 ns.RegisterProfile({
   class = "SHAMAN", spec = "Restoration", role = "heal",
   freeDamage = "your melee swings",
@@ -611,20 +667,11 @@ ns.RegisterProfile({
   }),
   priority = list({
     SHIELD_AGAIN,
-    -- the guides: at about 80%, or some of it is wasted. Not in the first seconds: a short fight does not need it
-    { spell = "Mana Tide Totem",
-      when = function(s)
-        if not s.inGroup or s.fightTime < 10 then return false end
-        if s.manaPct then return s.manaPct <= 80 end
-        return s.manaLevel ~= "high"
-      end, why = "Mana back for the whole group. Do not wait until you are empty." },
+    MANA_TIDE,
     { spell = "Riptide", mana = "medium", when = function(s) return s.inGroup end, why = "Every 8 seconds, on the player who is hit the most: usually the tank." },
-    { spell = "Mana Spring Totem", mana = "medium",
-      when = function(s) return s.inGroup and not s:totemUp("water") and s:sinceCast("Mana Tide Totem") < 60 end,
-      why = "Mana Tide Totem is gone: put this one back." },
-  }, {
-    { spell = "Stoneclaw Totem", mana = "medium", when = STONECLAW.when, why = STONECLAW.why },
-    { spell = "Searing Totem", mana = "medium", when = SEARING.when, why = SEARING.why },
+    SPRING_AGAIN,
+    STONECLAW,
+    SEARING,
     { spell = "Chain Lightning", enemies = 2, mana = "high", when = solo, why = "It jumps from one enemy to the next." },
     { spell = "Fire Nova", enemies = 3, mana = "high", when = function(s) return solo(s) and s:totemUp("fire") end,
       why = "Three or more: it hits everything around your Fire totem." },
@@ -638,10 +685,13 @@ ns.RegisterProfile({
     { label = "Melee", why = "Your swings cost nothing. Save your mana for a heal." },
   },
   support = {
-    { spell = "Riptide", when = function(s) return s:hotLeft("Riptide") < 2 end, why = "It heals him for 15 seconds, and makes Chain Heal on him stronger." },
-    { spell = "Healing Wave",
+    -- not Water Shield: a buff in this list is booked on the friend, and would be asked for without end
+    MANA_TIDE,
+    { spell = "Riptide", when = function(s) return s.inCombat and s:hotLeft("Riptide") < 2 end, why = "It heals him for 15 seconds, and makes Chain Heal on him stronger." },
+    SPRING_AGAIN,
+    { spell = "Healing Wave", when = mayNeedHeal,
       why = function(s)
-        return "Your main heal." .. (s:known("Chain Heal") and s.inGroup and " Several hurt: Chain Heal." or "")
+        return "When he is hurt: your main heal." .. (s:known("Chain Heal") and s.inGroup and " Several hurt: Chain Heal." or "")
           .. (s:known("Lesser Healing Wave") and " Nearly dead: Lesser Healing Wave." or "")
       end },
   },
@@ -665,7 +715,7 @@ ns.RegisterProfile({
     end,
     function(f, s)
       if s.inGroup and n(f, "Lesser Healing Wave") > n(f, "Healing Wave") and (f.endPct or 100) < 40 then
-        return "Lesser Healing Wave costs about twice as much for the same healing. Keep it for danger."
+        return "Lesser Healing Wave costs more mana for the same healing. Keep it for danger."
       end
     end,
     function(f, s)
