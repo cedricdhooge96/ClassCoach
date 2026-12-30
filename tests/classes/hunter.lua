@@ -433,6 +433,12 @@ check("tip: the big cooldowns", (tip({ elite = true, castCount = ROUND }) or "")
 check("tip: extra enemies that came at you say nothing about your first shot", not (tip({ swings = 4, targets = 3, castCount = ROUND }) or ""):find("reached you", 1, true))
 check("tip: Arcane Shot only when the ring did not ask for it", tip({ startPct = 100, endPct = 15, castCount = { ["Serpent Sting"] = 2, ["Summon Hawk"] = 2, ["Arcane Shot"] = 4 } }) == nil
   and (tip({ startPct = 40, endPct = 15, castCount = { ["Serpent Sting"] = 2, ["Summon Hawk"] = 2, ["Arcane Shot"] = 4 } }) or ""):find("Arcane Shot", 1, true) ~= nil)
+login("Beast Mastery", 8)
+local spent = { duration = 30, castCount = { ["Arcane Shot"] = 9, ["Serpent Sting"] = 5 }, spent = 192, spentBy = {}, targets = 5, most = 1, endPct = 35, swings = 3, missed = 0, missedBy = {},
+  casts = { { name = "Arcane Shot", count = 9, mana = 117 }, { name = "Serpent Sting", count = 5, mana = 75 } } }
+check("Arcane Shot at half mana is what the ring asks for: never too much", not table.concat(ns.Engine.report(ns.C.profile, spent, s()).tips, " "):find("Most of your mana", 1, true))
+check("no pet yet: nobody talks about it", ns.C.profile.freeDamage(setmetatable({ hasPet = false }, { __index = s() })) == "your free shots")
+login("Beast Mastery", 60, { talents = BM })
 check("a good fight: no tip", tip({ castCount = ROUND }) == nil, tip({ castCount = ROUND }))
 check("no errors", T.errors() == 0 and ns.C.lastError == nil, ns.C.lastError)
 C_Spell.IsSpellInRange = inRange

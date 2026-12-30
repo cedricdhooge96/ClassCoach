@@ -30,7 +30,7 @@ local SPELLS = {
   -- damage over time, so that it is left out on an enemy that will not live to take it. `core`: with several
   -- enemies it should take most of your mana, and the report cannot tell how many there were
   ["Consecration"]    = { harm = true, debuff = 8, core = true },
-  ["Exorcism"]        = { harm = true, cdTime = shorter(15, "Purifying Power", 2.5) },
+  ["Exorcism"]        = { core = true, harm = true, cdTime = shorter(15, "Purifying Power", 2.5) },
   ["Hammer of Justice"] = { harm = true, cdTime = shorter(60, "Improved Hammer of Justice", 5) },
   ["Divine Protection"] = { self = true, cdTime = shorter(300, "Sacred Duty", 30) },
   ["Divine Shield"]     = { self = true, cdTime = shorter(300, "Sacred Duty", 30) },
@@ -550,7 +550,7 @@ do
     spells = Kit.spells(SPELLS, {
       [FURY] = { buff = 30, one = "seal", core = true },
       ["Righteous Fury"]  = { buff = 1800 },
-      ["Holy Shield"]     = { buff = 10 },
+      ["Holy Shield"]     = { core = true, buff = 10 },
       ["Swift Judgement"] = { harm = true, needsOne = "seal", offGcd = true },
       ["Templar's Bulwark"] = { self = true, cdTime = shorter(300, "Sacred Duty", 30) },
       ["Hammer of Wrath"] = { harm = true, proc = true },

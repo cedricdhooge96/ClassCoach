@@ -466,6 +466,10 @@ ns = login("Retribution", 60, { spells = { "Holy Shock" } })
 check("the Holy Shock build wants a fast weapon", not T.journey(ns):find("two-handed", 1, true), T.journey(ns))
 ns = login("Protection", 30, { hands = "shield" })
 check("a tank with several enemies", report({ castCount = good, targets = 3 }):find("Consecration", 1, true) ~= nil)
+for key, what in pairs({ ["Holy Shield"] = "every time it is ready", ["Exorcism"] = "against undead" }) do
+  local said = report({ castCount = { Judgement = 3, ["Holy Strike"] = 2, [key] = 2 }, casts = { { name = key, count = 2, mana = 90 } }, spent = 130, endPct = 35 })
+  check(key .. ", " .. what .. ": never too much", not said:find("Use it less", 1, true), said)
+end
 ns = login("Holy", 45, { group = true, spells = { "Holy Shock", "Light's Vigil" } })
 check("Light's Vigil wants Holy Shock", report({ castCount = { ["Light's Vigil"] = 2 } }):find("same player", 1, true) ~= nil)
 

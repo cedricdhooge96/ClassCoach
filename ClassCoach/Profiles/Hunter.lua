@@ -75,7 +75,7 @@ local SPELLS = {
   ["Scorpid Sting"]   = { mark = 20, slot = "sting", harm = true },
   ["Viper Sting"]     = { mark = 8, slot = "sting", harm = true },
   ["Hunter's Mark"]   = { mark = 120 },
-  ["Arcane Shot"]     = { cd = "arcane", harm = true, cdTime = function(s) return 6 - 0.3 * (s:talent("Improved Arcane Shot") or 0) end },
+  ["Arcane Shot"]     = { core = true, cd = "arcane", harm = true, cdTime = function(s) return 6 - 0.3 * (s:talent("Improved Arcane Shot") or 0) end },
   -- `mark`, although the hawk is no effect on the enemy: it is the one way to count two of them
   ["Summon Hawk"]     = { cd = "arcane", mark = 18, stacks = 2, harm = true, core = true },
   ["Concussive Shot"] = { harm = true },
@@ -470,7 +470,7 @@ local WT = "https://www.warcrafttavern.com/forever/tools/talent-calculator/hunte
 ---------------------------------------------------------------------------
 ns.RegisterProfile({
   class = "HUNTER", spec = "Beast Mastery", default = true, role = "damage",
-  freeDamage = "your free shots and your pet",
+  freeDamage = function(s) return "your free shots" .. (s.hasPet and " and your pet" or "") end,
   mana = { low = 25, medium = 50 },   -- our own lines: no guide gives any for leveling
   restHint = rest,
   sources = sources("beast-mastery-hunter-leveling", "2026-11-16", "beast-mastery-hunter-ranged-dps-pve-rotation-cooldowns-abilities", "2026-11-04", "beast-mastery-hunter"),
@@ -620,7 +620,7 @@ for i, entry in ipairs(RANGED) do RANGED[i] = only(shooter, entry) end
 
 ns.RegisterProfile({
   class = "HUNTER", spec = "Survival", role = "damage",
-  freeDamage = "your free shots, your swings and your pet",
+  freeDamage = function(s) return s.hasPet and "your free shots, your swings and your pet" or "your free shots and your swings" end,
   mana = { low = 25, medium = 50 },
   restHint = rest,
   sources = sources("survival-hunter-leveling", "2026-11-20", "survival-hunter-melee-dps-pve-rotation-cooldowns-abilities", "2026-11-30", "survival-hunter"),
