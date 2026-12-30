@@ -2,6 +2,11 @@
 # The repo keeps the addon in ClassCoach/ next to docs, tests and tools.
 package-as: ClassCoach
 
+# Written for players. Without this the packager publishes every commit message.
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
 move-folders:
   ClassCoach/ClassCoach: ClassCoach
 
