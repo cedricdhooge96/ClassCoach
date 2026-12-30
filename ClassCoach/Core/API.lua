@@ -428,7 +428,7 @@ function API.saveMacro(name, body, onlyExisting)
       written[name] = body
       return "same"
     end
-    local done = try(EditMacro, index, name, nil, body)
+    local done = plain(try(EditMacro, index, name, nil, body))
     if done then written[name] = body end
     return done and "updated" or nil
   end
@@ -437,7 +437,7 @@ function API.saveMacro(name, body, onlyExisting)
   perChar = plain(perChar)
   local most = field(Constants and Constants.MacroConsts, "MAX_CHARACTER_MACROS")
   if type(perChar) == "number" and most and perChar >= most then return "full" end
-  local done = try(CreateMacro, name, "INV_MISC_QUESTIONMARK", body, true)
+  local done = plain(try(CreateMacro, name, "INV_MISC_QUESTIONMARK", body, true))
   if done then written[name] = body end
   return done and "created" or nil
 end
