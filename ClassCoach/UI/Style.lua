@@ -421,7 +421,6 @@ function Style.skin(f)
     rim:SetPoint("TOPLEFT", 8, -1)
     rim:SetPoint("TOPRIGHT", -8, -1)
     rim:SetHeight(1)
-    f.skinRim = rim
   else
     shadow:Hide()
     bg:SetTexture(nil)

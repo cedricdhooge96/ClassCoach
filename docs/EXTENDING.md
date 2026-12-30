@@ -349,7 +349,7 @@ A milestone with `done` stays until it is done, the others for two levels. Keep 
 ## Testing
 
 `tests/run.sh sweep:<CLASS>` plays every spec at every level with every mix of wand, pet, mana, form and power. It fails when a text names a spell that is not learned yet, a
-spell on the ring has no button, a function of the profile stops with an error, or a macro is too long. `SWEEP_PRINT=yes` (`tests/run.sh --print sweep:<CLASS>`) shows what it plays: read it, it is the
+spell on the ring has no button, a function of the profile stops with an error, or a macro is too long. `tests/run.sh --print sweep:<CLASS>` shows what it plays: read it, it is the
 quickest way to see a wrong order.
 
 `tests/classes/<class>.lua` is for what your guide says: give the fake player spells, cast them, look at the ring. `T.hero` makes one from `Data/Spells.lua`; `tests/engine/rage.lua`, `energy.lua`,

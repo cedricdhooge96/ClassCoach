@@ -182,7 +182,6 @@ local function create()
   for i = 1, MARKS do holder.marks[i] = mark(holder) end
   holder.glow = ns.Glow.new("ClassCoachTalentGlow")
   holder.card = makeCard(holder)
-  holder.banner = holder.card   -- what the tests and /coach check call it
   holder:Hide()
   Talents.holder = holder
   return holder
@@ -273,10 +272,8 @@ local function fillCard(card, state, db, level)
       S.set(r.detail, ns.Engine.describeTalentRow(e))
       local c = e.due and C.accent or C.muted
       r.detail:SetTextColor(c[1], c[2], c[3])
-      r.entry = e
       r:Show()
     else
-      r.entry = nil
       r:Hide()
     end
   end

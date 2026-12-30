@@ -61,7 +61,7 @@ local function marks()
   end
   return out
 end
-local function banner() return ns.Talents.shown and rawget(ns.Talents.holder.banner, "text") or "(hidden)" end
+local function banner() return ns.Talents.shown and rawget(ns.Talents.holder.card, "text") or "(hidden)" end
 
 -- 1. Reading the talents by name
 local have = ns.API.talents()
@@ -105,7 +105,7 @@ check("and 2 on the talent after it", m[2] and m[2].node == node("Improved Corru
   m[2] and (m[2].node .. " " .. tostring(m[2].text)))
 check("five marks at most, each on a different talent", #m == 5 and (function() local u = {} for _, x in ipairs(m) do if u[x.node] then return false end u[x.node] = true end return true end)(), #m)
 check("the line names the build and the next talent", banner() == "Next: Suppression (1 of 5)"
-  and ns.Talents.holder.banner.title.text:find("Icy Veins: Wrack Build", 1, true) ~= nil, banner() .. " / " .. ns.Talents.holder.banner.title.text)
+  and ns.Talents.holder.card.title.text:find("Icy Veins: Wrack Build", 1, true) ~= nil, banner() .. " / " .. ns.Talents.holder.card.title.text)
 check("the marks take no clicks and are not the game's children", (function()
   for _, mk in ipairs(ns.Talents.holder.marks) do if rawget(mk, "mouse") ~= false then return false end end
   return rawget(win.buttons[1], "children") == nil end)())

@@ -84,7 +84,7 @@ end
 local function shortKey(key) return ns.API.shortKey(key) end
 
 -- Where the key is right now: readable at any time, also in combat.
--- { ready, count, step, nextLabel, firstLabel, keys = { next } }
+-- { ready, count, step, nextLabel, nextText, keys = { next } }
 local keyCache, keysAt = {}, -100
 function Smart.status()
   local b, steps = Smart.button, Smart.steps
@@ -103,9 +103,7 @@ function Smart.status()
   local out = { ready = b ~= nil and (walks or Smart.combat ~= nil), count = steps and #steps or 0, keys = keys }
   if out.ready and Smart.combat and inCombat() then
     -- a key that walks the pull plan only out of a fight: in a fight it casts one spell
-    out.fightOnly = true
     out.nextLabel, out.nextText = Smart.combat.label, Smart.combat.text
-    out.firstLabel = steps[1] and steps[1].label or Smart.combat.label
   elseif out.ready and not walks then
     out.ready = false   -- out of a fight this key does nothing: the coach shows each spell's own key
   elseif out.ready then
@@ -114,7 +112,6 @@ function Smart.status()
     if fine and type(index) == "number" and steps[index] then
       out.step = index
       out.nextLabel, out.nextText = steps[index].label, steps[index].text
-      out.firstLabel = steps[1].label
     end
   end
   return out

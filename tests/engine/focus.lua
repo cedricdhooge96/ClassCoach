@@ -143,9 +143,9 @@ glow.holder.scripts.OnUpdate(glow.holder, 0.1)
 local sx, sy = glow.holder.sparks[1].point[4], glow.holder.sparks[1].point[5]
 check("sparkles: points run along the button's edge", glow.holder.style == "sparkles" and glow.holder.sparks[1].shown and not glow.holder.halo.shown
   and (sx == 0 or sx == 45 or sy == 0 or sy == -45), tostring(sx) .. "," .. tostring(sy))
-local x1, y1 = ns.BarGlow.around(0, 40, 20)
-local x2, y2 = ns.BarGlow.around(0.5, 40, 20)
-local x3, y3 = ns.BarGlow.around(7.25, 40, 20)
+local x1, y1 = ns.Glow.around(0, 40, 20)
+local x2, y2 = ns.Glow.around(0.5, 40, 20)
+local x3, y3 = ns.Glow.around(7.25, 40, 20)
 check("a trip around the button: start at the top left, halfway at the bottom right, any number of laps", x1 == 0 and y1 == 0 and x2 == 40 and y2 == -20 and x3 == 30 and y3 == 0,
   x3 .. "," .. y3)
 ClassCoachDB.barGlow = "frame"; tick(ns)

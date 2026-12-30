@@ -76,7 +76,6 @@ local function field(t, k)
   if ok then return plain(v) end
   return nil
 end
-API.field = field
 
 API.log = function() end   -- replaced by ClassCoach.lua once saved variables exist
 
@@ -103,7 +102,6 @@ end
 
 -- The resources a class fights with, by the game's own numbers.
 local POWER = { [1] = "rage", [3] = "energy" }
-API.POWER = POWER
 
 -- Rage or energy: how much you have, the most you can have (both nil when hidden), and which of
 -- the two. A Druid's changes with his form, so it is what the game says now, else `usual`.
@@ -343,7 +341,7 @@ end
 --   "nameplate" we matched your target to one of the visible nameplates
 --   "count"     neither is readable: every target change counts as a new enemy
 -- The nameplates are known from the game's own event, so no field of a frame of the game is
--- needed (the field read before 0.26 did not exist in this client, and this never worked).
+-- needed (the field read before 1.0 did not exist in this client, and this never worked).
 local plateGen, targetSeq = {}, 0
 -- Enemies with a nameplate on screen that are in a fight with you. In a group: with anybody, since
 -- the tank holds them. Alone only the ones that have something against you, or a stranger's fight

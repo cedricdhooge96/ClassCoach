@@ -662,11 +662,6 @@ function M.click(b, button, drag)
   moves(false)
   return cast
 end
--- The state driver noticing there is no living enemy targeted.
-function M.secureReset(b)
-  local fn = assert(loadstring("return function(self, newstate) " .. b:GetAttribute("_onstate-ccreset") .. "\nend"))()
-  M.inSecure = true; fn(b, "reset"); M.inSecure = false
-end
 -- Action Bars 2 and 3 are on unless a test switches one off: P.bars = { false, true }
 function GetActionBarToggles()
   local b = P.bars or {}

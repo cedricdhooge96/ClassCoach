@@ -19,12 +19,12 @@ function Tracker.new()
     swingTimes = {}, buffs = {}, one = {}, points = {} }, Tracker)
 end
 
--- A wand (and a hunter's Auto Shot) reports every shot as a new cast. Shots
--- that follow each other are ONE cast: the first shot goes into the history,
--- the next ones only move its time on, until you cast something else.
 -- The target key of a cast that is not on an enemy (a buff, a heal, a totem, a demon).
 Tracker.SELF = "self"
 
+-- A wand (and a hunter's Auto Shot) reports every shot as a new cast. Shots
+-- that follow each other are ONE cast: the first shot goes into the history,
+-- the next ones only move its time on, until you cast something else.
 local REPEATS = { Shoot = true, ["Auto Shot"] = true }
 Tracker.REPEATS = REPEATS
 
