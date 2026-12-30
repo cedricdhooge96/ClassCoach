@@ -48,7 +48,38 @@ The setup page opens by itself the first time you log in with a character. `/coa
 
 ## Classes
 
-CLASS TABLE
+Every class has a guide for each of its specs. The first one of each class is the default: you get it until your talents point to another one.
+
+| Class | Spec | Role | For whom |
+|---|---|---|---|
+| Druid | **Feral** | damage | The default. A cat against one enemy, a bear against several |
+| Druid | Feral Tank | tank | A bear who holds the enemies for the group. For one evening as tank: `/coach spec Feral Tank` |
+| Druid | Balance | damage | Spells from far away, later as a Moonkin |
+| Druid | Restoration | healer | Heals the group, and still fights when alone |
+| Hunter | **Beast Mastery** | damage | The default, and the easiest start: your pet takes the hits while you shoot |
+| Hunter | Marksmanship | damage | Big, slow shots, standing still |
+| Hunter | Survival | damage | Shoots until about level 30, then fights up close with traps |
+| Mage | **Frost** | damage | The default, and the safest alone: it slows and freezes enemies before they reach you |
+| Mage | Arcane | damage | Short bursts of strong spells: hits hard and drinks a lot |
+| Mage | Fire | damage | For later: up to level 45 it plays like Arcane, then big fire spells |
+| Paladin | **Retribution** | damage | The default, and the best start: playing alone with a big two-handed weapon |
+| Paladin | Protection | tank | Holds enemies in dungeons with a shield and takes the hits |
+| Paladin | Holy | healer | Heals a group; alone it fights with Holy spells |
+| Priest | **Discipline** | healer | The default: wand and shield when alone, a strong healer in a group |
+| Priest | Holy | healer | For healing groups; slow when you play alone |
+| Priest | Shadow | damage | The fastest Priest alone from level 40; damage in groups |
+| Rogue | **Combat** | damage | The default, and the easiest start: face to face, with any one-hand weapon |
+| Rogue | Assassination | damage | From level 40, with two daggers and strong poisons |
+| Rogue | Subtlety | damage | From level 30: strikes from hiding and makes enemies bleed |
+| Shaman | **Enhancement** | damage | The default, and the best choice for playing alone: up close with a big weapon |
+| Shaman | Elemental | damage | Throws lightning from far away. Slower alone, good from level 30 |
+| Shaman | Restoration | healer | Heals groups in dungeons. Not for playing alone |
+| Warlock | **Affliction** | damage | The default, and the easiest start: slow damage, a demon in front, heals itself |
+| Warlock | Demonology | damage | For players who want their demon to do much of the killing |
+| Warlock | Destruction | damage | Big fire spells, best in dungeons; runs out of mana the fastest |
+| Warrior | **Protection** | tank | The default: shield up, safe alone, and ready to tank dungeons |
+| Warrior | Arms | damage | One big weapon, hard hits, strong against two enemies at once |
+| Warrior | Fury | damage | Two weapons and fast swings; weak at first, better from level 36 |
 
 The coach picks your profile from your talents. You can pick one yourself: `/coach`, page *Coach*.
 

@@ -8,6 +8,7 @@ local _, ns = ...
 
 local Kit = ns.Kit
 local n, tough = Kit.count, Kit.tough
+local join = Kit.join
 
 local SHIELD, PAIN, DEATH, PLAGUE = "Power Word: Shield", "Shadow Word: Pain", "Shadow Word: Death", "Devouring Plague"
 
@@ -104,12 +105,6 @@ local LAST_RESORT = { spell = "Psychic Scream", enemies = 3,
 local STARSHARDS = { spell = "Starshards", mana = "medium", when = function(s) return not s.inGroup and s:hotLeft(SHIELD) > 7 end,
   why = "Your best damage for its mana. Stand still for 6 seconds while the shield holds." }
 
-local function lists(...)
-  local out = {}
-  for _, list in ipairs({ ... }) do for _, entry in ipairs(list) do out[#out + 1] = entry end end
-  return out
-end
-
 local OPEN_SHIELD = { spell = SHIELD, when = function(s) return not s.inGroup and canShield(s) end,
   why = "Shield yourself first: hits then do not slow your casts." }
 local OPEN_PAIN = { spell = PAIN, mana = "medium", why = "Costs little and keeps hurting it while you do something else." }
@@ -191,7 +186,7 @@ local function heals(...)
 end
 
 local function choices(...)
-  return lists({
+  return join({
     longBuff("fortitude", "Fortitude", "Power Word: Fortitude", "Prayer of Fortitude", "More health for an hour.",
       "Always, on yourself and on everybody in your group.", "From level 48: your whole group at once. If your trainer does not teach it, a book from the auction house does."),
     armor(),
@@ -210,7 +205,7 @@ local function healerAdvice()
   return {
     low = function(s)
       if healing(s) then return "Mana low: heal only who is badly hurt" .. (s.hasWand and ", and use your wand in between." or ".") end
-      return "Mana low: " .. Kit.wandOrMelee(s) .. " until it dies, then drink."
+      return Kit.lowMana(s)
     end,
     medium = function(s)
       if healing(s) then return "Mana half: keep it for healing." end
@@ -305,9 +300,8 @@ local PREP = {
 local SUPPLIES = { { item = 17029, name = "Sacred Candle", needs = "Prayer of Spirit", low = 5 } }
 
 local function milestones(own)
-  return lists({
-    { level = 1, text = "Get a wand", icon = "Interface\\Icons\\INV_Wand_01", done = function(s) return s.hasWand end,
-      hint = "Your free damage. Ask an enchanter, the auction house or a wand seller in a city: the Novice's Practice Wand works from level 1." },
+  return join({
+    Kit.wandMilestone(),
     { level = 4, text = "Your first Priest quest", hint = "Your first trainer starts it. Cast Lesser Heal, then Power Word: Fortitude on the wounded guard. You get a robe." },
     { level = 10, text = "Your race's Priest quest", hint = "Your class trainer starts it. It is only talking, and you get a spell that only your race has. At 20 there is a second one." },
     { level = 13, text = "A better wand", icon = "Interface\\Icons\\INV_Wand_01", hint = "The Greater Magic Wand (level 13) does about half more damage. An enchanter makes it; look in the auction house too." },
@@ -334,7 +328,7 @@ local function mythicsim(what, updated)
   return { site = "MythicSim", for_ = what, read = "2026-12-30", updated = updated, url = "https://github.com/sage3648/mythicsim-forever-engine/tree/main/presets/priest" }
 end
 local function sources(own)
-  return lists(own, {
+  return join(own, {
     { site = "Maxroll", for_ = "leveling", read = READ, updated = "2026-12-09", url = "https://maxroll.gg/wow-forever/class-guides/priest-leveling-guide" },
     { site = "Method", for_ = "leveling", read = READ, updated = "2026-12-05", url = "https://www.method.gg/wow-forever/wow-forever-priest-leveling-guide-and-talents" },
     { site = "Warcraft Tavern", for_ = "leveling", read = READ, url = WT .. "priest-leveling/" },
@@ -350,7 +344,7 @@ local CALCULATOR = IV .. "priest-talent-calculator#tc-"
 --   20+   Holy Fire from far away on full mana, then the same (Penance once you have it)
 ---------------------------------------------------------------------------
 local function healerPriority(...)
-  return lists(STAY_ALIVE, {
+  return join(STAY_ALIVE, {
     -- One source (MythicSim's list for Smite damage) keeps the burn of Holy Fire up; only behind a shield.
     { spell = "Holy Fire", mana = "high", minLevel = 60, when = function(s) return hard(s) and s:debuffLeft("Holy Fire") < 3 and s:hotLeft(SHIELD) > 4 end,
       why = "A long fight, and your shield holds: a big hit that keeps burning." },
@@ -418,7 +412,7 @@ ns.RegisterProfile({
   priority = healerPriority(),
   filler = healFirst(wandFiller("Free damage, and your mana comes back while you shoot.")),
   -- Shield, Penance, then the normal heal: Method's order of 16 December, after both became stronger.
-  support = lists({
+  support = join({
     SUPPORT_SHIELD,
     { spell = "Penance", when = function(s) return s.inCombat end, why = "Your best heal: a lot of health for little mana." },
     SUPPORT_FOCUS,
@@ -477,7 +471,7 @@ ns.RegisterProfile({
   priority = healerPriority({ spell = "Holy Nova", mana = "high", enemies = 3, when = function(s) return not s.inGroup and s.inMelee == true end,
     why = "Three enemies next to you: this hurts all of them and heals you." }),
   filler = healFirst(wandFiller("Free damage, and your mana comes back while you shoot.")),
-  support = lists({
+  support = join({
     { spell = "Prayer of Mending", when = function(s) return s.inCombat end, why = "It heals at the next hit, then jumps on to the next player. Best on the tank." },
     SUPPORT_SHIELD,
     { spell = "Penance", when = function(s) return s.inCombat end, why = "A strong heal for little mana." },
@@ -561,7 +555,7 @@ ns.RegisterProfile({
     OPEN_WAND,
     OPEN_SMITE,
   },
-  priority = lists(STAY_ALIVE, {
+  priority = join(STAY_ALIVE, {
     { spell = "Shadowform", mana = "medium", when = function(s) return s.form == "none" and tough(s) end, why = "Back into it: your Shadow spells cost half again." },
     { spell = PAIN, mana = "medium", when = function(s) return fresh(s, PAIN) end, why = "It keeps hurting the enemy while you cast other spells." },
     { spell = PLAGUE, mana = "medium", when = function(s) return endgame(s) and not s:debuffUp(PLAGUE) end, why = "It hurts the enemy and heals you. Keep it on." },
@@ -595,14 +589,14 @@ ns.RegisterProfile({
   filler = wandFiller("Finish it with your wand: free, and your mana starts to come back."),
   -- The heals are left out: each of them ends Shadowform, and a group has somebody else for it.
   support = { SUPPORT_SHIELD },
-  choices = lists({
+  choices = join({
     { id = "form", name = "Shadowform", kind = "form", of = { "Shadowform" },
       pick = function() return "Shadowform", "Your Shadow spells cost half and hit harder." end,
       rows = { { "Shadowform", "Always, from level 40. A heal ends it, a shield does not: heal yourself first, then put it back on." } } },
   }, choices(heals("Greater Heal", "Heal", "Lesser Heal", SHIELD, "Flash Heal", "Renew"))),
   checklist = CHECKLIST,
   advice = {
-    low = function(s) return "Mana low: " .. Kit.wandOrMelee(s) .. " until it dies, then drink." end,
+    low = Kit.lowMana,
     medium = function(s)
       local main = s:have({ PAIN, "Mind Blast" })
       if not main then return "Then " .. Kit.wandOrMelee(s) .. "." end

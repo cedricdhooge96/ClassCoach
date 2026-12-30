@@ -10,6 +10,7 @@ local _, ns = ...
 
 local Kit = ns.Kit
 local n, tough = Kit.count, Kit.tough
+local took = Kit.took
 
 ---------------------------------------------------------------------------
 -- What all three specs share
@@ -47,13 +48,6 @@ local SPELLS = {
   ["Arcane Brilliance"] = { buff = 3600 },
   ["Shoot"]            = { ids = { 5019 }, core = true, auto = true },   -- no class spell, so not in Data/Spells.lua
 }
-
--- A passive talent. While the game does not show your talents: at the level where the build takes it.
-local function has(s, talent, from)
-  local rank = s:talent(talent)
-  if rank == nil then return s.level >= from end
-  return rank > 0
-end
 
 local function weapon(s) return s.hasWand and "wand" or "weapon" end
 
@@ -148,7 +142,7 @@ local function lowMana(s)
   if hasGem(s) then back[1] = "use your mana gem" end
   if s:known("Evocation") and s:ready("Evocation") ~= false and tough(s) then back[#back + 1] = "cast Evocation" end
   if #back > 0 then return "Mana low: " .. table.concat(back, " or ") .. "." end
-  return "Mana low: finish it with your " .. weapon(s) .. ", then drink."
+  return Kit.lowMana(s)
 end
 -- A line and no step: only the player can pick the enemy it is for. In a fight the game hides what kind an enemy is,
 -- so the line names what it works on.
@@ -170,7 +164,7 @@ end
 -- alone: the armor of this spec while nobody else takes the hits
 local function armor(alone)
   local regen = alone == "Mage Armor"
-  return { id = "armor", name = "Armor", of = { "Frost Armor", "Ice Armor", "Mage Armor" },
+  return { id = "armor", name = "armor", of = { "Frost Armor", "Ice Armor", "Mage Armor" },
     pick = function(s)
       if s:known("Mage Armor") and (regen or s.inGroup) then
         return "Mage Armor", s.inGroup and "Others take the hits: more mana comes back while you cast." or "Your mana keeps coming back while you cast."
@@ -275,8 +269,7 @@ local function wandTip(f, s)
 end
 
 local MILESTONES = {
-  { level = 1, text = "Get a wand", icon = "Interface\\Icons\\INV_Wand_01", done = function(s) return s.hasWand end,
-    hint = "Free damage. From an enchanter or the auction house: Novice's Practice Wand at level 1, Lesser Magic Wand at 5, Greater Magic Wand at 13." },
+  Kit.wandMilestone(),
   { level = 4, text = "Your own water", icon = "Interface\\Icons\\INV_Drink_07", hint = "Conjure Water before you go out, and food from level 6: a Mage never has to buy them." },
   { level = 8, text = "Polymorph", hint = "Two enemies? Turn one into a sheep and kill the other. Works on animals and people, not on the undead. Any damage wakes it." },
   { level = 10, text = "Frost Nova", hint = "It freezes enemies next to you. Then walk back first, and cast after that." },
@@ -398,7 +391,7 @@ ns.RegisterProfile({
       when = function(s) return castMore(s, "Frostbolt", s.level < 10 and 3 or s.level < 20 and 4 or math.huge, s.level < 20 and 2 or 4) end,
       why = function(s)
         if not s:known("Ice Lance") or s:ready("Ice Lance") == false then return "Your main spell: it hurts, and it slows the enemy." end
-        if has(s, "Fingers of Frost", 30) then return "Your main spell. Fingers of Frost on you, or the enemy stuck in ice? Press Ice Lance." end
+        if took(s, "Fingers of Frost", 30) then return "Your main spell. Fingers of Frost on you, or the enemy stuck in ice? Press Ice Lance." end
         return "Your main spell. Is the enemy stuck in ice? Then press Ice Lance."
       end },
     { spell = "Fireball", mana = "medium", when = function(s) return not s:known("Frostbolt") end, why = "Your main spell for now." },
@@ -496,7 +489,7 @@ local MISSILES_LIT = { spell = "Arcane Missiles", when = function(s) return s:li
   why = "Its button lights up: now it is free and twice as fast." }
 -- The coach cannot see the buff, the player can.
 local function missilesWhy(s)
-  if not has(s, "Missile Barrage", 15) then return "Your Arcane Blasts made it stronger." end
+  if not took(s, "Missile Barrage", 15) then return "Your Arcane Blasts made it stronger." end
   return "Free and faster while you have the buff Missile Barrage. No buff? Use your " .. weapon(s) .. " instead."
 end
 
@@ -545,7 +538,7 @@ local ARCANE_SPELLS = {
   ["Arcane Power"]     = { self = true },
 }
 
-local function arcaneHeat(s) return s:known("Pyroblast") and has(s, "Heating Up", 58) end
+local function arcaneHeat(s) return s:known("Pyroblast") and took(s, "Heating Up", 58) end
 -- Where four stacks are worth their mana. Alone it is three (Icy Veins; Maxroll goes to four).
 local function round(s) return tough(s) and 4 or 3 end
 local function holdStacks(s) return tough(s) and arcaneHeat(s) end
@@ -663,7 +656,7 @@ ns.RegisterProfile({
 -- do it that way, and the key stays the same.
 ---------------------------------------------------------------------------
 
-local function fireHeat(s) return s:known("Pyroblast") and has(s, "Heating Up", 45) end
+local function fireHeat(s) return s:known("Pyroblast") and took(s, "Heating Up", 45) end
 -- Each rank gives Scorch a third of a chance: only with all three can five casts be counted as five stacks.
 local function scorchCounts(s)
   local rank = s:talent("Improved Scorch")

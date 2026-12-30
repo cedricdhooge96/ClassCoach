@@ -11,7 +11,7 @@ which calls `ns.RegisterProfile({ ... })` once per spec.
 
 A field name that does not exist is noted in `/coach errors` and in the tests; the profile is kept. All specs of a class
 go in one file. They share a local table of spells; each takes its own copy with `Kit.spells(SHARED, { its own })`.
-`Profiles/Kit.lua` holds the pieces that several classes use.
+`Profiles/Kit.lua` holds the pieces that several classes use: look there first (joining lists, talents, the wand, the line at low mana).
 
 A profile never calls the game: it reads `s` (below). Many values are hidden in a fight. They are `nil` then, which means
 "unknown" and never "no". Write `s.tanking == false`, not `not s.tanking`.
@@ -113,7 +113,7 @@ Known, ready and affordable are checked for you. So are these, so do not write t
 | `s:cooldownLeft(key)`, `s:sinceCast(key)`, `s:castsOnTarget(key)` | by your own casts |
 | `s:queued(key)`, `s:lit(key)` | waits for your swing; the game lights up its button |
 | `s:have({ "A", "B" })` | "A and B": the names of the ones you know, or nil. For texts |
-| `s:talent("Name")` | your points in it, 0 to its last rank |
+| `s:talent("Name")` | your points in it, 0 to its last rank; nil while the game does not show your talents. `Kit.took(s, "Name", 27)` then goes by the level at which your build takes it |
 | `s.manaLevel`, `s.manaPct`, `s.usesMana` | `"low"`, `"medium"`, `"high"`; the % is often unknown |
 | `s.power`, `s:powerAtLeast(30)` | rage or energy. The number is hidden in a fight; `powerAtLeast` then goes by what your spells cost |
 | `s:comboPoints()` | on your target, counted when hidden |
@@ -340,7 +340,7 @@ Forms, stealth and strikes from stealth are left out by the engine.
 supplies = { { item = 17020, name = "Arcane Powder", needs = "Arcane Brilliance", low = 5 } },
 milestones = {
   { level = 20, text = "Blink", hint = "Your escape: put it on an easy key.", icon = "Interface\\Icons\\Spell_Arcane_Blink" },
-  { level = 5, text = "Get a wand", hint = "Your free damage.", done = function(s) return s.hasWand end },
+  { level = 10, text = "Your first pet", hint = "Do Taming the Beast at your class trainer.", done = function(s) return s:known("Call Pet") end },
 },
 ```
 

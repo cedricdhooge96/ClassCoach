@@ -13,7 +13,7 @@ check("template profile loads and can be picked", ns.C.profile.spec == "My Spec"
 check("no field of it is unknown", #ns.Profiles.problems == 0, table.concat(ns.Profiles.problems, " | "))
 check("its build can be followed", #ns.C.buildsFor(ns.C.profile) == 1 and #ns.C.buildsFor(ns.C.profile)[1].order == 51)
 tick(ns)
-check("before the pull: the armor to wear", T.missing(ns):find("No Armor", 1, true) ~= nil and ns.C.lastView.missing[1].spell == "Frost Armor", T.missing(ns))
+check("before the pull: the armor to wear", T.missing(ns):find("No armor", 1, true) ~= nil and ns.C.lastView.missing[1].spell == "Frost Armor", T.missing(ns))
 target({ name = "Murloc", level = 11, hostile = true, guid = "Creature-4" })
 M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED")
 local f = tick(ns)

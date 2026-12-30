@@ -7,12 +7,11 @@ local _, ns = ...
 
 local Kit = ns.Kit
 local n, tough = Kit.count, Kit.tough
+local join, rank, name = Kit.join, Kit.rank, Kit.name
 
 ---------------------------------------------------------------------------
 -- What the lists ask
 ---------------------------------------------------------------------------
-
-local function talent(s, name) return s:talent(name) or 0 end
 
 -- Seconds until it dies, by how long your fights usually take: an enemy's health is always hidden. nil is
 -- unknown. One that outlasted your usual fight by more than a moment is a tough one, so unknown again.
@@ -49,15 +48,15 @@ end
 -- when the game says you cannot pay for much, or just after a strike that cost a lot.
 local BIG_STRIKES = { "Sinister Strike", "Hemorrhage", "Mutilate", "Backstab", "Garrote", "Cheap Shot", "Ambush" }
 local function roomForShank(s)
-  local gives = (s.level >= 44 and 25 or 15) + 3 * talent(s, "Flash of Steel") - 5
-  if s:powerAtLeast(101 + 5 * talent(s, "Vigor") - gives) == false then return true end
+  local gives = (s.level >= 44 and 25 or 15) + 3 * rank(s, "Flash of Steel") - 5
+  if s:powerAtLeast(101 + 5 * rank(s, "Vigor") - gives) == false then return true end
   if s.power then return false end
   for _, key in ipairs(BIG_STRIKES) do if s:sinceCast(key) < 3 then return true end end
   return false
 end
 
 local function garroteWhy(s)
-  return (talent(s, "Dirty Deeds") > 0 and "From any side" or "From behind") .. ": it bleeds for a long time, and you have a combo point."
+  return (rank(s, "Dirty Deeds") > 0 and "From any side" or "From behind") .. ": it bleeds for a long time, and you have a combo point."
 end
 
 ---------------------------------------------------------------------------
@@ -69,23 +68,23 @@ end
 local SPELLS = {
   ["Stealth"]    = { isForm = "stealth" },
   ["Cheap Shot"] = { stealth = true, melee = true, harm = true, builds = 2 },
-  ["Garrote"]    = { stealth = true, melee = true, harm = true, builds = 1, debuff = function(s) return 18 + 9 * talent(s, "Blood Splatter") end },
+  ["Garrote"]    = { stealth = true, melee = true, harm = true, builds = 1, debuff = function(s) return 18 + 9 * rank(s, "Blood Splatter") end },
   ["Ambush"]     = { stealth = true, melee = true, harm = true, builds = 1 },
   ["Sap"]        = { stealth = true, harm = true },
   ["Sinister Strike"] = { core = true, melee = true, harm = true, builds = 1 },
   ["Backstab"]   = { core = true, melee = true, harm = true, builds = 1 },
   ["Gouge"]      = { melee = true, harm = true, builds = 1 },
-  ["Shank"]      = { melee = true, harm = true, cdTime = function(s) return 10 - 0.4 * talent(s, "Flash of Steel") end },
+  ["Shank"]      = { melee = true, harm = true, cdTime = function(s) return 10 - 0.4 * rank(s, "Flash of Steel") end },
   ["Eviscerate"] = { core = true, melee = true, harm = true, spends = true },
-  ["Slice and Dice"] = { spends = true, buff = function(s, points) return (6 + 3 * points) * (1 + 0.15 * talent(s, "Improved Slice and Dice")) end },
+  ["Slice and Dice"] = { spends = true, buff = function(s, points) return (6 + 3 * points) * (1 + 0.15 * rank(s, "Improved Slice and Dice")) end },
   ["Expose Armor"] = { melee = true, harm = true, spends = true, mark = 30 },
   ["Kidney Shot"] = { melee = true, harm = true, spends = true },
   ["Kick"]       = { melee = true, harm = true, interrupt = true },
   ["Feint"]      = { melee = true, harm = true },
-  ["Evasion"]    = { buff = 15, offGcd = true, cdTime = function(s) return 300 * (1 - 0.3 * talent(s, "Endurance")) end },
-  ["Sprint"]     = { buff = 15, cdTime = function(s) return 300 * (1 - 0.3 * talent(s, "Endurance")) end },
-  ["Vanish"]     = { self = true, offGcd = true, cdTime = function(s) return 300 - 45 * talent(s, "Elusiveness") end },
-  ["Blind"]      = { harm = true, cdTime = function(s) return 300 - 45 * talent(s, "Elusiveness") end },
+  ["Evasion"]    = { buff = 15, offGcd = true, cdTime = function(s) return 300 * (1 - 0.3 * rank(s, "Endurance")) end },
+  ["Sprint"]     = { buff = 15, cdTime = function(s) return 300 * (1 - 0.3 * rank(s, "Endurance")) end },
+  ["Vanish"]     = { self = true, offGcd = true, cdTime = function(s) return 300 - 45 * rank(s, "Elusiveness") end },
+  ["Blind"]      = { harm = true, cdTime = function(s) return 300 - 45 * rank(s, "Elusiveness") end },
   ["Riposte"]    = { melee = true, harm = true, proc = true, offGcd = true },
   ["Blade Flurry"] = { buff = 15 },
   ["Adrenaline Rush"] = { buff = 15 },
@@ -101,12 +100,6 @@ local SPELLS = {
 ---------------------------------------------------------------------------
 -- Lists
 ---------------------------------------------------------------------------
-
-local function join(...)
-  local out = {}
-  for _, list in ipairs({ ... }) do for _, entry in ipairs(list) do out[#out + 1] = entry end end
-  return out
-end
 
 -- The best strike from hiding on this enemy, or nil when hiding is not worth it.
 --   bleedFirst  function(s): this spec opens with Garrote also when it is alone
@@ -166,7 +159,7 @@ local SAFETY = {
 }
 local RIPOSTE = { spell = "Riposte", why = "You parried: hit back hard, and it drops its weapon." }
 local SHANK = { spell = "Shank", when = roomForShank,
-  why = function(s) return talent(s, "Venom") > 0 and "It gives you energy, and your poison hurts more for 6 seconds." or "It gives you more energy than it costs." end }
+  why = function(s) return rank(s, "Venom") > 0 and "It gives you energy, and your poison hurts more for 6 seconds." or "It gives you more energy than it costs." end }
 
 -- From two points (Maxroll and Warcraft Tavern want 3 to 5, but the first points buy the most seconds), and
 -- not on an enemy that is half dead: there the points are for Eviscerate.
@@ -191,7 +184,7 @@ local LAST_HIT = { spell = "Eviscerate", points = 3, when = ending, why = "Your 
 
 -- Where you stand is unknown, so only where somebody else holds the enemy; and only with the talent that
 -- makes it better than Sinister Strike (Timesaver, Method).
-local function backstabs(s) return s.inGroup and s.tanking == false and dagger(s) and talent(s, "Puncturing Wounds") > 0 end
+local function backstabs(s) return s.inGroup and s.tanking == false and dagger(s) and rank(s, "Puncturing Wounds") > 0 end
 local BACKSTAB = { spell = "Backstab", when = function(s) return building(s) and backstabs(s) end, why = "Stand behind it: with a dagger this hits harder." }
 local STRIKE_WHY = "Your main attack: each one adds a combo point."
 
@@ -337,7 +330,6 @@ local TIP = {
 -- Keys and buttons
 ---------------------------------------------------------------------------
 
-local function name(s, key) return s.spells[key].name end
 local function poisonMacro(title, poison)
   return { name = title, about = "Takes the poison: then click the weapon it goes on.",
     body = function(s)
@@ -549,7 +541,7 @@ local SHADOWS = {
   ["Garrote"]    = { melee = true, harm = true, builds = 2, debuff = SPELLS["Garrote"].debuff },
   ["Ghostly Strike"] = { melee = true, harm = true, builds = 1 },
   ["Premeditation"] = { builds = 2, offGcd = true },
-  ["Rupture"]    = { melee = true, harm = true, spends = true, debuff = function(s, points) return 6 + 2 * points + 6 * talent(s, "Blood Splatter") end },
+  ["Rupture"]    = { melee = true, harm = true, spends = true, debuff = function(s, points) return 6 + 2 * points + 6 * rank(s, "Blood Splatter") end },
   ["Death Mark"] = { harm = true, spends = true, mark = 6 },
   ["Preparation"] = { self = true },
 }
@@ -570,13 +562,13 @@ ns.RegisterProfile({
     RIPOSTE,
     { spell = "Garrote", when = function(s) return s:sinceCast("Ghostly Strike") < 6.5 and s:comboPoints() <= 3 and garroteLow(s) end,
       why = "Ghostly Strike lets you use it without Stealth, for a few seconds." },
-    { spell = "Shank", when = function(s) return roomForShank(s) and (talent(s, "Boot Knife") == 0 or s:comboPoints() <= 3) end,
-      why = function(s) return talent(s, "Boot Knife") > 0 and "It gives you energy, and often two combo points." or SHANK.why(s) end },
+    { spell = "Shank", when = function(s) return roomForShank(s) and (rank(s, "Boot Knife") == 0 or s:comboPoints() <= 3) end,
+      why = function(s) return rank(s, "Boot Knife") > 0 and "It gives you energy, and often two combo points." or SHANK.why(s) end },
     { spell = "Premeditation", when = function(s) return facing(s) and tough(s) and s:comboPoints() <= 3 end, why = "Two combo points for nothing." },
     -- In a tough fight the bleed first: Death Mark counts it double (Icy Veins, Warcraft Tavern, Timesaver).
     -- Only once a talent makes it last: before, it is over so soon that it takes every point, and Death Mark is
     -- the main finisher (Maxroll, Icy Veins' leveling page). A normal enemy dies before the bleed pays.
-    { spell = "Rupture", points = 4, when = function(s) return tough(s) and talent(s, "Blood Splatter") > 0 and ruptureLow(s) end, why = RUPTURE_WHY },
+    { spell = "Rupture", points = 4, when = function(s) return tough(s) and rank(s, "Blood Splatter") > 0 and ruptureLow(s) end, why = RUPTURE_WHY },
     { spell = "Death Mark", points = 4, when = function(s) return lives(s, 6) end, why = DEATH_MARK_WHY },
     { spell = "Rupture", points = 4, when = function(s) return ruptureLow(s) and lives(s, 10) end, why = RUPTURE_WHY },
     -- No Slice and Dice once you have Hemorrhage: Maxroll and the newest Icy Veins page (4 December) dropped it.

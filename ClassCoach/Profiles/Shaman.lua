@@ -5,6 +5,7 @@ local _, ns = ...
 
 local Kit = ns.Kit
 local n, tough = Kit.count, Kit.tough
+local join = Kit.join
 
 ---------------------------------------------------------------------------
 -- What the specs share
@@ -58,14 +59,6 @@ local SPELLS = {
   ["Ghost Wolf"]       = { self = true },
   ["Reincarnation"]    = { self = true },
 }
-
-local function list(...)
-  local out = {}
-  for _, t in ipairs({ ... }) do
-    for _, e in ipairs(t) do out[#out + 1] = e end
-  end
-  return out
-end
 
 -- Which totem of each element. melee: you live off your own swings.
 local function earthTotem(melee)
@@ -357,7 +350,7 @@ ns.RegisterProfile({
   freeDamage = "your melee swings",
   -- no guide gives numbers for leveling
   mana = { low = 25, medium = 55 },
-  sources = list({
+  sources = join({
     source("Icy Veins", "leveling", "2026-12-07", ICY .. "enhancement-shaman-leveling"),
     source("Icy Veins", "rotation", "2026-12-07", ICY .. "enhancement-shaman-melee-dps-pve-rotation-cooldowns-abilities"),
     source("Warcraft Tavern", "rotation", nil, "https://www.warcrafttavern.com/forever/guides/enhancement-shaman/"),
@@ -369,7 +362,7 @@ ns.RegisterProfile({
     ["Rage of the Farseer"] = { buff = 25 },
   }),
 
-  opener = list(SHIELD_FIRST, totemsFirst(true), {
+  opener = join(SHIELD_FIRST, totemsFirst(true), {
     -- the ring shows the key of the strongest rank: so the text names the macro
     { spell = "Lightning Bolt", rank = 1,
       why = function(s)
@@ -377,7 +370,7 @@ ns.RegisterProfile({
         return bolt.lowest and bolt.lowest ~= bolt.id and "Bring the enemy to you. The weakest rank is enough: the macro CC Pull casts that one." or "It brings the enemy to you."
       end },
   }),
-  priority = list({
+  priority = join({
     magmaTotem(magma),
     { spell = "Fire Nova", enemies = 3, mana = "high", when = function(s) return s:totemUp("fire") end,
       why = "Three or more: it hits everything around your Fire totem." },
@@ -453,7 +446,7 @@ ns.RegisterProfile({
     end,
   },
 
-  macros = list({
+  macros = join({
     { name = "CC Pull", about = "Lightning Bolt at rank 1: it brings the enemy to you for very little mana.",
       body = function(s) return s:known("Lightning Bolt") and "#showtooltip\n/cast " .. lowest(s, "Lightning Bolt") or nil end },
     { name = "CC Strike", about = "Stormstrike, and it makes sure you are swinging.",
@@ -470,13 +463,13 @@ ns.RegisterProfile({
       { "Strength of Earth Totem", "Stoneskin Totem" },
     },
     react = REACT,
-    prep = list({
+    prep = join({
       { "Water Shield", "Lightning Shield" }, { "Windfury Weapon", "Rockbiter Weapon" }, { "Flametongue Weapon" }, { "Windfury Totem" },
       { "Mana Spring Totem", "Healing Stream Totem" },
     }, TRAVEL),
   },
   supplies = SUPPLIES,
-  milestones = list(MILESTONES, {
+  milestones = join(MILESTONES, {
     { level = 16, text = "Weapon first, then Strength", hint = "A slow two-handed weapon matters most. Then Strength: it gives twice the attack power of Intellect." },
     { level = 25, text = "Stormstrike talent", hint = "Your best strike from here on. Put it on an easy key." },
     { level = 30, text = "Windfury Weapon", hint = "It replaces Rockbiter on your weapon: now and then two extra swings." },
@@ -507,7 +500,7 @@ ns.RegisterProfile({
   class = "SHAMAN", spec = "Elemental", role = "damage",
   freeDamage = "your melee swings",
   mana = { low = 25, medium = 50 },   -- for Chain Lightning, below
-  sources = list({
+  sources = join({
     source("Icy Veins", "leveling", "2026-11-20", ICY .. "elemental-shaman-leveling"),
     source("Icy Veins", "rotation", "2026-11-07", ICY .. "elemental-shaman-ranged-dps-pve-rotation-cooldowns-abilities"),
     source("Warcraft Tavern", "rotation", nil, "https://www.warcrafttavern.com/forever/guides/elemental-shaman/"),
@@ -517,10 +510,10 @@ ns.RegisterProfile({
     ["Lightning Mastery"] = { buff = 15 },
   }),
 
-  opener = list(SHIELD_FIRST, totemsFirst(false), {
+  opener = join(SHIELD_FIRST, totemsFirst(false), {
     { spell = "Lightning Bolt", why = "Start from as far away as you can: it takes damage while it walks to you." },
   }),
-  priority = list({
+  priority = join({
     SHIELD_AGAIN,
     magmaTotem(packMagma),
     SEARING,
@@ -551,7 +544,7 @@ ns.RegisterProfile({
   checklist = CHECKLIST,
 
   advice = {
-    low = function(s) return s.inGroup and "Mana low: only Lightning Bolt now. Drink after the fight." or "Mana low: let your weapon finish it, then drink." end,
+    low = function(s) return s.inGroup and "Mana low: only Lightning Bolt now. Drink after the fight." or Kit.lowMana(s) end,
     medium = function(s)
       return s:known("Flame Shock") and "Mana half: Flame Shock and Lightning Bolt, nothing else on one enemy." or "Mana half: let your weapon do the work."
     end,
@@ -579,7 +572,7 @@ ns.RegisterProfile({
     end,
   },
 
-  macros = list({ OLD_PULL, burst("Lightning Mastery") }, MACROS),
+  macros = join({ OLD_PULL, burst("Lightning Mastery") }, MACROS),
   -- Not the whole fight: Flame Shock reaches less far than the bolt, and the key would stand still on it.
   smart = { attack = true, pull = true, combat = "Lightning Bolt", skip = { ["Call of the Elements"] = true } },
   bars = {
@@ -588,13 +581,13 @@ ns.RegisterProfile({
       { "macro:CC Burst", "Lightning Mastery" }, { "Earth Shock" }, { "Frost Shock" }, { "racial:fight" }, { "Stoneskin Totem" }, { "item:manapotion" },
     },
     react = REACT,
-    prep = list({
+    prep = join({
       { "Water Shield", "Lightning Shield" }, { "Flametongue Weapon", "Rockbiter Weapon" }, { "Strength of Earth Totem" }, { "Windfury Totem" },
       { "Mana Spring Totem", "Healing Stream Totem" },
     }, TRAVEL),
   },
   supplies = SUPPLIES,
-  milestones = list(MILESTONES, {
+  milestones = join(MILESTONES, {
     { level = 25, text = "Earthbound talent", hint = "Earthbind Totem now holds enemies near it in place for 5 seconds: time to step back and cast." },
     { level = 30, text = "Call of Thunder talent", hint = "Lightning Bolt costs half from now on. This is where the spec gets good." },
     { level = 32, text = "Chain Lightning", hint = "For two or more enemies that stand together. On one enemy Lightning Bolt is cheaper." },
@@ -648,7 +641,7 @@ ns.RegisterProfile({
   class = "SHAMAN", spec = "Restoration", role = "heal",
   freeDamage = "your melee swings",
   mana = { low = 30, medium = 60 },
-  sources = list({
+  sources = join({
     source("Icy Veins", "leveling", "2026-11-16", ICY .. "restoration-shaman-leveling"),
     source("Icy Veins", "rotation", "2026-11-04", ICY .. "restoration-shaman-healer-pve-rotation-cooldowns-abilities"),
     source("Icy Veins", "guide", "2026-12-28", ICY .. "restoration-shaman-healer-pve-guide"),
@@ -662,10 +655,10 @@ ns.RegisterProfile({
     ["Mana Tide Totem"] = { totem = "water", lasts = 12 },
   }),
 
-  opener = list(SHIELD_FIRST, totemsFirst(false), {
+  opener = join(SHIELD_FIRST, totemsFirst(false), {
     { spell = "Lightning Bolt", when = solo, why = "Start from as far away as you can: it takes damage while it walks to you." },
   }),
-  priority = list({
+  priority = join({
     SHIELD_AGAIN,
     MANA_TIDE,
     { spell = "Riptide", mana = "medium", when = function(s) return s.inGroup end, why = "Every 8 seconds, on the player who is hit the most: usually the tank." },
@@ -725,7 +718,7 @@ ns.RegisterProfile({
     end,
   },
 
-  macros = list({ OLD_PULL,
+  macros = join({ OLD_PULL,
     -- the tooltip shows Nature's Swiftness, so the button shows the one cooldown that matters
     { name = "CC Swift Heal", about = "An instant big heal on the player you target. Your emergency button.",
       body = function(s)
@@ -744,12 +737,12 @@ ns.RegisterProfile({
       { "Mana Spring Totem", "Healing Stream Totem" }, { "Searing Totem" }, { "Grounding Totem" }, { "Tremor Totem" }, { "Stoneclaw Totem" }, { "Earthbind Totem" },
       { "book:Purge" }, { "book:Cure Poison" }, { "book:Cure Disease" }, { "racial:react" }, { "item:healingpotion" }, { "item:manapotion" },
     },
-    prep = list({
+    prep = join({
       { "Water Shield", "Lightning Shield" }, { "Flametongue Weapon", "Rockbiter Weapon" }, { "Strength of Earth Totem" }, { "Stoneskin Totem" }, { "Windfury Totem" },
     }, TRAVEL),
   },
   supplies = SUPPLIES,
-  milestones = list(MILESTONES, {
+  milestones = join(MILESTONES, {
     { level = 20, text = "Water Shield talent", hint = "It replaces Lightning Shield: free, and it gives mana back. Keep it up in fights too." },
     { level = 25, text = "Mana Tide Totem talent", hint = "Mana for the whole group. Drop it when about a fifth of your mana is gone." },
     { level = 30, text = "Nature's Swiftness talent", hint = "Your next heal is instant: for the player who is about to die." },

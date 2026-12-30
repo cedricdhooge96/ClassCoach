@@ -28,6 +28,35 @@ function Kit.spells(base, extra)
   return out
 end
 
+-- One list out of several, for lists that specs share. An entry with a spell or a word of its own may stand
+-- between the lists. A new table each time: RegisterProfile adds the racials to the one it gets.
+function Kit.join(...)
+  local out = {}
+  for _, part in ipairs({ ... }) do
+    if part.spell or part.label then out[#out + 1] = part
+    else for _, entry in ipairs(part) do out[#out + 1] = entry end end
+  end
+  return out
+end
+
+-- Your points in a talent. While the game does not show your talents it counts as not taken: only for
+-- a talent that changes a number or a wording.
+function Kit.rank(s, talent) return s:talent(talent) or 0 end
+
+-- Do you have this talent? The talents can be unreadable for a while after a login: then by the level at
+-- which the build of the profile takes it.
+function Kit.took(s, talent, level)
+  local points = s:talent(talent)
+  if points == nil then return s.level >= level end
+  return points > 0
+end
+
+-- What a macro calls a spell: the game's own name for it, in the player's language.
+function Kit.name(s, key) return s.spells[key].name end
+
+-- The line at low mana of a caster who fights alone.
+function Kit.lowMana(s) return ("Mana low: finish it with your %s, then drink."):format(s.hasWand and "wand" or "weapon") end
+
 -- The filler of a class that can carry a wand: the wand; without one `spell`; then swings.
 --   wandWhy  why the wand is right for this spec
 --   more     function(s) returning a sentence to add to the line about `spell`; optional
@@ -39,7 +68,7 @@ function Kit.wandFiller(spell, wandWhy, more)
     { label = "Melee", why = function(s)
         if s.hasWand then return "Hit it with your weapon." end
         return s.level >= 5 and "Mana low and no wand: melee it down. Buy a Lesser Magic Wand."
-          or "Mana low: finish it in melee."
+          or "Mana low: finish it with your weapon."
       end },
   }
 end
@@ -48,6 +77,12 @@ end
 function Kit.wandTip(hint)
   return { tip = true, slot = 18, needs = "Shoot", minLevel = 5, label = "No wand", icon = "Interface\\Icons\\INV_Wand_01",
     hint = hint or "Get a wand (Lesser Magic Wand, level 5): your free damage while leveling." }
+end
+
+-- The same as a milestone. The names are the ones to look for in the auction house.
+function Kit.wandMilestone()
+  return { level = 1, text = "Get a wand", icon = "Interface\\Icons\\INV_Wand_01", done = function(s) return s.hasWand end,
+    hint = "Free damage. From an enchanter or the auction house: Novice's Practice Wand at level 1, Lesser Magic Wand at 5, Greater Magic Wand at 13." }
 end
 
 -- The CC Wand macro. The "!" keeps the wand firing when the key is pressed again.

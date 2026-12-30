@@ -11,6 +11,7 @@ local _, ns = ...
 
 local Kit = ns.Kit
 local n, tough = Kit.count, Kit.tough
+local join, name = Kit.join, Kit.name
 
 local CASTER = { "none", "moonkin" }   -- cast as a cat or a bear, these take you out of the form
 
@@ -69,13 +70,6 @@ local FERAL = {
   ["Frenzied Regeneration"] = { form = "bear", self = true },
   ["Challenging Roar"]  = { form = "bear", harm = true },
 }
-
--- One list out of several. A new table each time: RegisterProfile adds the racials to the one it gets.
-local function join(...)
-  local out = {}
-  for _, list in ipairs({ ... }) do for _, entry in ipairs(list) do out[#out + 1] = entry end end
-  return out
-end
 
 ---------------------------------------------------------------------------
 -- Everybody: buffs, forms, macros
@@ -147,24 +141,23 @@ local SEED_TIP = { tip = true, needs = "Rebirth", fix = "Rebirth", label = "No s
 local IDOL_TIP = { tip = true, slot = 18, minLevel = 18, label = "No idol", icon = "Interface\\Icons\\INV_Relics_IdolofRejuvenation",
   hint = "A Druid wears an idol where others have a wand. The quest for the water form gives your first one." }
 
-local function named(s, key) return s.spells[key].name end
 local PULL = { name = "CC Pull", about = "Starts the fight from far away.",
-  body = function(s) return s:known("Wrath") and "#showtooltip\n/cast " .. named(s, "Wrath") or nil end }
+  body = function(s) return s:known("Wrath") and "#showtooltip\n/cast " .. name(s, "Wrath") or nil end }
 local HEAL = { name = "CC Heal", about = "Heals the friend you point at, else the one you target, else yourself.",
   body = function(s)
     local key = s:known("Regrowth") and "Regrowth" or "Healing Touch"
-    return s:known(key) and ("#showtooltip %s\n/cast [@mouseover,help,nodead][help,nodead][@player] %s"):format(named(s, key), named(s, key)) or nil
+    return s:known(key) and ("#showtooltip %s\n/cast [@mouseover,help,nodead][help,nodead][@player] %s"):format(name(s, key), name(s, key)) or nil
   end }
 local TRAVEL = { name = "CC Travel", about = "The fast form: for the water when you swim, else for the road.",
   body = function(s)
     if not s:known("Travel Form") then return nil end
-    return "#showtooltip\n/cast " .. (s:known("Aquatic Form") and "[swimming] " .. named(s, "Aquatic Form") .. "; " or "") .. named(s, "Travel Form")
+    return "#showtooltip\n/cast " .. (s:known("Aquatic Form") and "[swimming] " .. name(s, "Aquatic Form") .. "; " or "") .. name(s, "Travel Form")
   end }
 -- Only a healer keeps it for himself: from the others it belongs to the healer (Icy Veins on its Balance and
 -- Feral pages, Maxroll), and with the talent Dreamstate it works on both.
 local function innervate(about, whom)
   return { name = "CC Innervate", about = about,
-    body = function(s) return s:known("Innervate") and ("#showtooltip %s\n/cast %s %s"):format(named(s, "Innervate"), whom, named(s, "Innervate")) or nil end }
+    body = function(s) return s:known("Innervate") and ("#showtooltip %s\n/cast %s %s"):format(name(s, "Innervate"), whom, name(s, "Innervate")) or nil end }
 end
 local INNERVATE_SELF = innervate("Innervate on yourself, whoever you target.", "[@player]")
 local INNERVATE_GIVE = innervate("Innervate on the friend you point at, else the one you target, else yourself.", "[@mouseover,help,nodead][help,nodead][@player]")
@@ -360,7 +353,7 @@ local FERAL_FORM = { id = "form", name = "form", kind = "info",
 local function feralAdvice(s)
   if s.form == "cat" then return "Mana low: stay a cat. Your claws need energy, not mana." end
   if s.form == "bear" then return "Mana low: stay a bear. Your strikes need rage, not mana." end
-  return "Mana low: finish it with your weapon, then drink."
+  return Kit.lowMana(s)
 end
 
 local CAT_TIPS = {
@@ -413,7 +406,7 @@ local BEAR_TIPS = {
 -- As a cat Wrath would take you out of the form: from then on Faerie Fire is the pull that works in all of them.
 local FERAL_PULL = { name = "CC Pull", about = "Starts the fight from far away.",
   body = function(s)
-    if s:known("Faerie Fire") and (s:known("Cat Form") or s.role == "tank") then return "#showtooltip\n/cast " .. named(s, "Faerie Fire") end
+    if s:known("Faerie Fire") and (s:known("Cat Form") or s.role == "tank") then return "#showtooltip\n/cast " .. name(s, "Faerie Fire") end
     return PULL.body(s)
   end }
 
@@ -521,7 +514,7 @@ ns.RegisterProfile({
   }),
   macros = { FERAL_PULL, HEAL, TRAVEL, INNERVATE_GIVE,
     { name = "CC Taunt", about = "Growl at the enemy you point at, else at your target.",
-      body = function(s) return s:known("Growl") and ("#showtooltip %s\n/cast [@mouseover,harm,nodead][] %s"):format(named(s, "Growl"), named(s, "Growl")) or nil end } },
+      body = function(s) return s:known("Growl") and ("#showtooltip %s\n/cast [@mouseover,harm,nodead][] %s"):format(name(s, "Growl"), name(s, "Growl")) or nil end } },
   -- Swipe holds every enemy near you and has no cooldown to stand still on; Primal Bite keeps its own key.
   smart = { attack = true, pull = true, combat = "Swipe" },
   bars = FERAL_BARS,
@@ -598,7 +591,7 @@ local CASTER_ADVICE = {
   low = function(s)
     if heals(s) then return "Mana low: heal only who is in danger. Stop casting for 5 seconds, and your mana comes back faster." end
     if innervatesSelf(s) and s:known("Innervate") and s:ready("Innervate") ~= false then return "Mana low: Innervate on yourself." end
-    return wrathPays(s) and "Mana low: only Wrath, then your weapon." or "Mana low: finish it with your weapon, then drink."
+    return wrathPays(s) and "Mana low: only Wrath, then your weapon." or Kit.lowMana(s)
   end,
   medium = function(s)
     if heals(s) then return "Mana half: heals that work over time save mana." end
@@ -770,7 +763,7 @@ ns.RegisterProfile({
       body = function(s)
         if not (s:known("Nature's Swiftness") and s:known("Healing Touch")) then return nil end
         return ("#showtooltip %s\n/stopcasting\n/cast %s\n/cast [@mouseover,help,nodead][help,nodead][@player] %s")
-          :format(named(s, "Nature's Swiftness"), named(s, "Nature's Swiftness"), named(s, "Healing Touch"))
+          :format(name(s, "Nature's Swiftness"), name(s, "Nature's Swiftness"), name(s, "Healing Touch"))
       end } },
   smart = CASTER_SMART,
   bars = {

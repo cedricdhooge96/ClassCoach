@@ -20,10 +20,9 @@
 local _, ns = ...
 local Kit = ns.Kit
 local n, tough = Kit.count, Kit.tough
+local join, rank, took = Kit.join, Kit.rank, Kit.took
 
 local BATTLE_DEFENSIVE, DEFENSIVE_BATTLE, BATTLE_BERSERKER = { "battle", "defensive" }, { "defensive", "battle" }, { "battle", "berserker" }
-
-local function rank(s, talent) return s:talent(talent) or 0 end
 
 local SPELLS = {
   ["Battle Stance"]    = { isForm = "battle" },
@@ -70,21 +69,6 @@ local SPELLS = {
 -- What the lists ask
 ---------------------------------------------------------------------------
 
--- One flat list out of entries and lists of entries.
-local function list(...)
-  local out = {}
-  for _, item in ipairs({ ... }) do
-    if #item > 0 then for _, entry in ipairs(item) do out[#out + 1] = entry end else out[#out + 1] = item end
-  end
-  return out
-end
-
--- No talent list yet: by the level at which the leveling build takes it.
-local function took(s, talent, level)
-  local points = s:talent(talent)
-  if points then return points > 0 end
-  return s.level >= level
-end
 local function shoutLeft(s) return s:buffLeft("Battle Shout") or math.huge end
 local function due(key) return function(s) return s:debuffLeft(key) == 0 end end   -- a bleed cut short is lost
 -- A shout or a clap marks everything around you, so not once more for each enemy you turn to.
@@ -211,7 +195,7 @@ local TURTLE = { PULL, { "Shield Block" }, { "Shield Wall" }, { "Revenge" }, { "
   { "Victory Rush" }, { "racial:fight" } }
 local PREP = { { "Battle Shout" }, { "Bloodrage" }, { "Battle Stance" }, { "Defensive Stance" }, { "Berserker Stance" }, { "book:Throw" },
   { "item:bandage" }, { "macro:CC Rest" }, { "racial:prep" }, { "item:hearth" } }
-local PREP_DAMAGE = list({ { "Recklessness" } }, PREP)
+local PREP_DAMAGE = join({ { "Recklessness" } }, PREP)
 
 local function castAt(name, about, key)
   return { name = name, about = about, body = function(s)
@@ -259,7 +243,7 @@ local IV, WT = "https://www.icy-veins.com/wow-forever/", "https://www.warcraftta
 local METHOD = "https://www.method.gg/wow-forever/class-guides/"
 local CALC = IV .. "warrior-talent-calculator#tc-"
 local function sources(...)
-  return list({ ... }, {
+  return join({ ... }, {
     source("Maxroll", "leveling", "2026-12-08", "https://maxroll.gg/wow-forever/class-guides/warrior-leveling-guide"),
     source("Maxroll", "level 60", "2026-12-30", "https://maxroll.gg/wow-forever/class-guides/warrior-endgame-guide"),
     source("Icy Veins", "class quests", "2026-11-16", IV .. "warrior-class-quests"),
@@ -343,7 +327,7 @@ ns.RegisterProfile({
     ["Last Stand"]      = { self = true, offGcd = true },
   }),
 
-  opener = list(BEFORE, {
+  opener = join(BEFORE, {
     { spell = "Battle Stance", form = { "defensive", "berserker" }, when = function(s) return far(s) and s:known("Charge") and s:ready("Charge") ~= false and not vanguard(s) end,
       why = function(s) return "Charge only works in it." .. (s:known("Revenge") and " Go back to Defensive Stance as you arrive." or "") end },
     { spell = "Charge", when = far, why = function(s)
@@ -352,7 +336,7 @@ ns.RegisterProfile({
       end },
     START,
   }),
-  priority = list({
+  priority = join({
     JOIN,
     { spell = "Taunt", when = function(s) return s.inGroup and s.tanking == false end,
       why = "It hits somebody else: this brings it back for 3 seconds. Then hit it." },
@@ -449,7 +433,7 @@ ns.RegisterProfile({
         { "Victory Rush" }, { "Hamstring" }, { "racial:fight" } },
     },
   },
-  milestones = list(MILESTONES, {
+  milestones = join(MILESTONES, {
     { level = 14, text = "Shield and Revenge", hint = "Buy a shield and a one-handed weapon, and fight in Defensive Stance from now on.", icon = ICON .. "Ability_Warrior_Revenge" },
     { level = 16, text = "Shield Block", hint = "Use it whenever something hits you: every block lights up Revenge.", icon = ICON .. "Ability_Defend" },
     { level = 23, text = "Last Stand", hint = "Your talent for emergencies: more health for 20 seconds. Use it early.", icon = ICON .. "Spell_Holy_AshesToAshes" },
@@ -506,8 +490,8 @@ ns.RegisterProfile({
     ["Pummel"]           = { form = "berserker", melee = true, harm = true, cd = "kick" },
   }),
 
-  opener = list(BEFORE, { CHARGE, START }),
-  priority = list({
+  opener = join(BEFORE, { CHARGE, START }),
+  priority = join({
     JOIN, BASH,
     { spell = "Pummel", when = function(s) return s.targetCasting == true and s:powerAtLeast(10) ~= false end, why = BASH.why },
     RUSH, SHOUT,
@@ -589,7 +573,7 @@ ns.RegisterProfile({
         { "racial:fight" } },
     },
   },
-  milestones = list(MILESTONES, {
+  milestones = join(MILESTONES, {
     { level = 12, text = "Overpower", hint = "It lights up when the enemy dodges. From level 16 it is your best button.", icon = ICON .. "Ability_MeleeDamage" },
     { level = 25, text = "Spearing Strike", hint = "A talent that gives 15 rage. Use it every time it is back.", icon = ICON .. "INV_Spear_06" },
     { level = 30, text = "Sweeping Strikes", hint = "Now fight two enemies at once: your hits strike both.", icon = ICON .. "Ability_Rogue_SliceDice" },
@@ -639,8 +623,8 @@ ns.RegisterProfile({
     ["Spearing Strike"] = { form = "battle", melee = true, harm = true },
   }),
 
-  opener = list(BEFORE, { CHARGE, START }),
-  priority = list({
+  opener = join(BEFORE, { CHARGE, START }),
+  priority = join({
     JOIN, BASH,
     { spell = "Berserker Stance", when = function(s) return whirls(s) and not shield(s) and fighting(s) end,
       why = "Right after your Charge: Whirlwind only works here, and you hit harder." },
@@ -718,7 +702,7 @@ ns.RegisterProfile({
         { "Victory Rush" }, { "Intercept" }, { "racial:fight" } },
     },
   },
-  milestones = list(MILESTONES, {
+  milestones = join(MILESTONES, {
     { level = 20, text = "Two weapons", hint = "Learn Dual Wield at your trainer: a slow weapon in your main hand, a fast one in the other.", icon = ICON .. "Ability_DualWield" },
     { level = 30, text = "Death Wish", hint = "20% more damage for 30 seconds. Use it on hard fights, do not save it for long.", icon = ICON .. "Spell_Shadow_DeathPact" },
     { level = 36, text = "Whirlwind", hint = "From now on: Charge, then Berserker Stance at once, and Whirlwind whenever it is back.", icon = ICON .. "Ability_Whirlwind" },

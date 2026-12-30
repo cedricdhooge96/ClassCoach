@@ -6,7 +6,7 @@ A large update. Your settings, your talent build link and the place of the ring 
 
 **New**
 
-- **More classes and specs.** The list is in the addon's README and on the CurseForge page. The coach finds your profile from your talents.
+- **All nine classes.** Warrior, Rogue, Hunter and Druid are new, and every class now has a guide for each of its specs (the Druid has two for Feral: cat and tank). The coach finds yours from your talents.
 - **What to use** (`/coach use`): which blessing, armor, aura, stance or weapon buff to use now, why, and when another one is better. It also says when a friend or your group has none.
 - **A setup page.** It opens once for each new character and helps you with your action bars, your smart key, your talent build and the place of the ring.
 - **Rage, energy, combo points, stances and forms** are understood, so the ring also works for fighters and shapeshifters.

@@ -5,6 +5,7 @@ local _, ns = ...
 
 local Kit = ns.Kit
 local n, tough, wandOrMelee = Kit.count, Kit.tough, Kit.wandOrMelee
+local took = Kit.took
 
 local SPELLS = {
   ["Shadow Bolt"]    = { harm = true, travel = true, core = true },   -- core: without a wand it is the main spell
@@ -49,10 +50,6 @@ local SOUL_SHARD = 6265
 
 -- nil when the game does not say
 local function shards(s) return s.itemCount and s.itemCount(SOUL_SHARD) end
--- The talents can be unreadable for a while after a login: then by the level the build takes them.
-local function points(s, talent, full, from)
-  return s:talent(talent) or (s.level >= from and full or 0)
-end
 -- Succubus and Incubus do the same: the player has the one whose quest he did.
 local function sayaad(s)
   return s:known("Summon Succubus") and "Summon Succubus" or s:known("Summon Incubus") and "Summon Incubus" or nil
@@ -495,11 +492,7 @@ local MILESTONES = {
     hint = "Strahad Farsan in Ratchet gives you a free mount. No riding skill after it? See Zevrost (Orgrimmar) or Ursula Deline (Stormwind)." },
   { level = 50, text = "Sunken Temple class quest", hint = "Impsy in Felwood starts it: three strong rewards, and you get all of them." },
 }
-local function milestones(own)
-  local list = {}
-  for _, from in ipairs({ own, MILESTONES }) do for _, m in ipairs(from) do list[#list + 1] = m end end
-  return list
-end
+local function milestones(own) return Kit.join(own, MILESTONES) end
 
 -- What every spec keeps on the prepare bar. The demon you give up needs a button; from then on the
 -- Felhunter is the one that is missed least.
@@ -662,8 +655,8 @@ ns.RegisterProfile({
 
 -- Demonic Brand comes at 25 and makes Searing Pain worth its mana and its threat; before that it only
 -- pulls the enemy off the demon (Warcraft Tavern).
-local function brand(s) return s.hasPet ~= false and points(s, "Demonic Brand", 3, 27) > 0 end
-local function pact(s) return points(s, "Demonic Pact", 1, 40) > 0 end
+local function brand(s) return s.hasPet ~= false and took(s, "Demonic Brand", 27) end
+local function pact(s) return took(s, "Demonic Pact", 40) end
 local DEMONOLOGY_DEMON = {
   keeps = pact,
   -- Not before Demonic Pact: until then a new demon ends the power (Icy Veins).
@@ -728,12 +721,12 @@ ns.RegisterProfile({
   tips = {
     TIP.noDemon,
     function(f, s)
-      if f.hadPet and s:known("Searing Pain") and points(s, "Demonic Brand", 3, 27) > 0 and f.duration > 10 and n(f, "Searing Pain") == 0 then
+      if f.hadPet and s:known("Searing Pain") and took(s, "Demonic Brand", 27) and f.duration > 10 and n(f, "Searing Pain") == 0 then
         return "Start with Searing Pain: it makes the next hits of your demon harder."
       end
     end,
     function(f, s)
-      if s:known("Searing Pain") and points(s, "Demonic Brand", 3, 27) == 0 and n(f, "Searing Pain") > 0 then
+      if s:known("Searing Pain") and not took(s, "Demonic Brand", 27) and n(f, "Searing Pain") > 0 then
         return "Not Searing Pain yet: it pulls the enemy off your demon until you have the talent Demonic Brand."
       end
     end,
@@ -744,7 +737,7 @@ ns.RegisterProfile({
   },
 
   macros = macros(function(s)
-    return { points(s, "Demonic Brand", 3, 27) > 0 and "Searing Pain" or "Bane of Agony", "Bane of Agony", "Corruption", "Shadow Bolt" }
+    return { took(s, "Demonic Brand", 27) and "Searing Pain" or "Bane of Agony", "Bane of Agony", "Corruption", "Shadow Bolt" }
   end),
   smart = smart(),
   bars = {
@@ -800,7 +793,7 @@ local DESTRUCTION_DEMON = {
   about = "Only if your build has it: give up the Succubus or Incubus (alone, before level 60, the Felhunter), then fight without a demon.",
 }
 -- Shadow and Flame, full at 39: Conflagrate leaves Immolate on, and Shadowburn gives its shard back.
-local function flame(s) return points(s, "Shadow and Flame", 5, 39) >= 5 end
+local function flame(s) return (s:talent("Shadow and Flame") or s.level >= 39 and 5 or 0) >= 5 end   -- unreadable talents: as in Kit.took
 
 ns.RegisterProfile({
   class = "WARLOCK", spec = "Destruction", role = "damage",

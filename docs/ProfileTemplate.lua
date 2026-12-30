@@ -57,7 +57,7 @@ ns.RegisterProfile({
 
   -- Of which only one can be on: which one now, and why. `rows` is shown under /coach use.
   choices = {
-    { id = "armor", name = "Armor", of = { "Frost Armor", "Ice Armor", "Mage Armor" },
+    { id = "armor", name = "armor", of = { "Frost Armor", "Ice Armor", "Mage Armor" },
       pick = function(s)
         if s.inGroup and s:known("Mage Armor") then return "Mage Armor", "Others take the hits: more mana comes back." end
         if s:known("Ice Armor") then return "Ice Armor", "Alone: enemies that hit you get slower." end

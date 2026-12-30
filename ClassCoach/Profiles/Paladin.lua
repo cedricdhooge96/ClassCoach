@@ -11,9 +11,9 @@ local _, ns = ...
 
 local Kit = ns.Kit
 local n, tough = Kit.count, Kit.tough
+local join, rank, name = Kit.join, Kit.rank, Kit.name
 
-local function points(s, talent) return s:talent(talent) or 0 end
-local function shorter(seconds, talent, each) return function(s) return seconds - each * points(s, talent) end end
+local function shorter(seconds, talent, each) return function(s) return seconds - each * rank(s, talent) end end
 
 ---------------------------------------------------------------------------
 -- Spells
@@ -26,7 +26,7 @@ local SPELLS = {
   ["Seal of Wisdom"]        = { buff = 30, one = "seal" },
   ["Seal of Justice"]       = { buff = 30, one = "seal" },
   ["Judgement"]       = { harm = true, offGcd = true, core = true, cdTime = shorter(10, "Improved Judgement", 1) },
-  ["Holy Strike"]     = { melee = true, harm = true, core = true, cdTime = function(s) return points(s, "Shieldsworn") > 0 and 6 or 10 end },
+  ["Holy Strike"]     = { melee = true, harm = true, core = true, cdTime = function(s) return rank(s, "Shieldsworn") > 0 and 6 or 10 end },
   -- damage over time, so that it is left out on an enemy that will not live to take it. `core`: with several
   -- enemies it should take most of your mana, and the report cannot tell how many there were
   ["Consecration"]    = { harm = true, debuff = 8, core = true },
@@ -60,12 +60,6 @@ local SPELLS = {
 local RIGHTEOUSNESS, COMMAND, CRUSADER = "Seal of Righteousness", "Seal of Command", "Seal of the Crusader"
 local FURY, WISDOM, LIGHT = "Seal of Fury", "Seal of Wisdom", "Seal of Light"
 local SEALS = { RIGHTEOUSNESS, COMMAND, CRUSADER, FURY, WISDOM, LIGHT, "Seal of Justice" }
-
-local function join(...)
-  local out = {}
-  for _, list in ipairs({ ... }) do for _, entry in ipairs(list) do out[#out + 1] = entry end end
-  return out
-end
 
 -- The Seal on you and its seconds left; nil when there is none, or nobody knows.
 local function seal(s)
@@ -254,7 +248,6 @@ end
 local SPARE_MANA = { tip = true, label = "Health low", fix = "Holy Light", needs = "Holy Light", hint = "Holy Light on yourself: you have mana to spare, and it saves food.",
   check = function(s) return s.healthPct ~= nil and s.healthPct < 60 and s.manaPct ~= nil and s.manaPct > 60 end }
 
-local function name(s, key) return s.spells[key].name end
 local function onYourself(macro, spell, about)
   return { name = macro, about = about,
     body = function(s) return s:known(spell) and ("#showtooltip %s\n/cast [@player] %s"):format(name(s, spell), name(s, spell)) or nil end }
@@ -465,7 +458,7 @@ do
         if n(f, COMMAND) + n(f, RIGHTEOUSNESS) >= 3 and f.duration < 25 and not hasWrath(s) then return "You cast your Seal again too early. It lasts 30 seconds." end
       end,
       function(f, s)
-        if points(s, "Unsealed Wrath") > 0 and f.duration > 20 and (f.endPct or 0) >= 50 and (n(f, COMMAND) == 0) ~= (n(f, RIGHTEOUSNESS) == 0) then
+        if rank(s, "Unsealed Wrath") > 0 and f.duration > 20 and (f.endPct or 0) >= 50 and (n(f, COMMAND) == 0) ~= (n(f, RIGHTEOUSNESS) == 0) then
           return "Use both your Seals: three hits with one, then one hit with the other. The ring shows when."
         end
       end,
@@ -617,7 +610,7 @@ do
       { check = function(s)
           local left = s:buffLeft("Righteous Fury")
           -- with the talent it also lowers the damage you take, so then alone too
-          return left ~= nil and left < 300 and (s.inGroup or points(s, "Improved Righteous Fury") > 0)
+          return left ~= nil and left < 300 and (s.inGroup or rank(s, "Improved Righteous Fury") > 0)
         end, needs = "Righteous Fury", fix = "Righteous Fury",
         label = function(s) return s:buff("Righteous Fury") and "Righteous Fury ends soon" or "No Righteous Fury" end,
         hint = function(s) return s.inGroup and "Cast it, then drink. Without it enemies run to your friends." or "Cast it, then drink. With your talent you take less damage." end },
@@ -642,7 +635,7 @@ do
         if s:known("Holy Shield") and hasShield(s) and n(f, "Holy Shield") == 0 and f.duration > 12 then return "You did not use Holy Shield. Press it whenever it is ready: you block more." end
       end,
       function(f, s)
-        if points(s, "Shieldsworn") > 0 and f.duration > 20 and n(f, "Holy Strike") < f.duration / 10 then return "Holy Strike is ready every 6 seconds now, and gives you mana: use it more." end
+        if rank(s, "Shieldsworn") > 0 and f.duration > 20 and n(f, "Holy Strike") < f.duration / 10 then return "Holy Strike is ready every 6 seconds now, and gives you mana: use it more." end
       end,
       tipNoSeal,
     },

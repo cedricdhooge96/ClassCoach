@@ -9,6 +9,7 @@ local _, ns = ...
 
 local Kit = ns.Kit
 local n, tough = Kit.count, Kit.tough
+local join = Kit.join
 
 ---------------------------------------------------------------------------
 -- Questions about the moment
@@ -125,14 +126,6 @@ local function only(cond, entry)
   local out = {}
   for field, value in pairs(entry) do out[field] = value end
   out.when = function(s) return cond(s) and (not entry.when or entry.when(s)) end
-  return out
-end
-local function list(...)
-  local out = {}
-  for _, part in ipairs({ ... }) do
-    if part.spell or part.label then out[#out + 1] = part
-    else for _, entry in ipairs(part) do out[#out + 1] = entry end end
-  end
   return out
 end
 
@@ -428,16 +421,16 @@ local function skip()
 end
 
 local function react(...)
-  return list({ { "macro:CC Pet Back" }, { "macro:CC Pet", "Mend Pet" }, { "Wing Clip" }, { "Concussive Shot" }, { "Disengage" }, { "Feign Death" },
+  return join({ { "macro:CC Pet Back" }, { "macro:CC Pet", "Mend Pet" }, { "Wing Clip" }, { "Concussive Shot" }, { "Disengage" }, { "Feign Death" },
     { "Freezing Trap" } }, { ... }, { { "item:healingpotion" }, { "racial:react" } })
 end
 local function prep(...)
-  return list({ { "Aspect of the Hawk", "Aspect of the Monkey" } }, { ... }, { { "Aspect of the Cheetah" }, { "Call Pet" }, { "Revive Pet" }, { "Feed Pet" },
+  return join({ { "Aspect of the Hawk", "Aspect of the Monkey" } }, { ... }, { { "Aspect of the Cheetah" }, { "Call Pet" }, { "Revive Pet" }, { "Feed Pet" },
     { "Track Beasts" }, { "Track Humanoids" }, { "racial:prep" }, { "macro:CC Rest" }, { "item:hearth" } })
 end
 
 local function milestones(own)
-  return list({
+  return join({
     { level = 3, text = "A better bow or gun", hint = "Your weapon does most of your damage. Look at the weapon vendor now, and at every quest reward." },
     { level = 10, text = "Your first pet", hint = "Do Taming the Beast at your class trainer. Then tame a cat: it hits hard. A bear is better against two enemies.",
       done = function(s) return s:known("Call Pet") end },
@@ -479,7 +472,7 @@ ns.RegisterProfile({
 
   opener = { PULL_MARK, PULL_STING, PULL_SHOT },
   -- Serpent Sting before the hawk: Icy Veins and Warcraft Tavern; Maxroll has them the other way round.
-  priority = list(FEIGN, REACHED,
+  priority = join(FEIGN, REACHED,
     { spell = "Bestial Wrath", when = function(s) return big(s) or not s.inGroup and s:enemies() >= 2 end, why = "A hard fight: your pet hits 50% harder for 18 seconds." },
     RAPID_FIRE, MARK, STING, CONCUSSIVE, MULTI, VOLLEY, HAWK, AIMED, ARCANE),
   filler = SHOOTER_FILLER,
@@ -543,7 +536,7 @@ ns.RegisterProfile({
     { spell = "Aimed Shot", mana = "medium", when = function(s) return s:buff("Rapid Killing") == true end, why = "You just made a kill: this shot hits harder now." },
     PULL_STING, PULL_SHOT,
   },
-  priority = list(FEIGN, REACHED, RAPID_FIRE, MARK, leveling(STING_LAST), leveling(STING),
+  priority = join(FEIGN, REACHED, RAPID_FIRE, MARK, leveling(STING_LAST), leveling(STING),
     CONCUSSIVE, MULTI, VOLLEY, leveling(HAWK), AIMED, STING_LAST, STING,   -- the hawk as Marksmanship: one source (Icy Veins, leveling)
     { spell = "Sniper Shot", mana = "medium", when = function(s) return far(s) and big(s) and s.tanking ~= true end,
       why = "A tough enemy that is busy with somebody else: 4 seconds for your biggest hit." },
@@ -616,7 +609,7 @@ local MELEE = {
   { spell = "Strider Kick", why = "A full hit with your weapon, every 8 seconds." },
 }
 for i, entry in ipairs(MELEE) do MELEE[i] = only(fighter, entry) end
-local RANGED = list(REACHED, STING, CONCUSSIVE, MULTI, VOLLEY, AIMED, ARCANE)
+local RANGED = join(REACHED, STING, CONCUSSIVE, MULTI, VOLLEY, AIMED, ARCANE)
 for i, entry in ipairs(RANGED) do RANGED[i] = only(shooter, entry) end
 
 ns.RegisterProfile({
@@ -632,7 +625,7 @@ ns.RegisterProfile({
     { spell = "Aimed Shot", mana = "medium", minLevel = 60, when = function(s) return fighter(s) and tough(s) end, why = "One big shot first, then run in." },
     PULL_STING, PULL_SHOT,
   },
-  priority = list(FEIGN, only(chased, DISENGAGE), RAPID_FIRE, MARK, only(function(s) return fighter(s) and s.inGroup and s:enemies() >= 3 and s.inMelee == false end, VOLLEY), MELEE, RANGED),
+  priority = join(FEIGN, only(chased, DISENGAGE), RAPID_FIRE, MARK, only(function(s) return fighter(s) and s.inGroup and s:enemies() >= 3 and s.inMelee == false end, VOLLEY), MELEE, RANGED),
   filler = {
     { label = "Melee", when = fighter, why = "Stay next to it: your swings cost nothing." },
     unpack(SHOOTER_FILLER),

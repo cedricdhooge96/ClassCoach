@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## AllowLoadGameType: camelot
 ## Title: ClassCoach
-## Notes: For WoW Forever. A beginner's coach for any class: mana coach, pre-fight checklist, next-ability hint, fight summary and level-up tips. It never presses anything for you.
+## Notes: For WoW Forever. A beginner's coach for all nine classes: which spell to press next and why, what is missing before a fight, and what to do after it. It never presses anything for you.
 ## Author: Cedric
 ## X-Curse-Project-ID: 1843170
 ## Version: 0.25.0
@@ -33,7 +33,7 @@ Data\Professions.lua
 Data\Racials.lua
 Data\Legacy.lua
 
-# One file per class, after what they share. Add new classes here.
+# One file per class, after what they share. Generic: a class that Forever may add.
 Profiles\Kit.lua
 Profiles\Generic.lua
 Profiles\Shaman.lua
