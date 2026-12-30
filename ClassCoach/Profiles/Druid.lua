@@ -20,11 +20,12 @@ local function lasting(seconds, splendor)
   return function(s) return seconds + splendor * (s:talent("Nature's Splendor") or 0) end
 end
 
+-- `core` in these tables: the ring asks for it, so the report must not say you used it too much.
 local BASE = {
   ["Wrath"]             = { form = CASTER, core = true, harm = true, travel = true },
   -- 9 seconds at its first rank, 12 from the second (level 10)
-  ["Moonfire"]          = { form = CASTER, harm = true, debuff = function(s) return (s.level < 10 and 9 or 12) + 3 * (s:talent("Nature's Splendor") or 0) end },
-  ["Faerie Fire"]       = { harm = true, mark = 40 },   -- works in every form of a fight
+  ["Moonfire"]          = { form = CASTER, core = true, harm = true, debuff = function(s) return (s.level < 10 and 9 or 12) + 3 * (s:talent("Nature's Splendor") or 0) end },
+  ["Faerie Fire"]       = { core = true, harm = true, mark = 40 },   -- works in every form of a fight
   ["Entangling Roots"]  = { form = CASTER, harm = true },
   ["Nature's Grasp"]    = { buff = 45 },
   ["Barkskin"]          = { buff = 15 },
@@ -32,11 +33,10 @@ local BASE = {
   ["Mark of the Wild"]  = { form = CASTER, buff = 3600 },
   ["Gift of the Wild"]  = { form = CASTER, buff = 3600 },
   ["Thorns"]            = { form = CASTER, buff = 600 },
-  ["Rejuvenation"]      = { form = "none", hot = lasting(12, 3) },
-  ["Regrowth"]          = { form = "none", hot = lasting(21, 6) },
-  ["Healing Touch"]     = { form = "none", self = true },   -- `self`, here and below: a heal starts no fight, and is never booked on an enemy
+  ["Rejuvenation"]      = { form = "none", core = true, hot = lasting(12, 3) },
+  ["Regrowth"]          = { form = "none", core = true, hot = lasting(21, 6) },
+  ["Healing Touch"]     = { form = "none", core = true, self = true },   -- `self`, here and below: a heal starts no fight, and is never booked on an enemy
   ["Rebirth"]           = { form = CASTER, self = true },
-  -- core: "use it less" is no advice about a form
   ["Bear Form"]         = { isForm = "bear", core = true },
   ["Dire Bear Form"]    = { isForm = "bear", core = true },
   ["Cat Form"]          = { isForm = "cat", core = true },
@@ -54,7 +54,7 @@ local FERAL = {
   ["Rake"]              = { form = "cat", melee = true, harm = true, builds = 1, debuff = 9, worth = 0.65 },
   ["Rip"]               = { form = "cat", melee = true, harm = true, spends = true, debuff = 12, worth = 0.8 },
   ["Ferocious Bite"]    = { form = "cat", melee = true, harm = true, spends = true },
-  ["Shifting Power"]    = { form = "cat", self = true },
+  ["Shifting Power"]    = { form = "cat", core = true, self = true },
   ["Maul"]              = { form = "bear", melee = true, harm = true, queued = true },
   ["Swipe"]             = { form = "bear", melee = true, harm = true },
   ["Lacerate"]          = { form = "bear", melee = true, harm = true, debuff = 15, stacks = 5 },
@@ -88,11 +88,11 @@ local function seed(s)
   for _, row in ipairs(SEEDS) do if s.level >= row[1] then return row[2], row[3] end end
 end
 
+local function giftReady(s) return s.inGroup and s:known("Gift of the Wild") and (s.itemCount(giftItem(s)) or 0) > 0 end
+
 local MARK = { id = "mark", name = "Mark of the Wild", of = { "Mark of the Wild", "Gift of the Wild" },
   pick = function(s)
-    if s.inGroup and s:known("Gift of the Wild") and (s.itemCount(giftItem(s)) or 0) > 0 then
-      return "Gift of the Wild", "One cast for your whole group: more armor and more of everything, for an hour."
-    end
+    if giftReady(s) then return "Gift of the Wild", "One cast for your whole group: more armor and more of everything, for an hour." end
     return "Mark of the Wild", "More armor and more of everything, for an hour."
   end,
   also = { "Mark of the Wild", "Gift of the Wild" },
@@ -100,7 +100,10 @@ local MARK = { id = "mark", name = "Mark of the Wild", of = { "Mark of the Wild"
     { "Mark of the Wild", "Always on yourself, and on every friend you meet. It lasts an hour." },
     { "Gift of the Wild", "In a group, from level 50: the same for everybody at once. It uses up an item from a reagent vendor." },
   },
-  friend = function() return "Mark of the Wild", "More armor and more of everything, for an hour." end }
+  friend = function(s)
+    if giftReady(s) then return "Gift of the Wild", "One cast for your whole group, for an hour." end
+    return "Mark of the Wild", "More armor and more of everything, for an hour."
+  end }
 
 -- On yourself also in a group: Icy Veins and Warcraft Tavern keep it up all the time.
 local THORNS = { id = "thorns", name = "Thorns", of = { "Thorns" },
@@ -121,7 +124,7 @@ local CASTER_FORM = { id = "form", name = "form", kind = "info",
     return "Bear Form", "Only when an enemy beats on you: more health and armor. Else no form, your spells need none."
   end,
   rows = {
-    { "Moonkin Form", "In every fight, once you have the talent. You cannot heal in it." },
+    { "Moonkin Form", "For damage, in every fight. You cannot heal in it: not when you are the healer." },
     { "Travel Form", "On the road, outdoors, from level 30: 40% faster." },
     { "Dire Bear Form", "When you cannot get away: much more health and armor." },
     { "Bear Form", "When you cannot get away: more health and armor." },
@@ -157,8 +160,14 @@ local TRAVEL = { name = "CC Travel", about = "The fast form: for the water when 
     if not s:known("Travel Form") then return nil end
     return "#showtooltip\n/cast " .. (s:known("Aquatic Form") and "[swimming] " .. named(s, "Aquatic Form") .. "; " or "") .. named(s, "Travel Form")
   end }
-local INNERVATE = { name = "CC Innervate", about = "Innervate on yourself, whoever you target.",
-  body = function(s) return s:known("Innervate") and ("#showtooltip %s\n/cast [@player] %s"):format(named(s, "Innervate"), named(s, "Innervate")) or nil end }
+-- Only a healer keeps it for himself: from the others it belongs to the healer (Icy Veins on its Balance and
+-- Feral pages, Maxroll), and with the talent Dreamstate it works on both.
+local function innervate(about, whom)
+  return { name = "CC Innervate", about = about,
+    body = function(s) return s:known("Innervate") and ("#showtooltip %s\n/cast %s %s"):format(named(s, "Innervate"), whom, named(s, "Innervate")) or nil end }
+end
+local INNERVATE_SELF = innervate("Innervate on yourself, whoever you target.", "[@player]")
+local INNERVATE_GIVE = innervate("Innervate on the friend you point at, else the one you target, else yourself.", "[@mouseover,help,nodead][help,nodead][@player]")
 
 local PREP = {
   { "Mark of the Wild" }, { "Gift of the Wild" }, { "Thorns" }, { "macro:CC Travel", "Travel Form" }, { "Aquatic Form" }, { "book:Revive" },
@@ -177,10 +186,11 @@ local MILESTONES = {
   { level = 50, text = "Your class quest for the Sunken Temple", hint = "It starts with A Better Ingredient. Learn to put animals to sleep first: your trainer teaches it." },
 }
 
-local FACTS = { site = "foreverchanges.pro", for_ = "spells, levels and talents", read = "2026-12-27", updated = "2026-12-22", url = "https://foreverchanges.pro/spellbook/druid" }
-local TAVERN = { site = "Warcraft Tavern", for_ = "leveling, all specs", read = "2026-12-27", url = "https://www.warcrafttavern.com/forever/guides/druid-leveling/" }
-local MAXROLL = { site = "Maxroll", for_ = "level 60, all specs", read = "2026-12-27", updated = "2026-12-22", url = "https://maxroll.gg/wow-forever/class-guides/druid-endgame-guide" }
-local MAXROLL_LEVELING = { site = "Maxroll", for_ = "leveling, all specs", read = "2026-12-27", updated = "2026-12-08", url = "https://maxroll.gg/wow-forever/class-guides/druid-leveling-guide" }
+local READ = "2026-12-30"
+local FACTS = { site = "foreverchanges.pro", for_ = "spells, levels and talents", read = READ, updated = "2026-12-22", url = "https://foreverchanges.pro/spellbook/druid" }
+local TAVERN = { site = "Warcraft Tavern", for_ = "leveling, all specs", read = READ, url = "https://www.warcrafttavern.com/forever/guides/druid-leveling/" }
+local MAXROLL = { site = "Maxroll", for_ = "level 60, all specs", read = READ, updated = "2026-12-30", url = "https://maxroll.gg/wow-forever/class-guides/druid-endgame-guide" }
+local MAXROLL_LEVELING = { site = "Maxroll", for_ = "leveling, all specs", read = READ, updated = "2026-12-08", url = "https://maxroll.gg/wow-forever/class-guides/druid-leveling-guide" }
 
 ---------------------------------------------------------------------------
 -- Feral
@@ -210,8 +220,10 @@ local function enoughPoints(s) return s:comboPoints() >= (s.level >= 60 and 5 or
 -- Discipline, Warcraft Tavern puts it first; on an enemy that lasts, all of them use it.
 local function ripPays(s) return s:known("Rip") and s:worthDot("Rip") end
 -- With Predatory Discipline a bite hits harder for energy it does not use up: Icy Veins, Warcraft Tavern
--- and Method wait for 70. Not on an enemy that is about to die, and not when the energy is hidden.
+-- and Method wait for 70. Not on an enemy that is about to die, and not when the energy is hidden. A free
+-- bite needs only what it adds: 35 or 40 by build (Icy Veins alone).
 local function biteNow(s)
+  if s:lit("Ferocious Bite") == true and s:powerAtLeast(40) ~= false then return true end
   if (s:talent("Predatory Discipline") or 0) == 0 or s:powerAtLeast(70) ~= false then return true end
   return s.killTime ~= nil and not tough(s) and s:timeOnTarget() > s.killTime * 0.7
 end
@@ -224,17 +236,31 @@ end
 -- Shred only with Shredding Attacks (Icy Veins and Method at 60): without that talent Claw does more for its energy.
 local function shreds(s) return s.inGroup and s.tanking == false and (s:talent("Shredding Attacks") or 0) >= 3 end
 
+-- Without this Enrage, which needs no enemy, hides "It is dead" and "Pick an enemy".
+local function foe(s) return s.target ~= nil and s.target.hostile and not s.target.dead end
+-- Armor counts most when much hits you: then only at the start (Warcraft Tavern: careful with it).
+local function enrages(s)
+  return asBear(s) and foe(s) and s:buff("Enrage") ~= true
+    and (s.fightTime < 10 or not tough(s) and s:enemies() < 2 and s:powerAtLeast(15) == false)
+end
+-- One roar reaches all enemies near you, but the timers are kept per enemy: so by your last roar in this
+-- fight. The price: an enemy that joins later waits for the next one.
+local function roarOver(s)
+  return asBear(s) and s.inMelee ~= false and s:sinceCast("Demoralizing Roar") >= math.min(27, s.fightTime + 3)
+end
+
 local FERAL_OPENER = {
   { spell = "Dire Bear Form", when = function(s) return asBear(s) and not spellsFirst(s) end, why = "First the bear: much more health and armor." },
   { spell = "Bear Form", when = function(s) return asBear(s) and not spellsFirst(s) and not s:known("Dire Bear Form") end, why = "First the bear: more health and armor." },
   -- before the pull it costs you no armor yet (Icy Veins; Method: 10 seconds before)
-  { spell = "Enrage", form = "bear", when = function(s) return s.role == "tank" and s:buff("Enrage") ~= true end, why = "Rage to begin with. Press it, then pull." },
+  { spell = "Enrage", form = "bear", when = function(s) return s.role == "tank" and s:buff("Enrage") ~= true end, why = "30 rage, but less armor for 10 seconds. So press it now, then pull." },
   { spell = "Faerie Fire", form = "bear", when = asBear, why = "Pulls from far away, and all your hits land harder." },
   { spell = "Feral Charge", form = "bear", when = function(s) return asBear(s) and s:inRange("Feral Charge") == true end, why = "You are on it at once, and it cannot move." },
   { spell = "Prowl", when = function(s) return asCat(s) and not s.inGroup end, why = "Hide, and walk up behind it." },
   { spell = "Ravage", when = asCat, why = "Your biggest hit. From behind, while you are hidden." },
   { spell = "Shred", stealth = true, when = function(s) return asCat(s) and not s:known("Ravage") end, why = "Your best first hit. From behind, while you are hidden." },
-  { spell = "Faerie Fire", form = "cat", when = asCat, why = "All hits on it land harder." },
+  -- never from hiding: it would show you to the enemy, and the hit from behind is lost
+  { spell = "Faerie Fire", form = "cat", stealth = false, when = asCat, why = "All hits on it land harder." },
   { spell = "Rake", when = asCat, why = "It bleeds, and you have your first combo point." },
   { spell = "Claw", when = asCat, why = "Run in and hit it." },
   { spell = "Wrath", form = "none", when = function(s) return spellsFirst(s) and s:castsOnTarget("Wrath") < 2 end, why = "From far away: free hits before it reaches you." },
@@ -255,17 +281,18 @@ local WITHOUT_A_FORM = {
 local BEAR = {
   { spell = "Feral Charge", form = "bear", when = function(s) return s.targetCasting == true and s:inRange("Feral Charge") == true end, why = "The enemy is casting: this stops it." },
   { spell = "Bash", form = "bear", when = function(s) return s.targetCasting == true and s.inMelee ~= false end, why = "The enemy is casting: this stuns it." },
-  { spell = "Growl", form = "bear", when = function(s) return s.inGroup and s.tanking == false end, why = "It hits somebody else: bring it back to you." },
-  { spell = "Enrage", when = function(s) return asBear(s) and s:buff("Enrage") ~= true and (s.fightTime < 10 or s:powerAtLeast(15) == false) end, why = "30 rage for free. Best right at the start." },
-  { spell = "Barkskin", form = "bear", when = function(s) return s:enemies() >= 2 or tough(s) end, why = "You take 20% less damage for 15 seconds, and it is free." },
+  { spell = "Growl", form = "bear", when = function(s) return s.role == "tank" and s.inGroup and s.tanking == false end, why = "It hits somebody else: bring it back to you." },
+  { spell = "Enrage", when = enrages, why = "30 rage, but less armor for 10 seconds. Best right at the start." },
+  { spell = "Barkskin", form = "bear", when = function(s) return s.inMelee ~= false and (s:enemies() >= 2 or tough(s)) end,
+    why = "Free: 20% less damage from weapons and claws for 15 seconds." },
   { spell = "Lacerate", always = true, when = function(s) return asBear(s) and s:stacks("Lacerate") >= 5 and s:debuffLeft("Lacerate") <= 3 end,
     why = "All five cuts are about to close: keep them open." },
   { spell = "Faerie Fire", form = "bear", mana = "medium", when = function(s) return asBear(s) and not s:debuffUp("Faerie Fire") end, why = "Takes armor away: all hits on it land harder." },
-  { spell = "Demoralizing Roar", enemies = 3, when = function(s) return asBear(s) and not s:debuffUp("Demoralizing Roar") end, why = "All of them hit you softer for 30 seconds." },
+  { spell = "Demoralizing Roar", enemies = 3, when = roarOver, why = "All of them hit you softer for 30 seconds." },
   { spell = "Primal Bite", when = asBear, why = "Your strongest hit: each time it is ready." },
   -- After the bite: Maxroll and Method (December) against Icy Veins (4 November).
   { spell = "Demoralizing Roar", when = function(s)
-      return asBear(s) and not s:debuffUp("Demoralizing Roar") and (tough(s) or s:enemies() >= 2 or s.level < 20 and s.fightTime < 10)
+      return roarOver(s) and (tough(s) or s:enemies() >= 2 or s.level < 20 and s.fightTime < 10)
     end, why = "Everything near you hits softer for 30 seconds." },
   -- Two enemies: Icy Veins swipes, Method cuts both in turn. One button is easier for a beginner.
   { spell = "Swipe", enemies = 2, when = asBear, why = function(s)
@@ -278,8 +305,10 @@ local BEAR = {
       if on >= 5 then return "Five cuts are open: keep pressing it. Rage to spare? Add Maul." end
       return ("Cut %d of 5: each one makes the next hit harder."):format(on + 1)
     end },
-  -- Before Lacerate: Maul (Method, Warcraft Tavern, guided.news), where Icy Veins would swipe
-  { spell = "Maul", when = function(s) return asBear(s) and not s:known("Lacerate") end, why = "Puts your rage into your next swing." },
+  -- Before Lacerate: Maul (Method, Warcraft Tavern, guided.news), where Icy Veins would swipe. Not on
+  -- several: it is cheaper than Swipe, and would eat the rage for it.
+  { spell = "Maul", when = function(s) return asBear(s) and not s:known("Lacerate") and (s:enemies() < 2 or not s:known("Swipe")) end,
+    why = "Puts your rage into your next swing." },
 }
 
 local CAT = {
@@ -289,10 +318,15 @@ local CAT = {
   { spell = "Ferocious Bite", when = function(s)
       return asCat(s) and enoughPoints(s) and (not ripPays(s) or s:debuffLeft("Rip") >= 4) and biteNow(s)
     end, why = "Turns your combo points into one big hit." },
-  { spell = "Shifting Power", mana = "medium", when = function(s) return asCat(s) and lowEnergy(s) end, why = "Turns mana into 40 energy. Keep some mana to heal." },
-  -- Clearcasting makes the next strike free, and the dear one is worth the most then
-  { spell = "Shred", when = function(s) return asCat(s) and s:lit("Shred") == true end, why = "It is free now: use it from behind." },
-  { spell = "Rip", when = function(s) return asCat(s) and enoughPoints(s) and not s:debuffUp("Rip") end, why = "A strong bleed: this enemy lives long enough for it." },
+  -- It costs as much as a change of form: alone, one of those and a heal must be left after it
+  { spell = "Shifting Power", mana = "medium", when = function(s) return asCat(s) and lowEnergy(s) and (s.inGroup or s.manaLevel == "high") end,
+    why = "Turns mana into 40 energy. Keep some mana to heal." },
+  -- Clearcasting makes the next strike free, and the dear one is worth the most then. At five points it
+  -- waits for the bite, unless Rip has to come first.
+  { spell = "Shred", when = function(s)
+      return asCat(s) and s:lit("Shred") == true and s.tanking == false and (s:comboPoints() < 5 or ripPays(s) and s:debuffLeft("Rip") < 4)
+    end, why = "It is free now: use it from behind." },
+  { spell = "Rip", when = function(s) return asCat(s) and enoughPoints(s) and not s:debuffUp("Rip") end, why = "A strong bleed, for an enemy that lives long enough." },
   { spell = "Rake", when = function(s) return asCat(s) and s:comboPoints() < 5 and not s:debuffUp("Rake") end, why = "It bleeds for 9 seconds, and you get a combo point." },
   { spell = "Shred", when = function(s) return asCat(s) and shreds(s) and s:comboPoints() < 5 end,
     why = "Stand behind it: your best strike, and a combo point." },
@@ -347,10 +381,14 @@ local CAT_TIPS = {
     if f.targets == 1 and n(f, "Rake") > f.duration / 9 + 1 then return "Rake was still bleeding. Wait the full 9 seconds before the next one." end
   end,
   function(f, s)
-    if n(f, "Rip") >= 1 and s:known("Ferocious Bite") and f.duration < 15 and not f.elite then return "It died before Rip did its work: use Ferocious Bite in short fights." end
+    -- before your usual fight is known the ring asks for Rip as well
+    if n(f, "Rip") >= 1 and s:known("Ferocious Bite") and s.killTime and s.killTime < 15 and f.duration < 15 and not f.elite then
+      return "It died before Rip did its work: use Ferocious Bite in short fights."
+    end
   end,
   function(f, s)
-    if n(f, "Shifting Power") >= 2 and not s.inGroup and (f.endPct or 100) < 30 then return "Shifting Power ate your mana. Keep some to heal and to change form." end
+    -- two may have been the ring's
+    if n(f, "Shifting Power") >= 3 and not s.inGroup and (f.endPct or 100) < 30 then return "Shifting Power ate your mana. Keep some to heal and to change form." end
   end,
 }
 local BEAR_TIPS = {
@@ -366,8 +404,8 @@ local BEAR_TIPS = {
     end
   end,
   function(f, s)
-    if s:known("Enrage") and f.duration > 15 and n(f, "Maul") + n(f, "Swipe") + n(f, "Lacerate") >= 2 and n(f, "Enrage") == 0 then
-      return "Start with Enrage: 30 rage for free, once a minute."
+    if s:known("Enrage") and f.duration > 15 and n(f, "Maul") + n(f, "Swipe") + n(f, "Lacerate") >= 2 and s:sinceCast("Enrage") > f.duration + 60 then
+      return "Start with Enrage, just before the fight: 30 rage, once a minute."
     end
   end,
 }
@@ -402,9 +440,9 @@ local FERAL_BARS = {
 local FERAL_LEVELING = { name = "Icy Veins: Feral leveling (9/32/10)",
   link = "https://www.icy-veins.com/wow-forever/druid-talent-calculator#tc-gggggjjjiionnpprttqsvwwssyyyyyzuBBBBBCCCCC111115544~70755-f7fd84eb" }
 local FERAL_SOURCES = {
-  { site = "Icy Veins", for_ = "Feral leveling", read = "2026-12-27", updated = "2026-12-16", url = "https://www.icy-veins.com/wow-forever/feral-druid-leveling" },
-  { site = "Icy Veins", for_ = "Feral at level 60", read = "2026-12-27", updated = "2026-11-04", url = "https://www.icy-veins.com/wow-forever/feral-druid-melee-dps-and-tank-pve-rotation-cooldowns-abilities" },
-  { site = "Warcraft Tavern", for_ = "Feral", read = "2026-12-27", url = "https://www.warcrafttavern.com/forever/guides/feral-druid/" },
+  { site = "Icy Veins", for_ = "Feral leveling", read = READ, updated = "2026-12-16", url = "https://www.icy-veins.com/wow-forever/feral-druid-leveling" },
+  { site = "Icy Veins", for_ = "Feral at level 60", read = READ, updated = "2026-11-04", url = "https://www.icy-veins.com/wow-forever/feral-druid-melee-dps-and-tank-pve-rotation-cooldowns-abilities" },
+  { site = "Warcraft Tavern", for_ = "Feral", read = READ, url = "https://www.warcrafttavern.com/forever/guides/feral-druid/" },
   TAVERN, MAXROLL_LEVELING, MAXROLL, FACTS,
 }
 local FERAL_MILESTONES = join(MILESTONES, {
@@ -430,10 +468,13 @@ ns.RegisterProfile({
   checklist = { SEED_TIP, IDOL_TIP,
     { tip = true, label = "Are you the tank?", check = function(s) return s.inGroup and s.form == "bear" end, fix = bearKey,
       hint = "Then type /coach spec Feral Tank: the coach lets you pull, and keeps you a bear. /coach spec auto brings this back." } },
-  advice = { low = feralAdvice, medium = function(s) return s.form == "cat" and "Mana half: save the rest for a heal and your next change of form."
-    or s.form == "bear" and "Mana half: your strikes need rage, not mana." or "Mana half: only your main attack." end },
+  advice = { low = feralAdvice, medium = function(s)
+    if s.form == "bear" then return "Mana half: your strikes need rage, not mana." end
+    if s.form ~= "cat" then return "Mana half: only your main attack." end
+    return s.inGroup and "Mana half: stay a cat, each change of form costs a lot." or "Mana half: save the rest for a heal and your next change of form."
+  end },
   tips = join(CAT_TIPS, BEAR_TIPS),
-  macros = { FERAL_PULL, HEAL, TRAVEL, INNERVATE },
+  macros = { FERAL_PULL, HEAL, TRAVEL, INNERVATE_GIVE },
   -- One fixed list cannot walk through three forms: out of a fight the key pulls, in it it claws. No `attack`:
   -- a swing from hiding shows you to the enemy, and the first hit that needs stealth is lost.
   smart = { pull = true, combat = "Claw" },
@@ -478,7 +519,7 @@ ns.RegisterProfile({
       if s:known("Barkskin") and f.duration > 25 and (f.elite or f.targets >= 2) and n(f, "Barkskin") == 0 then return "Press Barkskin early: it is free, and back after a minute." end
     end,
   }),
-  macros = { FERAL_PULL, HEAL, TRAVEL, INNERVATE,
+  macros = { FERAL_PULL, HEAL, TRAVEL, INNERVATE_GIVE,
     { name = "CC Taunt", about = "Growl at the enemy you point at, else at your target.",
       body = function(s) return s:known("Growl") and ("#showtooltip %s\n/cast [@mouseover,harm,nodead][] %s"):format(named(s, "Growl"), named(s, "Growl")) or nil end } },
   -- Swipe holds every enemy near you and has no cooldown to stand still on; Primal Bite keeps its own key.
@@ -504,31 +545,42 @@ ns.RegisterProfile({
 local function heals(s) return s.role == "heal" and s.inGroup end
 local function fights(s) return not heals(s) end
 local function alone(s) return not s.inGroup end
+-- alone, in a fight that is long enough for it
+local function innervatesSelf(s) return alone(s) and (tough(s) or s:enemies() >= 2) end
+
+local CASTERS = Kit.spells(BASE, {
+  ["Insect Swarm"] = { form = CASTER, core = true, harm = true, debuff = lasting(12, 2) },
+  ["Hurricane"]    = { form = CASTER, core = true, harm = true, channel = 10 },
+})
 
 -- Each Wrath makes the next two Starfires faster, for 15 seconds. The coach counts your casts on this enemy.
 local function eclipse(s)
   return (s:talent("Eclipse") or 0) >= 3 and s:sinceCast("Wrath") < 15 and s:castsOnTarget("Starfire") < 2 * s:castsOnTarget("Wrath")
 end
--- Three while leveling (Icy Veins), four at 60 (Method, 23 December; Icy Veins and Warcraft Tavern say five there).
-local function stormy(s) return s:enemies() >= (s.level >= 60 and 4 or 3) and (s.manaLevel == "high" or s:lit("Hurricane") == true) end
+-- Three while leveling (Icy Veins, on both caster pages), five at 60 (Icy Veins, Warcraft Tavern; Method says four).
+local function stormy(s) return fights(s) and s:enemies() >= (s.level >= 60 and 5 or 3) and (s.manaLevel == "high" or s:lit("Hurricane") == true) end
 -- With all of Starlight Wrath it costs half. In a group others take the hits, so your staff is no help.
 local function wrathPays(s) return fights(s) and (s.manaLevel ~= "low" or s.inGroup or (s:talent("Starlight Wrath") or 0) >= 5) end
 
 local function eachOf(line) return function(s) return s:enemies() >= 2 and line .. " Then press Tab and do the same to the next one." or line .. " Once for each enemy." end end
 
 local CASTER_REACT = {
-  -- low in a long fight; Icy Veins and Maxroll keep it for yourself when you are alone
+  -- A damage dealer in a group gives it away: the ring cannot see who needs it, so the line under it says so
   { spell = "Innervate", when = function(s)
       if heals(s) then return s.manaLevel ~= "high" end
-      return alone(s) and s.manaLevel == "low" and (tough(s) or s:enemies() >= 2)
+      return s.manaLevel == "low" and innervatesSelf(s)
     end, why = "On yourself: a lot of mana comes back in 20 seconds. Ready again in 6 minutes." },
   { spell = "Nature's Grasp", enemies = 2, when = function(s) return alone(s) and s.tanking ~= false end, why = "Two on you: the next one that hits you gets stuck in roots. Step away from it." },
-  { spell = "Barkskin", enemies = 2, when = alone, why = "You take 20% less damage, and hits no longer slow your casts." },
+  { spell = "Barkskin", enemies = 2, when = alone, why = "20% less damage from weapons and claws, and hits no longer slow your casts." },
 }
-local CASTER_DOTS = {
+local CASTER_ROUND = {
+  { spell = "Barkskin", when = stormy, why = "Before the big storm: hits no longer slow your casts." },
+  -- So many: the storm alone (Warcraft Tavern, Maxroll). Fewer: first what burns by itself (Icy Veins)
+  { spell = "Hurricane", enemies = 5, when = stormy, why = "So many: the storm hits them all. Stand still until it is over." },
   -- Insect Swarm first: Icy Veins, Maxroll. Method starts with Moonfire on one enemy; the difference is tiny.
-  { spell = "Insect Swarm", mana = "medium", when = function(s) return fights(s) and not s:debuffUp("Insect Swarm") end, why = eachOf("Damage by itself, and it misses more often.") },
+  { spell = "Insect Swarm", mana = "medium", when = function(s) return fights(s) and not s:debuffUp("Insect Swarm") end, why = eachOf("Damage by itself, and the enemy hits less often.") },
   { spell = "Moonfire", mana = "medium", when = function(s) return fights(s) and not s:debuffUp("Moonfire") end, why = eachOf("It burns by itself for a while.") },
+  { spell = "Hurricane", when = stormy, why = "The storm hits them all. Stand still until it is over." },
 }
 local WRATH = { spell = "Wrath", when = wrathPays, why = "Your main attack, and it costs little." }
 local CASTER_MELEE = { label = "Melee", why = function(s)
@@ -541,6 +593,30 @@ local OPEN_WRATH = { spell = "Wrath", why = function(s)
   return "From as far as you can: a free hit." .. (s:known("Moonfire") and " Other players around? Moonfire, it is faster." or "")
 end }
 
+-- The same conditions as on the ring, so that the line under it never says something else.
+local CASTER_ADVICE = {
+  low = function(s)
+    if heals(s) then return "Mana low: heal only who is in danger. Stop casting for 5 seconds, and your mana comes back faster." end
+    if innervatesSelf(s) and s:known("Innervate") and s:ready("Innervate") ~= false then return "Mana low: Innervate on yourself." end
+    return wrathPays(s) and "Mana low: only Wrath, then your weapon." or "Mana low: finish it with your weapon, then drink."
+  end,
+  medium = function(s)
+    if heals(s) then return "Mana half: heals that work over time save mana." end
+    if s.inGroup and s:known("Innervate") and s:ready("Innervate") ~= false then
+      return (s:talent("Dreamstate") or 0) >= 5 and "Mana half: give the healer Innervate. You get all of it too." or "Mana half: give the healer Innervate. It brings a lot of mana back."
+    end
+    return s:known("Moonfire") and "Mana half: cast Moonfire again only when the last one is gone." or "Mana half: keep some for a heal."
+  end,
+}
+local function moonfireTip(f, s)
+  -- with less mana at the start the ring itself leaves it out
+  if fights(s) and s:known("Moonfire") and n(f, "Moonfire") + n(f, "Hurricane") == 0 and f.duration > 12 and (f.startPct or 0) >= 60 then
+    return "Use Moonfire early on every enemy: it burns while you cast."
+  end
+end
+-- Spells that are right only sometimes, and would hold up the smart key
+local CASTER_SMART = { skip = { ["Barkskin"] = true, ["Nature's Grasp"] = true, ["Innervate"] = true, ["Hurricane"] = true } }
+
 local CASTER_REACT_BAR = { { "Barkskin" }, { "Nature's Grasp" }, { "Entangling Roots" }, { "macro:CC Heal", "Regrowth" }, { "Rejuvenation" }, { "Regrowth" },
   { "Healing Touch" }, { "macro:CC Innervate", "Innervate" }, { "racial:react" }, { "item:healingpotion" }, { "item:manapotion" }, { "Dire Bear Form", "Bear Form" } }
 
@@ -548,29 +624,20 @@ ns.RegisterProfile({
   class = "DRUID", spec = "Balance",
   freeDamage = "melee swings",
   sources = {
-    { site = "Icy Veins", for_ = "Balance leveling", read = "2026-12-27", updated = "2026-11-26", url = "https://www.icy-veins.com/wow-forever/balance-druid-leveling" },
-    { site = "Icy Veins", for_ = "Balance at level 60", read = "2026-12-27", updated = "2026-11-04", url = "https://www.icy-veins.com/wow-forever/balance-druid-ranged-dps-pve-rotation-cooldowns-abilities" },
-    { site = "Warcraft Tavern", for_ = "Balance", read = "2026-12-27", url = "https://www.warcrafttavern.com/forever/guides/balance-druid/" },
+    { site = "Icy Veins", for_ = "Balance leveling", read = READ, updated = "2026-11-26", url = "https://www.icy-veins.com/wow-forever/balance-druid-leveling" },
+    { site = "Icy Veins", for_ = "Balance at level 60", read = READ, updated = "2026-11-04", url = "https://www.icy-veins.com/wow-forever/balance-druid-ranged-dps-pve-rotation-cooldowns-abilities" },
+    { site = "Warcraft Tavern", for_ = "Balance", read = READ, url = "https://www.warcrafttavern.com/forever/guides/balance-druid/" },
     TAVERN, MAXROLL_LEVELING, MAXROLL, FACTS,
   },
-  spells = Kit.spells(BASE, {
-    ["Starfire"]     = { form = CASTER, harm = true },
-    ["Insect Swarm"] = { form = CASTER, harm = true, debuff = lasting(12, 2) },
-    ["Hurricane"]    = { form = CASTER, harm = true, channel = 10 },
-  }),
+  spells = Kit.spells(CASTERS, { ["Starfire"] = { form = CASTER, core = true, harm = true } }),
   opener = {
     { spell = "Moonkin Form", why = "10% more damage and much more armor. Stay in it." },
     HEAL_FIRST,
-    { spell = "Insect Swarm", when = function(s) return s.inGroup end, why = "Damage by itself." },
     OPEN_WRATH,
   },
   priority = join({
     { spell = "Moonkin Form", mana = "high", why = "10% more damage and much more armor. Stay in it." },
-  }, CASTER_REACT, {
-    { spell = "Barkskin", when = stormy, why = "Before the big storm: hits no longer slow your casts." },
-    { spell = "Hurricane", enemies = 6, when = stormy, why = "So many: the storm hits them all. Stand still until it is over." },
-  }, CASTER_DOTS, {
-    { spell = "Hurricane", when = stormy, why = "The storm hits them all. Stand still until it is over." },
+  }, CASTER_REACT, CASTER_ROUND, {
     -- Without Eclipse it is too slow, unless it is free: Icy Veins and Warcraft Tavern
     { spell = "Starfire", when = function(s) return s:lit("Starfire") == true end, why = "It is free now: your biggest spell." },
     { spell = "Starfire", mana = "medium", when = eclipse, why = "Your last Wrath made it faster: two of these after each Wrath." },
@@ -579,13 +646,7 @@ ns.RegisterProfile({
   filler = { CASTER_MELEE },
   choices = { MARK, THORNS, CASTER_FORM },
   checklist = { SEED_TIP, IDOL_TIP },
-  advice = {
-    low = function(s)
-      if s:known("Innervate") and alone(s) and s:ready("Innervate") ~= false then return "Mana low: Innervate on yourself, or finish it with your weapon." end
-      return "Mana low: only Wrath, or finish it with your weapon."
-    end,
-    medium = "Mana half: do not burn the same enemy twice before the first fire is out.",
-  },
+  advice = CASTER_ADVICE,
   tips = {
     function(f, s)
       if f.targets == 1 and n(f, "Moonfire") > f.duration / 12 + 1 then return "Moonfire was still burning. Cast it again only when it is gone: it costs a lot." end
@@ -604,12 +665,10 @@ ns.RegisterProfile({
     function(f, s)
       if n(f, "Hurricane") >= 1 and f.targets < 3 and not s.inGroup then return "Hurricane costs a lot of mana: keep it for three enemies or more." end
     end,
-    function(f, s)
-      if s:known("Moonfire") and f.duration > 12 and n(f, "Moonfire") == 0 and n(f, "Hurricane") == 0 then return "Use Moonfire early on every enemy: it burns while you cast." end
-    end,
+    moonfireTip,
   },
-  macros = { PULL, HEAL, TRAVEL, INNERVATE },
-  smart = { skip = { ["Barkskin"] = true, ["Nature's Grasp"] = true, ["Innervate"] = true, ["Hurricane"] = true } },
+  macros = { PULL, HEAL, TRAVEL, INNERVATE_GIVE },
+  smart = CASTER_SMART,
   bars = {
     fight = { { "macro:CC Pull", "Wrath" }, { "Wrath" }, { "Insect Swarm" }, { "Moonfire" }, { "Starfire" }, { "Hurricane" }, { "Moonkin Form" }, { "Faerie Fire" }, { "racial:fight" } },
     react = CASTER_REACT_BAR, prep = PREP,
@@ -633,29 +692,31 @@ local function healsRunning(s) return s:hotLeft("Rejuvenation") > 0 or s:hotLeft
 local function onTank(s) return s.friend ~= nil and s.friend.role == "tank" end
 -- Out of a fight only the tank gets a heal, just before he pulls: nobody else needs one yet.
 local function healNow(s) return s.inCombat or onTank(s) end
+-- Its 2 seconds of casting are the margin: it lands when the last one is over.
+local function regrowthOver(s) return s.inCombat and s:hotLeft("Regrowth") < 2 end
+local REGROWTH_WHY = "Heals now, and goes on healing for a while."
 
 ns.RegisterProfile({
   class = "DRUID", spec = "Restoration", role = "heal",
   freeDamage = "melee swings",
   sources = {
-    { site = "Icy Veins", for_ = "Restoration leveling", read = "2026-12-27", updated = "2026-11-04", url = "https://www.icy-veins.com/wow-forever/restoration-druid-leveling" },
-    { site = "Icy Veins", for_ = "Restoration at level 60", read = "2026-12-27", updated = "2026-11-04", url = "https://www.icy-veins.com/wow-forever/restoration-druid-healer-pve-rotation-cooldowns-abilities" },
-    { site = "Warcraft Tavern", for_ = "Restoration", read = "2026-12-27", url = "https://www.warcrafttavern.com/forever/guides/restoration-druid/" },
+    { site = "Icy Veins", for_ = "Restoration leveling", read = READ, updated = "2026-11-04", url = "https://www.icy-veins.com/wow-forever/restoration-druid-leveling" },
+    { site = "Icy Veins", for_ = "Restoration at level 60", read = READ, updated = "2026-11-04", url = "https://www.icy-veins.com/wow-forever/restoration-druid-healer-pve-rotation-cooldowns-abilities" },
+    { site = "Warcraft Tavern", for_ = "Restoration", read = READ, url = "https://www.warcrafttavern.com/forever/guides/restoration-druid/" },
     TAVERN, MAXROLL_LEVELING, MAXROLL, FACTS,
   },
-  spells = Kit.spells(BASE, {
-    ["Insect Swarm"]       = { form = CASTER, harm = true, debuff = lasting(12, 2) },
-    ["Swiftmend"]          = { form = "none", self = true },
-    ["Wild Growth"]        = { form = "none", self = true },
+  spells = Kit.spells(CASTERS, {
+    ["Swiftmend"]          = { form = "none", core = true, self = true },
+    ["Wild Growth"]        = { form = "none", core = true, self = true },
     ["Nature's Swiftness"] = { form = "none", self = true, offGcd = true },
-    ["Tranquility"]        = { form = "none", self = true, channel = 10 },
+    ["Tranquility"]        = { form = "none", core = true, self = true, channel = 10 },
   }),
   opener = { HEAL_FIRST, { spell = "Wrath", when = fights, why = OPEN_WRATH.why } },
   priority = join(CASTER_REACT, {
     -- Fewer hits on the tank (Icy Veins, Method). Only with much mana: your heals come first.
     { spell = "Insect Swarm", mana = "high", when = function(s) return heals(s) and s.target.elite == true and not s:debuffUp("Insect Swarm") end,
       why = "It hits the tank less often. Then back to healing." },
-  }, CASTER_DOTS, { WRATH }),
+  }, CASTER_ROUND, { WRATH }),
   filler = {
     { label = "Heal", when = heals, why = function(s)
         local many = s:known("Wild Growth") and "Wild Growth" or s:known("Tranquility") and "Tranquility"
@@ -664,25 +725,24 @@ ns.RegisterProfile({
     CASTER_MELEE,
   },
   support = {
-    { spell = "Rejuvenation", when = function(s) return healNow(s) and s:hotLeft("Rejuvenation") < 2 end, why = "Heals them for a while, and you can go on at once." },
-    { spell = "Swiftmend", when = function(s) return s.inCombat and healsRunning(s) end, why = "A big heal at once. Save it for a hard hit if nobody is in danger." },
-    { spell = "Regrowth", when = function(s) return s.inCombat and s:hotLeft("Regrowth") < 2 end, why = "Heals now, and goes on healing for a while." },
+    -- At 60 Regrowth goes first (Maxroll, Icy Veins; Warcraft Tavern on the tank). While leveling Rejuvenation
+    -- (Icy Veins, Maxroll): it is the cheap one. Neither before the last one is over: with the talent Bloom
+    -- it heals once more when it ends by itself.
+    { spell = "Regrowth", minLevel = 60, when = regrowthOver, why = REGROWTH_WHY },
+    { spell = "Rejuvenation", when = function(s) return healNow(s) and s:hotLeft("Rejuvenation") <= 0 end, why = "Heals them for a while, and you can go on at once." },
+    -- Icy Veins: too good to save it. Maxroll: for emergencies. The ring cannot see who is hurt, so the text leaves it to you
+    { spell = "Swiftmend", when = function(s) return s.inCombat and healsRunning(s) end, why = "Badly hurt? A big heal at once. Only a little hurt? Use Regrowth." },
+    { spell = "Regrowth", when = regrowthOver, why = REGROWTH_WHY },
     -- Healing Touch is weak and dear once you have Regrowth (Icy Veins, Method; Warcraft Tavern still fills with it)
-    { spell = "Regrowth", when = function(s) return s.inCombat end, why = "Still hurt? Once more. For a small wound a lower rank saves mana." },
+    { spell = "Regrowth", when = function(s) return s.inCombat end, why = function(s)
+        -- its second rank comes at 18
+        return s.level >= 18 and "Still hurt? A lower rank of Regrowth: the first one then goes on healing." or "Still hurt? Once more."
+      end },
     { spell = "Healing Touch", when = function(s) return s.inCombat end, why = "Your big heal, for somebody who is badly hurt." },
   },
   choices = { MARK, THORNS, CASTER_FORM },
   checklist = { SEED_TIP, IDOL_TIP },
-  advice = {
-    low = function(s)
-      if heals(s) then return "Mana low: heal only who is in danger. Stop casting for 5 seconds, and your mana comes back faster." end
-      return "Mana low: finish it with your weapon, then drink."
-    end,
-    medium = function(s)
-      if heals(s) then return "Mana half: heals that work over time save mana." end
-      return "Mana half: only Wrath."
-    end,
-  },
+  advice = CASTER_ADVICE,
   tips = {
     function(f, s)
       if s:known("Regrowth") and n(f, "Healing Touch") >= 4 and n(f, "Regrowth") <= 1 then return "Healing Touch is slow and costly: start with Rejuvenation and Regrowth." end
@@ -700,24 +760,22 @@ ns.RegisterProfile({
         return "Use Innervate on yourself when half your mana is gone, not at the end."
       end
     end,
-    function(f, s)
-      if not s.inGroup and s:known("Moonfire") and n(f, "Wrath") >= 4 and n(f, "Moonfire") == 0 and f.duration > 10 then return "Use Moonfire early: it burns while you cast." end
-    end,
+    moonfireTip,
     function(f, s)
       if not s.inGroup and n(f, "Regrowth") >= 2 and n(f, "Rejuvenation") == 0 then return "Rejuvenation on yourself before the pull is cheaper than healing in the fight." end
     end,
   },
-  macros = { PULL, HEAL, TRAVEL, INNERVATE,
+  macros = { PULL, HEAL, TRAVEL, INNERVATE_SELF,
     { name = "CC Emergency", about = "A big heal at once, every 3 minutes: for somebody who is about to die.",
       body = function(s)
         if not (s:known("Nature's Swiftness") and s:known("Healing Touch")) then return nil end
         return ("#showtooltip %s\n/stopcasting\n/cast %s\n/cast [@mouseover,help,nodead][help,nodead][@player] %s")
           :format(named(s, "Nature's Swiftness"), named(s, "Nature's Swiftness"), named(s, "Healing Touch"))
       end } },
-  smart = { skip = { ["Barkskin"] = true, ["Nature's Grasp"] = true, ["Innervate"] = true } },
+  smart = CASTER_SMART,
   bars = {
     fight = { { "Rejuvenation" }, { "Regrowth" }, { "Swiftmend" }, { "Wild Growth" }, { "Healing Touch" }, { "macro:CC Pull", "Wrath" }, { "Wrath" }, { "Moonfire" },
-      { "Insect Swarm" }, { "Faerie Fire" }, { "macro:CC Heal" }, { "racial:fight" } },
+      { "Insect Swarm" }, { "Hurricane", "Faerie Fire" }, { "macro:CC Heal" }, { "racial:fight" } },
     react = { { "macro:CC Emergency", "Nature's Swiftness" }, { "Tranquility" }, { "Barkskin" }, { "macro:CC Innervate", "Innervate" }, { "Nature's Grasp" }, { "Entangling Roots" },
       { "book:Abolish Poison", "book:Cure Poison" }, { "book:Remove Curse" }, { "racial:react" }, { "item:manapotion" }, { "item:healingpotion" }, { "Dire Bear Form", "Bear Form" } },
     prep = PREP,

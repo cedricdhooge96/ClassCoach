@@ -179,7 +179,12 @@ check("...Rake only when the last one is over", rakes <= 30 / 9 + 1, line)
 login("Feral", 41)
 target(enemy()); look(ns)
 list, line = play(40); show("Feral 41", line)
-check("level 41: Shifting Power for energy", count(list, "Shifting Power") >= 4, line)
+check("level 41: Shifting Power for energy, while there is much mana", count(list, "Shifting Power") >= 2 and count(list, "Shifting Power") <= 4, line)
+M.P.mana = 500; M.P.cooldowns = {}; M.P.power[3] = 0; look(ns, 6)
+check("...not on half mana: after it a heal and a form would be impossible", s().manaLevel == "medium" and ring() ~= "Shifting Power", ring())
+M.P.group = true; look(ns)
+check("...in a group it is", ring() == "Shifting Power", ring())
+M.P.group = nil
 M.P.mana = 200; M.P.cooldowns = {}; M.P.power[3] = 0; look(ns, 6)
 check("...not on low mana: a heal and a form have to stay possible", ring() ~= "Shifting Power" and ring() ~= "Faerie Fire", ring())
 check("...the line under the ring says to stay a cat", ns.Engine.advice(ns.C.profile, s()):find("stay a cat", 1, true) ~= nil)
@@ -204,6 +209,14 @@ end
 leave(); target(enemy({ level = 60, threat = 1 })); look(ns); pull(); press("Faerie Fire"); press("Rake"); M.P.power[3] = 60
 M.P.lit = { [ID["Shred"]] = true }; M.P.cooldowns[ID["Shifting Power"]] = M.now + 5; time(1); look(ns)
 check("a free strike goes to Shred", ring() == "Shred", ring())
+M.P.target.threat = 3; look(ns)
+check("...not when the enemy looks at you", ring() == "Claw", ring())
+M.P.target.threat = 1; M.readable.power, M.readable.points = true, true
+press("Rip"); M.P.lit = { [ID["Shred"]] = true, [ID["Ferocious Bite"]] = true }; M.P.target.points, M.P.power[3] = 5, 30; time(1); look(ns)
+check("...nor at five points: they wait for a free bite", ring() ~= "Shred", ring())
+M.P.power[3] = 45; look(ns)
+check("...which needs only 40 energy", ring() == "Ferocious Bite", ring())
+M.readable.power, M.readable.points = nil, nil
 M.P.lit = nil
 
 login("Feral", 60, 3)
@@ -213,6 +226,14 @@ check("the cat build strikes with Shred from behind", count(list, "Shred") >= 4 
 M.P.target.threat = 3; M.P.power[3], M.P.target.points = 100, 0; look(ns)
 press("Ferocious Bite"); press("Rake"); time(1); look(ns)
 check("...with Claw when the enemy looks at you", ring() == "Claw", ring())
+
+-- Hidden, and the enemy still far away
+for _, level in ipairs({ 24, 40 }) do
+  login("Feral", level)
+  target(enemy({ inMelee = false, yards = 28 })); look(ns); press("Cat Form"); time(1.5); press("Prowl"); time(1.5); look(ns)
+  local first = level >= 32 and "Ravage" or "Shred"
+  check("hiding, far away: walk up to it, no Faerie Fire", ring() == first and why():find("Step closer", 1, true) ~= nil, ring() .. " " .. why())
+end
 
 -- With readable energy the bite waits for 70
 login("Feral", 40)
@@ -264,10 +285,27 @@ M.shape(SHAPE.cat); look(ns)
 check("...a cat does not change form for that", ring() ~= "Bash" and ring() ~= "Dire Bear Form", ring())
 fresh()
 
--- In a group a bear by choice stays one
+-- In a group a bear by choice stays one, and leaves the enemy to the tank
 login("Feral", 40)
 M.P.group = true; M.shape(SHAPE.bear); target(enemy({ threat = 1 })); look(ns); pull(); M.P.power[1] = 50; look(ns)
-check("a bear in a group: it hits somebody else, Growl", ring() == "Growl", ring())
+check("a bear in a group stays one", ring() ~= "Growl" and s().form == "bear" and ring() ~= "Cat Form", ring())
+login("Feral", 16)
+M.P.group = true; target(enemy({ elite = true, threat = 1 })); look(ns); pull(); look(ns)
+list, line = play(20); show("Feral 16, group", line)
+check("...also below 20: never Growl", count(list, "Growl") == 0 and count(list, "Maul") >= 2, line)
+
+login("Feral", 16)
+M.shape(SHAPE.bear); target(enemy()); look(ns); pull(); company(3); look(ns)
+list, line = play(20); show("Feral 16, three enemies", line)
+check("three enemies before Lacerate: the rage goes to Swipe, not to Maul", count(list, "Swipe") >= 4 and count(list, "Maul") == 0, line)
+alone(); leave()
+
+-- Nothing to hit: Enrage must not hide the word about the target
+M.shape(SHAPE.bear); target(enemy()); look(ns); pull(); M.P.cooldowns = {}; M.P.power[1] = 0; look(ns, 20)
+check("a bear without rage: Enrage", ring() == "Enrage", ring())
+M.P.target.dead = true; look(ns)
+check("...not over a corpse", ring() == "It is dead", ring())
+leave()
 
 ---------------------------------------------------------------------------
 -- Feral Tank
@@ -286,6 +324,10 @@ check("...the bite whenever it is ready", count(list, "Primal Bite") >= 8, line)
 check("...Lacerate in between, no Swipe on one enemy", count(list, "Lacerate") >= 5 and count(list, "Swipe") == 0, line)
 check("...Barkskin on a tough one", count(list, "Barkskin") >= 1, line)
 check("five cuts and no more", s():stacks("Lacerate") == 5, s():stacks("Lacerate"))
+company(3); target(enemy({ threat = 3 })); press("Demoralizing Roar"); time(1.5); press("Faerie Fire"); M.P.cooldowns = {}; M.P.power[1] = 60; look(ns)
+target(enemy({ threat = 3 })); time(1); look(ns)
+check("the next enemy: the roar reached it too", plan():find("Demoralizing Roar", 1, true) == nil, plan())
+alone(); target(enemy({ elite = true, threat = 3 })); look(ns)
 M.P.target.threat = 1; M.P.cooldowns[ID["Growl"]] = nil; look(ns)
 check("it turns to somebody else: Growl", ring() == "Growl", ring())
 M.P.target.threat = 3; company(4); M.P.power[1] = 60; look(ns)
@@ -299,6 +341,15 @@ check("rage to spare: Maul with it", ring() == "Maul", ring())
 press("Maul"); look(ns)
 check("...once for each swing", ring() == "Lacerate", ring())
 M.readable.power = nil
+leave()
+login("Feral Tank", 60)
+M.P.group = true; M.shape(SHAPE.bear); target(enemy({ elite = true, inMelee = false, yards = 28 })); look(ns)
+press("Enrage"); pull(); M.P.power[1] = 30; look(ns)
+check("Enrage started the fight, nobody hits you yet: first the pull, then Barkskin and the roar", ring() == "Faerie Fire", ring())
+press("Faerie Fire"); time(1.5); look(ns)
+check("...still too far for both", ring() ~= "Barkskin" and ring() ~= "Demoralizing Roar", ring())
+M.P.target.inMelee, M.P.target.yards, M.P.target.threat = true, 3, 3; look(ns)
+check("...now it reaches you", ring() == "Barkskin", ring())
 leave()
 
 ---------------------------------------------------------------------------
@@ -331,23 +382,29 @@ target(enemy()); look(ns)
 list, line = play(20); show("Balance 60", line)
 starts("level 60", line, "Moonkin Form > Wrath > Insect Swarm > Moonfire > Starfire > Starfire > Wrath")
 fresh(); M.P.group = true; target(enemy()); look(ns)
-check("in a group: wait for the tank", ns.C.lastView.next.wait == true and ring() == "Insect Swarm", ring())
-pull(); company(4); press("Insect Swarm"); press("Moonfire"); M.P.mana = 1000; time(1.5); look(ns)
-check("four enemies: Barkskin, then the storm", ring() == "Barkskin", ring())
+check("in a group: wait for the tank", ns.C.lastView.next.wait == true and ring() == "Wrath", ring())
+M.P.target.threat = 1; pull(); company(5); M.P.mana = 1000; time(1.5); look(ns)
+check("five enemies: Barkskin, then the storm", ring() == "Barkskin", ring())
 press("Barkskin"); time(1.5); look(ns)
-check("...the storm", ring() == "Hurricane", ring())
-company(3); look(ns)
-check("...three are too few at 60", ring() ~= "Hurricane", ring())
-company(6); M.advance(20); look(ns)
-check("six: the storm before anything else", ring() == "Hurricane", ring())
+check("...the storm before anything else", ring() == "Hurricane", ring())
+company(4); look(ns); press("Insect Swarm"); press("Moonfire"); time(1.5); look(ns)
+check("...four are too few at 60", ring() ~= "Hurricane", ring())
+local function hint() return ns.Engine.advice(ns.C.profile, s()) or "" end
+M.P.mana = 500; look(ns, 6)
+check("half the mana in a group: Innervate for the healer, both get it", hint():find("give the healer Innervate. You get all", 1, true) ~= nil, hint())
 alone(); leave()
 
 login("Balance", 40)
 target(enemy({ elite = true })); look(ns); pull(); M.P.mana = 100; look(ns, 6)
-check("alone, no mana, a tough one: Innervate", ring() == "Innervate", ring())
+check("alone, no mana, a tough one: Innervate", ring() == "Innervate" and hint():find("Innervate on yourself", 1, true) ~= nil, ring() .. " " .. hint())
 press("Innervate"); company(2); time(1.5); look(ns)
 check("a second enemy: Nature's Grasp", ring() == "Nature's Grasp", ring())
 alone(); leave()
+
+login("Balance", 45)
+target(enemy()); look(ns); pull(); M.P.mana = 100; look(ns, 6)
+check("a normal enemy: the line does not name an Innervate the ring does not give", ring() ~= "Innervate" and not hint():find("Innervate", 1, true), hint())
+leave()
 
 ---------------------------------------------------------------------------
 -- Which spec your talents say
@@ -375,6 +432,12 @@ list, line = play(12); show("Restoration 30", line)
 starts("alone he fights", line, "Rejuvenation > Wrath > Moonfire > Wrath")
 leave()
 
+login("Restoration", 45, 1, { mana = 4000, maxMana = 4000 })
+target(enemy()); look(ns); pull(); company(4); look(ns)
+list, line = play(12); show("Restoration 45, four enemies", line)
+check("alone with four enemies: the storm", count(list, "Hurricane") >= 1, line)
+alone(); leave()
+
 login("Restoration", 45)
 local warrior = { name = "F", player = true, hostile = false, class = "WARRIOR", level = 45, role = "TANK", guid = "Player-9", buffs = { ["Mark of the Wild"] = { left = 900 }, Thorns = { left = 90 } } }
 local mage = { name = "G", player = true, hostile = false, class = "MAGE", level = 45, role = "DAMAGER", guid = "Player-10", buffs = { ["Mark of the Wild"] = { left = 900 } } }
@@ -387,6 +450,11 @@ local order = {}
 for i = 1, 5 do order[i] = ring(); time(press(order[i])); look(ns) end
 line = table.concat(order, " > "); show("Restoration 45 heals", line)
 check("a heal that lasts, Swiftmend, Regrowth", line == "Rejuvenation > Swiftmend > Regrowth > Regrowth > Regrowth", line)
+check("...the first Regrowth must go on", why():find("lower rank", 1, true) ~= nil, why())
+while s():hotLeft("Rejuvenation") > 1 do M.advance(0.5); look(ns) end
+check("...not again before it is over", ring() ~= "Rejuvenation", ring())
+M.advance(1.5); look(ns)
+check("...then at once", ring() == "Rejuvenation", ring())
 leave(); target(enemy()); look(ns)
 check("...nor does he wait for a pull of his own", ring() == "Heal", ring())
 pull(); M.P.target.threat = 1; look(ns)
@@ -398,6 +466,12 @@ check("half the mana gone: Innervate", ring() == "Innervate", ring())
 leave()
 M.shape(SHAPE.bear); look(ns); target(warrior); pull(); look(ns)
 check("a heal takes a bear out of his form by itself", ring() == "Rejuvenation" or ring() == "Swiftmend" or ring() == "Regrowth", ring())
+leave()
+
+login("Restoration", 60)
+M.P.group = true; target(warrior); pull(); look(ns)
+for i = 1, 3 do order[i] = ring(); time(press(order[i])); look(ns) end
+check("at 60 Regrowth goes first", table.concat(order, " > ", 1, 3) == "Regrowth > Rejuvenation > Swiftmend", table.concat(order, " > ", 1, 3))
 leave()
 
 login("Restoration", 8)
@@ -434,6 +508,9 @@ check("Mark of the Wild alone", family("mark").pick == "Mark of the Wild" and fa
 M.P.group = true; M.P.items = { [17026] = 3 }; look(ns)
 check("Gift of the Wild for a group, when you carry what it needs", family("mark").pick == "Gift of the Wild", family("mark").pick)
 check("...and yours is good enough", family("mark").ok == true)
+target({ name = "R", player = true, hostile = false, class = "ROGUE", level = 60, guid = "Player-21", buffs = {} }); look(ns)
+check("...a friend without it: the same one cast for all", ring() == "Gift of the Wild", ring())
+target(nil)
 M.P.items = {}; look(ns)
 check("...without it Mark of the Wild", family("mark").pick == "Mark of the Wild", family("mark").pick)
 
@@ -453,8 +530,10 @@ target(nil)
 ---------------------------------------------------------------------------
 -- After a fight, macros, the seeds of Rebirth, talents
 ---------------------------------------------------------------------------
+local KILLS
 local function goal(spec, level, f, group)
   login(spec, level)
+  ClassCoachCharDB.kill = KILLS
   M.P.group = group; look(ns)
   f.casts, f.spent, f.targets, f.duration = {}, 0, f.targets or 1, f.duration or 20
   return ns.Engine.report(ns.C.profile, f, s()).goal or ""
@@ -462,7 +541,20 @@ end
 check("tip: spells instead of the cat", goal("Feral", 24, { castCount = { Wrath = 5 } }):find("Fight as a cat", 1, true) ~= nil)
 check("tip: combo points never spent", goal("Feral", 40, { castCount = { Claw = 6, Rake = 2 } }):find("Spend your combo points", 1, true) ~= nil)
 check("tip: Rake too early", goal("Feral", 40, { castCount = { Rake = 5, ["Ferocious Bite"] = 1 } }):find("Rake was still bleeding", 1, true) ~= nil)
-check("tip: Rip on a short fight", goal("Feral", 40, { castCount = { Rip = 1, Claw = 4 }, duration = 11 }):find("before Rip did its work", 1, true) ~= nil)
+local function short() return goal("Feral", 40, { castCount = { Rip = 1, Claw = 4 }, duration = 11 }) end
+check("tip: no word about Rip while the ring asks for it itself", short() == "", short())
+KILLS = { n = 20, avg = 11 }
+check("...once your fights are known to be short", short():find("before Rip did its work", 1, true) ~= nil, short())
+KILLS = nil
+check("tip: Moonfire forgotten", goal("Balance", 20, { castCount = { Wrath = 6 }, startPct = 100 }):find("Use Moonfire early", 1, true) ~= nil)
+check("...not when there was no mana for it", goal("Balance", 20, { castCount = { Wrath = 6 }, startPct = 35 }) == "")
+check("tip: Enrage forgotten", goal("Feral", 16, { castCount = { Maul = 4 } }):find("Start with Enrage", 1, true) ~= nil)
+login("Feral", 16); press("Enrage"); M.advance(30); look(ns)
+check("...not when it was not back yet", ns.Engine.report(ns.C.profile, { castCount = { Maul = 4 }, casts = {}, spent = 0, targets = 1, duration = 20 }, s()).goal == nil)
+login("Restoration", 60)
+M.P.group = true; look(ns)
+check("no report blames what the ring asked for", ns.Engine.report(ns.C.profile, { castCount = { Regrowth = 9, Swiftmend = 1 }, casts = { { name = "Regrowth", count = 9, mana = 900 } },
+  spent = 1000, targets = 1, duration = 20, endPct = 35 }, s()).goal == nil)
 check("tip: back and forth between forms", goal("Feral", 40, { castCount = { ["Dire Bear Form"] = 2, ["Cat Form"] = 2 } }):find("Pick one for the fight", 1, true) ~= nil)
 check("tip: the bear's best hit", goal("Feral Tank", 50, { castCount = { Lacerate = 8, Enrage = 1 }, duration = 40 }):find("Press Primal Bite", 1, true) ~= nil)
 check("tip: Moonfire over Moonfire", goal("Balance", 20, { castCount = { Moonfire = 4 } }):find("Moonfire was still burning", 1, true) ~= nil)
@@ -474,7 +566,10 @@ login("Feral", 12)
 check("the pull until 20: Wrath", macro("CC Pull") == "#showtooltip\n/cast Wrath", macro("CC Pull"))
 login("Feral", 25)
 check("...a cat pulls without leaving the form", macro("CC Pull") == "#showtooltip\n/cast Faerie Fire", macro("CC Pull"))
+login("Balance", 60)
+check("Innervate goes to a friend, else to yourself", macro("CC Innervate"):find("/cast [@mouseover,help,nodead][help,nodead][@player] Innervate", 1, true) ~= nil, macro("CC Innervate"))
 login("Restoration", 45)
+check("...the healer keeps it", macro("CC Innervate"):find("/cast [@player] Innervate", 1, true) ~= nil, macro("CC Innervate"))
 check("the emergency: both in one press", macro("CC Emergency") and macro("CC Emergency"):find("/cast Nature's Swiftness\n/cast [@mouseover,help,nodead][help,nodead][@player] Healing Touch", 1, true) ~= nil)
 check("the water form only when you swim", macro("CC Travel") == "#showtooltip\n/cast [swimming] Aquatic Form; Travel Form", macro("CC Travel"))
 
