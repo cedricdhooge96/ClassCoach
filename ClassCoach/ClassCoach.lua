@@ -1120,10 +1120,25 @@ function handlers.BAG_UPDATE_DELAYED() C.bagsChanged = true; C.suppliesStale = t
 function handlers.MERCHANT_SHOW() C.atVendor = true; C.journey = nil end
 function handlers.MERCHANT_CLOSED() C.atVendor = false; C.journey = nil end
 
+-- What you cast, in real time: a power that lasts two hours (Demonic Sacrifice) was forgotten at a
+-- /reload, and the coach asked for the demon that was given up for it.
+local CASTS_KEEP = 7200
+local function saveCasts()
+  local casts = {}
+  for key, at in pairs(C.tracker.lastCast) do casts[key] = time() - (GetTime() - at) end
+  ClassCoachCharDB.casts = casts
+end
+local function savedCasts()
+  for key, at in pairs(type(ClassCoachCharDB.casts) == "table" and ClassCoachCharDB.casts or {}) do
+    local ago = type(at) == "number" and time() - at or math.huge
+    if ago > -2 and ago <= CASTS_KEEP then C.tracker.lastCast[key] = GetTime() - math.max(0, ago) end   -- time() has whole seconds
+  end
+end
 -- Also at /reload: the count of your mana goes on there. Later than that it says nothing any more.
 local MANA_KEEPS = 600
 function handlers.PLAYER_LOGOUT()
   ClassCoachCharDB.mana = C.ledger.known and { mana = C.ledger.mana, at = time() } or nil
+  saveCasts()
 end
 local function savedMana()
   local saved = ClassCoachCharDB.mana
@@ -1323,6 +1338,7 @@ local function start()
   local ok, err = pcall(rescan)
   if not ok then log("first scan error: %s", tostring(err)) end
   savedMana()
+  savedCasts()
   C.fontsFrom = GetTime() + 3   -- ClassCoach's typefaces go on a few seconds after login, never while the addon loads
   ns.Panel.classTint = { API.classColor() }   -- the lantern light under the coach takes your class colour
   ns.Panel.create(ClassCoachCharDB, ClassCoachDB)

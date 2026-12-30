@@ -51,4 +51,22 @@ check("Cut was cast half a second ago: not ready, whatever the flag says", f.nam
 M.gcdUntil, M.gcdFlag = nil, nil
 D.leave()
 
+-- 4. What you cast is still known after a /reload and a login: what lasts for hours is not asked for again
+local function again(seconds)
+  M.fire("PLAYER_LOGOUT"); M.advance(seconds)
+  ns = T.frozen("tests/fixtures/duelist.lua"); D.look(ns, 1)
+  return ns.C.lastState
+end
+D.look(ns, 5); D.go("Tonic")
+local s = again(30)
+check("after a /reload: your last cast, and the cooldown that still runs", math.abs(s:sinceCast("Tonic") - 32) < 1 and math.abs(s:cooldownLeft("Tonic") - 88) < 1, s:sinceCast("Tonic"))
+s = again(5400)
+check("after a pause of an hour and a half too", math.abs(s:sinceCast("Tonic") - 5434) < 3, s:sinceCast("Tonic"))
+check("a spell never cast stays never cast", s:sinceCast("Mend") == math.huge)
+s = again(3600)
+check("after more than two hours it says nothing any more", s:sinceCast("Tonic") == math.huge, s:sinceCast("Tonic"))
+ClassCoachCharDB.casts = { Tonic = "x", [3] = {}, Mend = time() + 1e6 }
+ns = T.frozen("tests/fixtures/duelist.lua"); D.look(ns, 1)
+check("a saved table that makes no sense is left alone", ns.C.lastState:sinceCast("Tonic") == math.huge and ns.C.lastState:sinceCast("Mend") == math.huge)
+
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
