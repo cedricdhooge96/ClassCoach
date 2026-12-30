@@ -21,7 +21,16 @@ check("now it does", f.name.text == "Jolt" and f.why.text == "Pull with Jolt.", 
 D.pull(); D.go("Banner"); f = D.look(ns, 1.6)
 check("a strike does not reach, a spell does: the spell", f.name.text == "Jolt" and f.why.text == "Jolt: reaches far.", f.name.text .. ": " .. f.why.text)
 D.go("Jolt"); f = D.look(ns, 1.6)
-check("nothing reaches: walk", f.name.text == "Cut" and f.why.text == CLOSER("Cut"), f.name.text .. ": " .. f.why.text)
+local COMING = "It is coming to you: wait."
+check("you just pulled it from there: it comes by itself", f.name.text == "Cut" and f.why.text == COMING, f.name.text .. ": " .. f.why.text)
+M.P.group = true; f = D.look(ns)
+check("...in a group it goes to the tank", f.why.text == CLOSER("Cut"), f.why.text)
+M.P.group, M.P.pet = nil, {}; f = D.look(ns)
+check("...with a pet to the pet", f.why.text == CLOSER("Cut"), f.why.text)
+M.P.pet, e.threat = nil, 1; f = D.look(ns)
+check("...and not when it hits somebody else", f.why.text == CLOSER("Cut"), f.why.text)
+e.threat = nil; f = D.look(ns, 2.5)
+check("nothing reaches after four seconds: walk", f.name.text == "Cut" and f.why.text == CLOSER("Cut"), f.name.text .. ": " .. f.why.text)
 e.yards, e.inMelee = 4, false; f = D.look(ns)
 check("the game says the strike reaches: that goes before the reach of your swing", f.why.text == "Cut every time it is ready.", f.why.text)
 e.yards, e.inMelee = 3, true; f = D.look(ns)
@@ -34,21 +43,40 @@ D.leave()
 
 -- 2. A caster: too far is not a reason to run in and hit it
 ns = D.login("Archer")
-e = at(25); target(e); D.look(ns, 1); D.go("Dart"); D.pull(); e.yards = 40; f = D.look(ns, 1.6)
+e = at(25); target(e); D.look(ns, 1); D.go("Dart"); D.pull(); e.yards = 40; f = D.look(ns, 5)
 check("the spell stays, closer", f.name.text == "Burn" and f.why.text == CLOSER("Burn"), f.name.text .. ": " .. f.why.text)
 e.yards, e.inMelee = nil, nil; f = D.look(ns)
 check("the game cannot say: unknown, not too far", f.name.text == "Burn" and f.why.text == "Burn: damage over time.", f.why.text)
 D.leave(); f = D.look(ns)
 check("the plan without an enemy says nothing about it", ns.C.lastView.planning and f.why.text == "Pull with Dart.", f.why.text)
 
+-- 2b. A bow does not shoot at what stands next to you: "closer" would be the wrong way
+M.P.spells[D.ID.Burn].minRange, M.P.spells[D.ID.Burn].range = 8, 35; M.fire("SPELLS_CHANGED"); M.advance(3)
+e = at(3); target(e); D.look(ns, 1); D.pull(); D.look(ns, 5); f = D.look(ns)
+check("in reach of its claws: back", f.name.text == "Burn" and f.why.text == "Step back: Burn needs 8 yards.", f.name.text .. ": " .. f.why.text)
+e.yards, e.inMelee = 6, false; f = D.look(ns)
+check("a little further nobody knows which way: the distance", f.why.text == "Check your distance: Burn works from 8 to 35 yards.", f.why.text)
+D.leave(); M.P.spells[D.ID.Burn].minRange = nil
+
+-- 2c. A word on the ring that is no strike keeps its own line
+ns = D.login("Blade", { "Guard" })
+local word = ns.C.profile.filler[1]
+word.label = "Other enemy"; e = at(18); target(e); D.look(ns, 1); D.pull(); D.look(ns, 5); f = D.look(ns)
+check("a word is a strike", f.name.text == "Other enemy" and f.why.text == "Walk to the enemy.", f.why.text)
+word.stay = true; f = D.look(ns)
+check("...unless the profile says stay", f.why.text == "Your swings cost nothing.", f.why.text)
+D.leave(); target(at(18)); f = D.look(ns, 1)
+check("...also before the pull", f.name.text == "Other enemy" and f.why.text == "Your swings cost nothing.", f.why.text)
+word.label, word.stay = "Melee", nil; target(nil)
+
 -- 3. The smart key cannot skip a step
 ns = D.login("Blade")
 M.P.bindings["CLICK ClassCoachSmartButton:LeftButton"] = "7"; SlashCmdList.CLASSCOACH("smart"); D.look(ns, 5); D.look(ns, 5); D.look(ns, 5)
 e = at(3); target(e); D.look(ns, 1); D.pull(); M.press(ns.Smart.button); D.go("Jolt"); f = D.look(ns, 1.6)
 check("the key is at Cut, and so is the ring", f.name.text == "Cut" and ns.C.lastView.followsKey == true, f.name.text)
-e.yards, e.inMelee = 18, false; f = D.look(ns)
+e.yards, e.inMelee = 18, false; f = D.look(ns, 3)
 check("Cut does not reach: the ring says so with the key's step", f.name.text == "Cut" and f.why.text == CLOSER("Cut"), f.name.text .. ": " .. f.why.text)
-D.look(ns, 5); f = D.look(ns, 1.6)
+D.look(ns, 2); f = D.look(ns, 1.6)
 check("Jolt is back and reaches: it has its own key", f.name.text == "Jolt" and ns.C.lastView.followsKey == false, f.name.text)
 D.leave()
 

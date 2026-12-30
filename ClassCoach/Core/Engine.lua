@@ -361,7 +361,7 @@ local function step(entry, sp, s, change)
       why = "Then " .. sp.name .. (why and ": " .. why or ".") }
   end
   local out = { key = entry.spell, label = sp.name, icon = sp.icon, keybind = s.keys and s.keys[sp.name],
-    why = text(entry.why, s), again = entry.again }
+    why = text(entry.why, s), again = entry.again, stay = entry.stay }
   -- `rank = 1`: cast at rank 1 (a pull only has to bring the enemy to you). Macros and the
   -- smart key write "Name(Rank 1)", which Forever's /cast and /castsequence accept (seen in game).
   if entry.rank == 1 and sp.lowest and sp.lowest ~= sp.id then
@@ -419,7 +419,7 @@ local function filler(profile, s)
     else
       if fits(f, s) then
         return { key = "attack", label = f.label or "Melee", icon = f.icon or ATTACK_ICON, why = text(f.why, s),
-          filler = true, melee = true }
+          filler = true, melee = true, stay = f.stay }
       end
     end
   end
@@ -438,7 +438,7 @@ local function opening(profile, s)
     return open
   end
   local f = filler(profile, s)
-  if f.melee and not healsHere(profile, s) then
+  if f.melee and not f.stay and not healsHere(profile, s) then
     f.why = Engine.pullsHere(profile, s) and "Walk in and attack." or "Let the tank pull, then run in and attack."
   end
   return f
@@ -466,13 +466,28 @@ local function nobody(profile, s)
     filler = true, melee = true, stop = true }
 end
 
+-- You pulled it from afar a moment ago, and nobody else has it: a beginner who walks to it meets it in
+-- the middle of the next pack.
+local function comes(s)
+  if s.inGroup or s.hasPet or s.tanking == false then return nil end
+  if s.tracker:justPulled(s.target and s.target.key, s.now) then return "It is coming to you: wait." end
+end
+-- A bow does not shoot at what stands close. The game only says "out of range", not on which side.
+local function tooNear(s, step)
+  local sp = s.spells[step.key]
+  if not (sp and sp.minRange) then return nil end
+  if s.inMelee then return ("Step back: %s needs %d yards."):format(step.label, sp.minRange) end
+  return ("Check your distance: %s works from %d to %d yards."):format(step.label, sp.minRange, sp.maxRange)
+end
+local function closer(step) return "Step closer: " .. step.label .. " does not reach." end
+
 -- Too far away. The step stays: a caster who is told to do something else ends up hitting with his
 -- staff, and the smart key cannot skip a step either. Only a strike gives way to a spell that
 -- does reach, for somebody who has both. at: the state the step was chosen in.
 local function reach(profile, s, list, step, at)
-  if step.running or step.wait or onYou(profile, step.key) then return step end
+  if step.running or step.wait or step.stay or onYou(profile, step.key) then return step end
   if step.melee then
-    if s.inMelee == false and not healsHere(profile, s) then step.tooFar, step.why = true, "Walk to the enemy." end
+    if s.inMelee == false and not healsHere(profile, s) then step.tooFar, step.why = true, comes(s) or "Walk to the enemy." end
     return step
   end
   if s:inRange(step.key) ~= false then return step end
@@ -480,10 +495,7 @@ local function reach(profile, s, list, step, at)
     local other = pick(list, at, function(entry) return s:inRange(entry.spell) == true end)
     if other then return other end
   end
-  return Engine.closer(step)
-end
-function Engine.closer(step)
-  step.tooFar, step.why = true, "Step closer: " .. step.label .. " does not reach."
+  step.tooFar, step.why = true, tooNear(s, step) or comes(s) or closer(step)
   return step
 end
 
@@ -536,7 +548,8 @@ function Engine.next(profile, s)
     local step = Engine.friendStep(profile, at) or pick(profile.support, at)
     if step then
       step.stop, step.friend = true, true
-      return s:inRange(step.key) == false and Engine.closer(step) or step
+      if s:inRange(step.key) == false then step.tooFar, step.why = true, closer(step) end
+      return step
     end
     if not s.inCombat then return nil end
   end

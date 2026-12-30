@@ -560,6 +560,7 @@ function API.resolveSpell(spec, book)
   if #known == 0 then return nil end
   local id = known[#known]
   local mana, power, powerKind = API.cost(id)
+  local near, far = API.fromTo(id)
   return {
     id = id,                     -- highest known rank
     lowest = known[1],           -- rank 1, cheap for interrupts
@@ -569,6 +570,7 @@ function API.resolveSpell(spec, book)
     lowestCost = (API.cost(known[1])),
     icon = API.texture(id),
     cast = API.castTime(id),
+    minRange = near, maxRange = far,   -- yards; nil for a spell that also works close by
   }
 end
 
@@ -577,6 +579,13 @@ end
 function API.castTime(id)
   local ms = field(try(C_Spell.GetSpellInfo, id), "castTime")
   return type(ms) == "number" and ms > 0 and ms <= 20000 and ms / 1000 or nil
+end
+
+-- From how many yards to how many a spell works, for one that does not work close by (a bow); else nil.
+function API.fromTo(id)
+  local info = try(C_Spell.GetSpellInfo, id)
+  local near, far = field(info, "minRange"), field(info, "maxRange")
+  if type(near) == "number" and type(far) == "number" and near > 0 and far > near then return near, far end
 end
 
 -- Is this auto-repeating spell (wand, auto shot) firing right now? true / false / nil

@@ -95,13 +95,15 @@ fixed at the moment of the cast, with the combo points you had. All timers are c
 | `rank = 1` | cast rank 1: a pull only has to bring the enemy |
 | `again = true` | shown each time when it is cast a few times in a row |
 | `always = true` | a damage over time that is worth it on a dying enemy too |
+| `stay = true` | keeps your text when the enemy is out of reach. For a word that is no strike ("Step back", "Other enemy"): else it reads "Walk to the enemy" |
 
 Known, ready and affordable are checked for you. So are these, so do not write them:
 
 - In a group the tank pulls: the others see "let the tank hit it first", and their smart key waits. Ask
   `ns.Engine.pullsHere(profile, s)` when you mean "I start this fight", not `s.inGroup`.
 - Nobody targeted in a fight: only steps on yourself, else "Pick an enemy". A healer in a group keeps his `filler`.
-- Too far away: the step stays, with "Step closer". Only a strike gives way to an entry that does reach.
+- Too far away: the step stays, with "Step closer". Only a strike gives way to an entry that does reach. Too close for a bow is said
+  as well, and right after your own pull "It is coming to you".
 - A channel stays on the ring until it is done; during a cast the ring shows what follows.
 - The enemy casts: a ready spell with `interrupt` comes first.
 

@@ -352,6 +352,15 @@ function Tracker:pulled(targetKey, now)
   return false
 end
 
+-- Your first cast at this enemy was a pull from afar, a moment ago.
+local RUNS_TO_YOU = 4
+function Tracker:justPulled(targetKey, now)
+  for _, c in ipairs(self.recentCasts) do
+    if c.target == targetKey and (c.meta.harm or c.meta.debuff) then return not c.meta.melee and now - c.at <= RUNS_TO_YOU end
+  end
+  return false
+end
+
 -- Seconds since an enemy of this fight was seen dead.
 function Tracker:sinceDeath(now)
   local at = self.fight and self.fight.lastDeath

@@ -415,11 +415,11 @@ local function resource(s)
 end
 C_Spell = {
   IsCurrentSpell = function(id) return P.queued == id or P.cast ~= nil and P.cast.id == id and underWay(P.cast) ~= nil end,
-  GetSpellInfo = function(id) local s = P.spells[id]; return s and { name = s.name, spellID = id, castTime = (s.cast or 0) * 1000, minRange = 0, maxRange = s.range or 0 } end,
+  GetSpellInfo = function(id) local s = P.spells[id]; return s and { name = s.name, spellID = id, castTime = (s.cast or 0) * 1000, minRange = s.minRange or 0, maxRange = s.range or 0 } end,
   -- P.target.yards: how far away it is. nil: the game cannot say (as for a spell without a range).
   IsSpellInRange = function(id)
     local s = P.spells[id]
-    if P.target and P.target.yards and s and s.range then return P.target.yards <= s.range end
+    if P.target and P.target.yards and s and s.range then return P.target.yards <= s.range and P.target.yards >= (s.minRange or 0) end
   end,
   IsAutoRepeatSpell = function(id) return P.repeating == id end,
   PickupSpell = function(id) M.cursor = P.spells[id] and { spell = id } or M.cursor end,   -- not a spell you do not have
