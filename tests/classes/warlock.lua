@@ -583,9 +583,9 @@ local function onScreen(howMany, level)
   end
 end
 -- Several enemies on a tank: not alone, not when they hit you
-local function pack(o, threat)
+local function pack(o, threat, close)
   id = play("Affliction", 40, o)
-  enemy({ fighting = true, threat = threat }); begin()
+  enemy({ fighting = true, threat = threat, inMelee = close == true }); begin()
   onScreen(3, 40)
   cast(id["Corruption"]); M.advance(6)
   local name = tick(ns).name.text
@@ -593,7 +593,13 @@ local function pack(o, threat)
   stop(); M.P.plates = nil
   return name
 end
--- never Hellfire: it burns you, and during a channel the ring can only say "let it finish"
+-- Hellfire burns you: only for who stands between them already
+check("three on the tank, and you stand there: Hellfire", pack({ group = true, pet = "Succubus" }, 0, true) == "Hellfire", ns.Panel.frame.name.text)
+check("...not when they hit you", pack({ group = true, pet = "Succubus" }, 3, true) ~= "Hellfire", ns.Panel.frame.name.text)
+id = play("Affliction", 40, { group = true, pet = "Succubus" }); enemy({ fighting = true }); begin()
+M.P.channel = { id = id["Hellfire"], name = "Hellfire", from = M.now, ends = M.now + 15 }; M.advance(1); tick(ns)
+check("...while it burns: how to stop it, not \"let it finish\"", ns.Panel.frame.why.text:find("burns you too", 1, true) ~= nil, ns.Panel.frame.why.text)
+M.P.channel = nil; stop()
 check("three on the tank: Rain of Fire", pack({ group = true, pet = "Succubus" }, 0) == "Rain of Fire", ns.Panel.frame.name.text)
 check("three on you: not that", pack({ group = true, pet = "Succubus" }, 3) ~= "Rain of Fire", ns.Panel.frame.name.text)
 check("three and alone: scare one away", pack({ pet = "Succubus" }, 0) == "Fear", ns.Panel.frame.name.text)
@@ -758,11 +764,11 @@ id = play("Affliction", 60, { pet = "Imp", talents = WRACK })
 check("the Imp is out: give it up", missing(ns):find("Demon's power not used", 1, true) ~= nil and ns.C.lastView.missing[1].spell == "Demonic Sacrifice", missing(ns))
 cast(id["Demonic Sacrifice"]); M.P.pet = nil; M.advance(2); tick(ns)
 local f60 = family("demon")
-check("given up: no demon is named to call", f60.pick == "Demonic Sacrifice" and f60.why:find("Nothing to do", 1, true) ~= nil and not missing(ns):find("power not used", 1, true), f60.pick)
+check("given up: no demon is named to call", f60.pick == nil and f60.ok == true and f60.why:find("Nothing to do", 1, true) ~= nil and not missing(ns):find("emon", 1, true), f60.why .. " / " .. missing(ns))
 enemy(); round(id, 6); M.advance(2); stop()
 check("...and no word about fighting without one", not table.concat(ns.C.lastReport.tips, " | "):find("without your demon", 1, true), table.concat(ns.C.lastReport.tips, " | "))
 play("Affliction", 60, { talents = WRACK }); M.P.buffs["Burning Shadow"] = true; M.fire("UNIT_AURA", "player"); M.advance(1); tick(ns)
-check("after a login its buff tells", family("demon").pick == "Demonic Sacrifice", family("demon").pick)
+check("after a login its buff tells", family("demon").pick == nil and not missing(ns):find("No demon", 1, true), missing(ns))
 
 -- Alone, while leveling, with Icy Veins' builds without a demon: the Felhunter, which heals you
 demon("Icy Veins from 41, alone", "Affliction", 45, { pet = "Imp", talents = { ["Demonic Sacrifice"] = 1 } }, nil, "Summon Felhunter", false, "health")
@@ -792,7 +798,7 @@ play("Affliction", 24, { pet = "Succubus" })
 check("armor: the better one is on", family("armor").ok == true and family("armor").pick == "Demon Armor")
 M.P.buffs = { ["Demon Skin"] = true }; M.fire("UNIT_AURA", "player"); M.advance(1); tick(ns)
 check("armor: the old one is not as good", missing(ns):find("Better: Demon Armor", 1, true) ~= nil, missing(ns))
-check("Curse, alone at 24: spare the mana", family("curse").pick == "Curse of Weakness" and family("curse").ok == nil, family("curse").pick)
+check("Curse, alone at 24: spare the mana", family("curse").pick == nil and family("curse").note:find("save your mana", 1, true) ~= nil, family("curse").pick)
 play("Affliction", 24, GROUP)
 check("Curse, in a group", family("curse").pick == "Curse of the Elements", family("curse").pick)
 play("Affliction", 44, { pet = "Succubus" })

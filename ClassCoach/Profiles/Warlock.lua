@@ -31,7 +31,7 @@ local SPELLS = {
   ["Drain Life"]     = { harm = true, channel = 5, core = true },
   ["Drain Soul"]     = { harm = true, channel = 15 },
   ["Rain of Fire"]   = { harm = true, channel = 8, core = true },
-  ["Hellfire"]       = { harm = true, channel = 15, core = true },
+  ["Hellfire"]       = { harm = true, channel = 15, core = true, channelWhy = "This burns you too, every second. Hurt? Move: that stops it." },
   ["Fear"]           = { harm = true, mark = 10 },
   ["Demon Skin"]     = { buff = 1800, one = "armor" },
   ["Demon Armor"]    = { buff = 1800, one = "armor" },
@@ -154,9 +154,12 @@ local STEP = {
   fear = { spell = "Fear", enemies = 2,
     when = function(s) return not s.inGroup and s.target.kind ~= "Undead" and s:sinceCast("Fear") > s.fightTime end,
     why = "Two at once: press Tab and scare one away with this. Not on Undead." },
-  -- From three enemies, like Hellfire (Icy Veins, Warcraft Tavern; Maxroll says five for Affliction).
-  -- They prefer Hellfire, and this one where that is too dangerous. Hellfire burns the caster every
-  -- second, and during a channel the ring can only say "let it finish": so it is not on the ring.
+  -- Both from three enemies (Icy Veins, Warcraft Tavern; Maxroll says five for Affliction). They prefer Hellfire,
+  -- and Rain of Fire where that is too dangerous. Your health is hidden in a fight, so Hellfire is only
+  -- for who stands between them already: nobody is sent in.
+  hellfire = { spell = "Hellfire", mana = "high", enemies = 3,
+    when = function(s) return s.inGroup and s.inMelee == true and s.tanking == false and s.fightTime >= 5 end,
+    why = "Much health? Burn all of them around you. It burns you too: move to stop it." },
   rain = { spell = "Rain of Fire", mana = "high", enemies = 3,
     when = function(s) return s.inGroup and s.tanking == false and s.fightTime >= 5 end,   -- the tank gets them first
     why = "Three or more on the tank: let it rain on all of them, from far away." },
@@ -254,7 +257,7 @@ local CURSES = { id = "curse", name = "Curse", kind = "info",
     if s:known("Curse of the Elements") and (s.inGroup or s.level >= 40) then
       return "Curse of the Elements", "On tough enemies only: all magic hurts them more."
     end
-    return "Curse of Weakness", "Mostly none: save your mana. This one only on something that hits you hard."
+    return false, "None on most enemies: save your mana."
   end,
   rows = {
     { "Curse of the Elements", "Tough enemies: in a group from level 20, alone from 40. All magic hurts them more." },
@@ -352,8 +355,7 @@ local function demons(o)
     pick = function(s)
       local give, power, has = giveUp(o, s)
       if give and not has then return give, "Call it, then use Demonic Sacrifice: " .. power .. " for two hours." end
-      -- The coach cannot be told that no demon is right, so at least it does not name one to call.
-      if has and not o.keeps then return "Demonic Sacrifice", "Nothing to do: its power is in you, and a new demon would end it." end
+      if has and not o.keeps then return false, "Nothing to do: its power is in you, and a new demon would end it." end
       local best = sayaad(s)
       if shards(s) == 0 and (s.hasPet == false or s.demon == "Imp") then
         local how = s:known("Drain Soul") and " Finish an enemy with Drain Soul to get one." or ""
@@ -477,7 +479,7 @@ local TIP = {
 
 local function smart(skip)
   -- Right only sometimes, with a cooldown the key would stand still on, or with a long channel.
-  local own = { ["Curse of the Elements"] = true, ["Drain Soul"] = true, ["Rain of Fire"] = true, ["Bane of Doom"] = true, ["Fear"] = true }
+  local own = { ["Curse of the Elements"] = true, ["Drain Soul"] = true, ["Rain of Fire"] = true, ["Hellfire"] = true, ["Bane of Doom"] = true, ["Fear"] = true }
   for _, key in ipairs(skip or {}) do own[key] = true end
   return { pet = true, skip = own }
 end
@@ -557,7 +559,7 @@ ns.RegisterProfile({
   },
   priority = {
     STEP.fear,
-    STEP.rain,
+    STEP.hellfire, STEP.rain,
     STEP.elements,
     { spell = "Bane of Doom", when = function(s) return boss(s) and noBane(s) and not s:known("Wrack") end, why = STEP.doom.why },
     STEP.amplify,
@@ -697,7 +699,7 @@ ns.RegisterProfile({
   },
   priority = {
     STEP.fear,
-    STEP.rain,
+    STEP.hellfire, STEP.rain,
     STEP.doom,   -- a boss at 60: the Bane and the Curse go before the mark (all three sites)
     STEP.elements,
     { spell = "Searing Pain", when = missing("Searing Pain", function(s) return brand(s) and not scared(s) end),
@@ -836,7 +838,7 @@ ns.RegisterProfile({
   },
   priority = {
     STEP.fear,
-    STEP.rain,
+    STEP.hellfire, STEP.rain,
     STEP.doom,
     STEP.elements,
     { label = "Other enemy", when = function(s) return s:debuffUp("Bane of Havoc") and s:enemies() >= 2 end,
@@ -902,7 +904,7 @@ ns.RegisterProfile({
     },
     react = {
       { "Fear" }, { "book:Death Coil" }, { "book:Howl of Terror" }, { "item:healthstone" }, { "item:healingpotion" }, { "Drain Life" },
-      { "Curse of the Elements" }, { "book:Health Funnel" }, { "Bane of Doom", "Hellfire" }, { "Rain of Fire" }, { "Amplify Curse", "book:Banish" }, { "racial:react" },
+      { "Curse of the Elements" }, { "book:Health Funnel" }, { "Hellfire" }, { "Rain of Fire" }, { "Bane of Doom", "book:Banish" }, { "racial:react" },
     },
     prep = prep("Create Firestone"),
   },
