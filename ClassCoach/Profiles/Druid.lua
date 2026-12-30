@@ -3,8 +3,9 @@
 -- Four profiles for three specs. Feral fights as a cat or as a bear, and who pulls in a group is fixed
 -- per profile: "Feral" waits for the tank, "Feral Tank" is the tank. The rest of the two is the same.
 --
--- Read, besides the pages under `sources`: Method's Druid pages (leveling 29 November, cat 2, bear 11,
--- Restoration 13 and Balance 23 December 2026) and Blizzard's hotfix post up to 18 December.
+-- Besides the pages under `sources` the research used Method's Druid pages (leveling 29 November, cat 2,
+-- bear 11, Restoration 13 and Balance 23 December 2026), guided.news (16 November) and Blizzard's hotfix
+-- post up to 18 December. Method and guided.news were read live and not saved, so they cannot be looked up again here.
 -- Where the guides disagree, the choice is explained at the line it is about.
 local _, ns = ...
 
@@ -433,8 +434,9 @@ ns.RegisterProfile({
     or s.form == "bear" and "Mana half: your strikes need rage, not mana." or "Mana half: only your main attack." end },
   tips = join(CAT_TIPS, BEAR_TIPS),
   macros = { FERAL_PULL, HEAL, TRAVEL, INNERVATE },
-  -- One fixed list cannot walk through three forms: out of a fight the key pulls, in it it claws.
-  smart = { attack = true, pull = true, combat = "Claw" },
+  -- One fixed list cannot walk through three forms: out of a fight the key pulls, in it it claws. No `attack`:
+  -- a swing from hiding shows you to the enemy, and the first hit that needs stealth is lost.
+  smart = { pull = true, combat = "Claw" },
   bars = FERAL_BARS,
   milestones = FERAL_MILESTONES,
   builds = {
@@ -479,6 +481,7 @@ ns.RegisterProfile({
   macros = { FERAL_PULL, HEAL, TRAVEL, INNERVATE,
     { name = "CC Taunt", about = "Growl at the enemy you point at, else at your target.",
       body = function(s) return s:known("Growl") and ("#showtooltip %s\n/cast [@mouseover,harm,nodead][] %s"):format(named(s, "Growl"), named(s, "Growl")) or nil end } },
+  -- Swipe holds every enemy near you and has no cooldown to stand still on; Primal Bite keeps its own key.
   smart = { attack = true, pull = true, combat = "Swipe" },
   bars = FERAL_BARS,
   milestones = FERAL_MILESTONES,

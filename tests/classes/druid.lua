@@ -3,6 +3,7 @@
 local T = ...
 local M, check, tick, target, missing, look = T.M, T.check, T.tick, T.target, T.missing, T.duel.look
 local enemy, pull, leave = T.duel.enemy, T.duel.pull, T.duel.leave
+-- The game hides mana in a fight. Readable here, so that a test can set it; "hidden" further down plays without.
 M.readable.mana = true
 
 local DATA = {}
@@ -227,6 +228,21 @@ M.P.power[3] = 40; time(5); M.P.power[3] = 40; M.P.target.points = 5; look(ns)
 check("...an enemy that usually is dead by now: bite at once", ring() == "Ferocious Bite" or ring() == "Rip", ring())
 M.readable.power, M.readable.points = nil, nil
 ClassCoachCharDB.kill = nil
+
+-- Hidden mana, as in the game: it is counted from your own casts, and the round is the same
+M.readable.mana = "rest"
+login("Feral", 41)
+target(enemy()); look(ns)
+list, line = play(40); show("Feral 41, hidden", line)
+starts("mana, energy and combo points hidden: the same round", line, "Cat Form > Prowl > Ravage > Shifting Power > Rake")
+check("...Rip and Shifting Power as well", count(list, "Rip") >= 2 and count(list, "Shifting Power") >= 2, line)
+M.readable.mana = true
+
+-- The smart key must not swing at an enemy while the cat is still hiding
+login("Feral", 40)
+local key = ns.Engine.smartSteps(ns.C.profile, s(), {})
+check("the smart key: from hiding Ravage, then Claw, and no swing that shows you", key.macrotext:find("Ravage", 1, true) ~= nil
+  and key.macrotext:find("/cast [combat] Claw", 1, true) ~= nil and not key.macrotext:find("startattack", 1, true), key.macrotext)
 
 -- Cat or bear
 login("Feral", 40)
