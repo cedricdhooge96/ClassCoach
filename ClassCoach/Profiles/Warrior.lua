@@ -24,6 +24,8 @@ local join, rank, took = Kit.join, Kit.rank, Kit.took
 
 local BATTLE_DEFENSIVE, DEFENSIVE_BATTLE, BATTLE_BERSERKER = { "battle", "defensive" }, { "defensive", "battle" }, { "battle", "berserker" }
 
+local function shield(s) return s.offHand == "shield" end
+
 local SPELLS = {
   ["Battle Stance"]    = { isForm = "battle" },
   ["Defensive Stance"] = { isForm = "defensive" },
@@ -48,8 +50,7 @@ local SPELLS = {
   -- one cooldown for the two (the client's own table)
   ["Overpower"]        = { form = "battle", melee = true, harm = true, proc = true, cd = "answer" },
   ["Revenge"]          = { form = "defensive", melee = true, harm = true, proc = true, cd = "answer" },
-  -- No `interrupt`: the engine would ask for it without a shield too. Each list has it with that condition.
-  ["Shield Bash"]      = { form = BATTLE_DEFENSIVE, melee = true, harm = true, cd = "kick" },
+  ["Shield Bash"]      = { form = BATTLE_DEFENSIVE, melee = true, harm = true, interrupt = shield, cd = "kick" },
   ["Shield Block"]     = { form = "defensive", self = true, offGcd = true },
   ["Shield Wall"]      = { form = "defensive", self = true },
   ["Taunt"]            = { form = "defensive", harm = true, offGcd = true },
@@ -82,7 +83,6 @@ end
 local clapDue, demoDue = nearby("Thunder Clap"), nearby("Demoralizing Shout")
 -- The moment after the last enemy died is still a fight. What you press then is wasted.
 local function fighting(s) return s.target ~= nil and s.target.exists and not s.target.dead or s:enemies() > 0 end
-local function shield(s) return s.offHand == "shield" end
 local function noShield(s) return s.twoHand == true or s.offHand == "weapon" end
 -- Later than halfway through your usual kill an armor debuff no longer pays (Maxroll: above 70% health).
 local function early(s) return not s.killTime or s:timeOnTarget() < s.killTime * 0.5 end
@@ -122,8 +122,6 @@ end
 
 local RUSH = { spell = "Victory Rush", why = "Lit up after a kill: free damage, and it heals you." }
 local SHOUT = { spell = "Battle Shout", when = function(s) return shoutLeft(s) < 5 end, why = "Your shout is gone: more damage for 3 minutes." }
-local BASH = { spell = "Shield Bash", when = function(s) return s.targetCasting == true and shield(s) end,
-  why = "The enemy is casting: this stops it." }
 local BLOODRAGE = { spell = "Bloodrage", when = function(s) return s:powerAtLeast(10) == false and canBleed(s) end,
   why = "Out of rage: a little health for 20 rage." }
 local SWINGS = { spell = "Reckless Swings", when = function(s) return empty(s) and canBleed(s) and s.inMelee ~= false end,
@@ -321,7 +319,7 @@ ns.RegisterProfile({
     ["Charge"]          = { form = DEFENSIVE_BATTLE, harm = true, offGcd = true, ids = SPELLS["Charge"].ids },   -- with Vanguard
     ["Rend"]            = { form = DEFENSIVE_BATTLE, melee = true, harm = true, debuff = 15, worth = 0.6, core = true },
     ["Thunder Clap"]    = { form = DEFENSIVE_BATTLE, harm = true, mark = SPELLS["Thunder Clap"].mark },
-    ["Shield Bash"]     = { form = DEFENSIVE_BATTLE, melee = true, harm = true, cd = "kick" },
+    ["Shield Bash"]     = { form = DEFENSIVE_BATTLE, melee = true, harm = true, interrupt = shield, cd = "kick" },
     ["Shield Slam"]     = { melee = true, harm = true },
     ["Concussion Blow"] = { melee = true, harm = true, offGcd = true },
     ["Last Stand"]      = { self = true, offGcd = true },
@@ -340,7 +338,6 @@ ns.RegisterProfile({
     JOIN,
     { spell = "Taunt", when = function(s) return s.inGroup and s.tanking == false end,
       why = "It hits somebody else: this brings it back for 3 seconds. Then hit it." },
-    BASH,
     { spell = "Defensive Stance", when = function(s) return s:known("Revenge") and fighting(s) end,
       why = "You take less damage here, and enemies stay on you." },
     RUSH,
@@ -486,15 +483,12 @@ ns.RegisterProfile({
     ["Sweeping Strikes"] = { form = "battle", self = true, offGcd = true },
     ["Slam"]             = { melee = true, harm = true, cdTime = function(s) return 15 - 2.5 * rank(s, "Improved Slam") end },
     ["Whirlwind"]        = { form = "berserker", harm = true },
-    -- No `interrupt`: the engine sends you to the other stance without the rage for it, and the list sends you back.
-    ["Pummel"]           = { form = "berserker", melee = true, harm = true, cd = "kick" },
+    ["Pummel"]           = { form = "berserker", melee = true, harm = true, interrupt = true, cd = "kick" },
   }),
 
   opener = join(BEFORE, { CHARGE, START }),
   priority = join({
-    JOIN, BASH,
-    { spell = "Pummel", when = function(s) return s.targetCasting == true and s:powerAtLeast(10) ~= false end, why = BASH.why },
-    RUSH, SHOUT,
+    JOIN, RUSH, SHOUT,
     { spell = "Sweeping Strikes", enemies = 2, power = 30, why = "Two enemies close together: your next five hits strike both." },
     { spell = "Spearing Strike", when = function(s) return big(s) and gives(s) end, why = "A giant or a dragon: this hits it twice as hard, and gives rage." },
     { spell = "Rend", when = due("Rend"),
@@ -625,7 +619,7 @@ ns.RegisterProfile({
 
   opener = join(BEFORE, { CHARGE, START }),
   priority = join({
-    JOIN, BASH,
+    JOIN,
     { spell = "Berserker Stance", when = function(s) return whirls(s) and not shield(s) and fighting(s) end,
       why = "Right after your Charge: Whirlwind only works here, and you hit harder." },
     RUSH, SHOUT,

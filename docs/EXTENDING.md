@@ -61,7 +61,7 @@ What the trainer teaches at each level, whether to buy mana potions, and which L
 | `builds = 1`, `spends = true` | combo points |
 | `proc = true` | only sometimes possible (Overpower, Revenge, Execute): shown only when the game says so, never planned |
 | `queued = true` | lands on your next swing (Heroic Strike, Maul): not asked for again while it waits |
-| `interrupt = true` | stops a cast. The engine offers it by itself, before everything else |
+| `interrupt = true` | stops a cast. The engine offers it by itself, before everything else. Or `function(s)`, true when you can: `s.offHand == "shield"` |
 | `melee = true` | a strike: needs melee reach, and can be dodged |
 | `channel = 5`, `cast = 2.5` | seconds; `cast` only when the game's own number is wrong for the plan |
 | `channelWhy` | the line while its `channel` runs, for one that is not safe to let finish. Text or `function(s)`. Without it: "let it finish" |

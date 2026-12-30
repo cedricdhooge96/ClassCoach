@@ -337,6 +337,8 @@ local function allowed(entry, s)
   if not inForm(meta.form, s.form) then
     change, leaves = wayTo(meta.form, s)
     if not (change or leaves) then return nil end
+    -- A stance for a strike you surely cannot pay for there: a second lost, and you stand in the wrong one.
+    if change and sp.power and sp.powerKind == s.powerKind and s:powerAtLeast(sp.power) == false then return nil end
   end
   -- A spell that repeats by itself (your wand) reads as "on cooldown" while it
   -- is firing. That is it working, not a reason to stop suggesting it.
@@ -506,7 +508,8 @@ local function interrupt(profile, s, at)
   if s.targetCasting ~= true then return nil end
   local function find(change)
     for _, key in ipairs(profile.interrupts) do
-      local sp, way = allowed({ spell = key }, at)
+      local own = profile.spells[key].interrupt
+      local sp, way = allowed({ spell = key, when = type(own) == "function" and own or nil }, at)
       if sp and (way ~= nil) == change and s:inRange(key) ~= false then
         local out = step({ spell = key, why = "The enemy is casting: this stops it." }, sp, at, way)
         out.interrupt = true

@@ -90,6 +90,16 @@ f = tick(ns)
 check("the enemy casts: what stops it goes first", f.name.text == "Shield Bash" and f.why.text:find("casting", 1, true) ~= nil, f.name.text .. " " .. f.why.text)
 M.shape(3); look(ns)
 check("...with the one of this stance", ring(ns) == "Pummel", ring(ns))
+-- ...one with a condition of its own (no shield in your hand), and a change of stance you cannot use
+local bash = ns.C.profile.spells["Shield Bash"]
+bash.interrupt = function(st) return st.offHand == "shield" end
+M.shape(1); rage(35); look(ns); f = tick(ns)
+check("without a shield the other one, by way of its stance", f.name.text == "Berserker Stance" and f.why.text:find("Then Pummel", 1, true) ~= nil, f.name.text .. " " .. f.why.text)
+rage(6); look(ns)
+check("...not when you surely cannot pay for it there", ring(ns) ~= "Berserker Stance", ring(ns))
+bash.interrupt = function() error("a mistake") end; M.shape(1); rage(12); look(ns)
+check("...a mistake in it is a no", ring(ns) == "Berserker Stance" and ns.C.lastError == nil, ring(ns))
+bash.interrupt = true
 M.P.target.casts = nil; M.shape(1); look(ns)
 check("...and it is over when the cast is", ring(ns) ~= "Shield Bash" and s().targetCasting == false, ring(ns))
 leave(); look(ns)
