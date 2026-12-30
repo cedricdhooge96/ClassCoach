@@ -8,7 +8,7 @@
 #   tests/run.sh --print sweep   the sweep also prints what it plays
 #   tests/run.sh --faults        also prints the failures of the known faults below
 #   LUA=luajit tests/run.sh      another Lua 5.1 interpreter
-#   JOBS=2 tests/run.sh          fewer processes at once (default: the cores)
+#   JOBS=12 tests/run.sh         more processes at once (default: a third of the cores)
 #
 # A file in tests/engine or tests/classes is a scenario: nothing to register here.
 # The game runs Lua 5.1, so the tests do too (PUC-Rio lua5.1; LuaJIT also works).
@@ -73,6 +73,6 @@ else
   echo "$name" >>"$OUT/failed"
 fi
 ONE
-tr '\n' '\0' <"$OUT/list" | xargs -0 -n1 -P "${JOBS:-$(getconf _NPROCESSORS_ONLN)}" sh "$OUT/one.sh"
+tr '\n' '\0' <"$OUT/list" | xargs -0 -n1 -P "${JOBS:-$(( ($(getconf _NPROCESSORS_ONLN) + 2) / 3 ))}" sh "$OUT/one.sh"
 while IFS='|' read -r n _; do cat "$OUT/$n.log"; done <"$OUT/list"
 [ ! -e "$OUT/failed" ] || { echo "FAILED: $(tr '\n' ' ' <"$OUT/failed")"; exit 1; }
