@@ -37,7 +37,7 @@ local C_Spell, C_SpellBook, C_Item, C_Container = group("C_Spell"), group("C_Spe
 local C_ActionBar, C_UnitAuras, C_Secrets = group("C_ActionBar"), group("C_UnitAuras"), group("C_Secrets")
 local C_ClassTalents, C_Traits, C_CVar = group("C_ClassTalents"), group("C_Traits"), group("C_CVar")
 local C_PetInfo, C_SpellActivationOverlay = group("C_PetInfo"), group("C_SpellActivationOverlay")
-local C_MajorFactions, C_AddOns = group("C_MajorFactions"), group("C_AddOns")
+local C_MajorFactions, C_AddOns, C_DeathInfo = group("C_MajorFactions"), group("C_AddOns"), group("C_DeathInfo")
 local C_SpecializationInfo = group("C_SpecializationInfo")
 
 local issecret = issecretvalue or function() return true end   -- never on Forever; elsewhere the addon is off
@@ -188,18 +188,18 @@ function API.locked() return plain(try(InCombatLockdown)) == true end
 -- Every Forever function ClassCoach calls. /coach check lists the ones this
 -- client does not have, so a change in a Forever patch shows up by name.
 local NEEDS = {
-  "issecretvalue", "GetTime", "time", "GetBuildInfo", "PlaySound", "GetProfessions", "GetProfessionInfo", "InCombatLockdown", "IsInGroup", "IsInRaid", "IsResting", "GetXPExhaustion", "GetTotemInfo",
+  "issecretvalue", "GetTime", "time", "GetBuildInfo", "PlaySound", "GetProfessions", "GetProfessionInfo", "InCombatLockdown", "IsInGroup", "IsInInstance", "IsInRaid", "IsResting", "GetXPExhaustion", "GetTotemInfo",
   "GetInventoryItemID", "GetInventoryItemDurability", "GetInventoryItemBroken", "GetInventoryItemLink", "CanMerchantRepair", "GetActionInfo", "GetActionBarToggles", "PlaceAction", "PickupAction",
   "PickupMacro", "ClearCursor", "CreateMacro", "EditMacro", "GetMacroBody", "GetMacroIndexByName", "GetMacroInfo", "GetNumMacros",
   "GetBindingKey", "GetBindingAction", "SetBinding", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
   "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
-  "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsDeadOrGhost", "UnitOnTaxi", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
-  "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata", "C_AddOns.IsAddOnLoaded",
+  "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsFeignDeath", "UnitIsGhost", "C_DeathInfo.GetSelfResurrectOptions", "UnitOnTaxi", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
+  "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata", "C_AddOns.IsAddOnLoaded", "C_CVar.GetCVar",
   "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetManaRegen", "GetComboPoints", "IsStealthed", "GetNumShapeshiftForms", "GetShapeshiftFormInfo",
   "UnitThreatSituation", "UnitGroupRolesAssigned", "UnitIsConnected", "UnitIsVisible", "C_PetInfo.GetPetHappiness", "C_SpellActivationOverlay.IsSpellOverlayed",
   "C_ActionBar.GetActionBarPage", "C_ActionBar.SetActionBarPage", "C_ActionBar.HasOverrideActionBar", "C_ActionBar.HasVehicleActionBar",
   "C_ActionBar.HasTempShapeshiftActionBar", "C_ActionBar.HasBonusActionBar", "C_ActionBar.GetBonusBarIndex", "C_ActionBar.GetBonusBarOffset", "C_ActionBar.GetActionText", "C_ActionBar.GetActionTexture",
-  "C_CVar.GetCVar", "C_CVar.SetCVar", "C_ClassTalents.GetActiveConfigID", "C_ClassTalents.HasUnspentTalentPoints",
+  "C_ClassTalents.GetActiveConfigID", "C_ClassTalents.HasUnspentTalentPoints",
   "C_ClassTalents.CommitConfig", "C_ClassTalents.GetLastSelectedSavedConfigID", "C_Traits.PurchaseRank", "C_Traits.CanPurchaseRank",
   "C_Traits.ConfigHasStagedChanges", "C_Traits.RollbackConfig",
   "C_Container.GetContainerItemInfo", "C_Container.GetContainerNumFreeSlots", "C_Container.GetContainerNumSlots",
@@ -227,19 +227,26 @@ function API.missing()
   return out
 end
 
--- Turns the game's own error windows on or off. Returns what the setting is
--- afterwards (true / false), or nil when the game would not say.
-function API.showErrors(on)
-  try(C_CVar.SetCVar, "scriptErrors", on and "1" or "0")
-  local now = plain(try(C_CVar.GetCVar, "scriptErrors"))
-  if now == nil then return nil end
-  return tostring(now) == "1"
+-- Also a ghost. Not a Hunter who plays dead: whether the client calls him dead too, nobody confirmed.
+function API.dead()
+  if plain(try(UnitIsFeignDeath, "player")) == true then return false end
+  return plain(try(UnitIsDeadOrGhost, "player"))
 end
-
-function API.dead() return plain(try(UnitIsDeadOrGhost, "player")) end   -- also a ghost
+-- What brings you back on the spot (a Soulstone, Reincarnation), as the game's own window names it; nil: nothing, or unknown.
+function API.selfRes()
+  for _, option in ipairs(plain(try(C_DeathInfo.GetSelfResurrectOptions)) or {}) do
+    if plain(option.canUse) == true then return plain(option.name) end
+  end
+end
+function API.ghost() return plain(try(UnitIsGhost, "player")) end
 function API.flying() return plain(try(UnitOnTaxi, "player")) end       -- on a flight path
 
 function API.inGroup() return plain(try(IsInGroup)) == true end
+-- "none" outside, "party" in a dungeon, "raid", "pvp", "arena"; nil when the game does not say.
+function API.place()
+  local _, kind = try(IsInInstance)
+  return plain(kind)
+end
 
 -- Your pet: { out, dead, happy = 1 unhappy, 2 content, 3 happy }; a part the game will not say is
 -- nil. Not hidden in a fight, so a pet that dies there is seen.
@@ -303,11 +310,13 @@ function API.tanking()
   if type(threat) == "number" then return threat >= 2 end
 end
 
+local ROLE = { TANK = "tank", HEALER = "heal", DAMAGER = "damage" }
+-- The role you have in your group ("tank", "heal", "damage"), or nil: many groups choose none.
+function API.role() return ROLE[plain(try(UnitGroupRolesAssigned, "player"))] end
 -- Somebody of your side: { class = "PRIEST", role = "tank" / "heal" / "damage" or nil, level,
 -- isPlayer, you }, or nil for a creature, or one who is away or dead. Never a name.
 -- look: also his buffs, as has = { [spell name] = "you" / "other" }: who gave it. Only where the game
 -- shows buffs (API.aurasReadable), so not in a fight. In doubt it is yours: then nothing is asked.
-local ROLE = { TANK = "tank", HEALER = "heal", DAMAGER = "damage" }
 function API.person(unit, look)
   if plain(try(UnitIsPlayer, unit)) ~= true or plain(try(UnitIsConnected, unit)) == false or plain(try(UnitIsDead, unit)) == true
     or plain(try(UnitIsVisible, unit)) == false then return nil end
@@ -317,7 +326,7 @@ function API.person(unit, look)
   for name, buff in pairs(look and API.buffs(unit) or {}) do who.has[name] = buff.mine == false and "other" or "you" end
   return who
 end
--- Which classes the others in your group are and whether one of them has the role of tank; the game tells both
+-- Which classes the others in your group are and whether one of them is a living tank; the game tells both
 -- in a fight too: { classes = { WARRIOR = true }, tank = true / false / nil, whole = nobody is missing }. In a
 -- raid only your own part of it can be read.
 function API.groupKinds()
@@ -331,7 +340,7 @@ function API.groupKinds()
       class = plain(class)
       if type(class) == "string" then out.classes[class] = true else out.whole = false end
       local role = ROLE[plain(try(UnitGroupRolesAssigned, unit)) or ""]
-      if role == "tank" then out.tank = true elseif not role and not out.tank then out.tank = nil end
+      if role == "tank" then out.tank = out.tank or plain(try(UnitIsDeadOrGhost, unit)) ~= true elseif not role and not out.tank then out.tank = nil end
     end
   end
   return out
@@ -1688,15 +1697,8 @@ function API.barButton(slot)
   return button
 end
 
--- A short sound for the coach's cue. Returns false when the game would not play it.
-local SOUNDS = { click = { "IG_MAINMENU_OPTION_CHECKBOX_ON", 856 }, ready = { "READY_CHECK", 8960 } }
-function API.sound(kind)
-  local sound = SOUNDS[kind]
-  if not sound then return false end
-  local id = (type(SOUNDKIT) == "table" and SOUNDKIT[sound[1]]) or sound[2]
-  local ok, played = pcall(PlaySound, id, "Master")
-  return ok and played ~= false
-end
+-- A short sound for the coach's cue.
+function API.click() pcall(PlaySound, type(SOUNDKIT) == "table" and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856, "Master") end
 
 ---------------------------------------------------------------------------
 -- Are the game's action bars on screen? (read only)

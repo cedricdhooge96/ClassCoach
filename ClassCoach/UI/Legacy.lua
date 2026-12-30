@@ -7,7 +7,7 @@ local _, ns = ...
 local Legacy = {}
 ns.Legacy = Legacy
 
-local S, C = ns.Style, ns.Style.COLORS
+local C = ns.Style.COLORS
 
 local function points(n) return n == 1 and "1 point" or n .. " points" end
 
@@ -95,15 +95,15 @@ local function update(page)
   local sig = signature(plan, who, challenges)
   if sig == page.signature then return end
   page.signature = sig
-  S.set(page.points, yourPoints(plan))
-  S.set(page.reason, (plan.reason and plan.reason .. " This is the list for: " .. plan.goalName .. ". " or "") .. plan.about)
+  page.points:SetText(yourPoints(plan))
+  page.reason:SetText((plan.reason and plan.reason .. " This is the list for: " .. plan.goalName .. ". " or "") .. plan.about)
   local head, why = nextStep(plan)
-  S.set(page.nextHead, head)
-  S.set(page.nextWhy, why)
+  page.nextHead:SetText(head)
+  page.nextWhy:SetText(why)
   ns.Choices.fillBox(page.box, page.rows, looks(plan))
-  S.set(page.warning, warnings(plan, have, who.level))
-  S.set(page.earnHead, #challenges > 0 and "The easiest points for you now" or "How to earn points")
-  S.set(page.earn, #challenges > 0 and table.concat(challenges, "\n") or data.earn)
+  page.warning:SetText(warnings(plan, have, who.level))
+  page.earnHead:SetText(#challenges > 0 and "The easiest points for you now" or "How to earn points")
+  page.earn:SetText(#challenges > 0 and table.concat(challenges, "\n") or data.earn)
   ns.Window.arrange(page)
 end
 

@@ -132,8 +132,6 @@ local text = lists()
 check("the professions you did not want suggested stay away", not text:find("Also learn", 1, true) and #ns.C.lastJourney.away == 1, text)
 check("the profession you picked is still the one suggested", text:find("Learn Alchemy and Tailoring", 1, true) ~= nil, text)
 check("...and /coach professions agrees", ns.Engine.professionReport({}, "Warlock", ns.C.journeyOptions())[2]:find("Alchemy and Tailoring. Your own choice", 1, true) ~= nil)
-ns.Options.import("ClassCoach1 professionGoal=endgame", ClassCoachDB)
-check("a line of settings from a friend does not touch what this character picked", lists():find("Learn Alchemy and ", 1, true) ~= nil, lists())
 ns.Options.set(ClassCoachDB, ClassCoachCharDB, "professionGoal", "gold")
 check("a new goal takes its place: there is no other way to change it now", lists():find("Learn Mining and Skinning", 1, true) ~= nil, lists())
 login(ClassCoachDB, nil)
@@ -152,6 +150,36 @@ login({ schema = 4 }, { schema = 4, quiet = "x" })
 check("a damaged list of 1.3 is dropped", next(ClassCoachCharDB.putAway) == nil and ClassCoachCharDB.quiet == nil)
 for _, key in ipairs({ "professionA", "professionB", "remindSecondary" }) do check(key .. " is no setting any more", ns.Options.find(key) == nil) end
 
+-- 7. What went in 1.6
+local function cue(old, sound) login({ schema = 3, cue = old, cueSound = sound }, { schema = 3 }); return ClassCoachDB.cue end
+check("the pulse and its sound are one setting: off stays off", cue(false, "click") == "off")
+check("...a pulse without a sound", cue(true, "off") == "pulse")
+check("...and with one, whichever it was", cue(true, "click") == "sound" and cue(true, "ready") == "sound" and cue(nil, nil) == "sound")
+said = login({ schema = 3, ownFonts = true, autoMacros = false, journeyInCombat = false, cue = true, cueSound = "off" }, { schema = 3 })
+for _, key in ipairs({ "ownFonts", "journeyInCombat", "cueSound" }) do
+  check(key .. " leaves nothing behind", ClassCoachDB[key] == nil and ns.Options.find(key) == nil)
+end
+check("...and no trouble", said == "" and T.errors() == 0, said)
+said = login(ClassCoachDB, ClassCoachCharDB)
+check("the next login changes nothing", ClassCoachDB.cue == "pulse" and said == "", said)
+-- "Keep my CC macros up to date" went: a text of the player's own is safe without it (tests/engine/macros.lua)
+local function macroAfter(auto)
+  login({ schema = 3, autoMacros = auto }, { schema = 3 })
+  SlashCmdList.CLASSCOACH("macros")
+  local at = GetMacroIndexByName("CC Pull"); EditMacro(at, "CC Pull", nil, "/cast My own")
+  ns = load()   -- the next login: the game keeps the macros
+  for _ = 1, 4 do M.advance(0.5); tick(ns) end
+  M.fire("BAG_UPDATE_DELAYED")
+  for _ = 1, 4 do M.advance(0.5); tick(ns) end
+  return GetMacroBody(GetMacroIndexByName("CC Pull"))
+end
+check("macros he kept for himself are not written over", macroAfter(false) == "/cast My own", macroAfter(false))
+check("...nor those of who never touched the switch", macroAfter(true) == "/cast My own", macroAfter(true))
+check("...and the switch itself is gone", ns.Options.find("autoMacros") == nil)
+macroAfter(true)
+check("on was what everybody has now: nothing is kept of it", ClassCoachDB.autoMacros == nil)
+check("22 settings are left", #ns.Options.keys() == 22, #ns.Options.keys())
+
 -- never in a fight, and not again and again when the game refuses
 local db = { schema = 3, smartKeyTook = { ["3"] = "ACTIONBUTTON3" } }
 login(db, nil, {}); M.P.bindings[SMART] = "3"; saves, M.printed = {}, {}
@@ -166,6 +194,4 @@ SetBinding = function() return false end
 said = login(db, nil, { [SMART] = "3" })
 check("a key the game does not let go of: nothing is claimed, nothing is saved", not said:find("smart key", 1, true) and #saves == 1, said)
 SetBinding, SaveBindings = bind, save
-M.printed = {}; SlashCmdList.CLASSCOACH("smart 1")
-check("/coach smart says in one line that it is gone, and takes no key", #M.printed == 1 and M.printed[1]:find("The smart key is gone", 1, true) ~= nil and does("1") == "", table.concat(M.printed, " | "))
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

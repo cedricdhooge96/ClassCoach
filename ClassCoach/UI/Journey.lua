@@ -2,7 +2,7 @@
 -- XP, where to be, then two short lists: what to do now and what is coming (food
 -- buff, trainer, talent points, repairs, bags, milestones). The engine picks the few
 -- lines shown; "+N more" holds the others. In combat it is not redrawn: it stays as
--- it was before the pull, or hides if you turned that option off.
+-- it was before the pull.
 local _, ns = ...
 
 local Journey = {}
@@ -30,7 +30,7 @@ local function row(parent)
   icon:SetPoint("TOPLEFT", 0, 0)
   icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   r.icon = icon
-  local label = S.text(r, "body", 12, S.COLORS.ink)
+  local label = S.text(r, 12, S.COLORS.ink)
   label:SetPoint("LEFT", icon, "RIGHT", 9, 0)
   label:SetWidth(WIDTH - 2 * PAD - ICON_SIZE - 9)
   -- two lines of this size fit the space between two rows: a long zone name is not cut
@@ -88,7 +88,7 @@ function Journey.create(charDB, db)
   end))
 
   -- "Level 11" on the left, "79% · rested 4%" on the right, a thin XP bar under both
-  f.title = S.text(f, "bold", 18, C.ink)   -- not Marcellus: its digit 1 reads as a capital I ("Level II")
+  f.title = S.text(f, 18, C.ink)
   f.title:SetPoint("TOPLEFT", PAD, -8)
   local bar = CreateFrame("StatusBar", nil, f)
   bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
@@ -106,15 +106,15 @@ function Journey.create(charDB, db)
   rested:SetPoint("BOTTOM")
   rested:Hide()
   f.restedBand = rested
-  local barText = S.text(f, "body", 11, C.muted)
+  local barText = S.text(f, 11, C.muted)
   barText:SetPoint("TOPRIGHT", -PAD, -14)
   barText:SetJustifyH("RIGHT")
   f.bar, f.barText = bar, barText
 
   -- Where to be, then two short lists: what to do now, and what is coming
-  f.doHead = S.text(f, "bold", 11, C.accent)
+  f.doHead = S.text(f, 11, C.accent)
   f.doHead:SetText("Do now")
-  f.laterHead = S.text(f, "bold", 11, C.muted)
+  f.laterHead = S.text(f, 11, C.muted)
   f.laterHead:SetText("Coming up")
   f.rows = {}
   for i = 1, ROWS do f.rows[i] = row(f) end
@@ -127,9 +127,9 @@ function Journey.create(charDB, db)
     local keys = self.away or {}
     if #keys > 0 then redraw(function(putAway) for _, key in ipairs(keys) do putAway[key] = nil end end) end
   end))
-  f.allSet = S.text(f, "body", 12, C.ok)
-  f.hint = S.text(f, "body", 11, C.muted)
-  f.why = S.text(f, "body", 11, C.muted)
+  f.allSet = S.text(f, 12, C.ok)
+  f.hint = S.text(f, 11, C.muted)
+  f.why = S.text(f, 11, C.muted)
   for _, long in ipairs({ f.hint, f.why }) do
     long:SetWidth(WIDTH - 2 * PAD)
     long:SetWordWrap(true)
@@ -166,9 +166,9 @@ function Journey.render(view)
   if not f then return end
   local db = Journey.db
   -- In combat the game hides most of what this panel reads, so it is not redrawn.
-  -- It stays up showing what it showed before the pull, unless you asked it to hide.
+  -- It stays up showing what it showed before the pull.
   -- (After a reload in the middle of a fight there is nothing to show until the fight ends.)
-  if view.inCombat and db.journey ~= false and db.journeyInCombat ~= false and Journey.drawn then
+  if view.inCombat and db.journey ~= false and Journey.drawn then
     if Journey.visible ~= true then f:Show(); Journey.visible = true end
     return
   end
@@ -240,7 +240,7 @@ function Journey.render(view)
       r.icon:SetAlpha(coming and 0.6 or 1)
       r.stripe:SetShown(now and firstHint == nil)
       r.label:SetTextColor(c[1], c[2], c[3])
-      ns.Style.set(r.label, item.text)
+      r.label:SetText(item.text)
       r.title, r.hint, r.key = item.text, item.hint, item.key
       r.rightClick = item.key and "put this away for this character"
       r:SetPoint("TOPLEFT", PAD, y)
@@ -248,7 +248,7 @@ function Journey.render(view)
       y = y - ICON_SIZE - 8
       if now and firstHint == nil then firstHint = item.hint or false end
       if item.why then
-        ns.Style.set(f.why, item.why)
+        f.why:SetText(item.why)
         f.why:SetPoint("TOPLEFT", PAD, y + 3)
         f.why:Show()
         y = y - (f.why:GetStringHeight() or 12) - 5
@@ -266,7 +266,7 @@ function Journey.render(view)
     for i = shown + 1, #lines do rest[#rest + 1] = lines[i].text end
     if #rest > 0 then says[1] = ("+%d more"):format(#rest) end
     if #away > 0 then says[#says + 1] = #away .. " put away" end
-    ns.Style.set(f.more.label, table.concat(says, " · "))
+    f.more.label:SetText(table.concat(says, " · "))
     f.more.title = #rest > 0 and "Also on your list" or "Put away by you"
     f.more.hint = table.concat(rest, "\n")
     f.more.away = away
@@ -289,7 +289,7 @@ function Journey.render(view)
   end
   f.hint:ClearAllPoints()
   if firstHint then
-    ns.Style.set(f.hint, firstHint)
+    f.hint:SetText(firstHint)
     f.hint:SetPoint("TOPLEFT", PAD, y - 2)
     f.hint:Show()
     y = y - 6 - (f.hint:GetStringHeight() or 12)

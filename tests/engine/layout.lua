@@ -1,6 +1,6 @@
 -- Nothing ClassCoach draws lies over something else or is cut short: every page of the settings
 -- window, "What to use", the ring in each state of the demo, the report, the copy window. The
--- game itself has the last word (/coach layout); this catches the mistake before it gets there.
+-- game itself has the last word (/coach debug); this catches the mistake before it gets there.
 local T = ...
 local M = dofile("tests/geometry.lua")(T.M)
 local check, tick, errors = T.check, T.tick, T.errors
@@ -146,12 +146,6 @@ for _, level in ipairs({ 24, 60 }) do
   end
 end
 ns.C.level, M.P.legacy = 24, nil
-
-local share = W.show("share")
-share.inBox:SetText("ClassCoach1 showMana=off readyAlpha=20 lantern=off threat=off smartDots=off spellbookGlow=off remindSupplies=off remindProfessions=off")
-for _, b in ipairs(M.frames) do if rawget(b, "label") and b.label.text == "Use these settings" then b.scripts.OnClick(b) end end
-check("a line of an older version: the settings that are gone are named, not all of them", share.result.text:find("smartDots and 3 more", 1, true) ~= nil, share.result.text)
-fits("a shared line of an older version")
 
 local _, windowBottom = M.rect(W.frame)
 local _, _, _, ringTop = M.rect(ns.Panel.frame)

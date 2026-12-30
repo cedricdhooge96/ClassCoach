@@ -106,7 +106,7 @@ local function journey(ns)
   if not f.shown then return "(hidden)" end
   parts[#parts + 1] = f.barText.text
   for _, r in ipairs(f.rows) do if r.shown and r.label.text ~= "" then parts[#parts + 1] = r.label.text end end
-  if f.rows[1].shown and f.rows[1].label.text:find("^Quest in: ") then parts[#parts + 1] = f.rows[1].hint end
+  if f.rows[1].shown and (f.rows[1].label.text:find("^Quest in: ") or f.rows[1].label.text:find("^At 60: ")) then parts[#parts + 1] = f.rows[1].hint end
   if f.more.shown then parts[#parts + 1] = f.more.hint end
   parts[#parts + 1] = f.hint.text
   return table.concat(parts, " | ")

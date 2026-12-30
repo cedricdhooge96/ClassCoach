@@ -1,19 +1,17 @@
--- What both panels share: the colours and typefaces of the design, round
+-- What both panels share: the colours and text sizes of the design, round
 -- icons, key badges, and the dark plate that keeps text readable on any ground.
 -- Everything here is drawn with what the game has: flat colour textures,
 -- texture files from the Media folder (the game cannot draw a circle itself), a mask
--- for round icons, and fonts from the Fonts folder.
+-- for round icons, and the game's own fonts.
 local _, ns = ...
 
 local Style = {}
 ns.Style = Style
 
 local MEDIA = "Interface\\AddOns\\ClassCoach\\Media\\"
-local FONTS = "Interface\\AddOns\\ClassCoach\\Fonts\\"
 Style.MEDIA = MEDIA
 -- The game's own round mask (the one behind unit portraits).
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
-local FACES = { body = "Inter-Regular.ttf", bold = "Inter-Bold.ttf", title = "Marcellus-Regular.ttf" }
 
 Style.COLORS = {
   ink = { 0.937, 0.914, 0.863 }, muted = { 0.722, 0.698, 0.639 }, dark = { 0.039, 0.043, 0.051 },
@@ -22,26 +20,14 @@ Style.COLORS = {
   xp = { 0.545, 0.420, 0.820 }, rested = { 0.310, 0.639, 0.780 }, ember = { 0.910, 0.455, 0.231 },
 }
 
--- Text.
---
--- Every text starts as one of the game's own fonts, picked by size. That is the
--- look that is known to work in Forever, and what a text falls back to.
---
--- ClassCoach's own typefaces (Inter, Marcellus) are an option. What the game
--- showed so far: set while the addon loads at login, they drew on some texts
--- and nothing at all on others; set later (the /coach fonts test card), every
--- typeface drew at every size, with and without a set width. So they are never
--- set at creation. Style.dress puts them on a few seconds after login, checks
--- each text really took its typeface, and puts any that did not back on its
--- game font.
+-- Text: always one of the game's own font objects, picked by size. ClassCoach had typefaces of its own up to 1.5, as
+-- an option: set while the addon loads they drew nothing on some texts, and they were half of the download.
 local GAME_FONTS = {   -- { from this design size up, the font, the same with an outline }
   { 17, "GameFontHighlightLarge", "GameFontHighlightLarge" },
   { 13.5, "GameFontHighlightMedium", "GameFontHighlightMedium" },
   { 11.5, "GameFontHighlight", "GameFontHighlightOutline" },
   { 0, "GameFontHighlightSmall", "GameFontHighlightSmallOutline" },
 }
-local SMALLEST = "GameFontHighlightSmall"
-local MAX_TRIES = 5
 local function gameFont(size, flags)
   for _, row in ipairs(GAME_FONTS) do
     if size >= row[1] then
@@ -50,15 +36,10 @@ local function gameFont(size, flags)
       if type(_G[row[2]]) == "table" then return row[2] end
     end
   end
-  return SMALLEST
+  return "GameFontHighlightSmall"
 end
 
--- text -> { safe = its game font, face, size, flags, own = wearing its typeface, tries, healed }
-local known = setmetatable({}, { __mode = "k" })
-
-local function sameFile(a, b)
-  return type(a) == "string" and type(b) == "string" and a:lower():gsub("/", "\\") == b:lower():gsub("/", "\\")
-end
+local known = setmetatable({}, { __mode = "k" })   -- every text made here, for Style.layoutCheck
 
 -- A text that holds words and measures nothing. A text the game keeps secret
 -- (seen in game: comparing it raised an error) is unknown, never "nothing".
@@ -75,85 +56,14 @@ local function drawsNothing(fs)
   return type(w) == "number" and w <= 0
 end
 
-local function backToGameFont(fs, k)
-  k.own = false
-  if _G[k.safe] then pcall(fs.SetFontObject, fs, _G[k.safe]) end
-end
-
--- Puts a text's own typeface on it and checks that it took. Returns true when it did.
-function Style.font(fs)
-  local k = known[fs]
-  local file = k and FACES[k.face] and (FONTS .. FACES[k.face])
-  if not file then return false end
-  k.tries = (k.tries or 0) + 1
-  local ok, set = pcall(fs.SetFont, fs, file, k.size, k.flags or "")
-  local took = ok and set ~= false and sameFile(select(2, pcall(fs.GetFont, fs)), file) and not drawsNothing(fs)
-  if took then
-    k.own = true
-    -- Seen in game (journey list): a text that already held its words when the
-    -- typeface changed kept its old layout and drew nothing, and setting the same
-    -- words again does not lay it out anew. Clearing and setting them does.
-    local text = plainText(fs)
-    if text and text ~= "" then fs:SetText(""); fs:SetText(text) end
-  else
-    Style.fontMissing = FACES[k.face]
-    backToGameFont(fs, k)
-  end
-  return took
-end
-
 -- A text. `flags` is "OUTLINE" for text that sits straight on the game world, with no plate behind it.
-function Style.text(parent, face, size, color, flags)
-  local safe = gameFont(size, flags)
-  local fs = parent:CreateFontString(nil, "OVERLAY", safe)
-  known[fs] = { safe = safe, face = face, size = size, flags = flags }
-  -- Once the typefaces went on after login (Style.dress), a new text wears its own
-  -- at once: a layout measured in the game's font and then drawn in a wider one
-  -- runs out of its place (seen in game in the settings window).
-  if Style.ownFonts and Style.dressedOnce then Style.font(fs)
-  elseif Style.ownFonts then Style.pending = true end
+function Style.text(parent, size, color, flags)
+  local fs = parent:CreateFontString(nil, "OVERLAY", gameFont(size, flags))
+  known[fs] = true
   local c = color or Style.COLORS.ink
   fs:SetTextColor(c[1], c[2], c[3])
   fs:SetJustifyH("LEFT")
   return fs
-end
-
--- Puts ClassCoach's typefaces on every text (on = true) or takes them off again.
--- Safe to call again: it only touches texts that still need it, and gives a
--- text up after a few tries. Returns how many wear their typeface and how many do not.
-function Style.dress(on)
-  Style.ownFonts = on == true
-  Style.dressedOnce = Style.ownFonts or nil
-  Style.fontEpoch = (Style.fontEpoch or 0) + 1
-  Style.pending = false
-  local dressed, plain = 0, 0
-  for fs, k in pairs(known) do
-    if not on then
-      if k.own then backToGameFont(fs, k) end
-      k.tries, k.healed = 0, nil
-    elseif not k.own and not k.healed and (k.tries or 0) < MAX_TRIES then
-      -- one text that fails must not leave the rest half dressed
-      local ok, took = pcall(Style.font, fs)
-      if not ok then k.tries = MAX_TRIES; backToGameFont(fs, k)
-      elseif not took and k.tries < MAX_TRIES then Style.pending = true end
-    end
-    if k.own then dressed = dressed + 1 else plain = plain + 1 end
-  end
-  Style.dressed, Style.plain = dressed, plain
-  return dressed, plain
-end
-
--- Sets a text. A text that wears its own typeface and comes out with no width
--- was not drawn: it goes back to its game font for good.
-function Style.set(fs, value)
-  fs:SetText(value)
-  local k = known[fs]
-  if k and k.own and drawsNothing(fs) then
-    k.healed = true
-    Style.healed = (Style.healed or 0) + 1
-    backToGameFont(fs, k)
-    fs:SetText(value)
-  end
 end
 
 -- In the real game: which of ClassCoach's texts do not fit. No tool outside the
@@ -207,65 +117,6 @@ function Style.describe(fs)
   local w = fs.GetStringWidth and fs:GetStringWidth()
   return ("%s %s, %d letters, width %s, %s"):format(file, type(size) == "number" and ("%.0f"):format(size) or "?",
     type(text) == "string" and #text or 0, type(w) == "number" and ("%.0f"):format(w) or "?", fs:IsShown() and "shown" or "hidden")
-end
-
--- /coach fonts: a test card. Each of ClassCoach's typefaces and the game's own
--- font file, at every size the design uses and a few around them, once as a
--- plain label and once with a set width. What shows on the card, and the
--- letters in chat, say what this client accepts.
-local PROBE_SIZES = { 9, 10, 11, 12, 13, 14, 16, 18, 19, 20 }
-function Style.probe()
-  if Style.probeFrame then
-    Style.probeFrame:SetShown(not Style.probeFrame:IsShown())
-    return {}
-  end
-  local c = Style.COLORS
-  local f = CreateFrame("Frame", "ClassCoachFontProbe", UIParent)
-  Style.probeFrame = f
-  f:SetFrameStrata("DIALOG")
-  f:SetSize(700, 40 + #PROBE_SIZES * 24)
-  f:SetPoint("TOP", UIParent, "TOP", 0, -60)
-  local bg = f:CreateTexture(nil, "BACKGROUND")
-  bg:SetAllPoints()
-  bg:SetColorTexture(c.dark[1], c.dark[2], c.dark[3], 0.95)
-  local head = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  head:SetPoint("TOPLEFT", 10, -8)
-  head:SetText("ClassCoach font test. Left of each pair: a plain label. Right: the same with a set width. /coach fonts hides this.")
-  local gameFile = STANDARD_TEXT_FONT
-  if type(GameFontNormal) == "table" and GameFontNormal.GetFont then
-    local ok, path = pcall(GameFontNormal.GetFont, GameFontNormal)
-    if ok and type(path) == "string" then gameFile = path end
-  end
-  local columns = { { "Inter-Regular", FONTS .. FACES.body }, { "Inter-Bold", FONTS .. FACES.bold },
-    { "Marcellus", FONTS .. FACES.title }, { "game font", gameFile or "Fonts\\FRIZQT__.TTF" } }
-  local function cell(col, row, file, size, wide)
-    local fs = f:CreateFontString(nil, "OVERLAY", SMALLEST)
-    local ok, set = pcall(fs.SetFont, fs, file, size, "")
-    fs:SetTextColor(c.ink[1], c.ink[2], c.ink[3])
-    fs:SetJustifyH("LEFT")
-    fs:SetPoint("TOPLEFT", 10 + (col - 1) * 172 + (wide and 84 or 0), -30 - (row - 1) * 24)
-    if wide then
-      fs:SetWidth(80)
-      fs:SetWordWrap(false)
-    end
-    fs:SetText("Ag8 " .. size)
-    local w = fs.GetStringWidth and fs:GetStringWidth()
-    local took = fs.GetFont and select(2, pcall(fs.GetFont, fs))
-    -- T/F/n/E: what SetFont answered (true, false, nothing, an error); w/0: whether the text has a width; =/x: whether the text reports this file
-    return (not ok and "E" or set == true and "T" or set == false and "F" or "n")
-      .. ((type(w) == "number" and w > 0) and "w" or "0")
-      .. (sameFile(took, file) and "=" or "x")
-  end
-  local lines = {}
-  for col, column in ipairs(columns) do
-    local parts = {}
-    for row, size in ipairs(PROBE_SIZES) do
-      parts[#parts + 1] = ("%d:%s/%s"):format(size, cell(col, row, column[2], size, false), cell(col, row, column[2], size, true))
-    end
-    lines[#lines + 1] = column[1] .. "  " .. table.concat(parts, " ")
-  end
-  lines[#lines + 1] = "Each entry is size:plain/with a width. T F n E = SetFont said true, false, nothing, or raised an error; w or 0 = the text has a width or not; = or x = the text reports this font file or another."
-  return lines
 end
 
 function Style.tint(tex, c, a)
@@ -344,7 +195,7 @@ function Style.badge(parent, size)
   bg:SetAllPoints()
   bg:SetColorTexture(c.dark[1], c.dark[2], c.dark[3], 1)
   Style.edges(b, "BORDER", 1, c.line)
-  b.text = Style.text(b, "bold", math.floor(size * 0.62 + 0.5), c.ink)
+  b.text = Style.text(b, math.floor(size * 0.62 + 0.5), c.ink)
   b.text:SetPoint("CENTER")
   b.text:SetJustifyH("CENTER")
   return b
@@ -358,7 +209,7 @@ function Style.setBadge(b, key)
     b:Hide()
     return
   end
-  Style.set(b.text, key)
+  b.text:SetText(key)
   local w = b.text.GetStringWidth and b.text:GetStringWidth()
   b:SetWidth(math.max(b.size, (type(w) == "number" and w or 0) + 8))
   b:Show()
@@ -373,10 +224,10 @@ function Style.button(parent, label, width)
   b.bg:SetAllPoints()
   b.bg:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.16)
   b.edges = S.edges(b, "BORDER", 1, C.accent)
-  b.label = S.text(b, "bold", 12, C.accent)
+  b.label = S.text(b, 12, C.accent)
   b.label:SetPoint("CENTER")
   b.label:SetJustifyH("CENTER")
-  S.set(b.label, label)
+  b.label:SetText(label)
   local function shade(self, a)
     local c = self.off and C.line or C.accent
     self.bg:SetColorTexture(c[1], c[2], c[3], a)

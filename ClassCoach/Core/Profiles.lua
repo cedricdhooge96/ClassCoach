@@ -9,7 +9,7 @@ local _, ns = ...
 local Profiles = { list = {} }
 ns.Profiles = Profiles
 
--- A broken profile is left out and noted (see /coach errors). It must never
+-- A broken profile is left out and noted (see /coach debug). It must never
 -- stop the addon, or the game, from loading.
 Profiles.problems = {}
 local function note(p, msg)
@@ -26,7 +26,7 @@ end
 local FIELDS = {}
 for what, names in pairs({
   profile = "class spec default role power freeDamage restHint restFix conjure mana spells priority opener filler support "
-    .. "checklist choices advice tips macros bars supplies milestones builds sources",
+    .. "checklist choices advice tips macros bars supplies milestones builds sources group",
   spell = "name ids learn taughtBy cd cdTime debuff mark worth stacks slot buff one hot shortens form isForm stealth builds spends proc queued "
     .. "channel channelWhy cast heal taunt interrupt melee offGcd needsPet needsOne harm travel auto core self totem lasts summons restores racial",
   entry = "spell label icon why when mana power points enemies stealth form minLevel maxLevel rank again always stay precast",
@@ -252,6 +252,13 @@ function Profiles.forClass(class)
     if p.class == class then out[#out + 1] = p end
   end
   return out
+end
+
+-- Forgets every other class. What a class file made for itself goes with its profiles.
+function Profiles.keep(class)
+  local own = Profiles.forClass(class)
+  for _, p in ipairs(Profiles.forClass("ANY")) do own[#own + 1] = p end
+  Profiles.list = own
 end
 
 local function generic()

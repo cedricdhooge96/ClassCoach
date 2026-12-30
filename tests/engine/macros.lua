@@ -7,12 +7,12 @@ local ns
 local BOOK = { [686] = { name = "Shadow Bolt", cost = 25 }, [172] = { name = "Corruption", cost = 35 }, [980] = { name = "Bane of Agony", cost = 25 },
   [5019] = { name = "Shoot", cost = 0 } }
 local function wait(seconds) for _ = 1, (seconds or 8) * 2 do M.advance(0.5); tick(ns) end end
-local function login(char, load, more)
+local function login(char, load, more, db)
   local player = { class = "WARLOCK", className = "Warlock", level = 30, mana = 900, maxMana = 900, spells = BOOK, book = { 686, 172, 5019 }, equipped = { [18] = 1 } }
   for k, v in pairs(more or {}) do player[k] = v end
   M.player(player)
   M.printed = {}
-  ClassCoachDB, ClassCoachCharDB = {}, char
+  ClassCoachDB, ClassCoachCharDB = db or {}, char
   ns = (load or T.frozen)()
   wait()
   return table.concat(M.printed, " | ")
@@ -56,15 +56,21 @@ login({ schema = 3, welcomed = true })
 check("a text nobody can be sure of stays", text("CC Pull"):find("mod:shift", 1, true) ~= nil, text("CC Pull"))
 check("...and the coach's own of today is known again", ClassCoachCharDB.macros["CC Wand"] ~= nil and ClassCoachCharDB.macros["CC Pull"] == nil)
 local WATER = { { id = 1179, count = 9, class = 0, sub = 5, use = "Drink", name = "Ice Cold Milk", min = 5 } }
-local function rest(before)
+local function rest(before, auto)
   M.macros = {}; own("CC Rest", before)
-  login({ schema = 3, welcomed = true })
+  login({ schema = 3, welcomed = true }, nil, nil, { schema = 3, autoMacros = auto })
   M.P.bag = WATER; M.fire("BAG_UPDATE_DELAYED"); wait()
   return text("CC Rest")
 end
 check("CC Rest with only the coach's own lines is the coach's", rest("#showtooltip\n/use item:159\n/use item:4540") == "#showtooltip\n/use item:1179", text("CC Rest"))
 local mine = "#showtooltip\n/use item:159\n/sit"
 check("a CC Rest the player made is his", rest(mine) == mine, text("CC Rest"))
+local picked = "#showtooltip\n/use item:159"
+check("the drink picked by who had the updates off, up to 1.5: it looks like the coach's, and stays", rest(picked, false) == picked, text("CC Rest"))
+run("macros"); check("...also when he types /coach macros", text("CC Rest") == picked, text("CC Rest"))
+run("macros CC Rest"); check("...until he asks for that one", text("CC Rest") == "#showtooltip\n/use item:1179", text("CC Rest"))
+M.P.bag = { { id = 1205, count = 9, class = 0, sub = 5, use = "Drink", name = "Melon Juice", min = 15 } }; M.fire("BAG_UPDATE_DELAYED"); wait()
+check("...and from then on it follows", text("CC Rest") == "#showtooltip\n/use item:1205", text("CC Rest"))
 
 -- 4. A button that still casts an old rank
 local T1, T2, T3 = 686, 695, 705   -- Shadow Bolt, ranks 1 to 3
@@ -167,10 +173,13 @@ local function since(old, name, hero, bag)
   M.fire("BAG_UPDATE_DELAYED"); wait()
   return text(name)
 end
+-- The addon keeps the spells of its own class only.
+local DATA = {}
+assert(loadfile(T.ROOT .. "/ClassCoach/Data/Spells.lua"))("ClassCoach", DATA)
 local function known(class, spec, level, names)
   local spells, book = {}, {}
   for _, spell in ipairs(names) do
-    local id = ns.SpellData[class][spell].ids[1]
+    local id = DATA.SpellData[class][spell].ids[1]
     spells[id], book[#book + 1] = { name = spell, cost = 10 }, id
   end
   return { class = class, className = class, spec = spec, level = level, spells = spells, book = book }
@@ -259,6 +268,7 @@ check("room for one more: one macro, plain spells for the rest, and a line that 
 wait(3); check("...and nothing new is offered then", newKeys() == 0)
 
 -- 10. The whole list
+login({ schema = 99, welcomed = true }, T.load, { class = "TINKER", className = "Tinker" })   -- no class of ours: every profile stays loaded
 local kinds, names = 0, {}
 for _, p in ipairs(ns.Profiles.list) do
   for _, m in ipairs(p.macros or {}) do if not names[m.name] then names[m.name], kinds = true, kinds + 1 end end

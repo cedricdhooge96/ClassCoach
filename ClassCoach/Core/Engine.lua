@@ -444,6 +444,14 @@ end
 -- Are you the one who starts the fight? Alone always; in a group only as the tank.
 function Engine.pullsHere(profile, s) return not s.inGroup or profile.role == "tank" end
 local function healsHere(profile, s) return s.inGroup and profile.role == "heal" end
+-- What you do in this group: the role the game gave you, else what your profile is for.
+function Engine.job(profile, s) return s.givenRole or profile.role end
+-- The enemy goes after you and there is a tank who should have it. Only then: of two friends without a
+-- tank one always gets hit, and there is nobody to walk to. Two seconds, or the line flickers.
+function Engine.chased(profile, s)
+  if not s.inGroup or s.tanking ~= true or (s.onYouFor or 0) < 2 or Engine.job(profile, s) == "tank" then return false end
+  return s.groupTank == true or s.groupTank == nil and s.place == "party"
+end
 
 local function filler(profile, s)
   for _, f in ipairs(profile.filler or {}) do
@@ -939,6 +947,9 @@ function Engine.advice(profile, s)
   if s.inCombat and s.barPage and s.barPage ~= 1 then
     return ("Your main bar is on page %d, so your buttons look gone. Press the small arrow beside it until it says 1."):format(s.barPage)
   end
+  if s.inCombat and Engine.chased(profile, s) then
+    return Engine.job(profile, s) == "heal" and "It attacks you: walk to the tank." or "It attacks you: stop for a moment and walk to the tank."
+  end
   local missed = s.inCombat and s:justMissed()
   if missed and missed.immune then
     local sp = s.spells[missed.name]
@@ -961,9 +972,45 @@ end
 -- After the fight
 ---------------------------------------------------------------------------
 
+local function battleground(s) return s.place == "pvp" or s.place == "arena" end   -- another way back, and no pull to blame
+
+-- You are dead: what to do now. Unknown whether you released your spirit already: the first line fits both.
+function Engine.wayBack(s)
+  if battleground(s) then return "You are dead." end
+  if s.ghost then
+    return "Walk to your body: it is on the map. The Spirit Healer costs 25% of the durability of all your gear"
+      .. (s.level > 10 and ", and leaves you weak for some minutes." or ".")
+  end
+  if s.selfRes then return ("You can come back to life right here: click \"%s\" in the game's window."):format(s.selfRes) end
+  for _, class in ipairs({ "PRIEST", "PALADIN", "SHAMAN", "DRUID" }) do
+    if s:groupHas(class) then return "Wait a moment: somebody may bring you back. Is everybody dead? Then release your spirit and walk to your body." end
+  end
+  return "Release your spirit, then walk to your body."
+end
+
+-- Why you died, as one thing to do differently. nil: nothing the coach can know, as in a group, where
+-- others choose what is pulled.
+local COUNT = { [2] = "Two", [3] = "Three", [4] = "Four", [5] = "Five" }
+local function whyDied(fight, s)
+  if not fight.died or fight.player or battleground(s) then return nil end
+  if s.inGroup then return fight.chased and "It attacked you, not the tank. When it turns to you, stop at once and walk to the tank." or nil end
+  if fight.most >= 2 then
+    return (fight.unsure and "Probably several" or COUNT[fight.most] or "Many") .. " enemies at once. Pull one from far away and let it come to you."
+  end
+  if fight.elite then return "An elite: bring a friend." end
+  local level = fight.targetLevel
+  if level and (level < 0 or level - s.level >= 3) then
+    return (level < 0 and "It was far above your level." or ("It was %d levels above you."):format(level - s.level)) .. " Pick one of your own level."
+  end
+  if s.usesMana and fight.startPct and fight.startPct < 60 then
+    return ("You started with %d%% of your mana. Drink first."):format(math.floor(fight.startPct))
+  end
+  return "Leave sooner next time: walk away while you still have a third of your health."
+end
+
 local function fmtTime(sec) return ("%ds"):format(math.floor(sec + 0.5)) end
 
--- Returns { headline = "...", casts = "...", tips = { ... }, goal = "...", note = "..." }.
+-- Returns { headline = "...", casts = "...", tips = { ... }, goal = "...", note = "...", cause = "why you died" }.
 -- The tips come most important first; `goal` is the first one about your play, the
 -- one thing to practise in the next fight (a beginner learns one habit at a time);
 -- `note` says many casts were resisted (the enemy's level). /coach last lists them all.
@@ -993,6 +1040,8 @@ function Engine.report(profile, summary, s)
   out.casts = #castsText > 0 and table.concat(castsText, ", ") or nil
 
   local function add(text) if text and #out.tips < 3 then out.tips[#out.tips + 1] = text end end
+  out.cause = whyDied(summary, s)
+  add(out.cause)
   -- A lot resisted: that is the enemy's level, not your play.
   local missed = summary.missed or 0
   if missed >= 2 and castTotal > 0 and missed / castTotal >= 0.25 then

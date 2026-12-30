@@ -379,8 +379,12 @@ local function healFirst(filler)
   return filler
 end
 
+-- The line of this class in the card "Your job" of a dungeon group.
+local GROUP = "Give everybody Power Word: Fortitude before the first pull."
+
 ns.RegisterProfile({
   class = "PRIEST", spec = "Discipline", default = true, role = "heal",
+  group = GROUP,
   freeDamage = "your wand",
   mana = { low = 30, medium = 60 },
   sources = sources({
@@ -438,6 +442,7 @@ ns.RegisterProfile({
 ---------------------------------------------------------------------------
 ns.RegisterProfile({
   class = "PRIEST", spec = "Holy", role = "heal",
+  group = GROUP,
   freeDamage = "your wand",
   mana = { low = 30, medium = 60 },
   sources = sources({
@@ -505,6 +510,7 @@ local function endgame(s) return s.level >= 60 and tough(s) end
 
 ns.RegisterProfile({
   class = "PRIEST", spec = "Shadow", role = "damage",
+  group = GROUP,
   freeDamage = "your wand",
   -- Its spells cost half in Shadowform, so it can go on for longer than a healer. No source gives a number.
   mana = { low = 25, medium = 50 },

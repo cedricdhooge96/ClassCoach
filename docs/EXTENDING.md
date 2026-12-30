@@ -7,9 +7,9 @@ which calls `ns.RegisterProfile({ ... })` once per spec.
    The template is a small Frost Mage that works at every level.
 2. Fill it in with this page. Use Forever's own data: Forever guides, `Data/Spells.lua`, never the original game.
 3. Add `tests/classes/<class>.lua` and run `tests/run.sh` and `luacheck .` (see "Testing" at the end).
-4. In game: `/reload`, `/coach check`, `/coach errors`.
+4. In game: `/reload`, `/coach check`, `/coach debug`.
 
-A field name that does not exist is noted in `/coach errors` and in the tests; the profile is kept. All specs of a class
+A field name that does not exist is noted in `/coach debug` and in the tests; the profile is kept. All specs of a class
 go in one file. They share a local table of spells; each takes its own copy with `Kit.spells(SHARED, { its own })`.
 `Profiles/Kit.lua` holds the pieces that several classes use: look there first (joining lists, talents, the wand, the line at low mana).
 
@@ -33,6 +33,7 @@ A profile never calls the game: it reads `s` (below). Many values are hidden in 
 | `mana` | `{ low = 25, medium = 55 }`: under this many % the level is low or medium |
 | `restHint`, `restFix` | the hint at low mana, before a pull and in the report after a fight; the spell that gives mana back without a drink (`"Life Tap"`) |
 | `conjure` | `{ drink = "Conjure Water", food = "Conjure Food" }`: spells instead of a shop |
+| `group` | one sentence for the card "Your job" of a dungeon group: what this class brings or must leave alone there. Text or `function(s)`; nil: nothing |
 | `advice`, `tips`, `macros`, `bars`, `supplies`, `milestones` | below |
 
 What the trainer teaches at each level, whether to buy mana potions, and which Legacy perk comes next (`Data/Legacy.lua`), the engine works out itself.
@@ -142,6 +143,7 @@ Known, ready and affordable are checked for you. So are these, so do not write t
 | `s.mainHand`, `s.twoHand`, `s.offHand`, `s.offHandType`, `s.ranged`, `s.hasWand` | `"dagger"`, `"sword"`, `"axe"`...; both hands; `"shield"` or `"weapon"`; which weapon that is, as for the main hand; `"bow"`, `"gun"`, `"wand"`... |
 | `s.mainHandBuff`, `s.offHandBuff` | a buff on that weapon |
 | `s.party` | out of a fight, your group: `{ unit, class, role, level, has = { [spell name] = "you" or "other" } }`. Never show who |
+| `s.givenRole`, `s.place` | the role your group gave you, nil when it chose none; `"party"` in a dungeon, `"raid"`, `"pvp"`, `"none"` outside |
 | `s:groupHas("WARRIOR")`, `s.groupTank` | is somebody else of that class in your group; has somebody else the role of tank. Also in a fight. `nil` when unknown: many groups choose no roles, and of a raid only your own part can be read |
 | `s.lastFight` | the summary of the last fight (as in `tips`) |
 | `s.itemCount(id)` | how many you carry |

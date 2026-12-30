@@ -7,34 +7,29 @@ local function describe(v)
   return tostring(v)
 end
 
--- What the game hides, asked of the game: one answer for all nine classes. The chat gets the spells
+-- What the game hides, asked of the game about the spells of your class. The chat gets the spells
 -- it never hides (a chance for a new feature); the trace gets every answer, as three figures per
 -- spell: its buff or debuff, its cast, its cooldown (0 never, 1 always, 2 it depends, ? no answer).
 local LEVEL = { [0] = "never", "always", "it depends" }
 local POWERS = { [0] = "mana", "rage", "focus", "energy", "combo points" }
 local PARTS = { "buff", "cast", "cooldown" }
-local function secrets(add, quiet)
+local function secrets(add)
   local powers = {}
   for kind = 0, #POWERS do powers[#powers + 1] = POWERS[kind] .. " " .. (LEVEL[API.powerSecrecy(kind)] or "unknown") end
   add("the game hides values: %s; hidden: %s", tostring(API.hidesValues()), table.concat(powers, ", "))
-  local never, classes = {}, {}
-  for class in pairs(ns.SpellData) do if not quiet or class == C.class then classes[#classes + 1] = class end end
-  table.sort(classes)
-  for _, class in ipairs(classes) do
-    local all = {}
-    for name, data in pairs(ns.SpellData[class]) do
-      local answers, open = { API.spellSecrecy(data.ids[#data.ids]) }, {}
-      for i, part in ipairs(PARTS) do
-        if answers[i] == 0 then open[#open + 1] = part end
-        answers[i] = tostring(answers[i] or "?")
-      end
-      all[#all + 1] = name .. " " .. table.concat(answers, "", 1, #PARTS)
-      if open[1] then never[#never + 1] = ("%s (%s)"):format(name, table.concat(open, ", ")) end
+  local never, all = {}, {}
+  for name, data in pairs(ns.SpellData[C.class] or {}) do
+    local answers, open = { API.spellSecrecy(data.ids[#data.ids]) }, {}
+    for i, part in ipairs(PARTS) do
+      if answers[i] == 0 then open[#open + 1] = part end
+      answers[i] = tostring(answers[i] or "?")
     end
-    table.sort(all)
-    for from = 1, #all, 10 do   -- a line of the trace is cut off at 300 letters
-      ns.Trace.add("check", "secrets %s: %s", class, table.concat(all, ", ", from, math.min(from + 9, #all)))
-    end
+    all[#all + 1] = name .. " " .. table.concat(answers, "", 1, #PARTS)
+    if open[1] then never[#never + 1] = ("%s (%s)"):format(name, table.concat(open, ", ")) end
+  end
+  table.sort(all)
+  for from = 1, #all, 10 do   -- a line of the trace is cut off at 300 letters
+    ns.Trace.add("check", "secrets: %s", table.concat(all, ", ", from, math.min(from + 9, #all)))
   end
   table.sort(never)
   add("spells never hidden: %s", #never > 0 and table.concat(never, ", ") or "none")
@@ -66,9 +61,8 @@ end
 
 local ISSUES = "https://github.com/cedricdhooge96/ClassCoach/issues"
 
--- What the addon can read on this client, line by line. quiet = true: of what the game hides, only
--- your own class goes into the trace.
-local function checkLines(quiet)
+-- What the addon can read on this client, line by line.
+local function checkLines()
   local out = {}
   local function add(fmt, ...) out[#out + 1] = fmt:format(...) end
   local _, build, _, interface = API.try(GetBuildInfo)
@@ -91,7 +85,7 @@ local function checkLines(quiet)
   for _, p in ipairs(API.professions() or {}) do profs[#profs + 1] = ("%s %s/%s"):format(p.name, tostring(p.skill), tostring(p.max)) end
   add("professions: %s", #profs > 0 and table.concat(profs, ", ") or "none read")
   add("mana now %s / %s (combat %s)", describe(API.try(UnitPower, "player", 0)), describe(API.try(UnitPowerMax, "player", 0)), tostring(API.inCombat()))
-  secrets(add, quiet)
+  secrets(add)
   reads(add)
   add("right now: your health %s; your target's name %s, type %s, id %s, health %s", seen(UnitHealth, "player"), seen(UnitName, "target"),
     seen(UnitCreatureType, "target"), seen(UnitGUID, "target"), seen(UnitHealth, "target"))
@@ -126,9 +120,6 @@ local function checkLines(quiet)
   add("click to cast: buttons made %s%s; clickable now: %s", tostring(ns.Click.holder ~= nil), ns.Click.error and (" (" .. ns.Click.error .. ")") or "",
     #clicks > 0 and table.concat(clicks, ", ") or "nothing")
   add("bar highlight: style %s, on slot %s; cues played %s", tostring(ClassCoachDB.barGlow), tostring(ns.BarGlow.slot), tostring(ns.Panel.cues or 0))
-  add("fonts: %s", not ns.Style.ownFonts and "the game's own (ClassCoach's typefaces are off: /coach set ownFonts on)"
-    or ("ClassCoach's own on %d texts, the game's on %d; last refused: %s; put back because they drew nothing: %d"):format(ns.Style.dressed or 0,
-      ns.Style.plain or 0, tostring(ns.Style.fontMissing or "none"), ns.Style.healed or 0))
   local pf, jf = ns.Panel.frame, ns.Journey.frame
   if pf and jf then
     for _, t in ipairs({ { "name", pf.name }, { "why", pf.why }, { "next key", pf.upcoming[1].key.text }, { "list line", jf.rows[1].label }, { "list hint", jf.hint } }) do
@@ -153,7 +144,7 @@ end
 -- Notes them in the debug trace, so /coach trace export carries them, and prints them.
 -- quiet = true: no chat, for the snapshot after login.
 function C.check(quiet)
-  local out = checkLines(quiet)
+  local out = checkLines()
   for _, l in ipairs(out) do ns.Trace.add("check", "%s", l) end
   for _, l in ipairs(ns.Style.layoutCheck()) do ns.Trace.add("layout", "%s", l) end
   if quiet then return end
@@ -184,7 +175,7 @@ local function reportText()
     out[#out + 1] = ""
   end
   part("problems", errorLines(25))
-  part("what the addon reads", checkLines(true))
+  part("what the addon reads", checkLines())
   part("texts on screen that do not fit", ns.Style.layoutCheck())
   part("when the bars went", C.barsGone and C.barLines(C.barsGone) or { "they did not" })
   part("debug trace", { ns.Trace.status() })
@@ -309,10 +300,9 @@ COMMANDS = {
     help = "/coach debug - something wrong? This makes a report, and says where to send it",
     run = function()
       ns.Trace.window({ title = "Report a mistake", address = ISSUES, text = reportText(),
-        help = "1. Open this address in your browser and make a new issue.  2. Press Ctrl+C here and paste it there, with a line on what went wrong. Player names are not in it." })
+        help = "1. Open this address in your browser and make a new issue.  2. Press Ctrl+C here and paste it there, with a line on what went wrong. Player names are not in it. To see mistakes as they happen, type /console scriptErrors 1." })
     end },
   { "help", "?", run = printHelp },
-  { "smart", run = function() say("The smart key is gone. Press what the ring shows: /coach bar puts those spells on your action bars.") end },
 
   { "set",
     run = function(arg)
@@ -356,18 +346,6 @@ COMMANDS = {
       say("/coach bar gives them a button, or drag them there from /macro. They follow the spells you learn.")
       C.rescanSoon()
     end },
-  { "bars",
-    run = function()
-      say("The game's action bars, as ClassCoach sees them (it only looks, it never changes them):")
-      for _, line in ipairs(C.barLines(API.barState())) do print("  " .. line) end
-      print(("  seen to leave the screen this session: %d time%s"):format(C.barsLost or 0, (C.barsLost or 0) == 1 and "" or "s"))
-      if C.barsGone then for _, line in ipairs(C.barLines(C.barsGone)) do print("  when they went: " .. line) end end
-    end },
-  { "tips",
-    run = function()
-      say("Habits that Forever guides agree on:")
-      for i, tip in ipairs(ns.JourneyData.tips or {}) do print(("  %d. %s"):format(i, tip)) end
-    end },
   { "professions", "profession", "prof",
     run = function()
       local who = C.profile.class == "ANY" and (C.class or "character") or (C.profile.spec .. " " .. C.profile.class:sub(1, 1) .. C.profile.class:sub(2):lower())
@@ -375,60 +353,13 @@ COMMANDS = {
       say(lines[1])
       for i = 2, #lines do print(lines[i]) end
     end },
-  { "fonts",
-    run = function()
-      local lines = ns.Style.probe()
-      if #lines > 0 then say("Font test card shown at the top of the screen. Its results:") end
-      for _, line in ipairs(lines) do print("  " .. line) end
-    end },
   { "reset",
     run = function() ns.Panel.resetPosition(); ns.Journey.reset(); say("Both panels are back where they started.") end },
-  { "hide",
-    run = function() ClassCoachDB.showCoach = false end },
-  { "errors",
-    run = function(arg)
-      -- "/coach errors on": let the game show Lua errors, with the addon's name on each
-      if arg:lower() == "on" or arg:lower() == "off" then
-        local shown = arg:lower() == "on"
-        local now = API.showErrors(shown)
-        if now ~= shown then
-          say("The game did not accept that. Type this instead: /console scriptErrors " .. (shown and "1" or "0"))
-        elseif shown then
-          say("The game will now show errors as they happen. The window names the addon and the line: put a screenshot of the first one in your report (/coach debug says where).")
-        else
-          say("The game no longer shows error windows.")
-        end
-        return
-      end
-      for i, line in ipairs(errorLines(8)) do if i == 1 then say(line) else print("  " .. line) end end
-      print("  To see errors from any addon as they happen: /coach errors on")
-    end },
   { "check",
     run = function() C.check() end },
   { "trace",
     run = function(arg) ns.Trace.command(arg) end },
-  { "layout",
-    run = function()
-      -- asks the game which of ClassCoach's texts on screen do not fit
-      local issues = ns.Style.layoutCheck()
-      if #issues == 0 then say("Every ClassCoach text on screen fits.")
-      else
-        say(("%d texts on screen do not fit:"):format(#issues))
-        for i = 1, math.min(#issues, 15) do print("  " .. issues[i]) end
-      end
-      for _, line in ipairs(issues) do ns.Trace.add("layout", "%s", line) end
-    end },
   { "setup", "start", run = function() safely("settings window", ns.Window.show, "start") end },
-  { "share", run = function() safely("settings window", ns.Window.show, "share") end },
-  { "talents",
-    run = function()
-      -- what the marks on the talent window found, and anything that went wrong drawing them
-      say(ns.Talents.describe())
-      for _, line in ipairs(ClassCoachDB.log or {}) do
-        if line:lower():find("talent", 1, true) then print("  " .. line) end
-      end
-    end },
-  { "show", run = function() ClassCoachDB.showCoach = true end },
   { "spec",
     run = function(arg)
       local wanted = arg:lower()

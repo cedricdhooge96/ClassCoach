@@ -1,8 +1,8 @@
 -- Every setting and its default. The settings window (UI/Window.lua) draws this list, and
 -- the coach reads the saved values on its next refresh, so a change shows at once.
 --
--- A setting earns its place when two players would really choose differently. Eighteen that
--- had one good answer went in 1.0 (ClassCoach.lua, UPGRADES): what they switched is always on.
+-- A setting earns its place when two players would really choose differently. Those that
+-- had one good answer are gone (ClassCoach.lua, UPGRADES): what they switched is always on.
 local _, ns = ...
 
 local Options = {}
@@ -32,11 +32,9 @@ local function layout()
       tip = "What comes next, on the right, each with its key." },
     { key = "showDots", kind = "check", name = "Show your damage over time on the enemy", default = true,
       tip = "Above the ring: your spells ticking on this enemy, with the time left. In a dungeon, keep enemy nameplates on: only they tell two enemies apart." },
-    { key = "cue", kind = "check", name = "Pulse the ring when a new key is needed", default = true,
-      tip = "Most of a fight is one steady key. The ring pulses when something else comes up, or a spell was resisted." },
-    { key = "cueSound", kind = "choice", fixed = true, name = "Sound with the pulse", default = "click",
-      tip = "A short sound when the ring pulses.",
-      choices = function() return { { "off", "None" }, { "click", "Soft click" }, { "ready", "Ready check" } } end },
+    { key = "cue", kind = "choice", fixed = true, name = "When a new key is needed", default = "sound",
+      tip = "Most of a fight is one steady key. The ring can tell you when something else comes up, or a spell was resisted.",
+      choices = function() return { { "off", "Nothing" }, { "pulse", "The ring pulses" }, { "sound", "It pulses and clicks" } } end },
     { key = "clickable", kind = "check", name = "Click an icon to cast it (before a fight)", default = true,
       tip = "Click an amber icon to cast what fixes it, or the ring to start the pull. In a fight the game does not allow this. Off: the icons let your mouse through." },
     { key = "drinkAt", kind = "slider", name = "Suggest drinking below", default = 60, min = 20, max = 90, step = 5, unit = "%",
@@ -48,6 +46,10 @@ local function layout()
         for _, p in ipairs(ns.Profiles.forClass(ns.C.class or "ANY")) do list[#list + 1] = { p.spec, p.spec } end
         return list
       end },
+    { key = "opacity", kind = "slider", name = "Background behind text", default = 60, min = 0, max = 100, step = 5, unit = "%",
+      tip = "How dark the plate behind the coach's text and the journey list is." },
+    { key = "locked", kind = "check", name = "Lock the panels in place", default = false,
+      tip = "Unlocked, drag the coach by its ring and the journey list anywhere on it." },
 
     { header = "Action bars" },
     { key = "barGlow", kind = "choice", fixed = true, name = "Light up the button to press", default = "glow",
@@ -60,8 +62,6 @@ local function layout()
       tip = "When you train a spell, it goes to a free button. Nothing is overwritten or moved." },
     { key = "barFixed", kind = "check", name = "Fixed buttons: leave a gap for spells I have not learned", default = false,
       tip = "Off: your spells sit side by side, and a reset moves them up when you learn one. On: every spell keeps its own button for good, so a key never changes." },
-    { key = "autoMacros", kind = "check", name = "Keep my CC macros up to date", default = true,
-      tip = "Rewrites the macros ClassCoach made for you when you learn a spell. One you changed yourself stays as it is." },
 
     { header = "Talents" },
     { key = "talentMarks", kind = "check", name = "Guide me in the talent window", default = true,
@@ -72,13 +72,9 @@ local function layout()
     { header = "Journey" },
     { key = "journey", kind = "check", name = "Show the journey list", default = true,
       tip = "XP, rested XP and a short to-do list." },
-    { key = "journeyInCombat", kind = "check", name = "Keep it visible in combat", default = true,
-      tip = "It shows what it showed before the pull, and updates again when the fight ends." },
     -- Not one size with the coach: a list in a corner is made small to fit there.
     { key = "journeyScale", kind = "slider", name = "Size", default = 1, min = 0.6, max = 1.6, step = 0.05, unit = "x",
       tip = "Of the journey list." },
-
-    { header = "Professions" },
     { key = "professionGoal", kind = "choice", fixed = true, name = "What I want from my professions", default = "gear",
       tip = "Decides which two professions the coach suggests for your class, while you have a profession slot free. A suggestion you do not want: right-click it in the journey list.",
       choices = function() return ns.ProfessionPicks.goals end },
@@ -87,14 +83,6 @@ local function layout()
     { key = "legacyGoal", perChar = true, kind = "choice", fixed = true, name = "What I want from them", default = "auto",
       tip = "Decides the order of the perks. Your points stay where they are.",
       choices = legacyChoices },
-
-    { header = "Look" },
-    { key = "opacity", kind = "slider", name = "Background behind text", default = 60, min = 0, max = 100, step = 5, unit = "%",
-      tip = "How dark the plate behind the coach's text and the journey list is." },
-    { key = "ownFonts", kind = "check", name = "Use ClassCoach's own typefaces (being tested)", default = false,
-      tip = "Inter and Marcellus instead of the game's font. A text that will not take its typeface keeps the game's font." },
-    { key = "locked", kind = "check", name = "Lock the panels in place", default = false,
-      tip = "Unlocked, drag the coach by its ring and the journey list anywhere on it." },
   }
 end
 
@@ -135,6 +123,8 @@ function Options.sanitize(db, charDB)
     charDB.kill = nil
   end
   if type(charDB.putAway) ~= "table" then charDB.putAway = {} end
+  if type(charDB.dungeons) ~= "table" then charDB.dungeons = {} end
+  for key, n in pairs(charDB.dungeons) do if type(n) ~= "number" then charDB.dungeons[key] = nil end end
   if type(charDB.demon) ~= "string" then charDB.demon = nil end
   if type(db.log) ~= "table" then db.log = nil end
 end
@@ -190,7 +180,7 @@ function Options.valid(o, v)
   return v
 end
 
--- A value typed as text (/coach set, a shared line), as the option stores it; nil when it
+-- A value typed as text (/coach set), as the option stores it; nil when it
 -- does not say one: "yse" is a typing mistake, not "off".
 local WORDS = { on = true, yes = true, ["true"] = true, ["1"] = true, off = false, no = false, ["false"] = false, ["0"] = false }
 function Options.read(o, raw)
@@ -211,41 +201,6 @@ function Options.set(db, charDB, key, v)
   if key == "professionGoal" then charDB.professionA, charDB.professionB = nil, nil end
   if ns.C then ns.C.journey = nil end   -- the journey list is only drawn again when its data is read again
   return true
-end
-
--- Your settings as one line of text to share or keep: only what differs from the
--- defaults, and only what is the same for every character (not the profile or
--- professions picked for one character).
-local EXPORT_TAG = "ClassCoach1"
-local function encode(v)
-  if v == true then return "on" elseif v == false then return "off" end
-  if type(v) == "number" then return (("%.2f"):format(v):gsub("%.?0+$", "")) end
-  return tostring(v)
-end
-function Options.export(db)
-  local parts = { EXPORT_TAG }
-  for _, o in ipairs(layout()) do
-    if o.key and not o.perChar and db[o.key] ~= nil and db[o.key] ~= o.default then
-      parts[#parts + 1] = o.key .. "=" .. encode(db[o.key])
-    end
-  end
-  return table.concat(parts, " ")
-end
-
--- Reads a line made by Options.export. Returns how many settings were taken,
--- and the names it could not use (unknown, or a value that does not fit).
--- It gets nothing of this character: a goal in the line would clear the professions he picked.
-function Options.import(text, db)
-  text = tostring(text or "")
-  if not text:find("^%s*" .. EXPORT_TAG) then return nil, {} end
-  local taken, skipped = 0, {}
-  for key, raw in text:gmatch("([%w_]+)=(%S+)") do
-    local o = Options.find(key)
-    local v = o and Options.read(o, raw)
-    if v ~= nil and not o.perChar and Options.set(db, {}, o.key, v) then taken = taken + 1 else skipped[#skipped + 1] = key end
-    if taken + #skipped >= 100 then break end
-  end
-  return taken, skipped
 end
 
 -- For /coach set: look an option up by its key (case-insensitive).

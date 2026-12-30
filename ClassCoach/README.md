@@ -10,11 +10,12 @@ It works in Forever (patch 1.60.x) and in no other version of the game. There it
 - **Before a fight.** Left of the ring: what is missing (a buff, your demon, mana), as the spell that fixes it. Click the icon to cast it.
 - **Your damage over time.** Above the ring: an icon for each of your spells on this enemy, with the seconds it has left.
 - **The button to press.** It lights up on your action bars. When the spell is on none of your bars, it lights up in your spellbook, so you can drag it from there.
-- **After a fight.** Above the ring, for a few seconds: how it went, and one thing to do better in the next fight.
-- **What to use.** Which blessing, armor, aura or stance to use now, why, and when another one is better.
+- **After a fight.** Above the ring, for a few seconds: how it went, and one thing to do better in the next fight. After a death: why, and how to get back.
+- **In a group.** The coach waits for the tank, says what your job is (damage, tank or healer), and warns you when an enemy turns to you.
+- **What to use.** Which blessing, armor, aura or stance to use now, why, and when another one is better. Below it: your job in a dungeon group.
 - **Your talents.** In the game's talent window the next talent of your build is lit.
 - **Your Legacy points.** Which perk to take next for what you like to do, why, and which points are the least work to earn. ClassCoach never spends one for you.
-- **The journey list.** Everything outside the fight: where to go, what to train, food, repairs, an old weapon or an empty slot, professions, and what matters most at your level. Right-click a line to put it away; right-click "1 put away" at the bottom to bring it back.
+- **The journey list.** Everything outside the fight: where to go, what to train, food, repairs, an old weapon or an empty slot, professions, and what matters most at your level. At 60 it says what to do next there. Right-click a line to put it away; right-click "1 put away" at the bottom to bring it back.
 
 ## Install
 
@@ -100,7 +101,7 @@ Few people have played with version 1.0 yet. It was tested outside the game, for
 
 Type `/coach debug`. A window opens with a report and an address: github.com/cedricdhooge96/ClassCoach/issues. Copy the report and paste it there. No player names are in it.
 
-If a mistake is hard to find, you can record a **debug trace**. It is off until you switch it on: `/coach`, page *Share and report*.
+If a mistake is hard to find, you can record a **debug trace**. It is off until you switch it on: `/coach`, page *Report a mistake*.
 
 - It writes down your target (an enemy by name and level, a player only as "a player"), each cast and where it landed, resists, the start and end of each fight, and what the coach showed: the ring, the next steps, your mana, the timers. It also notes the lines of the report.
 - It never writes down player names, realm names or player ids.
@@ -114,5 +115,4 @@ If a mistake is hard to find, you can record a **debug trace**. It is off until 
 - The profession steps follow the Forever guides on **wow-professions.com**.
 - The advice on Legacy points follows **Method**, **Icy Veins** and **Spawnwise**; its page names them, with their dates.
 - The guides behind each class are named on the page *What to use*, with their dates.
-- Fonts (optional, off by default): **Inter** by The Inter Project Authors and **Marcellus** by Astigmatic, both under the SIL Open Font License. The licences are in the folder `Fonts`.
 - ClassCoach itself: MIT License.

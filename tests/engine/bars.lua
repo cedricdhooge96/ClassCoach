@@ -212,8 +212,6 @@ M.P.bagSizes = { 6, 0, 0, 6 }
 ns.C.journey = nil; M.advance(3); tick(ns)
 check("an empty bag slot is pointed out", journey(ns):find("2 bag slots are empty", 1, true) ~= nil, journey(ns))
 M.P.bagSizes = nil
-M.printed = {}; SlashCmdList.CLASSCOACH("tips")
-check("/coach tips: every habit, each one line", #ns.JourneyData.tips > 0 and #M.printed == 1 + #ns.JourneyData.tips, #M.printed)
 
 -- 6. The watcher: when the game's bars leave the screen, the addon notices and says what it saw
 M.advance(2); tick(ns)
@@ -233,12 +231,10 @@ check("it names the frame, what the game blamed, and how to get the bars back", 
   and all:find("SomeOtherAddon -> MainActionBar:ClearAllPoints()", 1, true) ~= nil and all:find("/reload", 1, true) ~= nil
   and select(2, all:gsub("left the screen", "")) == 1, all)
 check("noticing it changed nothing on the game's frames", #M.violations == 0, table.concat(M.violations, " | "))
-said = {}
-print = function(text) said[#said + 1] = tostring(text) end
-SlashCmdList.CLASSCOACH("bars")
-print = realPrint
-all = table.concat(said, "\n")
-check("/coach bars: each bar, the fight, and what the game blocked", all:find("main bar: NOT on screen: MainActionBar is hidden", 1, true) ~= nil
+SlashCmdList.CLASSCOACH("debug")
+all = ns.Trace.exportFrame.box.text
+ns.Trace.exportFrame:Hide()
+check("/coach debug: each bar, the fight, and what the game blocked", all:find("main bar: NOT on screen: MainActionBar is hidden", 1, true) ~= nil
   and all:find("Action Bar 2: on screen", 1, true) ~= nil and all:find("in combat true", 1, true) ~= nil and all:find("SomeOtherAddon", 1, true) ~= nil, all)
 M.gameFrames.MainActionBar.shown = true; M.gameFrames.MainActionBar.points = 1
 M.advance(1.5); tick(ns)
@@ -260,7 +256,7 @@ ClassCoachDB.log = nil   -- the incidents above were written to the log on purpo
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1); target(nil); M.advance(1); tick(ns)
 
 -- 7. A whole fight, a level up, the talent window, the demo and every command: still hands off
-for _, command in ipairs({ "check", "macros", "bar", "smart", "pages", "demo", "demo", "fonts", "fonts", "reset", "professions", "bars" }) do SlashCmdList.CLASSCOACH(command) end
+for _, command in ipairs({ "check", "macros", "bar", "pages", "demo", "demo", "reset", "professions", "debug" }) do SlashCmdList.CLASSCOACH(command) end
 ClassCoachDB.barGlow = "sparkles"
 target({ name = "Gnoll", level = 9, hostile = true, guid = "Creature-81" }); M.advance(1); tick(ns)
 cast(980); M.advance(0.4); M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true

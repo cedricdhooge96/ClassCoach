@@ -1,6 +1,6 @@
 -- The debug trace: an opt-in record of what the coach saw and decided, kept on
 -- this computer. It works the way QuestieTrace does (Questie's recorder):
---   * it is off until you switch it on (settings window, "Share and report", which says
+--   * it is off until you switch it on (settings window, "Report a mistake", which says
 --     what it records). It used to ask at the first login, before the player had seen
 --     what the addon does, on top of the setup page
 --   * every play session is recorded into the addon's own saved file, which the
@@ -223,9 +223,9 @@ local function makeWindow()
   f.bg:SetAllPoints()
   f.bg:SetColorTexture(C.dark[1], C.dark[2], C.dark[3], 0.97)
   f.edges = S.edges(f, "BORDER", 1, C.accent)
-  f.title = S.text(f, "bold", 14, C.ink)
+  f.title = S.text(f, 14, C.ink)
   f.title:SetPoint("TOPLEFT", PAD, -14)
-  f.help = S.text(f, "body", 11, C.muted)
+  f.help = S.text(f, 11, C.muted)
   f.help:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -6)
   f.help:SetWidth(W - 2 * PAD)
   f.help:SetWordWrap(true)
@@ -261,11 +261,10 @@ end
 
 -- what = { title, help, text, address = where to paste it (its own line to copy), save = true for "Save to disk" }
 function Trace.window(what)
-  local S = ns.Style
   local f = Trace.exportFrame or makeWindow()
   Trace.exportFrame = f
-  S.set(f.title, what.title)
-  S.set(f.help, what.help)
+  f.title:SetText(what.title)
+  f.help:SetText(what.help)
   f.address:SetShown(what.address ~= nil)
   f.address.plate:SetShown(what.address ~= nil)
   f.address.full = what.address
@@ -293,8 +292,7 @@ function Trace.command(arg)
   local what, rest = (arg or ""):match("^(%S*)%s*(.-)$")
   what = (what or ""):lower()
   if what == "consent" then
-    ns.Window.show("share")
-    ns.Window.scrollBy(9999)   -- its switch is at the foot of the page
+    ns.Window.show("report")
   elseif what == "export" then
     Trace.export(rest == "all")
   elseif what == "clear" then

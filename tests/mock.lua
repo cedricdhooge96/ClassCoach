@@ -164,6 +164,12 @@ function UnitIsDead(u) local who = unitOf(u); return who ~= nil and who.dead == 
 -- You: P.dead, P.ghost, P.taxi. M.readable.life = false: the game does not say.
 local function ofYou(v) if M.readable.life == false then return SECRET_FLAG end return v == true end
 function UnitIsDeadOrGhost(u) return u == "player" and ofYou(P.dead or P.ghost) or u ~= "player" and UnitIsDead(u) end
+function UnitIsGhost(u) return u == "player" and ofYou(P.ghost) end
+function UnitIsFeignDeath(u) return u == "player" and P.feign == true end
+-- P.selfRes = { { name, canUse } }: a Soulstone or Reincarnation. Without one the client answers an empty list.
+C_DeathInfo = { GetSelfResurrectOptions = function() return P.dead and P.selfRes or {} end }
+-- P.instance: true (a dungeon), or "raid", "pvp", "arena"
+function IsInInstance() return P.instance ~= nil and P.instance ~= false, P.instance == true and "party" or P.instance or "none" end
 function UnitOnTaxi(u) return u == "player" and ofYou(P.taxi) end
 -- Who an enemy is. Your group and other players are never hidden.
 local function identity(who, v, always)
@@ -764,8 +770,8 @@ local METHODS = {
     rawset(fs, "template", template)
     return fs
   end,
-  SetFontObject = function(self, object) rawset(self, "fontObject", object); rawset(self, "font", nil) end,
-  GetFont = function(self) local f = rawget(self, "font"); if f then return f[1], f[2], f[3] end end,
+  SetFontObject = function(self, object) rawset(self, "fontObject", object) end,
+  GetFont = function() return "Fonts\\FRIZQT__.TTF", 12, "" end,
   CreateMaskTexture = function() return widget("MaskTexture") end,
   CreateLine = function() return widget("Line") end,
   SetFrameLevel = function(self, l) rawset(self, "frameLevel", l) end,
@@ -783,11 +789,6 @@ local METHODS = {
   SetAlpha = function(self, a) rawset(self, "alpha", a) end,
   SetStatusBarColor = function(self, r, g, b) rawset(self, "barColor", { r, g, b }) end,
   SetVertexColor = function(self, r, g, b, a) rawset(self, "color", { r, g, b, a }) end,
-  SetFont = function(self, path, size, flags)
-    if M.refuseFonts and path:find("AddOns") then return false end
-    rawset(self, "font", { path, size, flags })
-    return true
-  end,
   SetText = function(self, t) self.text = t end,
   SetFormattedText = function(self, fmt, v)
     if issecretvalue(v) then self.text, self.secretText = fmt, true else self.text, self.secretText = fmt:format(v), false end
@@ -870,7 +871,6 @@ end
 M.sounds = {}
 function PlaySound(id, channel) M.sounds[#M.sounds + 1] = id; return true end
 SOUNDKIT = { IG_MAINMENU_OPTION_CHECKBOX_ON = 856, READY_CHECK = 8960 }
-STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 
 -- The game's own bars and buttons. An addon may LOOK at them and anchor its own
 -- frames to them. It may never change them: hiding, moving, resizing,

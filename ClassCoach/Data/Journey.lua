@@ -25,7 +25,7 @@ end
 local ZONES = {
   { 34, 39, "Stranglethorn Vale or Desolace" }, { 40, 44, "Riverglades or Stranglethorn Vale" }, { 45, 47, "Tanaris or Feralas" },
   { 48, 50, "Tanaris or Searing Gorge" }, { 51, 54, "Un'Goro Crater or Felwood" }, { 55, 57, "Western Plaguelands or Felwood" },
-  { 58, 60, "Mount Hyjal or Winterspring" },
+  { 58, 59, "Mount Hyjal or Winterspring" },
 }
 
 -- { from, to, dungeon (where it is), what to do first by side }. It starts at the later of
@@ -56,6 +56,8 @@ ns.JourneyData = {
         if s.level >= 12 or not j then return s.level >= 12 end
         return j.talentPoints == 0 or (type(j.talentsSpent) == "number" and j.talentsSpent > 0)
       end },
+    { level = 10, text = "Set your Hearthstone", icon = ICON .. "INV_Misc_Rune_01",
+      hint = "Talk to the innkeeper of the place where you do your quests, and again when you move on. It saves a lot of walking." },
     { level = 14, text = "Cozy Sleeping Bag quest chain", icon = ICON .. "INV_Misc_Bag_10",
       hint = function(s)
         return "It starts at the Burned-Out Remains, " .. (s.faction == "Horde" and "south of Camp Taurajo in The Barrens (46, 74)"
@@ -84,7 +86,39 @@ ns.JourneyData = {
     { 40, 44, "Riverglades has nearly 200 quests: one zone can bring you to level 45." },
     { 45, 57, "Quests are far apart now: collect those of two zones, then do them in one trip." },
     { 58, 59, "Nearly 60. Do the quests of Mount Hyjal, and leave its elite enemies for a group." },
-    { 60, 60, "No more XP to earn: quests now give gold and gear, and dungeons better gear." },
+  },
+
+  -- The same place on the list at 60, in this order; `item`: done when you carry it. Read on 30 December 2026 at OnlyFarms
+  -- and wow4ever, who agree on the raids and the amulet; the order and the weekly quests are OnlyFarms' alone.
+  at60 = {
+    { id = "hyjal", text = "the quests of Mount Hyjal", why = "They give gear and gold, and they lead you to the raid entrances." },
+    { id = "amulet", text = "the Drakefire Amulet", item = "Drakefire Amulet", why = "A long quest, partly with a group. You need it only for the raid Onyxia's Lair." },
+    { id = "dungeons", text = "dungeons, for better gear", why = "Take what is better in your weakest slot. Your mouse here: which dungeons." },
+    { id = "raid", text = "the raid Barrow Deeps", why = "Ten players, and nobody needs a key: a good first raid." },
+  },
+  week = "Every week you can do each raid again. One guide also names weekly quests in Dire Maul and Gadgetzan.",
+
+  -- What you do in a dungeon group, by role: `why` stands on the journey list, the rest in its tooltip and on the page
+  -- "What to use". `stops`: only for who can stop a cast. All of it but the numbers stands in at least two guides (Lore
+  -- Forever, World of Matticus, MeinMMO, read on 30 December 2026); "count to three" is ours. Who may take what sells
+  -- well is disputed between players, so there it says: ask.
+  jobs = {
+    damage = { name = "damage", why = "Let the tank hit first, then hit what the tank hits.",
+      { "Let the tank hit first and count to three. Hit the enemy with the skull, or the tank's target." },
+      { "It turns to you? Stop, and walk to the tank." },
+      { "It casts a spell? Stop it: the ring shows your key.", stops = true } },
+    tank = { name = "tank", why = "One group of enemies at a time. Before each pull, look at the healer's mana.",
+      { "Look at the healer's mana before every pull. One group at a time, and look for enemies that walk around." },
+      { "Target an enemy and right-click its picture (not the enemy itself) to put a skull on it: that one dies first." },
+      { "Something runs to the healer? Bring that one back first." },
+      { "To see how well you hold your target as a number, type /console threatShowNumeric 1" } },
+    heal = { name = "healer", why = "The tank first, then yourself, then the others.",
+      { "The tank first, then yourself, then the others. Drink after every fight, and say when you need a moment." },
+      { "Stand where you see the tank, but not beside the enemies." },
+      { "An enemy on you? Walk to the tank, do not run away." } },
+    all = {
+      { "Need is for what you will wear now, Greed for the rest. Something valuable? Ask before you roll." },
+      { "Leaving? Say so first. Lost after everybody died? Ask the group to wait at the entrance." } },
   },
 
   -- The first zone, by the race's file name in the client. A Skyborne picks a side but starts on the same island.
@@ -135,18 +169,4 @@ ns.JourneyData = {
     { 1, "Tough Hunk of Bread" }, { 5, "Freshly Baked Bread" }, { 15, "Moist Cornbread" }, { 25, "Mulgore Spice Bread" },
     { 35, "Soft Banana Bread" }, { 45, "Homemade Cherry Pie" },
   },
-}
-
--- /coach tips: preparation habits that Forever guides agree on. Each is one
--- line a beginner can act on, and nothing the journey list says by itself. Sources, read in November 2026: Gfinity Esports
--- "Beginner's Tips For World of Warcraft: Forever"; Icy Veins "Veteran Players
--- Share What They Wish They Knew Before WoW Forever"; Dving "WoW Forever Beginner
--- Guide"; Blizzard's forum post of 14 November (the 12 levels). Numbers come from those pages and are
--- not checked in the game by this addon.
-ns.JourneyData.tips = {
-  "Use your potions. Veterans' advice to new players: don't save consumables for a perfect moment.",
-  "Set your Hearthstone at the inn of the quest hub you are working from, from level 10 on. It saves a lot of walking.",
-  "Don't buy every spell rank. Take your main damage spells and core utility first, and save gold for riding at level 40.",
-  "Sell ore, herbs, leather and spare cloth on the auction house from level 1. It is steady money for your mount.",
-  "Run each dungeon once, with all its quests: the XP is in the quests. If a friend is more than 12 levels above an enemy, nobody gets XP for it.",
 }

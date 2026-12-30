@@ -135,9 +135,9 @@ M.advance(0)
 check("...the next key is, from the next frame on", passes[#passes] == true)
 SlashCmdList.CLASSCOACH("")
 check("/coach, with the setup done: What to use", W.isOpen() and W.current == "use", tostring(W.current))
-W.show("Look"); W.close()
+W.show("Talents"); W.close()
 SlashCmdList.CLASSCOACH("")
-check("/coach opens it again where you were", W.isOpen() and W.current == "Look" and ClassCoachCharDB.page == "Look")
+check("/coach opens it again where you were", W.isOpen() and W.current == "Talents" and ClassCoachCharDB.page == "Talents")
 ClassCoach_OnAddonCompartmentClick()
 check("the minimap's addon menu closes it", not W.isOpen())
 check("the game's own Settings window is never opened by the addon", M.settings.opened == nil)
@@ -147,7 +147,7 @@ options[1].click()
 check("...it does", W.isOpen() and W.current == "Coach")
 
 local page = W.show("Action bars")
-check("a section page lists its options", page.byKey.barGlow ~= nil and page.byKey.glowColor ~= nil and page.byKey.autoMacros ~= nil and page.byKey.scale == nil)
+check("a section page lists its options", page.byKey.barGlow ~= nil and page.byKey.glowColor ~= nil and page.byKey.barFixed ~= nil and page.byKey.scale == nil)
 local tile = page.previews[1]
 check("the preview wears the glow you picked", tile.glow.shown and tile.glow.style == "glow" and tile.glow.target == tile.button)
 page.byKey.barGlow.step(1)
@@ -172,9 +172,13 @@ check("the page scrolls, and stops at its end", (W.offset or 0) >= 0 and W.offse
 
 -- 4b. Commands
 M.printed = {}; SlashCmdList.CLASSCOACH("help")
-check("/coach help is short", #M.printed <= 11 and said():find("/coach use", 1, true) ~= nil and said():find("/coach debug", 1, true) ~= nil and not said():find("/coach layout", 1, true), #M.printed)
+check("/coach help is short", #M.printed <= 11 and said():find("/coach use", 1, true) ~= nil and said():find("/coach debug", 1, true) ~= nil and not said():find("/coach check", 1, true), #M.printed)
 M.printed = {}; SlashCmdList.CLASSCOACH("halp")
 check("a word it does not know: one line", #M.printed == 1 and M.printed[1]:find("I don't know that one. Type /coach help.", 1, true) ~= nil, said())
+for _, gone in ipairs({ "smart", "tips", "fonts", "share", "hide", "show", "talents", "layout", "errors", "bars" }) do
+  M.printed = {}; SlashCmdList.CLASSCOACH(gone)
+  check("/coach " .. gone .. " is gone", #M.printed == 1 and M.printed[1]:find("I don't know that one", 1, true) ~= nil and ClassCoachDB.showCoach == true, said())
+end
 M.printed = {}; SlashCmdList.CLASSCOACH("set compact yse")
 check("/coach set refuses a word that is not on or off", ClassCoachDB.compact == false and said():find('"yse" does not fit', 1, true) ~= nil, said())
 SlashCmdList.CLASSCOACH("set compact yes")
@@ -188,13 +192,14 @@ local report = ns.Trace.exportFrame
 local text = report.box.text
 check("/coach debug: one text with the problems, what it reads, the bars", report.shown and text:find("client build", 1, true) ~= nil and text:find("bars: ", 1, true) ~= nil
   and text:find("blocked actions: blocked: Other", 1, true) ~= nil and text:find("== texts on screen", 1, true) ~= nil, text:sub(1, 300))
+check("...how to see the next mistake as it happens", report.help.text:find("/console scriptErrors 1", 1, true) ~= nil)
 check("...and the address to send it to, to copy", report.address.shown and report.address.text == "https://github.com/cedricdhooge96/ClassCoach/issues" and not report.save.shown)
 check("...without your character's name", text:find("<you> broke something", 1, true) ~= nil and not text:find("Marida", 1, true))
 report.box.text = "x"; report.box.scripts.OnTextChanged(report.box, true)
 check("...that typing does not damage", report.box.text == text)
 press(report.close)
 ClassCoachDB.log, ns.C.blocked = nil, nil
-page = W.show("share")
+page = W.show("report")
 press(button("Make a report"))
 check("the same from the window", report.shown)
 press(report.close)
@@ -209,25 +214,15 @@ page.signature = nil; page.scripts.OnUpdate(page, 0.6)
 check("a mistake in a profile leaves the page empty", page.about.text:find("nothing to choose between yet", 1, true) ~= nil and errors() == 0)
 ns.Engine.choices = real
 
--- 5. Sharing settings as one line
-page = W.show("share")
-local line = page.out:GetText()
-check("your settings as one line: only what you changed", line:find("^ClassCoach1 ") ~= nil and line:find("barGlow=sparkles", 1, true) ~= nil
-  and line:find("glowColor=blue", 1, true) ~= nil and line:find("drinkAt=40", 1, true) ~= nil and not line:find("showCoach", 1, true), line)
-page.out.scripts.OnTextChanged(page.out, true)
-check("the line cannot be typed over by accident", page.out:GetText() == line)
-page.inBox:SetText("ClassCoach1 scale=1.3 cue=off bogus=1 glowColor=pink professionA=Mining drinkAt=999 lantern=off")
-local use = button("Use these settings")
-use.scripts.OnClick(use)
-check("a shared line: what fits is used, the rest is named", ClassCoachDB.scale == 1.3 and ClassCoachDB.cue == false and ClassCoachDB.glowColor == "blue"
-  and ClassCoachDB.drinkAt == 40 and page.result.text == "2 settings used. Not used: bogus, glowColor, professionA, drinkAt, lantern.", page.result.text)
-page.inBox:SetText("hello there"); use.scripts.OnClick(use)
-check("anything else is refused", page.result.text == "That is not a ClassCoach settings line.")
-local now = ns.Options.export(ClassCoachDB)
-local copy = {}
-local taken = ns.Options.import(now, copy)
-check("a line read back gives the same settings", taken == select(2, now:gsub("=", "")) and copy.scale == 1.3 and copy.cue == false and ns.Options.export(copy) == now, now)
-ClassCoachDB.scale, ClassCoachDB.cue, ClassCoachDB.drinkAt = 1, true, 60
+-- 5. Every setting stands on a page, and a page of an older version leads somewhere
+local placed = 0
+for _, info in ipairs(W.PAGES) do if info.section then for _ in pairs(W.show(info.id).byKey) do placed = placed + 1 end end end
+check("each setting has its place in the window", placed + 1 == #ns.Options.keys() and W.show("legacy").byKey.legacyGoal ~= nil, placed .. " of " .. #ns.Options.keys())
+for _, gone in ipairs({ "Look", "Professions", "share" }) do
+  W.close(); ClassCoachCharDB.page = gone; SlashCmdList.CLASSCOACH("")
+  check("the page \"" .. gone .. "\" is gone: /coach opens What to use", W.isOpen() and W.current == "use", tostring(W.current))
+end
+ClassCoachDB.drinkAt = 60
 W.close()
 
 -- 6. The plan follows your mana, also when the game hides it

@@ -43,7 +43,8 @@ local ICON = {
   potion = "Interface\\Icons\\INV_Potion_51", manaPotion = "Interface\\Icons\\INV_Potion_72", bandage = "Interface\\Icons\\INV_Misc_Bandage_15",
   page = "Interface\\Icons\\INV_Misc_Book_11", quest = "Interface\\Icons\\INV_Misc_Note_01",
   weapon = "Interface\\Icons\\INV_Sword_04", bare = "Interface\\Icons\\INV_Chest_Cloth_17",
-  camp = "Interface\\Icons\\Spell_Fire_Fire", key = "Interface\\Icons\\INV_Misc_Key_03", heal = "Interface\\Icons\\Spell_Holy_FlashHeal",
+  camp = "Interface\\Icons\\Spell_Fire_Fire", group = "Interface\\Icons\\INV_Misc_GroupLooking",
+  key = "Interface\\Icons\\INV_Misc_Key_03", heal = "Interface\\Icons\\Spell_Holy_FlashHeal",
 }
 
 -- The spell that fixes a checklist entry: `fix` on the entry (a key, or a
@@ -164,7 +165,7 @@ function Engine.threat(s, profile, putAway)
     return { text = diff .. " levels above you", badge = "+" .. diff, icon = ICON.skull,
       hint = "Orange: you will miss more and it hits harder. Go in at full health and mana, or pick something closer to your level." .. gearToo(profile, s, putAway) }
   end
-  if t.level <= greyLevel(s.level) then
+  if s.level < 60 and t.level <= greyLevel(s.level) then
     return { kind = "info", text = "Grey to you: no XP", icon = ICON.grey,
       hint = "Too low to give any XP. Only worth it for a quest or for its skin." }
   end
@@ -268,10 +269,10 @@ function Engine.professionReport(mine, who, options)
   local goal, goalName = options.goal or "gear", nil
   for _, g in ipairs(picks.goals or {}) do if g[1] == goal then goalName = g[2] end end
   local pair, why = Engine.professionPair(options.class, picks, goal, options.first, options.second)
-  local out = { ("Professions for your %s. Goal: %s."):format(who, goalName or "Make my own gear while leveling"),
+  local out = { ("Professions for your %s. Goal: %s."):format(who, goalName or "Make my own gear"),
     ("  Suggested: %s. %s"):format(table.concat(pair, " and "), why) }
   for _, name in ipairs(pair) do if guides[name] then out[#out + 1] = ("  %s: %s"):format(name, guides[name].about) end end
-  out[#out + 1] = "  Another goal: type /coach and open Professions."
+  out[#out + 1] = "  Another goal: type /coach and open Journey."
   if #mine == 0 then out[#out + 1] = "  You have not learned a profession yet. Trainers are in every capital city: ask a guard." end
   local has = {}
   for _, p in ipairs(mine) do
@@ -326,7 +327,7 @@ function Engine.professionLines(professions, level, options)
     for _, name in ipairs(picks.secondary or {}) do if not have[name] then missing[#missing + 1] = name end end
     if #missing > 0 then
       lines[#lines + 1] = { what = "free", kind = "info", text = "Also learn " .. sentence(missing),
-        hint = "They use no profession slot. First Aid makes bandages and healing potions, Cooking gives food with bonus XP and campfires." }
+        hint = "They use no profession slot. First Aid makes bandages and healing potions, Cooking gives " .. ((level or 1) < 60 and "food with bonus XP" or "food") .. " and campfires." }
     end
   end
 
@@ -670,7 +671,7 @@ local function foodLines(add, profile, s, j, options)
   local water, bread = forLevel(data.drinks), forLevel(data.foods)
   local conjure = profile.conjure or {}
   if s.usesMana then stock(sup.drink, "water", ICON.drink, 5, water and water[2], conjure.drink) end
-  stock(sup.food, "food", ICON.food, 5, bread and (bread[2] .. " fills you up; cooked food also gives the XP buff"), conjure.food)
+  stock(sup.food, "food", ICON.food, 5, bread and (bread[2] .. " fills you up" .. (s.level < 60 and "; cooked food also gives the XP buff" or "")), conjure.food)
   -- carrying water far below your level: say what would be better
   local best = sup.best and sup.best.drink
   if s.usesMana and best and water and sup.drink > 0 and best.level < water[1] and water[1] - best.level >= 10 then
@@ -757,6 +758,20 @@ local function focus(rows, s, class, putAway)
   end
 end
 
+-- At 60: what is left to do, the first one first (data.at60). The coach cannot see most of it done, so the
+-- player puts a line away and the next one takes its place.
+local function topLines(s, j, data)
+  local out = {}
+  local dungeons = dungeonLine(data.dungeons and data.dungeons[s.faction or ""], s.level, s.faction)
+  for _, goal in ipairs(data.at60 or {}) do
+    if not (goal.item and j.hasItem and j.hasItem(goal.item)) then
+      out[#out + 1] = { kind = "where", key = "at 60 " .. goal.id, text = "At 60: " .. goal.text, why = goal.why, icon = ICON.map,
+        hint = "Done, or not for you? Put this away and you see the next thing.\n" .. (dungeons and dungeons .. "\n" or "") .. data.week }
+    end
+  end
+  return out
+end
+
 -- Where to be: the zone on the list, the dungeon and the next spells in its tooltip.
 local function whereLine(add, profile, s, j, options)
   local data, race = options.data or {}, j.race or ""
@@ -774,8 +789,8 @@ local function whereLine(add, profile, s, j, options)
   local spells = nextLevel and profile.trainer[nextLevel]
   if zone then
     local more = {}
-    if s.level <= stay then more[1] = ("Stay here until about level %d."):format(stay + 1)
-    elseif s.level < 60 then more[1] = "Move on when most quests in your log are green or grey: they give little XP." end
+    more[1] = s.level <= stay and ("Stay here until about level %d."):format(stay + 1)
+      or "Move on when most quests in your log are green or grey: they give little XP."
     more[#more + 1] = dungeonLine(data.dungeons and data.dungeons[s.faction or ""], s.level, s.faction)
     if spells then more[#more + 1] = ("New spells at level %d: %s."):format(nextLevel, spells) end
     return { kind = "where", key = "where " .. zone, text = "Quest in: " .. zone, why = focus(data.focus, s, options.class, options.putAway or {}), hint = table.concat(more, "\n"), icon = ICON.map }
@@ -784,12 +799,34 @@ local function whereLine(add, profile, s, j, options)
   end
 end
 
+-- What you do in a group, for the list and for the page "What to use": { job, name, why, lines }.
+function Engine.groupCard(profile, s, jobs)
+  local job, lines, stops = Engine.job(profile, s), {}, false
+  for _, key in ipairs(profile.interrupts) do stops = stops or s:known(key) end
+  for _, row in ipairs(jobs[job]) do if stops or not row.stops then lines[#lines + 1] = row[1] end end
+  lines[#lines + 1] = text(profile.group, s)
+  for _, row in ipairs(jobs.all) do lines[#lines + 1] = row[1] end
+  return { job = job, name = jobs[job].name, why = jobs[job].why, lines = lines }
+end
+
+-- In a dungeon with others it is not the zone that matters. Outside one only when the group gave you a role: two
+-- friends on a quest have none. After five dungeons in that role you know it.
+local LEARNED = 5
+local function jobLine(profile, s, j, data)
+  local small = s.group and s.group.whole ~= nil   -- nil: a raid, or nobody could be read yet
+  if not data.jobs or not s.inGroup or not (s.place == "party" or s.place == "none" and small and s.givenRole) then return nil end
+  local card = Engine.groupCard(profile, s, data.jobs)
+  if ((j.dungeons or {})[card.job] or 0) > LEARNED then return nil end
+  return { kind = "where", key = "job " .. card.job, text = "Your job: " .. card.name, why = card.why, hint = table.concat(card.lines, "\n"), icon = ICON.group }
+end
+
 -- s.journey = { xp = { cur, max, rested, resting }, talentPoints, durability (lowest %), worn (API.worn), refused(link), gearQuest,
---   freeSlots, hasItem(name), race, riding (you can ride), twoSets (you have a second set of talents) }. Every field may be nil when the game won't say.
+--   freeSlots, hasItem(name), race, riding (you can ride), twoSets (you have a second set of talents),
+--   dungeons = { damage = n, tank = n, heal = n } (visits in that role) }. Every field may be nil when the game won't say.
 -- options.putAway = { [key of a line] = true }: what the player does not want to see any more.
 -- Returns { xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon, why, key } }, away = { key } }:
 -- show the first n lines, and offer the others. A line without a key cannot be put away; `away` are those that would show now.
--- kind: "where" (always the first: where to be; its `why` says what matters most now), "do" (worth acting on now), "info" (good to know).
+-- kind: "where" (always the first: where to be, at 60 what to do, in a dungeon your job; its `why` says what matters most now), "do" (worth acting on now), "info" (good to know).
 function Engine.journey(profile, s, options)
   options = options or {}
   local j, lines = s.journey or {}, {}
@@ -812,10 +849,14 @@ function Engine.journey(profile, s, options)
     lines[#lines + 1] = line
   end
   milestoneLines(add, profile, s, options)
-  local where = whereLine(add, profile, s, j, options)
-  local away, left = {}, {}
+  local first = s.level >= 60 and topLines(s, j, options.data or {}) or { whereLine(add, profile, s, j, options) }
+  local job = jobLine(profile, s, j, options.data or {})
+  if job then table.insert(first, 1, job) end
+  local where, away, left = nil, {}, {}
   local putAway = options.putAway or {}
-  if where and putAway[where.key] then away[1], where = where.key, nil end
+  for _, line in ipairs(first) do
+    if putAway[line.key] then away[#away + 1] = line.key else where = where or line end
+  end
   for _, line in ipairs(lines) do
     if not STAYS[line.what] then line.key = (SAME[line.what] or line.what) .. (line.which and " " .. line.which or "") end
     if line.key and putAway[line.key] then away[#away + 1] = line.key else left[#left + 1] = line end

@@ -13,7 +13,7 @@ ns.C = C
 local function say(text) print("|cff8fc7ffClassCoach:|r " .. text) end
 ns.say = say
 
--- Notes a problem in the saved log (see /coach errors). The same problem
+-- Notes a problem in the saved log (see /coach debug). The same problem
 -- repeating is counted, not stored again, so the log can never flood.
 local lastLogged, repeats = nil, 0
 local function keep(db, line)
@@ -122,7 +122,7 @@ local function rescan()
   end
   C.keys = API.scanKeys()
   C.slots = API.barSlots or {}
-  C.lendMacroKeys()   -- also when the macros are not rewritten now (automatic updates off, or just done)
+  C.lendMacroKeys()   -- also when the macros are not rewritten now (just done, or paused)
   refreshIcons()
   safely("talents", C.refreshTalents)
   C.talentsStale = false
@@ -336,7 +336,8 @@ function C.macroState(m)
   if now == tidy(m.body) then return "same" end
   if before then return now == tidy(before) and "ours" or "yours" end
   -- Before 1.2 nothing was written down: only a text that nobody else would write counts as ours.
-  return m.was and m.was(now) and "ours" or "yours"
+  -- Not from who had switched "Keep my CC macros up to date" off (until 1.6): "/use item:159" can be the drink he picked himself.
+  return m.was and ClassCoachDB.autoMacros ~= false and m.was(now) and "ours" or "yours"
 end
 
 -- how: "refresh" only follows up a macro you have, "renew" also replaces a text of the player's own (he
@@ -403,7 +404,7 @@ local autoEdits, autoEditsSince = 0, 0
 function C.syncMacros(onlyExisting, renew)
   local s = C.lastState
   if not s or API.inCombat() then return {} end
-  if onlyExisting and (ClassCoachDB.autoMacros == false or C.macrosPaused) then return {} end
+  if onlyExisting and C.macrosPaused then return {} end
   local now = GetTime()
   if onlyExisting then
     if now - autoEditsSince > 60 then autoEdits, autoEditsSince = 0, now end
@@ -508,6 +509,19 @@ local function readSupplies()
   if C.suppliesTries < BAG_TRIES then C.suppliesStale = true else sup.unnamed = 0 end
 end
 
+-- How often you were in a dungeon in each role. Running back after everybody died, or a /reload, is the same visit: a new
+-- one is half an hour after you were last seen in one. Two dungeons in a row can count as one; that only keeps the line longer.
+local NEW_VISIT = 1800
+local function countDungeon()
+  local seen, now = ClassCoachCharDB.dungeons, time()
+  if API.place() ~= "party" or not API.inGroup() then return end
+  if now - (seen.at or 0) > NEW_VISIT then
+    local job = Engine.job(C.profile, { givenRole = API.role() })
+    seen[job] = (seen[job] or 0) + 1
+  end
+  seen.at = now
+end
+
 -- Slow-changing things for the journey panel: read every couple of seconds, never in combat.
 function C.journeyData(now)
   local j = C.journey
@@ -522,8 +536,9 @@ function C.journeyData(now)
     end
     readSupplies()
   end
+  countDungeon()
   local talents = C.talentState
-  j = { at = now, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(), worn = API.worn(), refused = API.pawnRefuses, gearQuest = API.hasGearQuest(),
+  j = { at = now, dungeons = ClassCoachCharDB.dungeons, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(), worn = API.worn(), refused = API.pawnRefuses, gearQuest = API.hasGearQuest(),
     talentsSpent = talents and talents.have and talents.have.spent or nil, professions = API.professions(),
     race = API.race(), riding = API.riding(), twoSets = API.twoTalentSets(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
     legacy = C.legacyNow(now), oldRanks = C.oldRanks(), macros = newMacros(),
@@ -619,6 +634,7 @@ local function buildState(now)
   local enemy = target.exists and target.hostile
   local points, targetCasting, tanking
   if enemy then points, targetCasting, tanking = API.comboPoints(), API.targetCasting(), API.tanking() end
+  if not tanking then C.onYou = nil elseif not C.onYou or C.onYou.key ~= target.key then C.onYou = { key = target.key, since = now } end
   local power, maxPower, powerKind = API.power(profile.power)
   local weapons, imbues = C.weapons or {}, ClassCoachCharDB.imbues or {}
   local onMain, onOff = C.enchants[0], C.enchants[1]
@@ -634,11 +650,11 @@ local function buildState(now)
     manaPad = manaPad, manaRegen = C.regen and C.regen.idle,
     power = power, maxPower = maxPower, powerKind = powerKind, points = points,
     form = form, stealthed = stealthed, barForm = swapped and (stealthed and lists.stealth and "stealth" or form) or nil,
-    atVendor = C.atVendor == true, dead = API.dead(), flying = API.flying(),
+    atVendor = C.atVendor == true, dead = API.dead(), ghost = API.ghost(), selfRes = API.selfRes(), place = API.place(), flying = API.flying(),
     healthPct = (not inCombat) and API.healthPct() or nil, pet = API.pet(), hasPet = hasPet,
-    casting = casting, target = target, targetCasting = targetCasting, tanking = tanking,
+    casting = casting, target = target, targetCasting = targetCasting, tanking = tanking, onYouFor = C.onYou and now - C.onYou.since or 0,
     fighting = inCombat and API.enemiesFighting() or 0, friend = currentFriend(target, inCombat), party = currentParty(now, inCombat),
-    group = group, groupTank = group and group.tank,
+    group = group, groupTank = group and group.tank, givenRole = API.role(),
     hasWand = C.hasWand, mainHand = weapons.mainHand, twoHand = weapons.twoHand, offHand = weapons.offHand, offHandType = weapons.offHandType, ranged = weapons.ranged,
     swingSpeed = C.swingSpeed, lastFight = C.tracker.last,
     inMelee = API.inMeleeRange(), buffs = C.buffs, buffsAt = C.buffsAt, buffsNow = not inCombat, mainHandBuff = onMain.on, offHandBuff = onOff.on,
@@ -683,7 +699,10 @@ local function tick()
   local profile = C.profile
   local s = buildState(now)
   C.lastState = s
-  if s.inCombat then C.tracker:crowd(s:enemies()) end
+  if s.inCombat then
+    C.tracker:crowd(s:enemies())
+    if Engine.chased(profile, s) then C.tracker:chased(now) end
+  end
   if s.target.dead and not Engine.fallenFriend(s.target) then C.tracker:enemyDied(s.target.key, now) end
   local view = {
     usesMana = s.usesMana, manaPct = s.manaPct, manaExact = s.manaExact, manaLevel = s.manaLevel,
@@ -708,11 +727,11 @@ local function tick()
     C.barPending = false
     if ClassCoachDB.autoBar then safely("automatic bar fill", C.setupBar, nil, true) end
   end
-  local away = not s.inCombat and (s.dead or s.flying)   -- no key does anything now: show the plan, quietly
+  local away = s.dead or not s.inCombat and s.flying   -- no key does anything now
   view.next = not away and Engine.next(profile, s) or nil
   local before, after = ns.Panel.steps(ClassCoachDB)
-  view.planning = view.next == nil
-  view.chain = view.planning and Engine.plan(profile, s, 1 + after) or Engine.chain(profile, s, 1 + after, view.next)
+  view.planning = view.next == nil and not s.dead   -- who is dead has to read the way back, not a spell
+  view.chain = s.dead and {} or view.planning and Engine.plan(profile, s, 1 + after) or Engine.chain(profile, s, 1 + after, view.next)
   view.drawMana = API.drawMana
   -- What you already did to this enemy, and what is still ticking on it.
   local key = s.target and s.target.key
@@ -737,14 +756,14 @@ local function tick()
     table.sort(view.dots, function(a, b) return a.start < b.start end)
   end
   view.otherDotted = C.tracker:otherDotted(key or "none", now)
-  if s.inCombat then
+  if s.inCombat and not s.dead then
     view.status = Engine.advice(profile, s)
-    view.statusKind = (s.manaLevel == "low" or (s.barPage and s.barPage ~= 1)) and "warn" or nil
+    view.statusKind = (s.manaLevel == "low" or (s.barPage and s.barPage ~= 1) or Engine.chased(profile, s)) and "warn" or nil
   else
     local missing = Engine.checklist(profile, s, { drinkAt = ClassCoachDB.drinkAt, putAway = ClassCoachCharDB.putAway })
     view.missing = missing
     if s.dead then
-      view.status = "You are dead: walk to your body."
+      view.status = Engine.wayBack(s)
     elseif s.flying then
       view.status, view.statusKind = "Ready to pull.", "ok"
     elseif #missing > 0 then
@@ -762,7 +781,7 @@ local function tick()
     -- The journey panel is a separate thing: if it ever fails, the coach panel still draws.
     -- Its list is only built when its data was read again (every two seconds, or at once after
     -- C.journey = nil): the same list, five times over, was a quarter of the garbage of a refresh.
-    if s.journey ~= C.journeyDrawn then safely("journey panel", function()
+    if not s.inCombat and s.journey ~= C.journeyDrawn then safely("journey panel", function()
       C.journeyDrawn = s.journey
       local journey = Engine.journey(profile, s, C.journeyOptions())
       journey.title = ("Level %d"):format(s.level)
@@ -802,12 +821,6 @@ local function tick()
   if not s.inCombat then view.restMacro = API.macroExists("CC Rest") and "CC Rest" or nil end
   if C.trouble then view.status, view.statusKind = C.trouble, "warn" end
   safely("bar watch", C.watchBars, now)
-  -- ClassCoach's own typefaces: put on or taken off when the setting changes, and tried again for a text that did not take one.
-  local ownFonts = ClassCoachDB.ownFonts == true
-  if now >= (C.fontsFrom or 0) and (ownFonts ~= (ns.Style.ownFonts == true) or (ownFonts and ns.Style.pending and now >= (C.nextDress or 0))) then
-    C.nextDress = now + 2
-    safely("fonts", ns.Style.dress, ownFonts)
-  end
   C.lastView = view
   if ns.Trace.recording() then safely("trace", C.traceView, view, s) end   -- here: the line under the ring is part of it
   if C.demo then
@@ -865,7 +878,7 @@ local function onUpdate(_, dt)
     if err ~= C.lastError then C.lastError = err end
     log("refresh error: %s", err)
     if failures == 10 then
-      C.trouble = "ClassCoach hit a problem and slowed itself down. Type /coach errors."
+      C.trouble = "ClassCoach hit a problem and slowed itself down. Type /coach debug."
       pcall(ns.Panel.render, { status = C.trouble, statusKind = "warn", chain = {} })
     end
   end
@@ -1049,7 +1062,7 @@ function handlers.PLAYER_REGEN_DISABLED()
   C.petAtPull = C.lastState and C.lastState.hasPet
   C.demonAtPull = C.lastState and C.lastState.demon
   C.tracker:startFight(GetTime(), {
-    target = t.hostile and (t.name or C.targetName) or nil, targetLevel = t.level or C.targetLevel, elite = t.elite,
+    target = t.hostile and (t.name or C.targetName) or nil, player = t.hostile and t.player, targetLevel = t.hostile and (t.level or C.targetLevel) or nil, elite = t.elite,
     manaStart = C.ledger.known and C.ledger.mana or nil, manaMax = C.manaMax, hasPet = C.petAtPull, demon = C.demonAtPull,
   })
   local pct = C.lastState and tonumber(C.lastState.manaPct)
@@ -1085,14 +1098,19 @@ function C.traceView(view, s)
     view.missing and view.missing[1] and view.missing[1].group and "a line about your group" or tostring(view.status or ""))
 end
 
+local LONG_FIGHT = 30   -- in a group a shorter fight without advice says nothing: a dungeon has one every minute
 local function finishFight(summary)
   local cur, max = API.mana()   -- the true number, if the game shows it now and it is still the end of this fight
   if summary and cur and not C.tracker.fight then summary.manaEnd, summary.endPct = cur, cur / max * 100 end
   ns.Trace.add("fight", "ended%s", summary and (", %.0fs, %d casts"):format(tonumber(summary.duration) or 0, type(summary.casts) == "table" and #summary.casts or 0) or "")
-  if not summary or summary.duration < 3 then return end
+  if not summary then return end
+  -- The game tells the end of the fight and your death as two events, in an order nobody wrote down.
+  summary.died = C.wasDead == true or API.dead() == true
+  summary.unsure = C.targetMode == "count"   -- then the same enemy, targeted again, was counted as another one
+  if summary.duration < 3 and not summary.died then return end
   -- Learn how long your kills take: it decides when a new damage-over-time spell is wasted.
   -- Only fights against one enemy: with more, the time per enemy comes out far too short.
-  if summary.killed and not summary.elite and not API.inGroup() and summary.duration < 120 and summary.targets == 1 and summary.most == 1 then
+  if summary.killed and not summary.died and not summary.elite and not API.inGroup() and summary.duration < 120 and summary.targets == 1 and summary.most == 1 then
     local kill = ClassCoachCharDB.kill or { avg = 0, n = 0, v = 2 }
     -- the middle one of your last few kills: one odd fight (a runner, a mob someone
     -- else hit first) moves it little
@@ -1114,13 +1132,17 @@ local function finishFight(summary)
   C.lastReport = report
   -- one goal for the next fight; the rest waits in /coach last
   local lines = { report.headline }
-  if report.note then lines[#lines + 1] = report.note end
-  if report.goal then lines[#lines + 1] = "Next fight: " .. report.goal end
-  local more = #report.tips - (report.note and 1 or 0) - (report.goal and 1 or 0)
+  if report.cause then lines[2] = "You died. " .. report.cause
+  else
+    if report.note then lines[#lines + 1] = report.note end
+    if report.goal then lines[#lines + 1] = "Next fight: " .. report.goal end
+  end
+  local more = #report.tips - (#lines - 1)
   if more > 0 then lines[#lines + 1] = ("(%d more: /coach last)"):format(more) end
   -- Most levels come from a kill: the report, a moment later, took the place of what to train and
   -- which talent to take. It waits in /coach last instead.
-  if GetTime() >= (C.levelNoteUntil or 0) then ns.Panel.flash(lines, 15) end
+  local news = #lines > 1 or not s.inGroup or summary.elite and summary.duration >= LONG_FIGHT
+  if news and GetTime() >= (C.levelNoteUntil or 0) then ns.Panel.flash(lines, report.cause and 25 or 15) end
 end
 
 function handlers.SPELL_UPDATE_COOLDOWN()
@@ -1333,6 +1355,14 @@ local UPGRADES = {   -- ClassCoachDB, for every character
       "welcomed" }) do db[key] = nil end   -- welcomed: the setup is per character now (below)
   end,
   function(db) db.smartKey = nil end,   -- 1.1: the smart key is gone; its key is given back by C.returnSmartKey
+  function(db)   -- 1.6: typefaces of its own, and four settings that are now always on or part of another
+    -- "Pulse the ring" and "Sound with the pulse" are one setting
+    if db.cue == false then db.cue = "off"
+    elseif db.cue ~= nil or db.cueSound ~= nil then db.cue = db.cueSound == "off" and "pulse" or "sound" end
+    for _, key in ipairs({ "ownFonts", "cueSound", "journeyInCombat" }) do db[key] = nil end
+    -- Off is remembered, without a switch: C.macroState trusts no old text of such a player.
+    if db.autoMacros ~= false then db.autoMacros = nil end
+  end,
 }
 local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character
   function(char)   -- before 0.19
@@ -1414,6 +1444,15 @@ function C.returnSmartKey()
     ", and %s do nothing now: what they did before was not remembered. Pick a use in the game's Keybindings screen (Esc, Options).")
 end
 
+-- What the addon knows of the other eight classes was a third of its memory. Not at the top of each class file: whether the
+-- client tells your class while the files load, nobody confirmed. While it does not ("ANY"), everything stays.
+local function ownClassOnly(class)
+  if class == "ANY" or #Profiles.forClass(class) == 0 then return end
+  Profiles.keep(class)
+  ns.SpellData = { [class] = ns.SpellData[class] }
+  for site, classes in pairs(ns.TalentLinks) do ns.TalentLinks[site] = { [class] = classes[class] } end
+end
+
 local function start()
   ClassCoachDB = type(ClassCoachDB) == "table" and ClassCoachDB or {}
   ClassCoachCharDB = type(ClassCoachCharDB) == "table" and ClassCoachCharDB or {}
@@ -1429,17 +1468,17 @@ local function start()
   C.level = API.level()
   C.faction = API.faction()
   chooseProfile()
+  ownClassOnly(C.class)
   local ok, err = pcall(rescan)
   if not ok then log("first scan error: %s", tostring(err)) end
   savedMana()
   savedCasts()
-  C.fontsFrom = GetTime() + 3   -- ClassCoach's typefaces go on a few seconds after login, never while the addon loads
   ns.Panel.classTint = { API.classColor() }   -- the lantern light under the coach takes your class colour
   ns.Panel.create(ClassCoachCharDB, ClassCoachDB)
   ns.Journey.create(ClassCoachCharDB, ClassCoachDB)
   ns.Options.register(function() safely("settings window", ns.Window.show, "Coach") end)
   -- The debug trace records on this computer if you said yes to it (UI/Trace.lua).
-  -- Ten seconds in (the typefaces are on by then) it notes what /coach check says, and the
+  -- Ten seconds in it notes what /coach check says, and the
   -- texts on screen that do not fit; then every minute the texts again (each problem once).
   C_Timer.After(4, function()
     safely("trace", ns.Trace.onLogin, { version = API.addonVersion(),

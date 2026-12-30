@@ -297,6 +297,9 @@ end
 
 local function calculator(code) return IV .. "paladin-talent-calculator#tc-" .. code .. "~70755-d1899b7d" end
 
+-- The line of this class in the card "Your job" of a dungeon group.
+local GROUP = "Give everybody a Blessing before the first pull."
+
 -- For somebody who does not heal the group. Only in a fight: before it, a friend is there for a Blessing.
 local function inFight(s) return s.inCombat end
 local HELP = {
@@ -372,6 +375,7 @@ do
 
   ns.RegisterProfile({
     class = "PALADIN", spec = "Retribution", default = true, role = "damage",
+    group = GROUP,
     freeDamage = "your melee swings", mana = { low = 25, medium = 50 }, restHint = restHint,
     sources = join({
       source("Icy Veins", "leveling", IV .. "retribution-paladin-leveling", "2026-11-15"),
@@ -520,6 +524,7 @@ do
 
   ns.RegisterProfile({
     class = "PALADIN", spec = "Protection", role = "tank",
+    group = GROUP,
     freeDamage = "your melee swings", mana = { low = 25, medium = 50 }, restHint = restHint,
     sources = join({
       source("Icy Veins", "leveling", IV .. "protection-paladin-leveling", "2026-11-16"),
@@ -687,6 +692,7 @@ do
 
   ns.RegisterProfile({
     class = "PALADIN", spec = "Holy", role = "heal",
+    group = GROUP,
     freeDamage = "your melee swings", mana = { low = 25, medium = 50 }, restHint = restHint,
     sources = join({
       source("Icy Veins", "leveling", IV .. "holy-paladin-leveling", "2026-11-16"),

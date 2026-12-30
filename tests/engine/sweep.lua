@@ -115,6 +115,7 @@ local function look(level, opts, spells, where)
   end
   check(tag .. ": one line about gear at most", #gear <= 1, table.concat(gear, " | "))
   gearSaid = gearSaid or #gear > 0
+  if level == 60 then check(tag .. ": nothing speaks of XP or leveling at 60", not journey(ns):find("XP", 1, true) and not journey(ns):find("leveling", 1, true), journey(ns)) end
   check(tag .. ": no error", ns.C.lastError == nil, ns.C.lastError)
   if ringNamed then
     ringNamed[f.name.text] = true
@@ -216,6 +217,10 @@ end
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 local function choicesHold(level)
   local s = ns.C.lastState
+  local card = table.concat(ns.Engine.groupCard(profile, s, ns.JourneyData.jobs).lines, " ")
+  for key in pairs(profile.spells) do
+    if card:find(key, 1, true) and not s:known(key) then check(("%s L%d: the card of your job names %s before it is learned"):format(SPEC, level, key), false, card) end
+  end
   for _, family in ipairs(ns.Engine.choices(profile, s)) do
     local tag = ("%s L%d choice %s"):format(SPEC, level, family.id)
     check(tag .. ": picks a spell you know, and says why", (family.pick == nil or s:known(family.pick)) and type(family.why) == "string" and family.why ~= "", tostring(family.pick))

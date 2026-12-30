@@ -51,11 +51,11 @@ local function record(f, c)
   e.last = c.at
 end
 
--- info: target, targetLevel, elite, manaStart, manaMax, hasPet, demon
+-- info: target, player (it is one), targetLevel, elite, manaStart, manaMax, hasPet, demon
 function Tracker:startFight(now, info)
   info = info or {}
   local f = {
-    start = now, target = info.target, targetLevel = info.targetLevel, elite = info.elite,
+    start = now, target = info.target, player = info.player, targetLevel = info.targetLevel, elite = info.elite,
     manaStart = info.manaStart, manaMax = info.manaMax, hadPet = info.hasPet, demon = info.demon,
     casts = {}, spent = 0, spentBy = {}, swings = 0,
     enemies = {},   -- key -> { casts = { [spell] = n }, since = your first real spell, last = your last cast, dead = when seen dead }
@@ -251,6 +251,9 @@ function Tracker:crowd(count)
   if f and count > (f.most or 0) then f.most = count end
 end
 
+-- An enemy went after you while a tank should have it (Engine.chased).
+function Tracker:chased(now) if self.fight then self.fight.chasedAt = now end end
+
 -- A main-hand melee swing (the game's PLAYER_SWING, which Forever does not hide).
 -- `now` is optional: without a time the swing only counts for the fight report.
 local SWINGS_KEPT = 16
@@ -416,11 +419,12 @@ function Tracker:endFight(now, manaEnd, manaMax)
   end)
   local max = manaMax or f.manaMax
   local summary = {
-    duration = now - f.start, target = f.target, targetLevel = f.targetLevel, elite = f.elite,
+    duration = now - f.start, target = f.target, player = f.player, targetLevel = f.targetLevel, elite = f.elite,
     casts = list, castCount = f.casts, spent = f.spent, spentBy = f.spentBy, swings = f.swings,
     manaStart = f.manaStart, manaEnd = manaEnd, manaMax = max, hadPet = f.hadPet, demon = f.demon,
     targets = math.max(1, f.targets), most = math.max(1, f.most or 0), precast = f.precast == true,
     missed = f.missed or 0, missedBy = f.missedBy or {}, killed = f.lastDeath ~= nil,
+    chased = f.chasedAt ~= nil and now - f.chasedAt <= 3,   -- still so when it ended
   }
   if max and max > 0 then
     if f.manaStart then summary.startPct = f.manaStart / max * 100 end

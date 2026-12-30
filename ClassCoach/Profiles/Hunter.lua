@@ -431,7 +431,6 @@ local function milestones(own)
     { level = 10, text = "Your first pet", hint = "Do Taming the Beast at your class trainer. Then tame a cat: it hits hard. A bear is better against two enemies.",
       done = function(s) return s:known("Call Pet") end },
     { level = 12, text = "Heal your pet", hint = "Watch its health bar in a fight. When it gets low, press CC Pet and stand still for 5 seconds: that heals it." },
-    { level = 13, text = "Your first dungeon", hint = "Right-click Growl on your pet's bar to switch it off in a group, or your pet takes enemies from the tank." },
     { level = 20, text = "Aspect of the Cheetah", hint = "Run 30% faster between fights. Change back before you fight: a hit makes you slow." },
   }, own, {
     { level = 30, text = "Feign Death", hint = "Your way out of any fight: you play dead and enemies leave you. Put it on an easy key." },
@@ -455,11 +454,15 @@ end
 local IV = "https://www.icy-veins.com/wow-forever/hunter-talent-calculator#tc-"
 local WT = "https://www.warcrafttavern.com/forever/tools/talent-calculator/hunter#?t="
 
+-- The line of this class in the card "Your job" of a dungeon group.
+local GROUP = "Right-click Growl on your pet's bar to switch it off, or your pet takes enemies from the tank."
+
 ---------------------------------------------------------------------------
 -- Beast Mastery: the pet holds the enemy, you shoot
 ---------------------------------------------------------------------------
 ns.RegisterProfile({
   class = "HUNTER", spec = "Beast Mastery", default = true, role = "damage",
+  group = GROUP,
   freeDamage = function(s) return "your free shots" .. (s.hasPet and " and your pet" or "") end,
   mana = { low = 25, medium = 50 },   -- our own lines: no guide gives any for leveling
   restHint = rest,
@@ -518,6 +521,7 @@ local function leveling(entry) return only(function(s) return not endgame(s) end
 
 ns.RegisterProfile({
   class = "HUNTER", spec = "Marksmanship", role = "damage",
+  group = GROUP,
   freeDamage = "your free shots",
   mana = { low = 25, medium = 50 },
   restHint = rest,
@@ -608,6 +612,7 @@ for i, entry in ipairs(RANGED) do RANGED[i] = only(shooter, entry) end
 
 ns.RegisterProfile({
   class = "HUNTER", spec = "Survival", role = "damage",
+  group = GROUP,
   freeDamage = function(s) return s.hasPet and "your free shots, your swings and your pet" or "your free shots and your swings" end,
   mana = { low = 25, medium = 50 },
   restHint = rest,
