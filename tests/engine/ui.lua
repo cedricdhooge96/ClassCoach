@@ -344,7 +344,7 @@ check("a setting shows at once", not ns.Journey.frame.shown and built == 2, buil
 SlashCmdList.CLASSCOACH("set journey on"); tick(ns)
 check("...and back", ns.Journey.frame.shown)
 SlashCmdList.CLASSCOACH("set scale 0.8"); tick(ns)
-check("Size is for the coach and the journey list", rawget(f, "scale") == 0.8 and rawget(ns.Journey.frame, "scale") == 0.8, tostring(rawget(ns.Journey.frame, "scale")))
+check("each panel has its own size: the coach is smaller now, the journey list is not", rawget(f, "scale") == 0.8 and rawget(ns.Journey.frame, "scale") == 1, tostring(rawget(ns.Journey.frame, "scale")))
 SlashCmdList.CLASSCOACH("set scale 1"); tick(ns)
 ns.Engine.journey = make
 
@@ -358,7 +358,7 @@ local function login(char)
 end
 ClassCoachDB.welcomed, ClassCoachDB.schema, ClassCoachDB.lantern, ClassCoachDB.journeyScale = true, 1, false, 0.7
 check("a second character on the account gets the setup too", login(nil) == true and ClassCoachCharDB.welcomed == true)
-check("...and the settings that are gone are cleared", ClassCoachDB.welcomed == nil and ClassCoachDB.lantern == nil and ClassCoachDB.journeyScale == nil)
+check("...the settings that are gone are cleared, and the size of the journey list is kept", ClassCoachDB.welcomed == nil and ClassCoachDB.lantern == nil and ClassCoachDB.journeyScale == 0.7)
 check("its next login is quiet", login(ClassCoachCharDB) == false)
 check("a character that played an older version is not asked", login({ schema = 1, specChoice = "auto" }) == false and ClassCoachCharDB.welcomed == true)
 ClassCoachCharDB, M.timers, M.frames = nil, {}, {}

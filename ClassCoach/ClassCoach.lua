@@ -407,6 +407,22 @@ end
 -- The update loop
 ---------------------------------------------------------------------------
 
+-- Your bags, read again while the game cannot name everything in them: after a cold start of the
+-- client that comes later, and the first reading stayed ("No healing potion" with five in the bag).
+-- Not for ever: an item can stay without a name.
+local BAG_TRIES = 15
+local function readSupplies()
+  local before = C.suppliesCache
+  local sup = API.supplies(C.level or API.level(), C.knownSupplies)
+  C.suppliesCache, C.suppliesStale = sup, false
+  if not sup or sup.unnamed == 0 then
+    if before and before.unnamed > 0 then C.bagsChanged = true end   -- CC Rest and the item buttons follow
+    return
+  end
+  C.suppliesTries = (C.suppliesTries or 0) + 1
+  if C.suppliesTries < BAG_TRIES then C.suppliesStale = true else sup.unnamed = 0 end
+end
+
 -- Slow-changing things for the journey panel: read every couple of seconds, never in combat.
 function C.journeyData(now)
   local j = C.journey
@@ -419,7 +435,7 @@ function C.journeyData(now)
       for _, row in ipairs(ns.JourneyData and ns.JourneyData.foods or {}) do k.foods[row[2]] = true end
       C.knownSupplies = k
     end
-    C.suppliesCache, C.suppliesStale = API.supplies(C.level or API.level(), C.knownSupplies), false
+    readSupplies()
   end
   local talents = C.talentState
   j = { at = now, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(),
@@ -1054,7 +1070,7 @@ function handlers.ADDON_ACTION_FORBIDDEN(addon, func) blocked("forbidden", addon
 
 -- Bags changed (bought water, used the last bandage): the rest macro and the
 -- item buttons follow on the next refresh out of combat.
-function handlers.BAG_UPDATE_DELAYED() C.bagsChanged = true; C.suppliesStale = true end
+function handlers.BAG_UPDATE_DELAYED() C.bagsChanged = true; C.suppliesStale = true; C.suppliesTries = 0 end
 
 -- At a vendor the journey panel checks your supplies.
 function handlers.MERCHANT_SHOW() C.atVendor = true; C.journey = nil end
@@ -1148,6 +1164,8 @@ end
 -- Saved settings of older versions, brought up to date in order. Each table
 -- remembers how far it got (`schema`), so a step runs once. A change to the
 -- saved settings adds a step at the end; a step is never changed or removed.
+-- What a step has to tell the player goes into `news`, and is said once, a few seconds after login.
+local news = {}
 local UPGRADES = {   -- ClassCoachDB, for every character
   function(db)   -- before 0.19: the steps that start() used to run every login
     if db.hidden ~= nil then db.showCoach = not db.hidden; db.hidden = nil end
@@ -1163,8 +1181,12 @@ local UPGRADES = {   -- ClassCoachDB, for every character
     db.gameFont = nil   -- 0.13.0's setting; the game's font is now the default
   end,
   function(db)   -- 1.0: settings with one good answer are gone; what they switched is always on now
+    if next(db) ~= nil then   -- not for somebody who never had them
+      news[#news + 1] = "ClassCoach is simpler now. The mana bar, the soft light, the talent card and the reminders are always on: they have no switch any more, also if you had one off."
+      news[#news + 1] = "/coach shows what you can still change. \"Guide me in the talent window\" and \"Show the journey list\" switch off the most."
+    end
     for _, key in ipairs({ "showMana", "readyAlpha", "lantern", "threat", "smartDots", "spellbookGlow", "chat",
-      "talentGlow", "talentDim", "talentList", "talentToast", "journeyScale",
+      "talentGlow", "talentDim", "talentList", "talentToast",
       "food", "remindRested", "remindTrain", "remindGear", "remindSupplies", "remindProfessions", "roadmap",
       "welcomed" }) do db[key] = nil end   -- welcomed: the setup is per character now (below)
   end,
@@ -1180,6 +1202,12 @@ local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character
   function(char)   -- 1.0: the setup page opens once per character. One that played before has seen it, or done without.
     -- A brand new character runs these steps too, with an empty table: that one must see it.
     if next(char) ~= nil then char.welcomed = true end
+    -- A build was kept as its place in a list, and the lists are others now: the same number would
+    -- lead a leveling Shaman through a build for level 60. Which list it meant was never kept.
+    if type(char.build) == "number" then
+      char.build = "auto"
+      news[#news + 1] = "Your talent build is picked automatically again, from the talents you have. /coach build shows the list, to pick one yourself."
+    end
     -- the memory of a bar reset is kept per talent set now (Game/Bars.lua)
     local backup = char.barBackup
     if type(backup) == "table" and backup.slots then char.barBackup = { [API.talentSet()] = backup } end
@@ -1227,6 +1255,9 @@ local function start()
   end)
   C_Timer.After(10, function() if ns.Trace.recording() and C.check then safely("trace", C.check, true) end end)
   C_Timer.NewTicker(60, function() if ns.Trace.recording() then safely("trace", C.noteLayout, "on screen") end end)
+  if #news > 0 then
+    C_Timer.After(5, function() for _, line in ipairs(news) do say(line) end end)
+  end
   -- A character's first time: the setup page of the settings window, once, out of combat.
   local char = ClassCoachCharDB
   if not char.welcomed then

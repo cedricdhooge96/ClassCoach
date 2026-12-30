@@ -193,13 +193,17 @@ function Engine.pointsOutside(builds, have)
   return fewest or 0
 end
 
--- Which build to follow. builds = { { name, order } }, choice = "auto", a number,
--- or "custom" (then `custom` is used). On "auto" it is the build that fits the
+-- What is saved of a build you picked: never its place in the list, which changes with every update
+-- of a guide and with your profile.
+function Engine.buildId(build) return build.link or build.name end
+
+-- Which build to follow. builds = { { name, link, order } }, choice = "auto", an Engine.buildId,
+-- or "custom" (then `custom` is used). On "auto", and when the one you picked is gone, it is the build that fits the
 -- points you already spent best: the fewest points outside it or ahead of its
 -- order. The first one wins a tie, so it is the one you get with nothing spent.
 function Engine.pickBuild(builds, custom, have, choice)
   if choice == "custom" and custom then return custom, "yours" end
-  if type(choice) == "number" and builds[choice] then return builds[choice], "chosen" end
+  for _, b in ipairs(builds) do if Engine.buildId(b) == choice then return b, "chosen" end end
   local best, bestExtra
   for _, b in ipairs(builds) do
     local plan = have and Engine.talentPlan(b.order, have)

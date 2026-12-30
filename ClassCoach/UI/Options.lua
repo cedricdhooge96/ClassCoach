@@ -1,7 +1,7 @@
 -- Every setting and its default. The settings window (UI/Window.lua) draws this list, and
 -- the coach reads the saved values on its next refresh, so a change shows at once.
 --
--- A setting earns its place when two players would really choose differently. Nineteen that
+-- A setting earns its place when two players would really choose differently. Eighteen that
 -- had one good answer went in 1.0 (ClassCoach.lua, UPGRADES): what they switched is always on.
 local _, ns = ...
 
@@ -23,7 +23,7 @@ local function layout()
     { key = "showCoach", kind = "check", name = "Show the coach", default = true,
       tip = "The ring: what to press now, what you already cast on its left, what comes next on its right." },
     { key = "scale", kind = "slider", name = "Size", default = 1, min = 0.6, max = 1.6, step = 0.05, unit = "x",
-      tip = "Of the coach and of the journey list. If the big icon looks soft, make it a little smaller." },
+      tip = "Of the coach. If the big icon looks soft, make it a little smaller." },
     { key = "compact", kind = "check", name = "Compact: no explanation", default = false,
       tip = "Hides the line that says why. For when you know your spells." },
     { key = "stepsBefore", kind = "slider", name = "Steps shown before the current one", default = 2, min = 0, max = 4, step = 1,
@@ -76,6 +76,10 @@ local function layout()
       tip = "XP, rested XP and a short to-do list." },
     { key = "journeyInCombat", kind = "check", name = "Keep it visible in combat", default = true,
       tip = "It shows what it showed before the pull, and updates again when the fight ends." },
+    -- Not one size with the coach: a list in a corner is made small to fit there, and a frame that
+    -- changes size also moves, since the game counts its place in its own size.
+    { key = "journeyScale", kind = "slider", name = "Size", default = 1, min = 0.6, max = 1.6, step = 0.05, unit = "x",
+      tip = "Of the journey list." },
 
     { header = "Professions" },
     { key = "professionGoal", kind = "choice", fixed = true, name = "What I want from my professions", default = "gear",

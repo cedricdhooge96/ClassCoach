@@ -300,7 +300,7 @@ COMMANDS = {
         ClassCoachCharDB.build = "custom"
       elseif tonumber(wanted) then
         if not list[tonumber(wanted)] then say("There is no build number " .. wanted .. ". Type /coach build to see the list.") return end
-        ClassCoachCharDB.build = tonumber(wanted)
+        ClassCoachCharDB.build = Engine.buildId(list[tonumber(wanted)])
       elseif wanted ~= "" then
         say("Type /coach build to see the list, /coach build 2 to pick one, /coach build auto, or /coach build and a calculator link.")
         return

@@ -408,11 +408,13 @@ C_UnitAuras = {
 function GetTotemInfo(slot) return hidden(P.totems[slot] == true) end
 C_Item = {
   GetItemCount = function(id) return P.items[id] or 0 end,   -- by id or by name
+  -- P.coldItems: the client just started and has no item data yet
   GetItemInfo = function(id)
+    if P.coldItems then return nil end
     for _, it in ipairs(P.bag or {}) do if it.id == id then return it.name or ("item " .. id), "", 1, it.min or 1, it.min or 1 end end
   end,
   PickupItem = function(id) M.cursor = { item = id } end,
-  GetItemSpell = function(id) for _, it in ipairs(P.bag or {}) do if it.id == id then return it.use end end end,
+  GetItemSpell = function(id) if P.coldItems then return nil end for _, it in ipairs(P.bag or {}) do if it.id == id then return it.use end end end,
   -- one entry per enchant layer: the permanent enchant (type 1) and the imbue (type 3)
   GetWeaponEnchantInfo = function(slot)
     if slot ~= 0 and slot ~= 1 then return {} end

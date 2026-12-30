@@ -225,7 +225,7 @@ local stray = ns.Engine.talentPlan({ { name = "Suppression" } }, ns.API.talents(
 check("points the build never asks for are counted as outside it", stray.extra == 2 and stray.offPlan[1].name == "Improved Life Tap")
 M.printed = {}
 SlashCmdList.CLASSCOACH("build 9")
-check("a number that is not on the list", table.concat(M.printed, " "):find("no build number 9", 1, true) ~= nil and ClassCoachCharDB.build == 2)
+check("a number that is not on the list", table.concat(M.printed, " "):find("no build number 9", 1, true) ~= nil and ClassCoachCharDB.build == ns.Engine.buildId(ns.C.talentState.build))
 
 -- 6. A link from a guide
 M.printed = {}

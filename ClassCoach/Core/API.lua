@@ -967,7 +967,8 @@ local BOTH_USE = { ["Food & Drink"] = true, Refreshment = true }
 function API.supplies(playerLevel, known)
   known = known or {}
   if not C_Container or not C_Container.GetContainerNumSlots then return nil end
-  local out = { food = 0, drink = 0, best = {}, kindOf = {} }
+  -- unnamed: items the game could not describe yet, as happens after a cold start of the client
+  local out = { food = 0, drink = 0, best = {}, kindOf = {}, unnamed = 0 }
   local any = false
   local function consider(kind, id, name, level)
     out.kindOf[id] = out.kindOf[id] or kind
@@ -984,6 +985,7 @@ function API.supplies(playerLevel, known)
         classID, subID = plain(classID), plain(subID)
         local name, _, _, _, minLevel = try(C_Item.GetItemInfo, id)
         name, minLevel = plain(name), plain(minLevel) or 0
+        if name == nil then out.unnamed = out.unnamed + 1 end
         local usable = not playerLevel or minLevel <= playerLevel
         if id == HEARTHSTONE then
           consider("hearth", id, name or "Hearthstone", 0)

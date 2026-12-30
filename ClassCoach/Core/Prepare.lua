@@ -511,7 +511,7 @@ function Engine.journey(profile, s, options)
       end
     end
     -- For emergencies: a healing potion (instant, works in a fight), a mana potion, bandages.
-    if s.level >= 10 and sup.best then
+    if s.level >= 10 and sup.best and (sup.unnamed or 0) == 0 then
       local firstAid
       for _, p in ipairs(j.professions or {}) do if p.name == "First Aid" then firstAid = p end end
       if not sup.best.healingpotion then
