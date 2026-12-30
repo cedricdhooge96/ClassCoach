@@ -91,7 +91,7 @@ end
 local ns = login("Protection", 24, { buffs = set(DEVOTION) })
 local item
 for _, one in ipairs(ns.C.lastView.missing) do if one.text == "No Blessing" then item = one end end
-check("the checklist: which one and why", item and item.spell == KINGS and item.hint:find("10% more health", 1, true) ~= nil, item and item.hint)
+check("the checklist: which one and why", item and item.spell == KINGS and item.hint:find("stats 10% higher", 1, true) ~= nil, item and item.hint)
 check("its button is lit", lit(ns) == ID[KINGS], tostring(lit(ns)))
 SlashCmdList.CLASSCOACH("use")
 local page = ns.Window.frame.pages.use
@@ -217,7 +217,7 @@ local function peace() M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); targe
 local function ring() return tick(ns).name.text end
 local function why() return tick(ns).why.text end
 local function rings(what, want) check(what .. ": " .. want, ring() == want, ring() .. " / " .. why()) end
-local function swing(times) for _ = 1, times do M.fire("PLAYER_SWING", M.P.swingSpeed, 0); look(ns) end end
+local function swing(times) for _ = 1, times do M.advance(M.P.swingSpeed); M.fire("PLAYER_SWING", M.P.swingSpeed, 0); look(ns) end end
 -- presses what the ring says until it says `last`, and gives back the line
 local function round(last)
   local line = {}
@@ -246,8 +246,9 @@ peace()
 
 ns = login("Retribution", 30, { spells = { "Seal of Command" }, talents = { ["Improved Judgement"] = 2 } })
 enemy(); go("Seal of Command"); fight()
-plays("level 30, one enemy, plenty of mana: Consecration last", "Judgement > Holy Strike > Consecration > Melee")
-M.advance(5.5); rings("Improved Judgement: back after 8 seconds", "Judgement")
+check("Judgement and Holy Strike go together", why():find("together with Holy Strike", 1, true) ~= nil, why())
+plays("level 30, a normal enemy: no Consecration", "Judgement > Holy Strike > Melee")
+M.advance(7); rings("Improved Judgement: back after 8 seconds", "Judgement")
 peace()
 ns = login("Retribution", 30, { mana = 60 }); enemy(); go("Seal of Righteousness"); fight()
 plays("60% mana: no Consecration on one enemy", "Judgement > Holy Strike > Melee")
@@ -257,6 +258,24 @@ M.P.plates = { nameplate1 = M.P.target, nameplate2 = { name = "Ogre", hostile = 
 M.fire("NAME_PLATE_UNIT_ADDED", "nameplate1"); M.fire("NAME_PLATE_UNIT_ADDED", "nameplate2"); look(ns)
 plays("two enemies: Consecration first", "Consecration > Judgement > Holy Strike > Melee")
 M.P.plates = nil; peace()
+
+-- Consecration on one enemy: spec, level, talents, mana (nil: the game hides it), elite, wanted
+for _, row in ipairs({
+  { "Retribution", 30, {}, 80, true, true }, { "Retribution", 30, {}, 60, true, false }, { "Retribution", 30, {}, 80, false, false }, { "Retribution", 30, {}, nil, true, false },
+  { "Retribution", 60, { "Holy Shock" }, 60, true, true }, { "Retribution", 60, { "Holy Shock" }, 45, true, false },
+  { "Protection", 45, {}, 60, true, true }, { "Protection", 45, {}, 45, true, false }, { "Protection", 45, {}, 80, false, false }, { "Protection", 45, {}, nil, true, false },
+}) do
+  local spec, level, spells, mana, elite, want = unpack(row)
+  ns = login(spec, level, { spells = spells, hands = spec == "Protection" and "shield" or nil })
+  enemy({ elite = elite }); fight()
+  ns.C.lastState.manaPct = mana
+  local seen
+  for _, entry in ipairs(ns.C.profile.priority) do
+    if entry.spell == "Consecration" and not entry.enemies then seen = entry.when(ns.C.lastState) and true or false end
+  end
+  check(("%s %d, %s%% mana, %s: Consecration %s"):format(spec, level, tostring(mana), elite and "an elite" or "a normal enemy", tostring(want)), seen == want, tostring(seen))
+  peace()
+end
 
 -- which Seal: by weapon speed
 ns = login("Retribution", 30, { spells = { "Seal of Command" }, speed = 2.9 }); enemy()
@@ -306,6 +325,28 @@ rings("a fast weapon: the other way round", "Seal of Righteousness")
 ns = login("Retribution", 45, { spells = WRATH.spells }); enemy(); go("Seal of Command"); fight(); round("Melee"); swing(4)
 check("without the talent: one Seal", ring() ~= "Seal of Righteousness", ring())
 peace()
+ns = login("Retribution", 45, WRATH); enemy(); go("Seal of Command"); fight(); round("Melee"); swing(3); peace(); M.advance(16); look(ns)
+check("after a fight: the next pull starts with your damage Seal", ring() == "Seal of Command", ring())
+enemy(); go("Seal of Command"); fight()
+check("hits of the last fight do not count", ring() ~= "Seal of Righteousness", ring())
+peace()
+ns = login("Retribution", 45, { spells = WRATH.spells, talents = WRATH.talents, mana = 35 }); enemy(); go("Seal of Command"); fight(); round("Melee"); swing(3)
+check("mana for one Seal only: no switch", ring() ~= "Seal of Righteousness", ring())
+peace()
+ns = login("Retribution", 45, { spells = WRATH.spells, talents = WRATH.talents, mana = 15 }); enemy({ elite = true }); go("Seal of Righteousness"); fight()
+check("little mana: the Seal that is on runs out first", not ring():find("^Seal"), ring())
+peace()
+-- a hard enemy while the switch waits for its hit
+ns = login("Retribution", 45, WRATH); enemy({ elite = true }); go("Seal of Command"); fight()
+M.P.cooldowns[ID["Judgement"]] = M.now + 12; round("Melee"); swing(3); rings("before the mark: the switch", "Seal of Righteousness")
+go("Seal of Righteousness", 0.5); M.P.cooldowns[ID["Judgement"]] = nil; look(ns)
+check("the mark waits for that hit", ring() ~= "Seal of the Crusader", ring())
+swing(1); rings("...and comes after it", "Seal of the Crusader")
+peace()
+ns = login("Retribution", 45, WRATH); enemy({ elite = true }); go("Seal of Command"); fight()
+M.P.cooldowns[ID["Judgement"]] = M.now + 5; round("Melee"); swing(1); M.P.cooldowns[ID["Judgement"]] = nil; look(ns)
+rings("one hit stored: the mark goes first", "Seal of the Crusader")
+peace()
 ns = login("Retribution", 45, { spells = WRATH.spells, talents = WRATH.talents, mana = 15 }); enemy()
 rings("little mana, a normal enemy: your damage Seal", "Seal of Command")
 enemy({ elite = true }); rings("little mana, a hard enemy", "Seal of Wisdom")
@@ -337,7 +378,7 @@ check("...it ends soon", missing(ns):find("Righteous Fury ends soon", 1, true) ~
 ns = login("Protection", 45, { hands = "shield", buffs = set(DEVOTION, KINGS) })
 check("alone: no word about it", missing(ns) == "", missing(ns))
 ns = login("Protection", 45, { hands = "shield", buffs = set(DEVOTION, KINGS), talents = { ["Improved Righteous Fury"] = 1 } })
-check("...but with the talent it protects you", missing(ns) == "No Righteous Fury", missing(ns))
+check("...but with the talent it protects you", missing(ns) == "No Righteous Fury" and ns.C.lastView.missing[1].hint:find("less damage", 1, true) ~= nil, missing(ns))
 
 -- Holy
 ns = login("Holy", 45, { spells = { "Holy Shock" } }); enemy(); go("Seal of Righteousness")
@@ -349,8 +390,18 @@ for _, row in ipairs({ { 12, "Seal of Righteousness" }, { 32, "Seal of Light" },
 end
 go("Seal of Wisdom"); rings("...one Judgement", "Judgement"); check("...after the tank", why():find("let the tank hit it first", 1, true) ~= nil, why()); fight()
 go("Judgement", 11); rings("then he watches his friends", "Heal")
+swing(3); check("his hits keep it on", ring() == "Heal", ring())
+M.advance(42); go("Seal of Wisdom", 0.1); rings("40 seconds without his hits: again", "Judgement")
+go("Judgement", 1.5)
+for _ = 1, 20 do swing(1) end
+check("who stays close is not asked again", ring() ~= "Judgement", ring())
 target(nil); look(ns); rings("nobody targeted", "Heal")
 peace()
+for _, row in ipairs({ { 16, 21, "Heal" }, { 16, 80, "Seal of Righteousness" }, { 32, 20, "Heal" }, { 32, 40, "Seal of Light" }, { 45, 20, "Seal of Wisdom" } }) do
+  ns = login("Holy", row[1], { group = true, mana = row[2] }); enemy()
+  check(("a healer of level %d with %d%% mana, before the pull: %s"):format(unpack(row)), ring() == row[3], ring())
+  fight(); rings("...and in the fight", row[3]); peace()
+end
 local tank = { name = "Secret", player = true, hostile = false, class = "WARRIOR", role = "TANK", level = 45, guid = "Player-1", buffs = {} }
 ns = login("Holy", 45, { group = true, spells = { "Holy Shock", "Oath of Light", "Light's Vigil" }, buffs = set(DEVOTION, WIS) })
 target(tank); look(ns); rings("the tank: a Blessing", KINGS)
@@ -374,6 +425,9 @@ peace()
 ns = login("Retribution", 45, { spells = { "Repentance", "Seal of Command" } })
 local function macro(name) for _, m in ipairs(ns.Engine.macros(ns.C.profile, ns.C.lastState)) do if m.name == name then return m.body end end return "" end
 check("CC Pull: swings and Judgement", macro("CC Pull") == "#showtooltip Judgement\n/startattack [harm,nodead]\n/cast [harm,nodead] Judgement", macro("CC Pull"))
+SlashCmdList.CLASSCOACH("bar"); look(ns, 3); enemy({ kind = "Humanoid" }); go("Seal of Command")
+check("Judgement lights its own button, no macro", ring() == "Judgement" and lit(ns) == ID["Judgement"], ring() .. " " .. tostring(type(lit(ns)) == "table" and lit(ns).macro or lit(ns)))
+target(nil); look(ns)
 check("CC Repent: both at once", macro("CC Repent"):find("/cast Repentance\n/cast Judgement", 1, true) ~= nil)
 check("the smart key holds nothing with a cooldown before the fight", not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).macrotext:find("Judgement", 1, true))
 local function taken(index)
@@ -382,6 +436,11 @@ local function taken(index)
   return at
 end
 check("the leveling build", taken(1)["Benediction"] == 10 and taken(1)["Seal of Command"] == 23 and taken(1)["Repentance"] == 34 and taken(1)["Unsealed Wrath"] == 40)
+for name, talent in pairs({ ["Seal of Command"] = "Seal of Command", ["Switch between two Seals"] = "Unsealed Wrath" }) do
+  local level
+  for _, m in ipairs(ns.C.profile.milestones) do if m.text == name then level = m.level end end
+  check("the list and the build agree: " .. name, level == taken(1)[talent], tostring(level))
+end
 check("the build with Holy Shock", taken(4)["Holy Shock"] == 60)
 local function report(more)
   local f = { duration = 20, casts = {}, castCount = {}, spent = 0, spentBy = {}, missedBy = {}, targets = 1, endPct = 80 }
@@ -392,7 +451,12 @@ check("no Judgement", report({ castCount = { ["Holy Strike"] = 2 } }):find("Judg
 check("no Holy Strike", report({ castCount = { Judgement = 2 } }):find("Holy Strike", 1, true) ~= nil)
 local good = { Judgement = 2, ["Holy Strike"] = 2, ["Seal of Command"] = 1 }
 check("nothing wrong, nothing said", report({ castCount = good }) == "", report({ castCount = good }))
-check("Consecration on one enemy", report({ castCount = { Judgement = 2, ["Holy Strike"] = 2, Consecration = 2 }, endPct = 35 }):find("Consecration", 1, true) ~= nil)
+check("Consecration is never blamed: the report does not know how many enemies there were", report({ castCount = { Judgement = 2, ["Holy Strike"] = 2, Consecration = 3 },
+  casts = { { name = "Consecration", count = 3, mana = 90 } }, spent = 100, endPct = 35 }) == "")
+ns = login("Retribution", 45, { spells = WRATH.spells, talents = WRATH.talents, mana = 20 })
+check("the switches the ring asked for are no mistake", report({ castCount = { Judgement = 2, ["Holy Strike"] = 2, ["Seal of Command"] = 2, ["Seal of Righteousness"] = 1 }, duration = 18, endPct = 35 }) == "")
+ns = login("Retribution", 60, { spells = { "Holy Shock" } })
+check("the Holy Shock build wants a fast weapon", not T.journey(ns):find("two-handed", 1, true), T.journey(ns))
 ns = login("Protection", 30, { hands = "shield" })
 check("a tank with several enemies", report({ castCount = good, targets = 3 }):find("Consecration", 1, true) ~= nil)
 ns = login("Holy", 45, { group = true, spells = { "Holy Shock", "Light's Vigil" } })

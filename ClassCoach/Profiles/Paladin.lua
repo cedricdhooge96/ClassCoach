@@ -27,8 +27,9 @@ local SPELLS = {
   ["Seal of Justice"]       = { buff = 30, one = "seal" },
   ["Judgement"]       = { harm = true, offGcd = true, core = true, cdTime = shorter(10, "Improved Judgement", 1) },
   ["Holy Strike"]     = { melee = true, harm = true, core = true, cdTime = function(s) return points(s, "Shieldsworn") > 0 and 6 or 10 end },
-  -- damage over time, so that it is left out on an enemy that will not live to take it
-  ["Consecration"]    = { harm = true, debuff = 8 },
+  -- damage over time, so that it is left out on an enemy that will not live to take it. `core`: with several
+  -- enemies it should take most of your mana, and the report cannot tell how many there were
+  ["Consecration"]    = { harm = true, debuff = 8, core = true },
   ["Exorcism"]        = { harm = true, cdTime = shorter(15, "Purifying Power", 2.5) },
   ["Hammer of Justice"] = { harm = true, cdTime = shorter(60, "Improved Hammer of Justice", 5) },
   ["Divine Protection"] = { self = true, cdTime = shorter(300, "Sacred Duty", 30) },
@@ -104,7 +105,21 @@ end
 
 local function sealUp(s) return seal(s) ~= nil end
 
-local JUDGEMENT = { spell = "Judgement", when = sealUp, why = "It takes no time and your Seal stays on: press it whenever it is ready." }
+-- The Seal while mana is short, nil when it is not. A new Seal takes about 7% of your mana, so the one
+-- that is on runs out first; then Seal of Wisdom, but not on a normal enemy: that one is dead before
+-- the Seal has paid for itself.
+local function thriftySeal(s)
+  local now, left = seal(s)
+  local low = not s:manaAtLeast("medium")
+  if now and now ~= CRUSADER and left > RENEW and (low or now == WISDOM and not s:manaAtLeast("high")) then return now end
+  return low and tough(s) and s:known(WISDOM) and WISDOM or nil
+end
+
+local JUDGEMENT = { spell = "Judgement", when = sealUp, why = function(s)
+    -- one source (Maxroll): apart from each other the two keep stopping your mana from coming back
+    if s:ready("Holy Strike") then return "Press it together with Holy Strike: it takes no time, and your mana comes back sooner." end
+    return "It takes no time and your Seal stays on: press it whenever it is ready."
+  end }
 local HOLY_STRIKE = { spell = "Holy Strike", why = "Extra damage for very little mana, every time it is ready." }
 local EXORCISM = { spell = "Exorcism", mana = "medium", when = undeadOrDemon, why = "Only for undead and demons, and it hits them hard." }
 local EXORCISM_PULL = { spell = "Exorcism", mana = "medium", when = undeadOrDemon, why = "Undead or demon: hit it from far away, before it reaches you." }
@@ -112,9 +127,13 @@ local EXORCISM_PULL = { spell = "Exorcism", mana = "medium", when = undeadOrDemo
 local function close(s) return s.inMelee ~= false end
 local CONSECRATION_MANY = { spell = "Consecration", mana = "medium", enemies = 2, always = true, when = close,
   why = "Several enemies: holy ground under you burns them all. Stay on it." }
--- 70%: MythicSim's line. No guide gives a number, they say "with mana to spare".
-local CONSECRATION_ONE = { spell = "Consecration", mana = "high", when = function(s) return close(s) and (s.manaPct or 100) >= 70 end,
-  why = "You have mana to spare: extra damage for 8 seconds." }
+-- One enemy: only when it lives long. On every normal one it would mean a drink after each fight (Icy Veins
+-- and Maxroll: spare your mana while leveling). The guides say "as mana permits"; MythicSim has 70% for
+-- Unsealed Wrath, and 20% with Holy Shock and for a tank. 50% is our careful middle for those two.
+local CONSECRATION_ONE = { spell = "Consecration", when = function(s)
+    local lasts = tough(s) or s.killTime and s:timeOnTarget() > s.killTime
+    return close(s) and lasts and s.manaPct ~= nil and s.manaPct >= ((s.role == "tank" or s:known("Holy Shock")) and 50 or 70)
+  end, why = "A long fight and mana to spare: extra damage for 8 seconds." }
 
 local JUDGEMENT_PULL = { spell = "Judgement", when = sealUp, why = "Your Seal is on: run in, and press this when you are close." }
 
@@ -135,7 +154,7 @@ end
 
 local GIVES = {
   [MIGHT] = "More damage with every hit.",
-  [KINGS] = "10% more health, mana and damage.",
+  [KINGS] = "All your stats 10% higher: more health, mana and damage.",
   [WIS] = "Some mana back every 5 seconds, also in a fight.",
 }
 local function wish(key, why) return { key, why or GIVES[key] } end
@@ -146,7 +165,7 @@ local SPELL_CASTER = { MAGE = true, WARLOCK = true, PRIEST = true }
 
 local function forFriend(s, who)
   local wishes
-  if isTank(who) then wishes = { wish(KINGS, "For the one who takes the hits: 10% more health and strength."), wish(MIGHT) }
+  if isTank(who) then wishes = { wish(KINGS, "For the one who takes the hits: all stats 10% higher, so more health."), wish(MIGHT) }
   elseif isHealer(who) or SPELL_CASTER[who.class] then
     wishes = { wish(WIS, isHealer(who) and "A healer needs mana: some back every 5 seconds." or "Lives on mana: some back every 5 seconds."), wish(KINGS) }
   -- never Might: it only helps hits with a weapon in the hand, and a Hunter shoots
@@ -223,6 +242,7 @@ local SOURCES = {
   source("Blizzard", "hotfixes", "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026", "2026-12-18"),
   source("foreverchanges.pro", "spells, levels and talents", "https://foreverchanges.pro/spellbook/paladin", "2026-12-22"),
   source("Warcraft Tavern", "leveling", "https://www.warcrafttavern.com/forever/guides/paladin-leveling/"),
+  source("Icy Veins", "class quests", IV .. "paladin-class-quests", "2026-11-27"),
   source("Maxroll", "leveling", "https://maxroll.gg/wow-forever/class-guides/paladin-leveling-guide", "2026-12-08"),
 }
 
@@ -255,11 +275,6 @@ local function sealCasts(f)
 end
 -- 32 seconds: longer than one from before the fight can last
 local function tipNoSeal(f) if f.duration > 32 and sealCasts(f) == 0 then return "You fought without a Seal for a while. It lasts 30 seconds: cast it again when it runs out." end end
-local function tipConsecration(f)
-  if n(f, "Consecration") >= 2 and f.targets == 1 and not f.elite and (f.endPct or 100) < 40 then
-    return "Consecration costs a lot of mana for one enemy. Keep it for two or more."
-  end
-end
 
 local function side(alliance, horde) return function(s) return s.faction == "Horde" and horde or alliance end end
 local ICON = "Interface\\Icons\\"
@@ -283,7 +298,7 @@ local MILESTONES = {
   { level = 40, text = "Plate armor and a second talent set", icon = ICON .. "INV_Shield_05",
     hint = "Learn plate at a trainer. There you can also buy a second set of talents, to tank or heal in dungeons." },
   { level = 50, text = "Class quest dungeon", icon = ICON .. "INV_Misc_Book_11",
-    hint = side("Starts in Stormwind Cathedral and ends in Sunken Temple.", "The Knight of Mourning in Tirisfal Glades. It ends in Blackmaw Hold, for level 58.") },
+    hint = side("Starts in Stormwind Cathedral, then Western Plaguelands and Sunken Temple. The reward waits in Western Plaguelands.", "The Knight of Mourning in Tirisfal Glades. It ends in Blackmaw Hold, for level 58.") },
   { level = 60, text = "Epic mount quests", icon = ICON .. "Ability_Mount_Charger",
     hint = side("Lord Grayson Shadowbreaker in Stormwind. It costs 350 gold and more: save up.", "Danitha Morr in Bandarion Keep. It costs 350 gold and more: save up.") },
 }
@@ -309,19 +324,25 @@ local HELP = {
 -- Retribution: a big two-handed weapon, a Seal, Judgement and Holy Strike
 ---------------------------------------------------------------------------
 do
-  -- Unsealed Wrath: your swings store up to three copies of the Seal, the first hit with another one sets them off.
-  local function switching(s)
-    if not (s:known(COMMAND) and s:known(RIGHTEOUSNESS)) or not s:manaAtLeast("medium") then return false end
-    local rank = s:talent("Unsealed Wrath")
-    if rank == nil then return s.level >= 40 and not s:known("Holy Shock") end   -- no talents to read: the default build has it by then
-    return rank > 0
-  end
   local function mainSeal(s)
     if s:known(COMMAND) and slowWeapon(s) and not s:known("Holy Shock") then return COMMAND end
     return RIGHTEOUSNESS
   end
+  local function otherSeal(s) return mainSeal(s) == COMMAND and RIGHTEOUSNESS or COMMAND end
+
+  -- Unsealed Wrath: your swings store up to three copies of the Seal, the first hit with another one sets them off.
+  local function hasWrath(s)
+    if not (s:known(COMMAND) and s:known(RIGHTEOUSNESS)) then return false end
+    local rank = s:talent("Unsealed Wrath")
+    if rank == nil then return s.level >= 40 and not s:known("Holy Shock") end   -- no talents to read: the default build has it by then
+    return rank > 0
+  end
+  -- A switch, and the mark, take two Seals: about 14% of your mana. The first alone is mana thrown away.
+  local function twoSeals(s) return s:manaAtLeast("medium") and (s.manaPct or 100) >= 40 end
+  -- Your hits with this Seal. A stored copy lasts 15 seconds, so never more than this fight can have had.
   local function swings(s, key)
-    return s:swingsSince(key) or math.floor((30 - (s:buffLeft(key) or 30)) / speed(s))
+    local since = s:swingsSince(key) or math.floor((30 - (s:buffLeft(key) or 30)) / speed(s))
+    return math.min(since, math.floor(s.fightTime / speed(s)) + 1)
   end
 
   -- The Crusader mark goes on with the first Judgement, and your swings keep it there. Which Seal a
@@ -331,21 +352,22 @@ do
   -- Only on an enemy that lives long enough to pay it back (about 20 seconds); of several only the first.
   local function wantMark(s)
     local now = seal(s)
-    if not (tough(s) and s:known(CRUSADER) and s:known("Judgement")) or marked(s) or now == CRUSADER or s:ready("Judgement") == false then return false end
+    if not (tough(s) and s:known(CRUSADER) and s:known("Judgement") and twoSeals(s)) then return false end
+    if marked(s) or now == CRUSADER or s:ready("Judgement") == false then return false end
     if s:enemies() >= 2 and s:sinceCast(CRUSADER) <= s.fightTime + RUN_IN then return false end
-    -- one source (MythicSim): this Seal would throw the stored copies away
-    return not (switching(s) and now == mainSeal(s) and swings(s, now) > 0)
+    if not (s.inCombat and hasWrath(s)) then return true end
+    -- one source (MythicSim): this Seal throws the stored copies away. The guides want the mark first, so one or
+    -- two are lost, but three are not: first the switch, and its hit
+    if now == mainSeal(s) then return swings(s, now) < 3 end
+    return now ~= otherSeal(s) or swings(s, now) > 0
   end
 
   local function wanted(s)
-    -- not on a normal enemy: it is dead before the Seal has paid for itself
-    if s.manaLevel == "low" and tough(s) and s:known(WISDOM) then return WISDOM end
-    local main = mainSeal(s)
-    if not switching(s) then return main end
-    local other = main == COMMAND and RIGHTEOUSNESS or COMMAND
-    local now = seal(s)
-    if now == main then return swings(s, main) >= 3 and other or main end
-    if now == other then return swings(s, other) >= 1 and main or other end
+    local thrifty = thriftySeal(s)
+    if thrifty then return thrifty end
+    local main, other, now = mainSeal(s), otherSeal(s), seal(s)
+    if not (s.inCombat and hasWrath(s)) then return main end
+    if now == main and swings(s, main) >= 3 and twoSeals(s) or now == other and swings(s, other) == 0 then return other end
     return main
   end
   local function why(key, otherwise)
@@ -353,7 +375,7 @@ do
       local now = seal(s)
       if now == key then return "Your Seal runs out: cast it again." end
       if now == CRUSADER and marked(s) then return "The enemy is marked: now the Seal for your damage." end
-      if switching(s) and (now == COMMAND or now == RIGHTEOUSNESS) then return "Switch: your next hit sets off what your last three hits stored." end
+      if s.inCombat and hasWrath(s) and (now == COMMAND or now == RIGHTEOUSNESS) then return "Switch: your next hit sets off what your last hits stored." end
       return otherwise
     end
   end
@@ -370,7 +392,8 @@ do
     sources = join({
       source("Icy Veins", "leveling", IV .. "retribution-paladin-leveling", "2026-11-15"),
       source("Icy Veins", "rotation", IV .. "retribution-paladin-melee-dps-pve-rotation-cooldowns-abilities", "2026-11-14"),
-      source("Method", "rotation", "https://www.method.gg/wow-forever/class-guides/retribution-paladin", "2026-11-09"),
+      source("Icy Veins", "level 60 builds", IV .. "retribution-paladin-melee-dps-pve-spec-builds-talents", "2026-11-04"),
+      source("Method", "rotation", "https://www.method.gg/wow-forever/class-guides/retribution-paladin/rotation-and-playstyle", "2026-11-09"),
       source("MythicSim", "level 60 rotation", "https://github.com/sage3648/mythicsim-forever-engine", "2026-12-23"),
     }, SOURCES),
     spells = Kit.spells(SPELLS, {
@@ -384,12 +407,12 @@ do
 
     opener = join({
       { spell = "Exorcism", mana = "medium", when = function(s) return undeadOrDemon(s) and not s.inGroup end, why = EXORCISM_PULL.why },
-      { spell = CRUSADER, mana = "medium", when = wantMark, why = MARK_WHY },
+      { spell = CRUSADER, when = wantMark, why = MARK_WHY },
     }, sealEntries(wanted, WHY, RUN_IN, markWaits), { JUDGEMENT_PULL }),
 
     priority = join({
       { spell = "Hammer of Wrath", why = "The enemy is almost dead: this finishes it, also when it runs." },
-      { spell = CRUSADER, mana = "medium", when = wantMark, why = MARK_WHY },
+      { spell = CRUSADER, when = wantMark, why = MARK_WHY },
       { spell = "Judgement", when = markWaits, why = "Now Judgement: it marks the enemy to take more Holy damage." },
     }, sealEntries(wanted, WHY, RENEW, markWaits), {
       { spell = "Holy Wrath", mana = "medium", enemies = 2, when = undeadOrDemon, why = "Several undead or demons: it hurts and stuns them all." },
@@ -405,12 +428,12 @@ do
         local alone = not s.inGroup
         return {
           alone and ranDry(s) and wish(WIS, "Your last fight ended almost without mana: this gives some back.")
-            or not alone and wish(KINGS, "In a group: 10% more health, mana and damage.")
+            or not alone and wish(KINGS)
             or s.level >= KINGS_FROM and wish(KINGS) or wish(MIGHT, "Alone: more damage with every hit."),
           wish(s.level >= KINGS_FROM and KINGS or MIGHT), wish(KINGS), wish(MIGHT), wish(WIS) }
       end, function() return { MIGHT, KINGS, WIS } end, {
         { MIGHT, "Alone, up to level 39: more damage with every hit." },
-        { KINGS, "In a group from level 20, and alone from level 40: 10% more health, mana and damage." },
+        { KINGS, "In a group from level 20, and alone from level 40: all your stats 10% higher." },
         { WIS, "Alone, when your fights often end almost without mana: you drink less." },
       }),
       FIGHTER_AURA,
@@ -425,7 +448,7 @@ do
     checklist = {
       SPARE_MANA,
       { tip = true, label = "No two-handed weapon", icon = ICON .. "Ability_Thunderclap", hint = "Use a slow two-handed weapon: each hit is harder, and your spells grow with it.",
-        check = function(s) return s.level >= 6 and s.twoHand == false end },
+        check = function(s) return s.level >= 6 and s.twoHand == false and not s:known("Holy Shock") end },   -- that build wants a fast weapon
     },
 
     advice = {
@@ -437,9 +460,9 @@ do
       end,
     },
     tips = {
-      TIP_JUDGEMENT, TIP_STRIKE, tipConsecration,
+      TIP_JUDGEMENT, TIP_STRIKE,
       function(f, s)
-        if sealCasts(f) >= 3 and f.duration < 25 and not switching(s) then return "You cast your Seal again too early. It lasts 30 seconds." end
+        if n(f, COMMAND) + n(f, RIGHTEOUSNESS) >= 3 and f.duration < 25 and not hasWrath(s) then return "You cast your Seal again too early. It lasts 30 seconds." end
       end,
       function(f, s)
         if points(s, "Unsealed Wrath") > 0 and f.duration > 20 and (f.endPct or 0) >= 50 and (n(f, COMMAND) == 0) ~= (n(f, RIGHTEOUSNESS) == 0) then
@@ -469,7 +492,8 @@ do
     },
     smart = smartKey(),
     bars = {
-      fight = { { COMMAND }, { RIGHTEOUSNESS }, { "macro:CC Pull", "Judgement" }, { "macro:CC Strike", "Holy Strike" }, { "Consecration" }, { CRUSADER },
+      -- Judgement has its own button: else the coach lights a macro that casts it, and CC Repent is one
+      fight = { { COMMAND }, { RIGHTEOUSNESS }, { "macro:CC Pull" }, { "Judgement" }, { "macro:CC Strike", "Holy Strike" }, { "Consecration" }, { CRUSADER },
         { "Exorcism" }, { "Hammer of Wrath" }, { "Holy Shock" }, { "Holy Wrath" }, { WISDOM } },
       react = { { "Hammer of Justice" }, { "macro:CC Repent", "Repentance" }, { "Divine Shield", "Divine Protection" }, { "Lay on Hands" }, { "Blessing of Protection" },
         { "Blessing of Freedom" }, { "Holy Light" }, { "Flash of Light" }, { "item:healingpotion" }, { "book:Cleanse", "book:Purify" }, { "racial:react" }, { "item:manapotion" } },
@@ -477,14 +501,16 @@ do
         { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" }, { "macro:CC Self Heal" } },
     },
     milestones = milestones({
-      { level = 24, text = "Seal of Command", icon = ICON .. "Ability_Warrior_InnerRage", hint = "From your talents, for a slow two-handed weapon. Buy its new ranks at 30, 40, 50 and 60." },
-      { level = 41, text = "Switch between two Seals", icon = ICON .. "Spell_Holy_SealOfFury", hint = "With the talent Unsealed Wrath: three hits with one Seal, one hit with the other. The ring shows when." },
+      { level = 23, text = "Seal of Command", icon = ICON .. "Ability_Warrior_InnerRage", hint = "From your talents, for a slow two-handed weapon. Buy its new ranks at 30, 40, 50 and 60." },
+      { level = 40, text = "Switch between two Seals", icon = ICON .. "Spell_Holy_SealOfFury", hint = "With the talent Unsealed Wrath: three hits with one Seal, one hit with the other. The ring shows when." },
       { level = 44, text = "Hammer of Wrath", icon = ICON .. "Ability_Thunderclap", hint = "Finishes an enemy that is almost dead, also when it runs away." },
     }),
     builds = {
-      -- one order for both: its last point is the usual level 60 build, so a beginner never has to start over
-      { name = "Icy Veins: Unsealed Wrath, leveling and level 60 (12/8/31)", link = calculator("yyyyyzzBBBDDDEFFIIIH5JJJKLLLLLN11111jjjOOOOO44444AA") },
+      -- Icy Veins gives it for level 60. From level 10 on is our choice: every point is legal in this order,
+      -- and a beginner never has to start over
+      { name = "Icy Veins: level 60, also good while leveling (12/8/31)", link = calculator("yyyyyzzBBBDDDEFFIIIH5JJJKLLLLLN11111jjjOOOOO44444AA") },
       { name = "Icy Veins: leveling, takes less damage (18/0/33)", link = calculator("xxxxxzzBBBFFEDDHIIIDJJJKCLLLLLNOOOOO77444AA4488ccCC") },
+      -- the three Maxroll orders stand in the data of its leveling page, not in its text (read 30 December 2026)
       { name = "Maxroll: leveling, runs faster early (12/8/31)", points = {
         { 10, 14, "Benediction" }, { 15, 17, "Conviction" }, { 18, 19, "Sanctified Judgement" }, { 20, 20, "Seal of Command" }, { 21, 22, "Pursuit of Justice" },
         { 23, 23, "Sanctified Judgement" }, { 24, 24, "Improved Judgement" }, { 25, 27, "Two-Handed Weapon Specialization" }, { 28, 28, "Sacred Arbiter" },
@@ -503,7 +529,8 @@ do
   local function elsewhere(s) return s.inGroup and s.tanking == false end
   local function wanted(s)
     -- in a group only while the enemy is surely on you: Judgement holds it, or brings it back, only with Seal of Fury
-    if s.manaLevel == "low" and tough(s) and s:known(WISDOM) and (not s.inGroup or s.tanking == true) then return WISDOM end
+    local thrifty = (not s.inGroup or s.tanking == true) and thriftySeal(s)
+    if thrifty then return thrifty end
     -- alone without a shield it protects nobody, and Righteousness does more damage (Icy Veins)
     if s:known(FURY) and (s.inGroup or s.twoHand ~= true) then return FURY end
     return RIGHTEOUSNESS
@@ -521,7 +548,7 @@ do
     sources = join({
       source("Icy Veins", "leveling", IV .. "protection-paladin-leveling", "2026-11-16"),
       source("Icy Veins", "rotation", IV .. "protection-paladin-tank-pve-rotation-cooldowns-abilities", "2026-11-27"),
-      source("Method", "rotation", "https://www.method.gg/wow-forever/class-guides/protection-paladin", "2026-12-19"),
+      source("Method", "rotation", "https://www.method.gg/wow-forever/class-guides/protection-paladin/rotation-and-playstyle", "2026-12-19"),
       source("Maxroll", "level 60 rotation", "https://maxroll.gg/wow-forever/class-guides/paladin-endgame-guide", "2026-12-23"),
     }, SOURCES),
     spells = Kit.spells(SPELLS, {
@@ -551,7 +578,7 @@ do
     }, sealEntries(wanted, WHY, RENEW), {
       { spell = "Holy Shield", when = function(s) return s.offHand ~= "weapon" and s.twoHand ~= true end, why = "You block more hits, and each block hurts the enemy." },
       { spell = "Judgement", when = sealUp, why = function(s)
-          return seal(s) == FURY and "Damage, and it makes the enemy attack you. It takes no time: press it whenever it is ready." or JUDGEMENT.why
+          return seal(s) == FURY and "Damage, and it makes the enemy attack you. It takes no time: press it whenever it is ready." or JUDGEMENT.why(s)
         end },
       { spell = "Holy Strike", why = "Cheap damage that keeps the enemy on you, every time it is ready." },
       -- in a group it is kept for an enemy that runs to a friend
@@ -566,7 +593,7 @@ do
 
     choices = {
       blessing(function(s)
-        local kings = wish(KINGS, "You take the hits: 10% more health and strength.")
+        local kings = wish(KINGS, "You take the hits: all your stats 10% higher, so more health.")
         if ranDry(s) then return { kings, wish(WIS), wish(MIGHT) } end
         return { kings, wish(MIGHT), wish(WIS) }
       end, function(s)
@@ -574,7 +601,7 @@ do
         if s:known(KINGS) and (endedAt(s) or 0) >= 60 then return {} end
         return { WIS }
       end, {
-        { KINGS, "From level 20: 10% more health and strength for the one who takes the hits." },
+        { KINGS, "From level 20: all stats 10% higher, so more health for the one who takes the hits." },
         { MIGHT, "Up to level 19: more damage, and enemies stay on you better." },
         { WIS, "When Consecration often leaves you without mana: some back every 5 seconds." },
       }),
@@ -593,7 +620,7 @@ do
           return left ~= nil and left < 300 and (s.inGroup or points(s, "Improved Righteous Fury") > 0)
         end, needs = "Righteous Fury", fix = "Righteous Fury",
         label = function(s) return s:buff("Righteous Fury") and "Righteous Fury ends soon" or "No Righteous Fury" end,
-        hint = "Cast it, then drink. Without it enemies run to your friends." },
+        hint = function(s) return s.inGroup and "Cast it, then drink. Without it enemies run to your friends." or "Cast it, then drink. With your talent you take less damage." end },
       { check = function(s) return s.inGroup and (s.twoHand == true or s.offHand == "weapon") end, needs = FURY, label = "No shield",
         icon = ICON .. "INV_Shield_05", hint = "Put on a one-handed weapon and a shield before you tank." },
       { tip = true, slot = 17, needs = FURY, label = "No shield", icon = ICON .. "INV_Shield_05", hint = "Get a one-handed weapon and a shield: Seal of Fury protects you only with a shield." },
@@ -601,7 +628,7 @@ do
     },
 
     advice = {
-      low = function(s) return "Mana low: " .. (s:known("Consecration") and "Consecration only on several enemies, " or "") .. "keep your Seal on" .. (s:known("Holy Strike") and " and use Holy Strike." or " and keep hitting.") end,
+      low = function(s) return "Mana low: " .. (s:known("Consecration") and "no Consecration, " or "") .. "keep your Seal on" .. (s:known("Holy Strike") and " and use Holy Strike." or " and keep hitting.") end,
       medium = function(s)
         return s:known("Consecration") and "Mana half: Consecration only on several enemies." or "Mana half: keep your Seal on and keep hitting."
       end,
@@ -617,7 +644,7 @@ do
       function(f, s)
         if points(s, "Shieldsworn") > 0 and f.duration > 20 and n(f, "Holy Strike") < f.duration / 10 then return "Holy Strike is ready every 6 seconds now, and gives you mana: use it more." end
       end,
-      tipConsecration, tipNoSeal,
+      tipNoSeal,
     },
 
     macros = {
@@ -640,7 +667,7 @@ do
         { "book:Summon Charger", "book:Summon Warhorse" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } },
     },
     milestones = milestones({
-      { level = 10, text = "Your tank spells", icon = ICON .. "Spell_Holy_SealOfFury", hint = "Righteous Fury keeps enemies on you, Seal of Fury makes Judgement pull them back. Both want a shield in your hand." },
+      { level = 10, text = "Your tank spells", icon = ICON .. "Spell_Holy_SealOfFury", hint = "Righteous Fury keeps enemies on you, Seal of Fury makes Judgement pull them back. With a shield that Seal also protects you." },
       { level = 20, text = "Hold several enemies", icon = ICON .. "Spell_Holy_InnerFire", hint = "Consecration hurts the first 4 enemies most: stand still in the middle and pull no more than 4." },
     }),
     builds = {
@@ -663,8 +690,7 @@ do
   local VIGIL, SHOCK, OATH = "Light's Vigil", "Holy Shock", "Oath of Light"
   local function wanted(s)
     if s.inGroup then return s:known(WISDOM) and WISDOM or s:known(LIGHT) and LIGHT or RIGHTEOUSNESS end
-    if s.manaLevel == "low" and tough(s) and s:known(WISDOM) then return WISDOM end
-    return RIGHTEOUSNESS
+    return thriftySeal(s) or RIGHTEOUSNESS
   end
   local WHY = {
     [RIGHTEOUSNESS] = "Holy damage with every hit, for 30 seconds.",
@@ -675,8 +701,17 @@ do
   }
   local function alone(s) return not s.inGroup end
   local function helpsAll(s) return seal(s) == WISDOM or seal(s) == LIGHT end
-  -- A healer who stands back has no use for a Seal.
-  local function away(s) return s.inGroup and s.inMelee ~= true end
+  -- A healer's mana is for heals: a Seal for damage only when there is plenty. Seal of Wisdom gives mana back.
+  local NEEDS = { [RIGHTEOUSNESS] = "high", [LIGHT] = "medium" }
+  local function saves(s) return s.inGroup and not s:manaAtLeast(NEEDS[wanted(s)]) end
+  -- ...and one who stands back has no use for a Seal.
+  local function noSeal(s) return s.inGroup and s.inMelee ~= true or saves(s) end
+  -- The mark lasts 40 seconds and only his own hits renew it. Somebody who stayed close lands ten or more in
+  -- that time; a few are what he lands while he comes back.
+  local function wantJudgement(s)
+    if not (s.inGroup and helpsAll(s)) then return false end
+    return s:castsOnTarget("Judgement") == 0 or s:sinceCast("Judgement") > 40 and (s:swingsSince("Judgement") or 0) < 5
+  end
   -- Light's Vigil waits on this friend, and no Holy Shock came after it.
   local function vigilWaits(s) return s:hotLeft(VIGIL) > 0 and s:sinceCast(SHOCK) > s:sinceCast(VIGIL) end
   local function only(entry, when)
@@ -692,13 +727,13 @@ do
     sources = join({
       source("Icy Veins", "leveling", IV .. "holy-paladin-leveling", "2026-11-16"),
       source("Icy Veins", "Holy after the 15 December hotfix", IV .. "holy-paladin-healer-pve-guide", "2026-12-22"),
-      source("Method", "rotation", "https://www.method.gg/wow-forever/class-guides/holy-paladin", "2026-11-30"),
+      source("Icy Veins", "level 60 builds", IV .. "holy-paladin-healer-pve-spec-builds-talents", "2026-11-28"),
+      source("Method", "rotation", "https://www.method.gg/wow-forever/class-guides/holy-paladin/rotation-and-playstyle", "2026-11-30"),
       source("MythicSim", "level 60 rotation", "https://github.com/sage3648/mythicsim-forever-engine", "2026-12-23"),
     }, SOURCES),
     spells = Kit.spells(SPELLS, {
       [LIGHT] = { buff = 30, one = "seal" },
-      -- after Light's Vigil the next one has no cooldown, which the count of your own casts cannot see
-      [SHOCK] = { harm = true, core = true, cdTime = function(s) return vigilWaits(s) and 0 or 10 end },
+      [SHOCK] = { harm = true, core = true },
       [VIGIL] = { hot = 30 },   -- no heal over time, but a timer on a friend all the same
       [OATH]  = { buff = 3600 },
       ["Divine Favor"] = { self = true },
@@ -706,14 +741,15 @@ do
       ["Flash of Light"] = { self = true, core = true },
     }),
 
-    opener = join(sealEntries(wanted, WHY, RUN_IN), {
+    opener = join(sealEntries(wanted, WHY, RUN_IN, saves), {
       EXORCISM_PULL,
       { spell = SHOCK, mana = "medium", when = alone, why = "Instant damage from 20 yards: it comes to you." },
       only(JUDGEMENT_PULL, function(s) return alone(s) or helpsAll(s) end),
     }),
-    priority = join(sealEntries(wanted, WHY, RENEW, away), {
-      { spell = "Judgement", when = function(s) return s.inGroup and helpsAll(s) and s:castsOnTarget("Judgement") == 0 end,
-        why = function(s) return seal(s) == WISDOM and "Once on the strongest enemy: whoever hits it gets mana back." or "Once on the strongest enemy: whoever hits it gets health back." end },
+    priority = join(sealEntries(wanted, WHY, RENEW, noSeal), {
+      { spell = "Judgement", when = wantJudgement, why = function(s)
+          return ("On the strongest enemy: whoever hits it gets %s back. Your hits keep it on, else it ends after 40 seconds."):format(seal(s) == WISDOM and "mana" or "health")
+        end },
       { spell = SHOCK, mana = "medium", when = alone, why = "Instant Holy damage, every time it is ready." },
       only(CONSECRATION_MANY, alone), only(JUDGEMENT, alone), only(HOLY_STRIKE, alone), only(EXORCISM, alone),
     }),
@@ -739,7 +775,7 @@ do
         return { wish(KINGS), s.level >= 20 and wish(WIS) or wish(MIGHT), wish(MIGHT), wish(WIS) }
       end, function(s) return s.inGroup and { KINGS } or { WIS } end, {
         { WIS, "When you heal a group, from level 14: some mana back every 5 seconds." },
-        { KINGS, "Alone, from level 20: 10% more health, mana and damage." },
+        { KINGS, "Alone, from level 20: all your stats 10% higher." },
         { MIGHT, "Alone, up to level 19: more damage with every hit." },
       }),
       { id = "oath", name = OATH, kind = "info", of = { OATH },
@@ -758,7 +794,7 @@ do
         { THORNS, "Alone, from level 16: enemies hurt themselves when they hit you." },
       }),
       sealFamily(wanted, WHY, {
-        { WISDOM, "In a group from level 38: use Judgement with it once, and whoever hits that enemy gets mana back." },
+        { WISDOM, "In a group from level 38: use Judgement with it, and whoever hits that enemy gets mana back." },
         { LIGHT, "In a group, level 30 to 37, or when another Paladin has Seal of Wisdom: health instead of mana." },
         { RIGHTEOUSNESS, "Alone: Holy damage with every hit." },
         JUSTICE_ROW,
@@ -788,7 +824,6 @@ do
       end,
       function(f, s) if not s.inGroup then return TIP_JUDGEMENT(f, s) end end,
       function(f, s) if not s.inGroup then return TIP_STRIKE(f, s) end end,
-      function(f, s) if not s.inGroup then return tipConsecration(f) end end,
     },
 
     macros = {
@@ -811,7 +846,7 @@ do
     },
     milestones = milestones({
       { level = 20, text = "Your cheap heal", icon = ICON .. "Spell_Holy_FlashHeal", hint = "Flash of Light is quick and costs little: your normal heal from now on. Holy Light for big wounds." },
-      { level = 38, text = "Seal of Wisdom", icon = ICON .. "Spell_Holy_RighteousnessAura", hint = "In a group: once with Judgement on the strongest enemy, and everybody who hits it gets mana back." },
+      { level = 38, text = "Seal of Wisdom", icon = ICON .. "Spell_Holy_RighteousnessAura", hint = "In a group: use Judgement with it on the strongest enemy, and whoever hits it gets mana back. Your own hits keep it on." },
     }),
     builds = {
       { name = "Icy Veins: leveling, also alone (34/5/12)", link = calculator("yyyyyBBBzzFF3333377222aaaaa699AAdPPbefffffg11111e44") },
