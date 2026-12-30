@@ -352,8 +352,15 @@ local function shocks(s) return s:castsOnTarget("Earth Shock") + s:castsOnTarget
 local function magma(s) return canMagma(s) and (s:enemies() >= 3 or s.level >= 60 and tough(s)) end
 local function maelstrom(s) return (s:talent("Maelstrom Weapon") or 0) > 0 end
 
+-- The line of this class in the card "Your job" of a dungeon group.
+local function GROUP(s)
+  if s.givenRole == "tank" then return nil end
+  return "Rockbiter Weapon makes enemies angry at you: put another buff on your weapon."
+end
+
 ns.RegisterProfile({
   class = "SHAMAN", spec = "Enhancement", default = true, role = "damage",
+  group = GROUP,
   freeDamage = "your melee swings",
   -- no guide gives numbers for leveling
   mana = { low = 25, medium = 55 },
@@ -503,6 +510,7 @@ local function packMagma(s) return canMagma(s) and s:enemies() >= 3 end
 
 ns.RegisterProfile({
   class = "SHAMAN", spec = "Elemental", role = "damage",
+  group = GROUP,
   freeDamage = "your melee swings",
   mana = { low = 25, medium = 50 },   -- for Chain Lightning, below
   sources = join({
@@ -647,6 +655,7 @@ local SPRING_AGAIN = { spell = "Mana Spring Totem", mana = "medium",
 
 ns.RegisterProfile({
   class = "SHAMAN", spec = "Restoration", role = "heal",
+  group = GROUP,
   freeDamage = "your melee swings",
   mana = { low = 30, medium = 60 },
   sources = join({

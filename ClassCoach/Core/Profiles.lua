@@ -26,7 +26,7 @@ end
 local FIELDS = {}
 for what, names in pairs({
   profile = "class spec default role power freeDamage restHint restFix conjure mana spells priority opener filler support "
-    .. "checklist choices advice tips macros bars supplies milestones builds sources",
+    .. "checklist choices advice tips macros bars supplies milestones builds sources group",
   spell = "name ids learn taughtBy cd cdTime debuff mark worth stacks slot buff one hot shortens form isForm stealth builds spends proc queued "
     .. "channel channelWhy cast interrupt melee offGcd needsPet needsOne harm travel auto core self totem lasts summons restores racial",
   entry = "spell label icon why when mana power points enemies stealth form minLevel maxLevel rank again always stay precast",

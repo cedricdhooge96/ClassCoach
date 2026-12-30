@@ -346,8 +346,15 @@ local function chilled(s)
   return need and s:castsOnTarget("Frostbolt") >= need * (s:castsOnTarget("Cone of Cold") + 1)
 end
 
+-- The line of this class in the card "Your job" of a dungeon group.
+local function GROUP(s)
+  return s:known("Conjure Water") and "Give your water to who needs mana."
+    .. (s:known("Polymorph") and " An enemy with a moon on it is yours: Polymorph it, and nobody hits it." or "") or nil
+end
+
 ns.RegisterProfile({
   class = "MAGE", spec = "Frost", role = "damage", default = true,
+  group = GROUP,
   freeDamage = "your wand",
   mana = { low = 25, medium = 50 },
   restFix = "Evocation", restHint = restHint,
@@ -545,6 +552,7 @@ local function stacked(s) return not s:known("Arcane Blast") or nth(s, 4) >= 4 o
 
 ns.RegisterProfile({
   class = "MAGE", spec = "Arcane", role = "damage",
+  group = GROUP,
   freeDamage = "your wand",
   mana = { low = 25, medium = 50 },
   restFix = "Evocation", restHint = restHint,
@@ -676,6 +684,7 @@ local function oneBlast(s) return tough(s) and fireHeat(s) end   -- then only fo
 
 ns.RegisterProfile({
   class = "MAGE", spec = "Fire", role = "damage",
+  group = GROUP,
   freeDamage = "your wand",
   mana = { low = 25, medium = 50 },
   restFix = "Evocation", restHint = restHint,

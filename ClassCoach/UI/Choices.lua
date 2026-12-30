@@ -167,8 +167,8 @@ end
 Choices.sources = sources
 
 -- What the page would show, as one string: it is only laid out again when that changes.
-local function signature(profile, list, s)
-  local out = { profile.class, profile.spec, tostring(s and s.level) }
+local function signature(profile, list, s, job)
+  local out = { profile.class, profile.spec, tostring(s and s.level), job }
   for _, f in ipairs(list) do
     out[#out + 1] = table.concat({ f.id, tostring(f.now), tostring(f.pick), tostring(f.ok), tostring(f.why) }, "|")
     for _, row in ipairs(f.rows) do out[#out + 1] = row.known and "1" or "0" end
@@ -182,7 +182,9 @@ local function update(page)
   -- a profile's own function decides here: a mistake in it leaves the page empty, not half drawn
   local fine, list = pcall(ns.Engine.choices, profile, s)
   if not s or not fine or type(list) ~= "table" then list = {} end
-  local sig = signature(profile, list, s)
+  local known, card = pcall(ns.Engine.groupCard, profile, s, ns.JourneyData.jobs)
+  local job = s and known and table.concat(card.lines, "\n") or ""
+  local sig = signature(profile, list, s, job)
   if sig == page.signature then return end
   page.signature = sig
   S.set(page.about, #list > 0 and "Only one of each can be on at a time. Gold is the one for now, and why. The page follows your level, your talents and your group."
@@ -201,6 +203,10 @@ local function update(page)
       hideFamily(f)
     end
   end
+  S.set(page.jobHead, job ~= "" and "Your job in a dungeon group: " .. card.name or "")
+  S.set(page.job, job)
+  page.flow[#page.flow + 1] = { page.jobHead, 0, 7 }
+  page.flow[#page.flow + 1] = { page.job, 0, 22 }
   local from = sources(profile.sources)
   S.set(page.sourceHead, from ~= "" and "Where this comes from" or "")
   S.set(page.sources, from)
@@ -214,6 +220,8 @@ function Choices.page(content)
   local page = Window.newPage(content)
   page.families = {}
   page.about = Window.para(page, 0, 0, "", 12, C.muted)
+  page.jobHead = Window.para(page, 0, 0, "", 13, C.ink)
+  page.job = Window.para(page, 0, 0, "", 11, C.muted)
   page.sourceHead = Window.para(page, 0, 0, "", 11, C.ink)
   page.sources = Window.para(page, 0, 0, "", 11, C.muted)
   page.update = update

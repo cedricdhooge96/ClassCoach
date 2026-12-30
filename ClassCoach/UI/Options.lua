@@ -135,6 +135,8 @@ function Options.sanitize(db, charDB)
     charDB.kill = nil
   end
   if type(charDB.putAway) ~= "table" then charDB.putAway = {} end
+  if type(charDB.dungeons) ~= "table" then charDB.dungeons = {} end
+  for key, n in pairs(charDB.dungeons) do if type(n) ~= "number" then charDB.dungeons[key] = nil end end
   if type(charDB.demon) ~= "string" then charDB.demon = nil end
   if type(db.log) ~= "table" then db.log = nil end
 end

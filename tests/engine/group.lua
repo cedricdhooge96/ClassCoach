@@ -85,4 +85,52 @@ ns.C.profile.tips = { function() return "Use Jolt more." end }
 said = fight(8)
 check("advice is always said", said:find("Next fight: Use Jolt more.", 1, true) ~= nil, said)
 
+-- 4. The card "Your job"
+local function first() ns.C.journey = nil; M.advance(1); f = tick(ns); local l = ns.C.lastJourney.lines[1]; return l and l.kind == "where" and l or { text = "", hint = "", why = "" } end
+local char = ClassCoachCharDB
+group("TANK", "HEALER")
+check("a group on a quest: where to quest", first().text:find("^Quest in: ") ~= nil, first().text)
+M.P.role = "DAMAGER"
+check("on the way to a dungeon, with roles: your job", first().text == "Your job: damage" and first().why:find("tank hit first", 1, true) ~= nil, first().text)
+M.P.raid = true; M.fire("GROUP_ROSTER_UPDATE")
+check("not in a raid", first().text:find("^Quest in: ") ~= nil, first().text)
+M.P.raid = nil; M.fire("GROUP_ROSTER_UPDATE"); M.P.role = nil
+check("no visit was counted out there", char.dungeons.damage == nil and char.dungeons.at == nil)
+M.P.instance = "party"
+check("in a dungeon also without roles: what your profile is for", first().text == "Your job: damage", first().text)
+check("the visit counts once", char.dungeons.damage == 1, char.dungeons.damage)
+for _ = 1, 3 do M.advance(1000); first() end
+check("...however long it takes", char.dungeons.damage == 1, char.dungeons.damage)
+M.P.instance = nil; M.advance(600); first(); M.P.instance = "party"; first()
+check("running back in is no new one", char.dungeons.damage == 1, char.dungeons.damage)
+local hint = first().hint
+check("the tooltip: the job and what counts for all, and no word on casts for who cannot stop one", hint:find("count to three", 1, true) ~= nil and hint:find("Need is for", 1, true) ~= nil
+  and not hint:find("Stop it", 1, true) and select(2, hint:gsub("\n", "")) <= 5, hint)
+ns.C.profile.interrupts = { "Cut" }; ns.C.profile.group = function(s) return s:known("Cut") and "Bring your best knife." end
+hint = first().hint
+check("who can stop a cast reads it, and the line of his class", hint:find("Stop it: the ring shows your key.", 1, true) ~= nil and hint:find("Bring your best knife.", 1, true) ~= nil, hint)
+for role, job in pairs({ TANK = "tank", HEALER = "healer" }) do
+  M.P.role = role
+  check("the card of a " .. job, first().text == "Your job: " .. job and #first().why <= 85 and first().hint ~= hint, first().text)
+end
+M.P.role = nil; first()
+SlashCmdList.CLASSCOACH("use"); local page = ns.Window.frame.pages.use; page.scripts.OnUpdate(page, 0.6)
+check("the page What to use has it too", page.jobHead.text == "Your job in a dungeon group: damage" and page.job.text == first().hint, page.jobHead.text)
+for _ = 2, 5 do M.advance(4000); first() end
+check("the fifth dungeon still shows it", char.dungeons.damage == 5 and first().text == "Your job: damage", char.dungeons.damage)
+M.advance(4000); first()
+check("after five you know it: the line is gone, the page keeps it", first().text:find("^Quest in: ") ~= nil and page.job.text:find("count to three", 1, true) ~= nil, first().text)
+M.P.role = "TANK"
+check("...but the first time as a tank is new", first().text == "Your job: tank", first().text)
+char.putAway["job tank"] = true
+check("put away, the zone has its place back, and it can come back", first().text:find("^Quest in: ") ~= nil and ns.C.lastJourney.away[1] == "job tank", first().text)
+M.P.role, M.P.instance, char.putAway["job tank"] = nil, "raid", nil
+check("a raid is no dungeon", first().text:find("^Quest in: ") ~= nil and char.dungeons.damage == 6, char.dungeons.damage)
+M.P.instance = "party"; group(); M.advance(4000)
+check("alone in a dungeon you have no job", first().text:find("^Quest in: ") ~= nil and char.dungeons.damage == 6, first().text)
+ns.Window.close(); M.P.instance = nil
+local damaged = { dungeons = { damage = "x", at = 5 } }
+ns.Options.sanitize(ClassCoachDB, damaged)
+check("a damaged count starts anew", damaged.dungeons.damage == nil and damaged.dungeons.at == 5)
+
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

@@ -435,8 +435,12 @@ local FERAL_MILESTONES = join(MILESTONES, {
   { level = 40, text = "Dire Bear Form", hint = "Replaces Bear Form: far more armor and health. Put it on the same key.", icon = "Interface\\Icons\\Ability_Racial_BearForm" },
 })
 
+-- The line of this class in the card "Your job" of a dungeon group.
+local GROUP = "Give everybody Mark of the Wild before the first pull."
+
 ns.RegisterProfile({
   class = "DRUID", spec = "Feral", default = true, role = "damage",
+  group = GROUP,
   -- Not "energy": then the coach forgets your mana in a fight, and a cat has to watch it for
   -- Shifting Power and for the way back into the form. Rage and energy are read by form anyway.
   power = "mana",
@@ -480,6 +484,7 @@ ns.RegisterProfile({
 
 ns.RegisterProfile({
   class = "DRUID", spec = "Feral Tank", role = "tank",
+  group = GROUP,
   freeDamage = "melee swings",
   mana = { low = 30, medium = 60 },
   sources = FERAL_SOURCES,
@@ -599,6 +604,7 @@ local CASTER_REACT_BAR = { { "Barkskin" }, { "Nature's Grasp" }, { "Entangling R
 
 ns.RegisterProfile({
   class = "DRUID", spec = "Balance",
+  group = GROUP,
   freeDamage = "melee swings",
   sources = {
     { site = "Icy Veins", for_ = "Balance leveling", read = READ, updated = "2026-11-26", url = "https://www.icy-veins.com/wow-forever/balance-druid-leveling" },
@@ -675,6 +681,7 @@ local REGROWTH_WHY = "Heals now, and goes on healing for a while."
 
 ns.RegisterProfile({
   class = "DRUID", spec = "Restoration", role = "heal",
+  group = GROUP,
   freeDamage = "melee swings",
   sources = {
     { site = "Icy Veins", for_ = "Restoration leveling", read = READ, updated = "2026-11-04", url = "https://www.icy-veins.com/wow-forever/restoration-druid-leveling" },

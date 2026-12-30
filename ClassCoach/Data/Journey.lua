@@ -96,6 +96,29 @@ ns.JourneyData = {
   },
   week = "Every week you can do each raid again, and Dire Maul and Gadgetzan have quests that come back.",
 
+  -- What you do in a dungeon group, by role: `why` stands on the journey list, the rest in its tooltip and on the page
+  -- "What to use". `stops`: only for who can stop a cast. All of it but the numbers stands in at least two guides (Lore
+  -- Forever, World of Matticus, MeinMMO, read on 30 December 2026); "count to three" is ours. Who may take what sells
+  -- well is disputed between players, so there it says: ask.
+  jobs = {
+    damage = { name = "damage", why = "Let the tank hit first, then hit what the tank hits.",
+      { "Let the tank hit first and count to three. Hit the enemy with the skull, or the tank's target." },
+      { "It turns to you? Stop, and walk to the tank." },
+      { "It casts a spell? Stop it: the ring shows your key.", stops = true } },
+    tank = { name = "tank", why = "One group of enemies at a time. Before each pull, look at the healer's mana.",
+      { "Look at the healer's mana before every pull. One group at a time, and look for enemies that walk around." },
+      { "Right-click your target to put a skull on it: that one dies first." },
+      { "Something runs to the healer? Bring that one back first." },
+      { "To see how well you hold your target as a number, type /console threatShowNumeric 1" } },
+    heal = { name = "healer", why = "The tank first, then yourself, then the others.",
+      { "The tank first, then yourself, then the others. Drink after every fight, and say when you need a moment." },
+      { "Stand where you see the tank, but not beside the enemies." },
+      { "An enemy on you? Walk to the tank, do not run away." } },
+    all = {
+      { "Need is for what you will wear now, Greed for the rest. Something valuable? Ask before you roll." },
+      { "Leaving? Say so first. Lost after everybody died? Ask the group to wait at the entrance." } },
+  },
+
   -- The first zone, by the race's file name in the client. A Skyborne picks a side but starts on the same island.
   startZones = {
     Human = "Elwynn Forest", Dwarf = "Dun Morogh", Gnome = "Dun Morogh", NightElf = "Teldrassil",

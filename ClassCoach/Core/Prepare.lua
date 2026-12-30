@@ -43,7 +43,7 @@ local ICON = {
   potion = "Interface\\Icons\\INV_Potion_51", manaPotion = "Interface\\Icons\\INV_Potion_72", bandage = "Interface\\Icons\\INV_Misc_Bandage_15",
   page = "Interface\\Icons\\INV_Misc_Book_11", quest = "Interface\\Icons\\INV_Misc_Note_01",
   weapon = "Interface\\Icons\\INV_Sword_04", bare = "Interface\\Icons\\INV_Chest_Cloth_17",
-  camp = "Interface\\Icons\\Spell_Fire_Fire",
+  camp = "Interface\\Icons\\Spell_Fire_Fire", group = "Interface\\Icons\\INV_Misc_GroupLooking",
 }
 
 -- The spell that fixes a checklist entry: `fix` on the entry (a key, or a
@@ -764,12 +764,34 @@ local function whereLine(add, profile, s, j, options)
   end
 end
 
+-- What you do in a group, for the list and for the page "What to use": { job, name, why, lines }.
+function Engine.groupCard(profile, s, jobs)
+  local job, lines, stops = Engine.job(profile, s), {}, false
+  for _, key in ipairs(profile.interrupts) do stops = stops or s:known(key) end
+  for _, row in ipairs(jobs[job]) do if stops or not row.stops then lines[#lines + 1] = row[1] end end
+  lines[#lines + 1] = text(profile.group, s)
+  for _, row in ipairs(jobs.all) do lines[#lines + 1] = row[1] end
+  return { job = job, name = jobs[job].name, why = jobs[job].why, lines = lines }
+end
+
+-- In a dungeon with others it is not the zone that matters. Outside one only when the group gave you a role: two
+-- friends on a quest have none. After five dungeons in that role you know it.
+local LEARNED = 5
+local function jobLine(profile, s, j, data)
+  local small = s.group and s.group.whole ~= nil   -- nil: a raid, or nobody could be read yet
+  if not data.jobs or not s.inGroup or not (s.place == "party" or s.place == "none" and small and s.givenRole) then return nil end
+  local card = Engine.groupCard(profile, s, data.jobs)
+  if ((j.dungeons or {})[card.job] or 0) > LEARNED then return nil end
+  return { kind = "where", key = "job " .. card.job, text = "Your job: " .. card.name, why = card.why, hint = table.concat(card.lines, "\n"), icon = ICON.group }
+end
+
 -- s.journey = { xp = { cur, max, rested, resting }, talentPoints, durability (lowest %), worn (API.worn), refused(link), gearQuest,
---   freeSlots, hasItem(name), race, riding (you can ride), twoSets (you have a second set of talents) }. Every field may be nil when the game won't say.
+--   freeSlots, hasItem(name), race, riding (you can ride), twoSets (you have a second set of talents),
+--   dungeons = { damage = n, tank = n, heal = n } (visits in that role) }. Every field may be nil when the game won't say.
 -- options.putAway = { [key of a line] = true }: what the player does not want to see any more.
 -- Returns { xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon, why, key } }, away = { key } }:
 -- show the first n lines, and offer the others. A line without a key cannot be put away; `away` are those that would show now.
--- kind: "where" (always the first: where to be, or at 60 what to do; its `why` says what matters most now), "do" (worth acting on now), "info" (good to know).
+-- kind: "where" (always the first: where to be, at 60 what to do, in a dungeon your job; its `why` says what matters most now), "do" (worth acting on now), "info" (good to know).
 function Engine.journey(profile, s, options)
   options = options or {}
   local j, lines = s.journey or {}, {}
@@ -793,6 +815,8 @@ function Engine.journey(profile, s, options)
   end
   milestoneLines(add, profile, s, options)
   local first = s.level >= 60 and topLines(s, j, options.data or {}) or { whereLine(add, profile, s, j, options) }
+  local job = jobLine(profile, s, j, options.data or {})
+  if job then table.insert(first, 1, job) end
   local where, away, left = nil, {}, {}
   local putAway = options.putAway or {}
   for _, line in ipairs(first) do

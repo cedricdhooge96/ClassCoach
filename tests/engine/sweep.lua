@@ -224,6 +224,10 @@ end
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 local function choicesHold(level)
   local s = ns.C.lastState
+  local card = table.concat(ns.Engine.groupCard(profile, s, ns.JourneyData.jobs).lines, " ")
+  for key in pairs(profile.spells) do
+    if card:find(key, 1, true) and not s:known(key) then check(("%s L%d: the card of your job names %s before it is learned"):format(SPEC, level, key), false, card) end
+  end
   for _, family in ipairs(ns.Engine.choices(profile, s)) do
     local tag = ("%s L%d choice %s"):format(SPEC, level, family.id)
     check(tag .. ": picks a spell you know, and says why", (family.pick == nil or s:known(family.pick)) and type(family.why) == "string" and family.why ~= "", tostring(family.pick))

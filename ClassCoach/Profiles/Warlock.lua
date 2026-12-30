@@ -531,8 +531,15 @@ local AFFLICTION_DEMON = {
   about = "Only if your build has it: give up the Imp (alone, before level 60, the Felhunter), then fight without a demon.",
 }
 
+-- The line of this class in the card "Your job" of a dungeon group.
+local function GROUP(s)
+  return s:known("Create Healthstone") and "Give everybody a Healthstone."
+    .. (s:known("Hellfire") and " Hellfire hurts you too: only when the healer agrees." or "") or nil
+end
+
 ns.RegisterProfile({
   class = "WARLOCK", spec = "Affliction", role = "damage", default = true,
+  group = GROUP,
   freeDamage = "your demon and your wand",
   mana = { low = 25, medium = 55 }, restFix = "Life Tap", restHint = restHint,
   sources = sources({ "Icy Veins", "Affliction leveling", "2026-12-17", "https://www.icy-veins.com/wow-forever/affliction-warlock-leveling" },
@@ -671,6 +678,7 @@ local DEMONOLOGY_DEMON = {
 
 ns.RegisterProfile({
   class = "WARLOCK", spec = "Demonology", role = "damage",
+  group = GROUP,
   freeDamage = "your demon and your wand",
   mana = { low = 25, medium = 55 }, restFix = "Life Tap", restHint = restHint,
   sources = sources({ "Icy Veins", "Demonology leveling", "2026-12-17", "https://www.icy-veins.com/wow-forever/demonology-warlock-leveling" },
@@ -801,6 +809,7 @@ local function flame(s) return (s:talent("Shadow and Flame") or s.level >= 39 an
 
 ns.RegisterProfile({
   class = "WARLOCK", spec = "Destruction", role = "damage",
+  group = GROUP,
   freeDamage = "your demon and your wand",
   mana = { low = 25, medium = 55 }, restFix = "Life Tap", restHint = restHint,
   sources = sources({ "Icy Veins", "Destruction leveling", "2026-12-17", "https://www.icy-veins.com/wow-forever/destruction-warlock-leveling" },

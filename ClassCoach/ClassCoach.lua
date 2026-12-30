@@ -437,6 +437,19 @@ local function readSupplies()
   if C.suppliesTries < BAG_TRIES then C.suppliesStale = true else sup.unnamed = 0 end
 end
 
+-- How often you were in a dungeon in each role. Running back after everybody died, or a /reload, is the same visit: a new
+-- one is half an hour after you were last seen in one. Two dungeons in a row can count as one; that only keeps the line longer.
+local NEW_VISIT = 1800
+local function countDungeon()
+  local seen, now = ClassCoachCharDB.dungeons, time()
+  if API.place() ~= "party" or not API.inGroup() then return end
+  if now - (seen.at or 0) > NEW_VISIT then
+    local job = Engine.job(C.profile, { givenRole = API.role() })
+    seen[job] = (seen[job] or 0) + 1
+  end
+  seen.at = now
+end
+
 -- Slow-changing things for the journey panel: read every couple of seconds, never in combat.
 function C.journeyData(now)
   local j = C.journey
@@ -451,8 +464,9 @@ function C.journeyData(now)
     end
     readSupplies()
   end
+  countDungeon()
   local talents = C.talentState
-  j = { at = now, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(), worn = API.worn(), refused = API.pawnRefuses, gearQuest = API.hasGearQuest(),
+  j = { at = now, dungeons = ClassCoachCharDB.dungeons, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(), worn = API.worn(), refused = API.pawnRefuses, gearQuest = API.hasGearQuest(),
     talentsSpent = talents and talents.have and talents.have.spent or nil, professions = API.professions(),
     race = API.race(), riding = API.riding(), twoSets = API.twoTalentSets(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
     legacy = C.legacyNow(now), atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false }
