@@ -259,19 +259,6 @@ starts("mana, energy and combo points hidden: the same round", line, "Cat Form >
 check("...Rip and Shifting Power as well", count(list, "Rip") >= 2 and count(list, "Shifting Power") >= 2, line)
 M.readable.mana = true
 
--- The smart key must not swing at an enemy while the cat is still hiding
-login("Feral", 40)
-local key = ns.Engine.smartSteps(ns.C.profile, s(), {})
-check("the smart key: from hiding Ravage, then Claw, and no swing that shows you", key.macrotext:find("Ravage", 1, true) ~= nil
-  and key.macrotext:find("/cast [combat] Claw", 1, true) ~= nil and key.macrotext:find("/startattack [nostealth,", 1, true) ~= nil, key.macrotext)
-
--- ...and never empty, from the first level on
-for level, strike in pairs({ [2] = "Wrath", [12] = "Maul", [20] = "Claw" }) do
-  login("Feral", level)
-  key = ns.Engine.smartSteps(ns.C.profile, s(), {})
-  check(("Feral %d: the smart key fights with %s"):format(level, strike), (key.macrotext or ""):find("/cast [combat] " .. strike, 1, true) ~= nil, key.macrotext)
-end
-
 -- Cat or bear
 login("Feral", 40)
 target(enemy({ elite = true })); look(ns)

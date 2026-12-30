@@ -426,11 +426,6 @@ C_Spell = {
   PickupSpell = function(id) M.cursor = P.spells[id] and { spell = id } or M.cursor end,   -- not a spell you do not have
   GetSpellDescription = function(id) return P.spells[id] and P.spells[id].text end,
   GetSpellName = function(id) return P.spells[id] and P.spells[id].name or M.names[id] end,
-  GetSpellIDForSpellIdentifier = function(text)
-    local bang = text:match("^!(.*)$")
-    if bang and not M.bangSpells then return nil end
-    for id, sp in pairs(P.spells) do if sp.name == (bang or text) then return id end end
-  end,
   GetSpellTexture = function(id) return "Interface\\Icons\\spell_" .. id end,
   GetSpellPowerCost = function(id)
     local s = P.spells[id]
@@ -653,59 +648,8 @@ function RegisterStateDriver(frame, state, conditions)
   end
   M.drivers[state] = { frame = frame, conditions = conditions }
 end
-function SetBindingClick(key, button, click) return SetBinding(key, "CLICK " .. button .. ":" .. (click or "LeftButton")) end
 function SaveBindings() end
--- The game's own helpers around bindings (Blizzard_SharedXML/BindingUtil.lua). M.held: the modifier keys held down, "SHIFT-".
-function GetBindingName(action) return _G["BINDING_NAME_" .. action] or action end
-function IsKeyPressIgnoredForBinding(key) return key:find("^[LR]SHIFT$") ~= nil or key:find("^[LR]CTRL$") ~= nil or key:find("^[LR]ALT$") ~= nil or key == "UNKNOWN" end
-function CreateKeyChordStringUsingMetaKeyState(key) return (M.held or "") .. key end
 function GetCurrentBindingSet() return 1 end
--- The game's own condition parser, for the conditions the smart key uses.
-function M.secureParse(text)
-  if text:find("%[channeling%]") then return M.channeling and "hold" or "go" end
-  return "go"
-end
--- One key press on a secure button: the wrapped snippet runs (down, then up), then the button acts.
-function M.press(b, click)
-  local fn = assert(loadstring("return function(self, button, down, SecureCmdOptionParse) " .. b.wrapped.OnClick .. "\nend"))()
-  M.inSecure = true
-  fn(b, click or "LeftButton", true, M.secureParse)
-  fn(b, click or "LeftButton", false, M.secureParse)
-  M.inSecure = false
-  local kind = b:GetAttribute("type")
-  if kind == "spell" then return "spell", b:GetAttribute("spell") end
-  if kind == "macro" and b:GetAttribute("macro") then return "macro", b:GetAttribute("macro") end
-  local text = kind == "macro" and b:GetAttribute("macrotext")
-  if text then
-    -- runs the macro text: a /castsequence casts its current entry (it moves on only when that succeeds)
-    M.ranText = text
-    -- line by line, as the game does: [combat] / [nocombat] decide which line acts
-    local function passes(cond)
-      if not cond then return true end
-      for part in cond:gmatch("[^,]+") do
-        if part == "combat" and not P.combat then return false end
-        if part == "nocombat" and P.combat then return false end
-      end
-      return true
-    end
-    for line in (text .. "\n"):gmatch("([^\n]*)\n") do
-      local cmd, rest = line:match("^/(%a+)%s+(.*)$")
-      if cmd == "castsequence" or cmd == "cast" then
-        local cond, body = rest:match("^%[([^%]]*)%]%s*(.*)$")
-        if not cond then body = rest end
-        if passes(cond) then
-          if cmd == "castsequence" then
-            local e = M.sequenceEntry(body)
-            return "spell", e.names[e.index]
-          end
-          return "spell", body
-        end
-      end
-    end
-    return "macrotext", text
-  end
-  return nil
-end
 -- One mouse click on a secure button, by the client's own rules (SecureTemplates.lua: an addon's button acts on
 -- the way down when useOnKeyDown says so, or without that attribute the player's setting). drag: the mouse
 -- moves in between. Returns what was cast, in order: { "Corruption" }.
@@ -842,7 +786,7 @@ local function widget(kind)
     SetPoint = function(self, ...) rawset(self, "point", { ... }) end,
     -- secure buttons: attributes may not change in combat, like the real thing
     SetAttribute = function(self, k, v)
-      assert(not (P.combat and not M.inSecure), "attributes cannot change in combat")
+      assert(not P.combat, "attributes cannot change in combat")
       if not rawget(self, "attrs") then rawset(self, "attrs", {}) end
       self.attrs[k] = v
     end,
@@ -868,17 +812,13 @@ local PROTECTED = { "Show", "Hide", "SetPoint", "ClearAllPoints", "SetSize", "Se
 function CreateFrame(kind, name, parent, template)
   local f = widget(kind)
   f.kind, f.name, f.template = kind, name, template
-  if type(template) == "string" and template:find("SecureHandler") then   -- the template brings it (SecureHandlerTemplates.xml), no frame has it by itself
-    rawset(f, "wrapped", {})
-    rawset(f, "WrapScript", function(self, _, script, body) self.wrapped[script] = body end)
-  end
   if type(template) == "string" and template:find("Secure") then
     assert(not P.combat, "a secure frame cannot be created in combat")
     f.secure = true
     for _, method in ipairs(PROTECTED) do
       local plain = f[method]
       rawset(f, method, function(...)
-        assert(not (P.combat and not M.inSecure), method .. " on a secure frame in combat")
+        assert(not P.combat, method .. " on a secure frame in combat")
         return plain(...)
       end)
     end
@@ -969,53 +909,6 @@ function M.spellbook(open, names)
   PlayerSpellsFrame.SpellBookFrame = _G.MockSpellBook
 end
 
--- /castsequence as the game runs it (Blizzard_ChatFrameBase/Shared/CastSequenceManager.lua):
--- it moves on only when the current entry's spell succeeds (from any key), starts over
--- after its last entry, and resets on a new target (reset=target) or after a fight (reset=combat).
-M.sequences = {}
-local function sequenceEntry(sequence)
-  local e = M.sequences[sequence]
-  if not e then
-    local reset, spells = sequence:match("^reset=([^%s]+)%s*(.*)")
-    if not reset then spells = sequence end
-    e = { index = 1, spells = {}, names = {}, reset = (reset or ""):lower() }
-    for part in (spells .. ","):gmatch("([^,]*),") do
-      local a = part:match("^%s*(.-)%s*$")
-      -- "Name(Rank 1)" is that spell at rank 1: the game casts it and moves on when it goes off
-      if a ~= "" then e.spells[#e.spells + 1] = a:lower():gsub("%(rank %d+%)$", ""); e.names[#e.names + 1] = a:gsub("^!", "") end
-    end
-    M.sequences[sequence] = e
-  end
-  return e
-end
-M.sequenceEntry = sequenceEntry
-function QueryCastSequence(sequence)
-  local e = M.sequences[sequence]
-  if not e then
-    local first = sequenceEntry(sequence).spells[1]
-    M.sequences[sequence] = nil
-    return 1, nil, first
-  end
-  return e.index, nil, e.spells[e.index]
-end
-local function sequenceEvent(event, ...)
-  if event == "UNIT_SPELLCAST_SUCCEEDED" then
-    local unit, _, id = ...
-    local sp = P.spells[id]
-    if unit ~= "player" or not sp then return end
-    for _, e in pairs(M.sequences) do
-      if e.spells[e.index] and e.spells[e.index]:gsub("^!", "") == sp.name:lower() then
-        e.index = e.index == #e.spells and 1 or e.index + 1
-      end
-    end
-  elseif event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_REGEN_ENABLED" then
-    local what = event == "PLAYER_TARGET_CHANGED" and "target" or "combat"
-    for sequence, e in pairs(M.sequences) do
-      if e.reset:find(what, 1, true) then M.sequences[sequence] = nil end
-    end
-  end
-end
-
 function M.fire(event, ...)
   if event == "UNIT_AURA" and P.combat and not M.readable.auras then return M.send(event, SECRET_TEXT, SECRET) end
   if event == "UNIT_COMBAT" then
@@ -1027,7 +920,6 @@ function M.fire(event, ...)
   M.cooldownEvent = nil
 end
 function M.send(event, ...)
-  sequenceEvent(event, ...)
   for _, f in ipairs(M.frames) do
     if (f.events[event] or event == "ADDON_LOADED") and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
   end

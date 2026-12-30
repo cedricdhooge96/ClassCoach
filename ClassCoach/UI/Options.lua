@@ -45,8 +45,6 @@ local function layout()
       choices = function() return { { "off", "None" }, { "click", "Soft click" }, { "ready", "Ready check" } } end },
     { key = "clickable", kind = "check", name = "Click an icon to cast it (before a fight)", default = true,
       tip = "Click an amber icon to cast what fixes it, or the ring to start the pull. In a fight the game does not allow this. Off: the icons let your mouse through." },
-    { key = "smartKey", kind = "check", name = "Smart key: one key walks the coach's plan", default = true,
-      tip = "Each press casts one spell, the next one of the plan. Pick the key on the page \"Start here\"." },
     { key = "drinkAt", kind = "slider", name = "Suggest drinking below", default = 60, min = 20, max = 90, step = 5, unit = "%",
       tip = "With less mana than this before a fight, the coach tells you to drink first." },
     { key = "specChoice", perChar = true, kind = "choice", name = "Profile for this character", default = "auto",

@@ -95,7 +95,6 @@ check("the first time, the setup page opens by itself, once", W.isOpen() and W.c
 check("no other question on top of it", ns.Trace.exportFrame == nil and ns.Trace.consent() == nil)
 check("the window hangs from the top of the screen and ends above the ring", W.frame.point[1] == "TOP" and 768 + W.frame.point[3] - W.frame.height > 240 + 42)
 local start = W.frame.pages.start
-check("setup: the smart key is not picked yet, and it says so", start.smartLine.text == "Not picked yet." and start.listen.label.text == "Press the key you want", start.smartLine.text)
 check("setup: the build you follow and its next talent", start.buildLine.text:find("You follow", 1, true) ~= nil, start.buildLine.text)
 check("setup: the fight spells are not on the bars yet", start.steps[1].line.text == "Not every fight spell is on your bars yet.", start.steps[1].line.text)
 M.P.bars = { false, true }; W.refresh()
@@ -104,35 +103,12 @@ M.P.bars = nil
 press(button("Fill empty buttons")); M.advance(3); tick(ns); start.scripts.OnUpdate(start, 0.6)
 check("setup: filled, and the step is done", start.steps[1].line.text == "Your fight spells are on your bars.", start.steps[1].line.text)
 
--- the smart key is picked in the window: press the button, press the key
-_G.BINDING_NAME_MULTIACTIONBAR1BUTTON2 = "Action Bar 2 Button 2"
+-- the keys pressed while the window is open are for the game, but in a fight nothing about them may change
 local passes = {}
 W.frame.SetPropagateKeyboardInput = function(_, on) passes[#passes + 1] = on end
-press(start.listen)
-check("setup: it waits for a key", W.listening and start.listen.label.text == "Waiting for your key..." and start.smartLine.text:find("Now press the key", 1, true) ~= nil)
-W.frame.scripts.OnKeyDown(W.frame, "LSHIFT")
-check("Shift alone is not a key yet", W.listening == true)
-passes = {}
-M.held = "SHIFT-"
-W.frame.scripts.OnKeyDown(W.frame, "2")
-check("setup: the key is the smart key, and what it did before is named", ns.Smart.key() == "Shift+2" and W.listening == nil
-  and start.smartLine.text == 'Shift+2 is your smart key now. It used to be "Action Bar 2 Button 2", which no longer has this key.', start.smartLine.text)
-check("that key press is not for the game, the next ones are", passes[1] == false and passes[#passes] == false)
-M.advance(0)
-check("...from the next frame on", passes[#passes] == true)
-M.held = nil
-press(start.listen); key("G")
-check("another key: the smart key moves, the old key does again what it did before", ns.Smart.key() == "G" and GetBindingAction("SHIFT-2") == "MULTIACTIONBAR1BUTTON2", tostring(ns.Smart.key()))
-press(start.listen); key("ESCAPE")
-check("Esc stops the waiting, and the window stays", W.listening == nil and W.isOpen() and ns.Smart.key() == "G")
-local bind = SetBindingClick
-SetBindingClick = function() end
-press(start.listen); key("F5")
-check("a key the game does not take is not called bound", start.smartLine.text == "The game does not take F5 as a key. Pick another one.", start.smartLine.text)
-SetBindingClick = bind
-press(start.listen)
+key("W")
+check("a key goes through to the game", W.isOpen() and passes[#passes] == true)
 M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true
-check("a fight starts: it stops waiting, so no key is taken from the game", W.listening == nil)
 passes = {}
 W.frame.scripts.OnKeyDown(W.frame, "ESCAPE")
 check("in a fight the window leaves the keyboard alone", W.isOpen() and #passes == 0)
@@ -152,11 +128,13 @@ check("...without opening it", ns.C.demo == nil and not W.isOpen())
 
 -- where /coach opens
 SlashCmdList.CLASSCOACH("setup")
-key("ESCAPE")
-check("Esc closes it", not W.isOpen())
+passes = {}
+W.frame.scripts.OnKeyDown(W.frame, "ESCAPE")
+check("Esc closes it, and is not for the game", not W.isOpen() and passes[1] == false and passes[#passes] == false)
+M.advance(0)
+check("...the next key is, from the next frame on", passes[#passes] == true)
 SlashCmdList.CLASSCOACH("")
 check("/coach, with the setup done: What to use", W.isOpen() and W.current == "use", tostring(W.current))
-M.P.bindings["CLICK ClassCoachSmartButton:LeftButton"] = nil; M.advance(3)   -- the rest of this file plays without the smart key
 W.show("Look"); W.close()
 SlashCmdList.CLASSCOACH("")
 check("/coach opens it again where you were", W.isOpen() and W.current == "Look" and ClassCoachCharDB.page == "Look")

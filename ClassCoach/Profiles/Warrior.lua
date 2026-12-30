@@ -189,8 +189,6 @@ local function inBattle(s, spells)
   return names and "You need it for " .. names .. "." or "Your first stance. You learn others later."
 end
 
--- `smart`, in all three specs: Heroic Strike takes the rage of better strikes, so it is on the key only until the
--- first of those is learned. Before that the key was empty in a fight.
 local PULL, STRIKE = { "macro:CC Pull", "Charge" }, { "macro:CC Strike", "Heroic Strike" }
 -- Arms and Fury in Defensive Stance: put a shield on and survive.
 local TURTLE = { PULL, { "Shield Block" }, { "Shield Wall" }, { "Revenge" }, { "Disarm" }, { "Taunt" }, { "Rend" }, STRIKE, { "Cleave" },
@@ -419,8 +417,6 @@ ns.RegisterProfile({
     castAt("CC Kick", "Stops the cast of the enemy under your mouse, else of your target. Needs a shield.", "Shield Bash"),
     castAt("CC Taunt", "Brings the enemy under your mouse to you, else your target.", "Taunt"),
   },
-  -- Revenge is always right when it can be pressed at all, so the one key cannot do harm with it.
-  smart = { attack = true, pull = true, combat = { "Revenge", "Overpower", "Heroic Strike" }, skip = { ["Charge"] = true, ["Battle Shout"] = true } },
   bars = {
     react = { { "macro:CC Kick", "Shield Bash" }, { "macro:CC Taunt", "Taunt" }, { "Concussion Blow" }, { "Last Stand" }, { "Shield Wall" }, { "Challenging Shout" },
       { "Reckless Swings" }, { "Intimidating Shout" }, { "Disarm" }, { "Piercing Howl" }, { "item:healingpotion" }, { "racial:react" } },
@@ -552,8 +548,6 @@ ns.RegisterProfile({
   },
 
   macros = { pullMacro(), STRIKE_MACRO, castAt("CC Kick", "Stops the cast of the enemy under your mouse, else of your target. Needs Berserker Stance.", "Pummel") },
-  -- Overpower is always right when it can be pressed; Mortal Strike would leave the key dead until level 40
-  smart = { attack = true, pull = true, combat = { "Overpower", "Heroic Strike" }, skip = { ["Charge"] = true, ["Battle Shout"] = true } },
   bars = {
     react = { { "Hamstring" }, { "macro:CC Kick", "Pummel" }, { "Thunder Clap" }, { "Demoralizing Shout" }, { "Sunder Armor" }, { "Reckless Swings" }, { "Intimidating Shout" },
       { "Retaliation" }, { "Shield Bash" }, { "Piercing Howl" }, { "item:healingpotion" }, { "racial:react" } },
@@ -682,9 +676,6 @@ ns.RegisterProfile({
   },
 
   macros = { pullMacro(), STRIKE_MACRO, castAt("CC Kick", "Stops the cast of the enemy under your mouse, else of your target. Needs Berserker Stance.", "Pummel") },
-  smart = function(s)
-    return { attack = true, pull = true, combat = whirls(s) and "Whirlwind" or { "Overpower", "Heroic Strike" }, skip = { ["Charge"] = true, ["Battle Shout"] = true } }
-  end,
   bars = {
     react = { { "Hamstring" }, { "macro:CC Kick", "Pummel" }, { "Sunder Armor" }, { "Thunder Clap" }, { "Demoralizing Shout" }, { "Piercing Howl" }, { "Intimidating Shout" },
       { "Retaliation" }, { "Shield Bash" }, { "item:healingpotion" }, { "racial:react" } },

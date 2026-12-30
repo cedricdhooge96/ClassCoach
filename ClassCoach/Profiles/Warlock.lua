@@ -142,7 +142,7 @@ local STEP = {
     when = function(s) local have = shards(s) return have ~= nil and have < 2 and nearLevel(s) and dying(s, 5) end,
     why = "Nearly dead: keep this going until it dies and you get a Soul Shard." },
   drain = { spell = "Drain Life", minLevel = 30, when = function(s)
-      -- `exists`: not in the plan of the smart key, which leaves the tap to you
+      -- `exists`: not in the plan for a next pull, which starts with a new round
       return fed(s) or s.target.exists and s:sinceCast("Life Tap") < 12
     end,
     why = "Damage that heals you: it brings back what Life Tap cost." },
@@ -477,13 +477,6 @@ local TIP = {
   end,
 }
 
-local function smart(skip)
-  -- Right only sometimes, with a cooldown the key would stand still on, or with a long channel.
-  local own = { ["Curse of the Elements"] = true, ["Drain Soul"] = true, ["Rain of Fire"] = true, ["Hellfire"] = true, ["Bane of Doom"] = true, ["Fear"] = true }
-  for _, key in ipairs(skip or {}) do own[key] = true end
-  return { pet = true, skip = own }
-end
-
 local MILESTONES = {
   Kit.wandMilestone(),
   { level = 10, text = "Voidwalker quest and a Healthstone", icon = "Interface\\Icons\\Spell_Shadow_SummonVoidWalker",
@@ -619,7 +612,6 @@ ns.RegisterProfile({
   },
 
   macros = macros(function() return { "Bane of Agony", "Corruption", "Shadow Bolt" } end, { AGONY_MACRO }),
-  smart = smart({ "Amplify Curse" }),
   bars = {
     -- Bane of Agony keeps its own button: CC Pull also sends your demon, and a second enemy would
     -- take it off the first.
@@ -752,7 +744,6 @@ ns.RegisterProfile({
   macros = macros(function(s)
     return { took(s, "Demonic Brand", 27) and "Searing Pain" or "Bane of Agony", "Bane of Agony", "Corruption", "Shadow Bolt" }
   end),
-  smart = smart(),
   bars = {
     fight = {
       { "macro:CC Pull", "Shadow Bolt" }, { "macro:CC Wand", "Shoot" }, { "Searing Pain" }, { "Bane of Agony" }, { "Corruption" }, { "Drain Life" },
@@ -896,7 +887,6 @@ ns.RegisterProfile({
     if s:known("Incinerate") then return { "Immolate" } end
     return s.level < 10 and { "Bane of Agony", "Corruption", "Shadow Bolt" } or { "Shadow Bolt" }
   end, { AGONY_MACRO }),
-  smart = smart({ "Conflagrate", "Shadowburn", "Bane of Havoc", "Amplify Curse" }),
   bars = {
     fight = {
       { "macro:CC Pull", "Shadow Bolt" }, { "macro:CC Wand", "Shoot" }, { "Immolate" }, { "Conflagrate" }, { "Shadowburn" }, { "Incinerate", "Shadow Bolt" },

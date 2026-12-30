@@ -1,4 +1,4 @@
--- Shaman: the pull, one shock an enemy, Stormstrike, totems, macros and the smart key; at the end the round
+-- Shaman: the pull, one shock an enemy, Stormstrike, totems, macros; at the end the round
 -- of each spec, played by pressing what the ring says. Also what no class owns yet: bars, supplies, enemy levels, the
 -- journey list and saved settings.
 local T = ...
@@ -350,7 +350,7 @@ check("a buff and a totem cast with an enemy targeted are not 'already cast' on 
 check("...nor counted as an enemy of the fight", ns.C.tracker.fight and not ns.C.tracker.fight.enemies[ns.Tracker.SELF] and ns.C.tracker.fight.targets == 0)
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
 
--- No shield before a pull: the plan, the pull macro and the smart key start with it
+-- No shield before a pull: the plan starts with it
 -- (built out of combat; in a fight a macro cannot check buffs or mana).
 M.P.buffs = { ["Well Fed"] = true }; M.P.totems = { [1] = true, [2] = true }
 M.fire("UNIT_AURA", "player")
@@ -360,7 +360,7 @@ check("no shield: the pull plan starts with Lightning Shield", f.name.text == "L
   f.name.text .. " / " .. nextText(f))
 SlashCmdList.CLASSCOACH("macros")
 local pullMacro = M.macros[GetMacroIndexByName("CC Pull")]
-check("no shield: CC Pull is still only the rank 1 bolt (the shield is on the plan and the smart key)",
+check("no shield: CC Pull is still only the rank 1 bolt (the shield is on the plan)",
   pullMacro and pullMacro.body == "#showtooltip\n/cast Lightning Bolt(Rank 1)", pullMacro and pullMacro.body)
 M.P.buffs["Lightning Shield"] = true; M.fire("UNIT_AURA", "player"); M.advance(1); f = tick(ns)
 SlashCmdList.CLASSCOACH("macros")
@@ -401,8 +401,7 @@ check("no errors after the shield and Restoration checks", errors() == 0, ClassC
 
 ---------------------------------------------------------------------------
 -- Enhancement at 25, mana as it really is (spells cost a share of a small bar):
--- Stormstrike and one Earth Shock after it, the steady loop the guides give;
--- the smart key walks the pull plan out of a fight and is Stormstrike in it.
+-- Stormstrike and one Earth Shock after it, the steady loop the guides give.
 M.player({
   class = "SHAMAN", className = "Shaman", level = 25, mana = 900, maxMana = 900,
   spells = {
@@ -424,18 +423,7 @@ target({ name = "Murloc", level = 24, hostile = true, guid = "Creature-250" })
 M.advance(1); f = tick(ns)
 check("25: the pull plan: totems, the bolt, then Stormstrike", f.name.text == "Strength of Earth Totem"
   and nextText(f) == "Searing Totem > Lightning Bolt", f.name.text .. " / " .. nextText(f))
-SlashCmdList.CLASSCOACH("smart")
-local key = ns.Smart.button
-local ktext = key and key:GetAttribute("cc-text") or ""
-check("25: the smart key walks the pull only out of a fight, and is Stormstrike in one", ktext ==
-  "/startattack [@target,harm,nodead]\n/castsequence [nocombat] reset=target/combat Strength of Earth Totem, Searing Totem, Lightning Bolt(Rank 1), Stormstrike\n/cast [combat] Stormstrike", ktext)
-local _, what = M.press(key)
-check("25: first press out of a fight: the Earth totem", what == "Strength of Earth Totem", tostring(what))
-cast(8160); M.P.totems[2] = true; _, what = M.press(key)
-cast(6363); M.P.totems[1] = true; _, what = M.press(key)
-check("25: then the bolt, at rank 1", what == "Lightning Bolt(Rank 1)", tostring(what))
-cast(403); _, what = M.press(key)
-check("25: pressed again while the bolt flies: Stormstrike, not the totems over again", what == "Stormstrike", tostring(what))
+cast(8160); M.P.totems[2] = true; cast(6363); M.P.totems[1] = true; cast(403)
 M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); M.advance(1.5); f = tick(ns)
 check("25: in the fight: the shock that burns, while it walks to you", f.name.text == "Flame Shock", f.name.text)
 -- the steady loop, with the global cooldown hiding every spell's state right after a cast
@@ -444,28 +432,23 @@ local function press(id)
   if id == 8046 or id == 8052 or id == 8056 then for _, sh in ipairs({ 8046, 8052, 8056 }) do M.P.cooldowns[sh] = M.now + 6 end end
   M.gcdUntil = M.now + 1.5
 end
-local seen, pressed, keyShown = {}, {}, nil
+local seen, pressed = {}, {}
 for _ = 1, 48 do   -- 24 seconds, a tick every half second; press what the ring shows
   M.advance(0.5); f = tick(ns)
   seen[#seen + 1] = f.name.text
   local id = ({ Stormstrike = 17364, ["Earth Shock"] = 8046, ["Flame Shock"] = 8052 })[f.name.text]
-  if id == 17364 then keyShown = f.key.text ~= "" end
   if id and (not M.gcdUntil or M.now >= M.gcdUntil) and not (M.P.cooldowns[id] and M.now < M.P.cooldowns[id]) then
     press(id); pressed[#pressed + 1] = f.name.text
   end
 end
 local changes = 0
 for i = 2, #seen do if seen[i] ~= seen[i - 1] then changes = changes + 1 end end
-check("25: the ring shows the smart key on Stormstrike", keyShown == true)
 check("25: Flame Shock once, then the loop is Stormstrike, Earth Shock, melee", table.concat(pressed, ","):find("^Flame Shock,Stormstrike,Earth Shock,Stormstrike,Earth Shock,Stormstrike,Earth Shock") ~= nil,
   table.concat(pressed, ","))
 check("25: the ring changes only when a press changes the plan (no flicker in the global cooldown)", changes <= #pressed * 2 + 1,
   changes .. " changes for " .. #pressed .. " presses: " .. table.concat(seen, ","))
 check("25: Fire Nova not on one enemy", not table.concat(seen, ","):find("Fire Nova"), table.concat(seen, ","))
-check("25: in the fight the key is Stormstrike, never a totem", select(2, M.press(key)) == "Stormstrike")
--- a second enemy in the fight: the key does not start over at the totems
 target({ name = "Murloc", level = 24, hostile = true, guid = "Creature-251" })
-check("25: an add: the key is still Stormstrike, no totems again", select(2, M.press(key)) == "Stormstrike")
 cast(915)
 M.P.cooldowns[17364] = M.now + 8; M.gcdUntil = nil; M.advance(1); f = tick(ns)
 check("25: two enemies and a Fire totem up, spare mana: Fire Nova can come up", ns.C.lastState:enemies() >= 2, ns.C.lastState:enemies())
@@ -480,9 +463,7 @@ ClassCoachCharDB.specChoice = "auto"
 check("25: no errors", errors() == 0 and ns.C.lastError == nil, (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. tostring(ns.C.lastError))
 
 ---------------------------------------------------------------------------
--- Enhancement at 40 in a group: the tank pulls. Before combat the pull part and
--- the smart key hold only the shield and totems: no shock, no Stormstrike, no
--- Rage of the Farseer (a cooldown spent before the fight, and a pull).
+-- Enhancement at 40: the heal macro.
 M.player({
   class = "SHAMAN", className = "Shaman", level = 40, mana = 1800, maxMana = 1800,
   spells = {
@@ -502,52 +483,6 @@ M.fire("PLAYER_LEVEL_UP", 40); M.fire("SPELLS_CHANGED"); M.fire("UNIT_AURA", "pl
 ClassCoachCharDB.specChoice = "Enhancement"
 target({ name = "Ogre", level = 40, hostile = true, guid = "Creature-400" })
 M.advance(1); tick(ns)
-SlashCmdList.CLASSCOACH("smart 9")
-local key40 = ns.Smart.button
-check("40 alone: the smart key pulls with the bolt", (key40:GetAttribute("cc-text") or ""):find("Lightning Bolt", 1, true) ~= nil, key40:GetAttribute("cc-text"))
--- joining a group between fights: the key on the bar changes by itself, out of combat
-M.P.group = true
-for _ = 1, 3 do M.advance(2.5); tick(ns) end
-local loaded = key40:GetAttribute("cc-text") or ""
-check("40 joins a group: the loaded key no longer casts at the enemy before combat",
-  not (loaded:match("/castsequence %[nocombat%][^\n]*") or ""):find("Lightning Bolt", 1, true)
-  and not (loaded:match("/castsequence %[nocombat%][^\n]*") or ""):find("Stormstrike", 1, true), loaded)
-local s40 = ns.C.lastState
-local names = {}
-for _, st in ipairs(ns.Engine.pullPart(ns.C.profile, ns.Engine.plan(ns.C.profile, s40), s40)) do names[#names + 1] = st.key end
-local pullLine = table.concat(names, ", ")
-local function onEnemy(text)
-  return text:find("Flame Shock", 1, true) or text:find("Stormstrike", 1, true) or text:find("Rage of the Farseer", 1, true)
-    or text:find("Lightning Bolt", 1, true) or text:find("Earth Shock", 1, true)
-end
-check("40 in a group: the pull part is the shield and totems only", pullLine ~= "" and not onEnemy(pullLine), pullLine)
-local built = ns.Engine.smartSteps(ns.C.profile, s40, {})
-local before = (built.macrotext or ""):match("/castsequence %[nocombat%][^\n]*") or ""
-check("40 in a group: the smart key casts nothing on the enemy before combat", not onEnemy(before), tostring(built.macrotext))
-check("40 in a group: no auto attack before combat either", not (built.macrotext or ""):find("/startattack %[@target"), tostring(built.macrotext))
-check("40 in a group: in the fight the key is still Stormstrike", (built.macrotext or ""):find("/cast [combat] Stormstrike", 1, true) ~= nil, tostring(built.macrotext))
-M.P.buffs["Lightning Shield"] = true; M.P.totems = { true, true }; M.fire("UNIT_AURA", "player"); M.advance(1); tick(ns)
-built = ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {})
-check("40 in a group, everything up: the key is Stormstrike in the fight and nothing before it", built.macrotext ~= nil
-  and not onEnemy(built.macrotext:match("/castsequence %[nocombat%][^\n]*") or "") and built.macrotext:find("/cast [combat] Stormstrike", 1, true) ~= nil,
-  tostring(built.macrotext))
-for _ = 1, 3 do M.advance(2.5); tick(ns) end
-ns.C.syncSmart()
-M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); M.advance(1.5); local f40 = tick(ns)
-check("40 in a group, nothing before the pull: in the fight the key casts Stormstrike", select(2, M.press(key40)) == "Stormstrike")
-cast(425336); M.P.cooldowns[425336] = M.now + 180; cast(10447); M.advance(1.5); f40 = tick(ns)
-check("...and the ring shows the key's binding on Stormstrike", f40.name.text == "Stormstrike" and f40.key.text == "9", f40.name.text .. " / " .. f40.key.text)
-M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1); tick(ns)
-M.P.group = nil
--- alone the pull part ends on its spell on the enemy, but never on a cooldown: it would stall the sequence
-M.P.buffs["Lightning Shield"] = nil; M.fire("UNIT_AURA", "player"); M.advance(1); tick(ns)
-names = {}
-local cdSeen = {}
-for _, st in ipairs(ns.Engine.pullPart(ns.C.profile, ns.Engine.plan(ns.C.profile, ns.C.lastState), ns.C.lastState)) do
-  names[#names + 1] = st.key
-  if (ns.C.profile.spells[st.key] or {}).cd then cdSeen[#cdSeen + 1] = st.key end
-end
-check("40 alone: the pull part has no cooldown spell", #cdSeen == 0, table.concat(names, ", "))
 local heal
 for _, m in ipairs(ns.Engine.macros(ns.C.profile, ns.C.lastState)) do if m.name == "CC Heal" then heal = m.body end end
 check("40: CC Heal is the one plain heal on yourself", heal == "#showtooltip\n/cast [@player] Lesser Healing Wave", tostring(heal))
@@ -738,15 +673,7 @@ check("...and no Earth Shock: that is for an enemy that casts", not has(line, "E
 M.P.mana = 100; for _ = 1, 4 do M.advance(1); tick(ns) end
 check("Elemental, mana low: swings", ns.Panel.frame.name.text == "Melee", ns.Panel.frame.name.text)
 over()
-SlashCmdList.CLASSCOACH("smart 9"); M.P.mana = M.P.maxMana; M.advance(3); tick(ns); ns.C.syncSmart()
-check("Elemental: the smart key is Lightning Bolt in a fight, so it never stands still", (ns.Smart.button:GetAttribute("cc-text") or ""):find("/cast [combat] Lightning Bolt", 1, true) ~= nil,
-  ns.Smart.button:GetAttribute("cc-text"))
 noErrors("Elemental 20")
-ns = shaman("Elemental", 5)
-local early = ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).macrotext or ""
-check("Elemental 5: the smart key pulls with the bolt, and then only swings", early:find("Lightning Bolt", 1, true) ~= nil and early:find("/startattack", 1, true) ~= nil
-  and not early:find("/cast [combat]", 1, true), early)
-
 ns = shaman("Elemental", 60, { talents = { ["Call of Flame"] = 3, ["Trial by Fire"] = 2, ["Call of Thunder"] = 1, ["Lightning Mastery"] = 1, ["Water Shield"] = 1 } })
 check("Elemental alone: Stoneskin, since you do not live off swings", use("earth") == "Stoneskin Totem" and use("shield") == "Water Shield")
 target(enemy()); line = play(ns, 20)
@@ -855,8 +782,6 @@ target(nil); noErrors("Restoration 45")
 ns = shaman("Enhancement", 22, { group = true })
 local function planned() local out = {} for _, st in ipairs(ns.Engine.plan(ns.C.profile, ns.C.lastState)) do out[#out + 1] = st.key end return table.concat(out, " > ") end
 check("a group, nobody targeted: one cast for all totems", has(planned(), "Call of the Elements") and not has(planned(), "Strength of Earth Totem") and not has(planned(), "Searing Totem"), planned())
-local smart = ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).macrotext or ""
-check("...the smart key casts it too, before the fight", smart:find("[nocombat]", 1, true) ~= nil and smart:find("Call of the Elements", 1, true) ~= nil and not smart:find("Earth Totem", 1, true), smart)
 cast(id["Call of the Elements"]); M.P.totems = { true, true, true, true }; M.advance(5); tick(ns)
 check("...they stand: no totem in the plan", not planned():find("Totem", 1, true) and not has(planned(), "Call of the Elements"), planned())
 M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); target(enemy({ fighting = true })); M.advance(58); tick(ns)

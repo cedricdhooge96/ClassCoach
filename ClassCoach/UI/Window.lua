@@ -371,7 +371,6 @@ local function barsDone()
   end
   return true
 end
-local function smartKey() return ns.Smart.key() end
 
 -- "Action Bar 2 and Action Bar 3 are off...", or nil.
 local function barsOff()
@@ -407,15 +406,12 @@ local function startPage(content)
     color(s.num, done and C.ok or C.accent)
   end
 
-  add(para(page, 0, 0, "Four steps, once for each character. After that the coach looks after itself.", 12, C.muted), 0, 14)
+  add(para(page, 0, 0, "Three steps, once for each character. After that the coach looks after itself.", 12, C.muted), 0, 14)
   local bars = step("Lay out your action bars",
     "The fight on your main bar, emergencies on Action Bar 2, buffs on Action Bar 3. Fill uses empty buttons only. Undo puts back what a reset replaced.")
   add(button(page, "Fill empty buttons", 0, 0, run("bar"), 144), 30, 0, { frame = true, beside = true })
   add(button(page, "Reset to the coach's layout", 0, 0, run("bar reset"), 196), 182, 0, { frame = true, beside = true })
   add(button(page, "Undo", 0, 0, run("bar undo"), 62), 386, 15, { frame = true })
-  local smart = step("Pick your smart key", "One key for the whole fight: each press casts one spell, the next one the coach shows.")
-  page.smartLine = smart.line
-  page.listen = add(button(page, "", 0, 0, function() Window.listen(not Window.listening) end, 196), 30, 15, { frame = true })
   local build = step("Follow a talent build", "", 15)
   page.buildLine = build.body
   local spot = step("Place the coach", "Drag the ring, under this window, to where you like it, then lock it. The demo plays everything the coach can show.")
@@ -432,10 +428,6 @@ local function startPage(content)
     local laid = ns.C.profile and ns.C.profile.bars and barsDone()
     answer(bars, not off and laid ~= false, off or laid and "Your fight spells are on your bars." or laid == false and "Not every fight spell is on your bars yet."
       or "There is no layout for this class yet.")
-    local key = smartKey()
-    answer(smart, key ~= nil and not Window.listening and Window.keyTook ~= false, Window.listening and "Now press the key. Shift, Ctrl and Alt may go with it. Esc stops."
-      or Window.keySaid or (key and key .. " is your smart key.") or "Not picked yet.")
-    S.set(page.listen.label, Window.listening and "Waiting for your key..." or key and "Pick another key" or "Press the key you want")
     local state = ns.C.talentState
     local text
     if not state then
@@ -618,7 +610,7 @@ local function create()
   -- Esc closes it, out of combat. In a fight the window leaves the keyboard alone.
   S.on(f, "OnKeyDown", function(self, key)
     if InCombatLockdown() then return end
-    if not Window.listening and key ~= "ESCAPE" then
+    if key ~= "ESCAPE" then
       pcall(self.SetPropagateKeyboardInput, self, true)
       return
     end
@@ -626,12 +618,7 @@ local function create()
     -- again, or a fight that starts now would find every key dead.
     pcall(self.SetPropagateKeyboardInput, self, false)
     C_Timer.After(0, function() if not InCombatLockdown() then pcall(self.SetPropagateKeyboardInput, self, true) end end)
-    if not Window.listening then Window.close()
-    elseif key == "ESCAPE" then Window.listen(false)
-    elseif not IsKeyPressIgnoredForBinding(key) then   -- Shift, Ctrl and Alt alone wait for the key they go with
-      Window.keyTook, Window.keySaid = ns.C.bindSmartKey(CreateKeyChordStringUsingMetaKeyState(key))
-      Window.listen(false)
-    end
+    Window.close()
   end)
   f:Hide()
   Window.frame = f
@@ -643,14 +630,6 @@ local function keyboard(on)
   if not f or InCombatLockdown() then return end
   pcall(f.EnableKeyboard, f, on)
   if on then pcall(f.SetPropagateKeyboardInput, f, true) end
-end
-
--- The setup page waits for the key you want as smart key (on = true), or stops waiting.
-function Window.listen(on)
-  if on and InCombatLockdown() then return end
-  Window.listening = on or nil
-  if on then Window.keyTook, Window.keySaid = nil, nil; keyboard(true) end
-  Window.refresh()
 end
 
 function Window.scrollBy(dy)
@@ -680,11 +659,11 @@ function Window.scrollBy(dy)
 end
 
 -- The page /coach opens on: where you were last, on this character. "Start here" only comes back
--- while its first two steps still wait for you.
+-- while your bars still wait for you.
 local function home()
   local last = charDB().page
   if last and last ~= "start" then return last end
-  return barsDone() and smartKey() and "use" or "start"
+  return barsDone() and "use" or "start"
 end
 
 -- Shows a page by id ("start", "use", a section name, "share").
@@ -720,7 +699,7 @@ function Window.show(id)
   for _, p in pairs(f.pages) do
     for _, t in ipairs(p.previews) do if p ~= page then ns.Glow.hide(t.glow) end end
   end
-  Window.current, Window.offset, Window.listening, Window.keyTook, Window.keySaid = info.id, 0, nil, nil, nil
+  Window.current, Window.offset = info.id, 0
   charDB().page = info.id
   refreshPage(page)   -- measures it, so the page has to be shown and current by now
   S.set(f.sub, subtitle())
@@ -736,7 +715,6 @@ end
 function Window.close()
   local f = Window.frame
   if not f then return end
-  Window.listening = nil
   for _, p in pairs(f.pages) do for _, t in ipairs(p.previews) do ns.Glow.hide(t.glow) end end
   f:Hide()
   keyboard(false)
@@ -755,11 +733,7 @@ function Window.refresh()
   if page then refreshPage(page) end
 end
 
--- A fight ending: a window opened during the fight gets its Esc key now. When one starts, the
--- setup page stops waiting for a key; keys pass straight through to the game, and the key
--- script does nothing in combat.
-function Window.combat(inCombat)
-  local f = Window.frame
-  if not f or not f:IsShown() then return end
-  if not inCombat then keyboard(true) elseif Window.listening then Window.listen(false) end
+-- A window opened during a fight gets its Esc key when the fight is over.
+function Window.fightOver()
+  if Window.isOpen() then keyboard(true) end
 end

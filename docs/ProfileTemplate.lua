@@ -99,7 +99,6 @@ ns.RegisterProfile({
       body = function(s) return s:known("Fireball") and "#showtooltip\n/cast " .. s.spells[mainSpell(s)].name or nil end },
     Kit.wandMacro(),
   },
-  smart = { skip = { ["Frost Nova"] = true } },   -- only right when the enemy is next to you: its own key
 
   -- At most twelve entries a bar. The first one of an entry that you can use gets the button.
   bars = {

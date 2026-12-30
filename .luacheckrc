@@ -37,10 +37,10 @@ for _, name in ipairs({
 }) do read_globals[#read_globals + 1] = name end
 
 -- What the addon itself puts in the global table: saved variables, the slash
--- command, the key binding header and the addon compartment's functions.
+-- command and the addon compartment's functions.
 globals = {
   "ClassCoachDB", "ClassCoachCharDB", "ClassCoachTrace", "SlashCmdList",
-  "SLASH_CLASSCOACH1", "SLASH_CLASSCOACH2", "BINDING_HEADER_CLASSCOACH",
+  "SLASH_CLASSCOACH1", "SLASH_CLASSCOACH2",
   "ClassCoach_OnAddonCompartmentClick", "ClassCoach_OnAddonCompartmentEnter", "ClassCoach_OnAddonCompartmentLeave",
 }
 

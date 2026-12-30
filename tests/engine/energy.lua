@@ -80,14 +80,6 @@ M.fire("UNIT_COMBAT", "target", "DODGE"); M.advance(0.2); look(ns)
 check("...taken back when it missed", s():comboPoints() == 0, s():comboPoints())
 ns.C.profile.spells["Cheap Shot"].builds, M.P.tree = before, nil
 
--- The smart key's swings: one from hiding shows you to the enemy
-local function key(smart)
-  return ns.Engine.smartSteps(setmetatable({ smart = smart }, { __index = ns.C.profile }), s(), {}).macrotext or ""
-end
-check("the smart key does not swing from hiding", key({ attack = true }):find("/startattack [nostealth,@target,harm,nodead]", 1, true) ~= nil, key({ attack = true }))
-check("...nor the one that only pulls", key({ attack = true, pull = true, combat = "Sinister Strike" }):find("/startattack [nostealth,@target,harm,nodead]", 1, true) ~= nil,
-  key({ attack = true, pull = true, combat = "Sinister Strike" }))
-
 -- Another enemy has no points on it
 M.P.target.points = 0
 target(enemy()); look(ns)

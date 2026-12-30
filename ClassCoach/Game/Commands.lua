@@ -1,4 +1,4 @@
--- /coach, the reports for a mistake in the addon, the smart key's binding, and the minimap's addon menu.
+-- /coach, the reports for a mistake in the addon, and the minimap's addon menu.
 local _, ns = ...
 local C, API, Engine, Profiles, say, safely = ns.C, ns.API, ns.Engine, ns.Profiles, ns.say, ns.safely
 
@@ -119,9 +119,6 @@ local function checkLines(quiet)
   table.sort(durations)
   add("damage over time: %s", table.concat(durations, ", "))
   add("built-in rotation assistant on this client: %s", tostring(C_AssistedCombat ~= nil))
-  local st = ns.Smart.status()
-  add("smart key: button %s, %s steps, at step %s (%s), key %s, wand written as %s", tostring(ns.Smart.button ~= nil), st.count,
-    tostring(st.step), tostring(st.nextLabel), tostring(st.keys.next), tostring(API.shootText()))
   add("global cooldown readable: %s", tostring(API.gcdReadable()))
   for _, line in ipairs(C.barLines(API.barState())) do add("bars: %s", line) end
   add("bars seen to leave the screen this session: %d", C.barsLost or 0)
@@ -174,7 +171,6 @@ local function errorLines(most)
   if C.lastError then add("last refresh error: ", tostring(C.lastError)) end
   if C.refused and #C.refused > 0 then add("events the game refused: ", table.concat(C.refused, ", ")) end
   if C.blocked then add("blocked actions: ", table.concat(C.blocked, " | ")) end
-  if ns.Smart.error then add("smart key: ", tostring(ns.Smart.error)) end
   if C.macrosPaused then add("automatic macro updates are paused until /reload") end
   if C.barPaused then add("automatic bar filling is paused until /reload") end
   return out
@@ -194,28 +190,6 @@ local function reportText()
   part("when the bars went", C.barsGone and C.barLines(C.barsGone) or { "they did not" })
   part("debug trace", { ns.Trace.status() })
   return table.concat(out, "\n")
-end
-
--- Puts the smart key on a key. Returns whether the game took it, and what to tell the player: also
--- what the key did before, so a button that lost its key is no surprise. Without a plan no key is
--- taken from the player: it would do nothing.
-local NO_PLAN = "There is no plan to put on the smart key yet for this class and level."
-function C.bindSmartKey(key)
-  if API.inCombat() then return false, "The smart key can only be set up out of combat." end
-  local name, before = ns.Smart.pretty(key), API.plain(API.try(GetBindingAction, key))
-  local does = type(before) == "string" and before ~= "" and tostring(API.plain(API.try(GetBindingName, before)) or before)
-  if does and not ns.Smart.mayTake(before) then return false, ("%s is your key for \"%s\", which you cannot do without. Pick another one."):format(name, does) end
-  ClassCoachDB.smartKey, C.smartWanted = true, true
-  C.syncMacros(false)   -- it uses a few CC macros (wand, demon, attack)
-  if not C.syncSmart() then return false, "The smart key could not be set up on this client. /coach debug makes a report." end
-  if #ns.Smart.describe() == 0 then return false, NO_PLAN end
-  local bound, dead = ns.Smart.bind(key)
-  if not bound then return false, "The game does not take " .. name .. " as a key. Pick another one." end
-  local said = name .. " is your smart key now."
-  if does and not before:find(ns.Smart.NAME, 1, true) then
-    said = ("%s It used to be \"%s\", which no longer has this key."):format(said, does)
-  end
-  return true, said .. ns.Smart.deadKeys(dead)
 end
 
 -- The settings are ClassCoach's own window (UI/Window.lua). The addon never
@@ -260,26 +234,6 @@ COMMANDS = {
   { "legacy",
     help = "/coach legacy - your Legacy points: which perk to take next, and why",
     run = function() ns.Window.show("legacy") end },
-  { "smart",
-    help = "/coach smart 1 - one key for the whole fight, here on 1. Any key works",
-    run = function(arg)
-      local key = arg:match("^next%s+(%S+)$") or arg:match("^%S+$")   -- "next": how it was written while there were two keys
-      if API.inCombat() then say("The smart key can only be set up out of combat.") return end
-      if key then
-        local taken, said = C.bindSmartKey(key:upper())
-        say(said)
-        if not taken then return end
-      else
-        C.smartWanted = true
-        C.syncMacros(false)
-        C.syncSmart()
-      end
-      local steps = ns.Smart.describe()
-      if #steps == 0 then say(NO_PLAN) return end
-      say("Smart key steps: " .. table.concat(steps, ", ") .. ".")
-      say("It only moves on when a spell really went off: out of range or not ready, press it again. It starts over on a new target and after a fight.")
-      say(ns.Smart.key() and ("Key: %s."):format(ns.Smart.key()) or "No key yet: type /coach smart 1, or any other key.")
-    end },
   { "bar",
     help = "/coach bar - puts your spells on empty buttons of your action bars",
     run = function(arg)
@@ -359,6 +313,7 @@ COMMANDS = {
         help = "1. Open this address in your browser and make a new issue.  2. Press Ctrl+C here and paste it there, with a line on what went wrong. Player names are not in it." })
     end },
   { "help", "?", run = printHelp },
+  { "smart", run = function() say("The smart key is gone. Press what the ring shows: /coach bar puts those spells on your action bars.") end },
 
   { "set",
     run = function(arg)

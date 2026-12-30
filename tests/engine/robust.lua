@@ -77,13 +77,13 @@ EditMacro = realEdit; ClassCoachCharDB.kill = nil
 M.P.target = { name = "Wolf", level = 12, hostile = true, guid = "Creature-1" }; M.fire("PLAYER_TARGET_CHANGED")
 M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true
 local touched = 0
-for _, name in ipairs({ "EditMacro", "CreateMacro", "PlaceAction", "SetBinding", "SetBindingClick" }) do
+for _, name in ipairs({ "EditMacro", "CreateMacro", "PlaceAction", "SetBinding" }) do
   local real = _G[name]
   _G[name] = function(...) touched = touched + 1; return real(...) end
 end
 local realPage = C_ActionBar.SetActionBarPage
 C_ActionBar.SetActionBarPage = function(...) touched = touched + 1; return realPage(...) end
-for _, cmd in ipairs({ "macros", "bar", "bar replace", "smart", "smart next 1", "pages", "reset", "set scale 1.2", "check", "errors", "last" }) do
+for _, cmd in ipairs({ "macros", "bar", "bar replace", "smart", "pages", "reset", "set scale 1.2", "check", "errors", "last" }) do
   guarded("/coach " .. cmd, SlashCmdList.CLASSCOACH, cmd)
 end
 for _, e in ipairs({ "SPELLS_CHANGED", "ACTIONBAR_SLOT_CHANGED", "BAG_UPDATE_DELAYED", "UPDATE_BINDINGS", "PLAYER_EQUIPMENT_CHANGED" }) do
@@ -97,7 +97,7 @@ ClassCoachDB.autoBar = false
 
 -- 4. Commands with nonsense
 for _, cmd in ipairs({ "", " ", "set", "set nothing 1", "set scale banana", "set opacity -5", "spec", "spec Nope", "bar what",
-  "smart next", "smart nope F1", "journey", "errors on", "errors off", "%s%d%%", string.rep("x", 5000) }) do
+  "smart nope F1", "journey", "errors on", "errors off", "%s%d%%", string.rep("x", 5000) }) do
   guarded("/coach " .. cmd:sub(1, 20), SlashCmdList.CLASSCOACH, cmd)
 end
 guarded("/coach nil", SlashCmdList.CLASSCOACH, nil)
@@ -169,7 +169,7 @@ end
 table.sort(EVENTS)
 check("the storm knows the addon's events", listed.SPELL_UPDATE_COOLDOWN and listed.PLAYER_TOTEM_UPDATE and listed.PLAYER_LOGOUT and #EVENTS > 25, #EVENTS)
 local ARGS = { nil, SECRET, M.SECRETS.string, M.SECRETS.boolean, "player", "target", "RESIST", "IMMUNE", 980, 172, 5019, -1, 0 / 0, {}, true, "ClassCoach", 13, 60, 999 }
-local COMMANDS = { "macros", "bar", "bar replace", "bar preview", "smart", "smart next 1", "pages", "reset", "check", "errors", "last",
+local COMMANDS = { "macros", "bar", "bar replace", "bar preview", "pages", "reset", "check", "errors", "last",
   "set compact", "set scale 1.3", "spec auto", "hide", "show", "use", "debug", "demo", "bar reset", "bar undo", "build", "build 2", "professions",
   "bars", "layout", "setup", "share", "legacy", "trace export", "talents", "smart 1" }
 local began, steps = os.clock(), 0
@@ -240,8 +240,7 @@ check("and nothing escaped at any point", escaped == 0, escaped)
 -- 9. Good neighbour: no stray global names that could collide with the game or another addon
 local stray = {}
 for k in pairs(_G) do
-  if not before[k] and type(k) == "string" and not (k:match("^ClassCoach") or k:match("^SLASH_CLASSCOACH")
-    or k:match("^BINDING_[A-Z]+_CLASSCOACH") or k:match("^BINDING_NAME_CLICK ClassCoach")) then
+  if not before[k] and type(k) == "string" and not (k:match("^ClassCoach") or k:match("^SLASH_CLASSCOACH")) then
     stray[#stray + 1] = k
   end
 end

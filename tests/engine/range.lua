@@ -56,7 +56,7 @@ e = at(40, { elite = true }); target(e); D.look(ns, 1); D.pull(); f = D.look(ns,
 check("a word in `priority`, with its own text also from far away", f.name.text == "Other enemy" and f.why.text == "Press Tab.", f.name.text .. ": " .. f.why.text)
 check("...it ends the plan", #ns.C.lastView.chain == 1, #ns.C.lastView.chain)
 D.leave(); ns.C.profile.priority[2].when = function() return true end; f = D.look(ns)
-check("...and is in no plan, nor on the smart key", T.nextText(f):find("Burn", 1, true) ~= nil and #ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).entries > 2, T.nextText(f))
+check("...and is in no plan", T.nextText(f):find("Burn", 1, true) ~= nil, T.nextText(f))
 table.remove(ns.C.profile.priority, 2)
 
 -- 2b. A bow does not shoot at what stands next to you: "closer" would be the wrong way
@@ -78,15 +78,14 @@ D.leave(); target(at(18)); f = D.look(ns, 1)
 check("...also before the pull", f.name.text == "Other enemy" and f.why.text == "Your swings cost nothing.", f.why.text)
 word.label, word.stay = "Melee", nil; target(nil)
 
--- 3. The smart key cannot skip a step
+-- 3. A strike that does not reach, and nothing else that does
 ns = D.login("Blade")
-M.P.bindings["CLICK ClassCoachSmartButton:LeftButton"] = "7"; SlashCmdList.CLASSCOACH("smart"); D.look(ns, 5); D.look(ns, 5); D.look(ns, 5)
-e = at(3); target(e); D.look(ns, 1); D.pull(); M.press(ns.Smart.button); D.go("Jolt"); f = D.look(ns, 1.6)
-check("the key is at Cut, and so is the ring", f.name.text == "Cut" and ns.C.lastView.followsKey == true, f.name.text)
+e = at(3); target(e); D.look(ns, 1); D.pull(); D.go("Jolt"); f = D.look(ns, 1.6)
+check("next to it: Cut", f.name.text == "Cut", f.name.text)
 e.yards, e.inMelee = 18, false; f = D.look(ns, 3)
-check("Cut does not reach: the ring says so with the key's step", f.name.text == "Cut" and f.why.text == CLOSER("Cut"), f.name.text .. ": " .. f.why.text)
+check("Cut does not reach: the ring says so", f.name.text == "Cut" and f.why.text == CLOSER("Cut"), f.name.text .. ": " .. f.why.text)
 D.look(ns, 2); f = D.look(ns, 1.6)
-check("Jolt is back and reaches: it has its own key", f.name.text == "Jolt" and ns.C.lastView.followsKey == false, f.name.text)
+check("Jolt is back and reaches", f.name.text == "Jolt", f.name.text)
 D.leave()
 
 -- 4. In a group the tank comes first

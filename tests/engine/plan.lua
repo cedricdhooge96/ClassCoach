@@ -1,4 +1,4 @@
--- The plan: what the ring shows after the first step, and the fixed list on the smart key.
+-- The plan: what the ring shows after the first step.
 -- Played with a class that does not exist (duelist.lua).
 local T = ...
 local M = T.M
@@ -7,20 +7,20 @@ local D = T.duel
 
 local function key(ns)
   local names = {}
-  for _, e in ipairs(ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).entries) do names[#names + 1] = e.key end
+  for _, e in ipairs(ns.Engine.plan(ns.C.profile, ns.C.lastState)) do names[#names + 1] = e.key end
   return table.concat(names, " ")
 end
 
 -- 1. The same spell twice in a row is not the end of the plan
 local ns = D.login("Archer", { "Dart", "Shoot" })
-check("a spell cast twice, then the wand: all of it on the key", key(ns) == "Dart Dart Shoot", key(ns))
+check("a spell cast twice, then the wand", key(ns) == "Dart Shoot", key(ns))
 target(D.enemy()); D.look(ns, 1); D.pull(); local f = D.look(ns)
 check("the ring shows what follows the two", f.name.text == "Dart" and nextText(f) == "Shoot in 3s", f.name.text .. " / " .. nextText(f))
 D.leave()
 
 -- a spell with no end of its own: a few times, and never more than one look ahead for the ring
 table.insert(ns.C.profile.priority, 1, { spell = "Dart", why = "Always Dart." })
-check("a spell you cast for ever: a few times, so the key goes on with it", key(ns) == "Dart Dart Dart Dart", key(ns))
+check("a spell you cast for ever ends the plan", key(ns) == "Dart", key(ns))
 target(D.enemy()); D.look(ns, 1); D.pull(); f = D.look(ns)
 check("the ring shows it once", f.name.text == "Dart" and nextText(f) == "", nextText(f))
 table.remove(ns.C.profile.priority, 1); D.leave()
@@ -64,37 +64,18 @@ check("in the fight the dear one, with its own key", f.name.text == "Jolt" and f
 D.leave()
 ns.C.profile.opener[2].rank, M.P.unusable = nil, nil
 
--- 4. A buff cast with its own key: the smart key still holds it, the ring does not ask for it again
+-- 4. A buff on yourself that you just cast
 ns = D.login("Blade"); M.P.buffs = {}; M.fire("UNIT_AURA", "player")
-M.P.bindings["CLICK ClassCoachSmartButton:LeftButton"] = "7"; SlashCmdList.CLASSCOACH("smart"); D.look(ns, 5); D.look(ns, 5); D.look(ns, 5)
 target(D.enemy()); f = D.look(ns, 1)
-check("the ring and the key start with Guard", f.name.text == "Guard" and ns.Smart.steps[1].key == "Guard" and ns.C.lastView.followsKey == true, f.name.text)
+check("the ring starts with Guard", f.name.text == "Guard", f.name.text)
 D.go("Guard"); M.P.buffs = { Guard = true }; M.fire("UNIT_AURA", "player"); f = D.look(ns, 1.6)
-check("Guard is on: the ring goes on, though the key is still at Guard", f.name.text == "Jolt", f.name.text)
-target(nil)
-
--- 4b. The key stands further on (you pressed it before you picked this enemy): not from there
-local steps, own, followed = ns.Smart.steps, ns.Engine.chain(ns.C.profile, ns.C.lastState, 3), 0
-target(D.enemy()); D.look(ns, 1)
-for at = 2, #steps do
-  if select(2, ns.Engine.followKey(ns.C.profile, ns.C.lastState, own, steps, at, false, 3)) then
-    followed = followed + 1
-    check("an enemy you did not touch yet, the key at step " .. at .. ": the coach's own steps", not select(2, ns.Engine.followKey(ns.C.profile, ns.C.lastState, own, steps, at, true, 3)))
-  end
-end
-check("(there is such a step)", followed > 0, #steps)
+check("Guard is on: the ring goes on", f.name.text == "Jolt", f.name.text)
 target(nil)
 
 -- 4c. What does not fit in a macro is not written
 local profile, real = ns.C.profile, ns.C.lastState
 local function macros(length) return ns.Engine.macros(setmetatable({ macros = { { name = "CC Long", body = ("x"):rep(length) } } }, { __index = profile }), real) end
 check("a macro of 255 letters is made, one of 256 is left out", macros(255)[1].name == "CC Long" and (macros(256)[1] or {}).name ~= "CC Long")
-local long = {}
-for name, sp in pairs(real.spells) do long[name] = setmetatable({ name = name .. (" of the Very Long Name"):rep(4) }, { __index = sp }) end
-local puller = setmetatable({ smart = { pull = true, attack = true, combat = "Cut" } }, { __index = profile })
-check("a smart key that walks the pull", ns.Engine.smartSteps(puller, real, {}).macrotext ~= nil)
-local tooLong = ns.Engine.smartSteps(puller, setmetatable({ spells = long, buffs = {} }, { __index = real }), {})
-check("...too long for the game: no key, not half a one", tooLong.macrotext == nil and #tooLong.entries == 0, tooLong.macrotext and #tooLong.macrotext)
 
 -- 4d. Mana comes back five seconds after your last spell, not before
 ns = D.login("Archer", { "Burn", "Blast", "Shoot" }); target(D.enemy({ elite = true })); D.look(ns, 1); D.pull(); D.go("Burn"); D.go("Blast"); D.look(ns, 5)

@@ -32,7 +32,6 @@ for _, list in ipairs({ "priority", "opener", "filler", "support", "checklist" }
 end
 for _, choice in ipairs(profile.choices) do for _, field in ipairs({ "pick", "also", "friend", "note" }) do watch(choice, field, "choice " .. choice.id) end end
 for key, spell in pairs(profile.spells) do for _, field in ipairs({ "cdTime", "debuff", "mark", "buff", "hot" }) do watch(spell, field, key) end end
-watch(profile, "smart", "the profile")
 for i, want in ipairs(profile.supplies or {}) do for _, field in ipairs({ "item", "items", "name", "when" }) do watch(want, field, "supplies " .. i) end end
 
 local hasWand, hasPet = profile.spells["Shoot"] ~= nil, false
@@ -119,53 +118,6 @@ local function look(level, opts, spells, where)
   return f
 end
 
--- The smart key at every level: one /castsequence of spells you know, in the coach's
--- order, that fits one macro; it never ends on a spell you should not keep casting.
-local smartSeen = {}
-local function smartKey(level, opts, spells)
-  local s = ns.C.lastState
-  local made = {}
-  for _, m in ipairs(ns.Engine.macros(profile, s)) do made[m.name] = true end
-  if offersPull then check(("%s L%d: the pull macro fits the game's 255 characters"):format(SPEC, level), made["CC Pull"] == true or walksIn(level)) end
-  for _, shoot in ipairs({ "!Shoot", "Shoot" }) do   -- as this client writes a wand that keeps firing, or not
-    local built = ns.Engine.smartSteps(profile, s, { shoot = shoot })
-    local steps = built.entries
-    local tag = ("%s L%d smart key, %s, wand=%s pet=%s"):format(SPEC, level, shoot, tostring(opts.wand), tostring(opts.pet))
-    local names = {}
-    for i, st in ipairs(steps) do
-      names[i] = st.text
-      local known = false
-      for _, sp in pairs(spells) do if sp.name == st.label then known = true end end
-      check(tag .. ": step " .. i .. " is a spell you know", known, st.label)
-    end
-    local line = table.concat(names, " > ")
-    for field in pairs(ns.Engine.smartOf(profile, s)) do check(tag .. ": smart has a field " .. field, ns.Profiles.fields.smart[field]) end
-    if built.macrotext then
-      check(tag .. ": it fits one macro", #built.macrotext <= 255, #built.macrotext .. " " .. built.macrotext)
-      check(tag .. ": the coach reads the same sequence the key runs", not built.sequence or built.macrotext:find("/castsequence " .. built.sequence, 1, true) ~= nil
-        or built.macrotext:find("/castsequence [" .. (built.waits and "combat" or "nocombat") .. "] " .. built.sequence, 1, true) ~= nil, built.macrotext)
-      if built.combat then
-        -- a key that only walks the pull out of a fight: in a fight one spell, never a totem or a buff
-        check(tag .. ": in a fight the key casts one spell that is not a totem or a buff", not ns.Engine.quiet(profile, built.combat.key)
-          and (not built.sequence or built.macrotext:find("/cast [combat] " .. built.combat.text, 1, true) ~= nil), built.macrotext)
-      end
-    end
-    local last = steps[#steps]
-    if last and #steps > 1 then
-      local meta = profile.spells[last.key]
-      check(tag .. ": it does not end on a damage-over-time spell", not (meta and meta.debuff), line)
-      if opts.wand and not built.combat then
-        local run, longest = 1, 1
-        for i = 2, #steps do run = steps[i].key == steps[i - 1].key and run + 1 or 1; longest = math.max(longest, run) end
-        -- four in a row: a spell with no end of its own (Drain Life), which leaves no time for the wand
-        check(tag .. ": with a wand the key holds the wand", line:find("Shoot", 1, true) ~= nil or longest >= 4, line)
-      end
-    end
-    if next(spells) and opts.wand then check(tag .. ": it has steps", #steps >= 1, line) end
-    smartSeen[line] = smartSeen[line] or level
-  end
-end
-
 -- The bars at every level: what you know sits side by side from button 1, and
 -- the fixed-buttons setting shows the same entries in the same order, each on its own button.
 local function barLayout(level, spells)
@@ -199,10 +151,11 @@ local function macroRules(level, opts, variant)
   local s = ns.C.lastState
   local tag = ("%s L%d wand=%s pet=%s mana=%d %s"):format(SPEC, level, tostring(opts.wand), tostring(opts.pet), opts.mana, variant)
   local pull
-  for _, m in ipairs(ns.Engine.macros(profile, s)) do
+  for _, m in ipairs(ns.Engine.macros(profile, s)) do   -- one that is too long for the game is not among them
     check(tag .. ": " .. m.name .. " has no modifier clause", not m.body:find("[mod", 1, true) and not m.body:find("[nomod", 1, true), m.body)
     if m.name == "CC Pull" then pull = m.body end
   end
+  if offersPull then check(tag .. ": there is a pull macro", pull ~= nil or walksIn(level)) end
   if pull then check(tag .. ": CC Pull is no cast sequence", not pull:find("/castsequence", 1, true), pull) end
   -- a retired macro (keepOnly) is only ever rewritten where the player still has one
   if variant == "solo" and opts.mana == 300 then
@@ -214,39 +167,6 @@ local function macroRules(level, opts, variant)
   local key = ("%d %s %s"):format(level, tostring(opts.wand), tostring(opts.pet))
   if pullBody[key] == nil then pullBody[key] = pull or false
   else check(tag .. ": CC Pull is the same at full mana, low mana and in a group", pullBody[key] == (pull or false), tostring(pull) .. " / " .. tostring(pullBody[key])) end
-  -- the pull part: never a cooldown spell, and in a group nothing on the enemy
-  for _, st in ipairs(ns.Engine.pullPart(profile, ns.Engine.plan(profile, s), s)) do
-    local meta = profile.spells[st.key]
-    check(tag .. ": the pull part holds no cooldown spell", not (meta and meta.cd), st.key)
-    if s.inGroup and not ns.Engine.pullsHere(profile, s) then check(tag .. ": in a group the pull part holds no step on the enemy", ns.Engine.quiet(profile, st.key), st.key) end
-  end
-  -- the smart key's /castsequence: a cooldown spell would stall it until ready
-  local built = ns.Engine.smartSteps(profile, s, { shoot = "!Shoot" })
-  -- Only the key that walks the pull (profile.smart.pull) is held to this. Its last
-  -- step may be the fight spell: [nocombat] never casts it, it parks the sequence
-  -- so a second press while the bolt flies does not start over at the totems.
-  -- The fight-long key (the other profiles) still holds Mind Blast, Judgement,
-  -- Fire Blast and the like: dropping them left the Paladin's key swapping Seals
-  -- on every press, so that needs a design decision, not a filter.
-  local waits = not ns.Engine.pullsHere(profile, s)
-  if waits and built.macrotext then
-    for line in built.macrotext:gmatch("[^\n]+") do
-      local harmless = line:find("^/castsequence") ~= nil
-      for _, e in ipairs(built.entries) do
-        if not ns.Engine.quiet(profile, e.key) then harmless = false end
-      end
-      check(tag .. ": in a group the smart key does nothing to the enemy before the fight", harmless or line:find("[combat", 1, true) ~= nil, line)
-    end
-  end
-  local walksPull = ns.Engine.smartOf(profile, s).pull
-  for i, e in ipairs(walksPull and built.entries or {}) do
-    local meta = profile.spells[e.key]
-    local parks = i == #built.entries and built.combat and e.key == built.combat.key
-    check(tag .. ": the pull key's sequence holds no cooldown spell", parks or not (meta and meta.cd), e.key .. " in " .. tostring(built.sequence))
-    if waits then
-      check(tag .. ": in a group the smart key casts nothing on the enemy before the fight", ns.Engine.quiet(profile, e.key), e.key)
-    end
-  end
 end
 
 -- What the ring names must be somewhere you can press it: on the bar plan, or cast by
@@ -320,7 +240,7 @@ local function play(level)
         local spells = setup(level, opts)
         ringNamed = {}
         local f = look(level, opts, spells, "idle")
-        if mana == 300 then smartKey(level, opts, spells); barLayout(level, spells); choicesHold(level) end
+        if mana == 300 then barLayout(level, spells); choicesHold(level) end
         macroRules(level, opts, "solo")
         if mana == 300 then
           M.P.group = true; tick(ns)
@@ -367,10 +287,6 @@ for i, build in ipairs(builds) do
 end
 check("no errors logged", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
 if os.getenv("SWEEP_PRINT") == "yes" then
-  local lines = {}
-  for line, level in pairs(smartSeen) do lines[#lines + 1] = ("%s smart L%02d+  %s"):format(SPEC, level, line) end
-  table.sort(lines)
-  for _, l in ipairs(lines) do print_real(l) end
   local last = {}
   for _, l in ipairs(samples) do
     local variant, body = l:sub(5, 26), l:sub(27)

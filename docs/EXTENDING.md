@@ -33,7 +33,7 @@ A profile never calls the game: it reads `s` (below). Many values are hidden in 
 | `mana` | `{ low = 25, medium = 55 }`: under this many % the level is low or medium |
 | `restHint`, `restFix` | the hint at low mana, before a pull and in the report after a fight; the spell that gives mana back without a drink (`"Life Tap"`) |
 | `conjure` | `{ drink = "Conjure Water", food = "Conjure Food" }`: spells instead of a shop |
-| `advice`, `tips`, `macros`, `smart`, `bars`, `supplies`, `milestones` | below |
+| `advice`, `tips`, `macros`, `bars`, `supplies`, `milestones` | below |
 
 What the trainer teaches at each level, whether to buy mana potions, and which Legacy perk comes next (`Data/Legacy.lua`), the engine works out itself.
 
@@ -85,7 +85,7 @@ fixed at the moment of the cast, with the combo points you had. All timers are c
 - `priority`: in the fight. The first entry that fits is on the ring.
 - `filler`: when nothing in `priority` fits. `{ label = "Melee", why = "..." }` is no spell but a word on the ring (`icon` is its picture).
   In `priority` a word is for something that goes before the next spell: `{ label = "Other enemy", when = ..., why = "Press Tab ..." }`. What comes after it is not
-  known, so it ends the plan, and it is never in the smart key. Give it a `when`, or nothing after it is ever shown.
+  known, so it ends the plan. Give it a `when`, or nothing after it is ever shown.
 - `support`: with a friendly player targeted. A spell with `buff` or `one` in it is one on yourself (Water Shield), unless a choice with `friend` has it.
 
 | Entry field | Meaning |
@@ -104,7 +104,7 @@ fixed at the moment of the cast, with the combo points you had. All timers are c
 
 Known, ready and affordable are checked for you. So are these, so do not write them:
 
-- In a group the tank pulls: the others see "let the tank hit it first", and their smart key waits. Ask
+- In a group the tank pulls: the others see "let the tank hit it first". Ask
   `ns.Engine.pullsHere(profile, s)` when you mean "I start this fight", not `s.inGroup`.
 - Nobody targeted in a fight: only steps on yourself, else "Pick an enemy". A healer in a group keeps his `filler`.
 - Too far away: the step stays, with "Step closer". Only a strike gives way to an entry that does reach. Too close for a bow is said
@@ -324,31 +324,17 @@ In a stance, a form and stealth the game shows another main bar. Name every one 
 when two hold the same: each has to be filled. `/coach bar` fills the one you see and says which are left. A Moonkin keeps the normal bar. Every spell the ring can name needs a button; a
 stance or form has one on the game's own stance bar, Stealth and Prowl need an entry.
 
-## Macros and the smart key
+## Macros
 
 ```lua
 macros = {
   { name = "CC Pull", about = "Starts the fight from far away.",
     body = function(s) return s:known("Frostbolt") and "#showtooltip\n/cast " .. s.spells["Frostbolt"].name or nil end },
 },
-smart = { attack = true, pull = true, combat = { "Revenge", "Heroic Strike" }, skip = { ["Charge"] = true } },
 ```
 
 A macro holds 255 letters, does the same on every press and in every fight, and has no Shift or Ctrl variants. `keepOnly = true`: a macro that
 went away; a copy the player still has is rewritten, none is made.
-
-The smart key is one key for a whole fight: a list of casts, made from the plan. The game walks it one by one and stands still on a spell that cannot be cast. So:
-
-- `skip` holds spells with their own key: what is right only sometimes, and what works only outside a fight (`Charge`).
-- `pull = true, combat = "Sinister Strike"`: before the fight the key walks the pull, in the fight it casts that one spell. The right form for melee classes.
-  `combat` may be a list: the first spell you know, so that the key is not empty before the best one is learned. Or a `function(s)` that gives either.
-- `with = "Judgement"`: goes off with the same press as `combat`. Only a spell that takes no time (`offGcd`) and is right whenever it is ready.
-- `pet = true` sends the pet with every press, `attack = true` starts your swings (not from stealth). `attack = "Auto Shot"` starts your shots, and
-  a second press does not stop them: for a key without `pull`.
-- `smart` itself may be a `function(s)`, for a spec that shoots at one level and strikes at another. The key is loaded between fights, never in one: go by
-  your level, spells, talents and group, not by the enemy.
-
-Forms, stealth and strikes from stealth are left out by the engine.
 
 ## Supplies, milestones
 

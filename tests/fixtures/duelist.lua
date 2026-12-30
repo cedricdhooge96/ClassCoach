@@ -35,7 +35,6 @@ ns.RegisterProfile({
     { spell = "Guard", when = function(s) return s:buff("Guard") == false end, why = "Guard first." },
     { spell = "Jolt", why = "Pull with Jolt." },
   },
-  smart = { attack = true },
 })
 
 ns.RegisterProfile({
@@ -51,7 +50,6 @@ ns.RegisterProfile({
   },
   filler = Kit.wandFiller("Dart", "Wand: free damage."),
   opener = { { spell = "Dart", why = "Pull with Dart." } },
-  smart = { pet = true },
 })
 
 ns.RegisterProfile({

@@ -131,7 +131,6 @@ SlashCmdList.CLASSCOACH("bar reset"); M.advance(3); tick(ns)
 check("a reset of this stance leaves the other one alone", T.barRow(73) == table.concat({ id["Charge"], id["Rend"], id["Overpower"], id["Execute"], id["Heroic Strike"], id["Thunder Clap"], id["Sunder Armor"] }, " ") and M.P.actions[85] == id["Taunt"], T.barRow(73))
 check("a stance you only have on the game's stance bar has the key of that one", ns.C.keys["Defensive Stance"] ~= nil and ns.C.slots["Defensive Stance"] == "StanceButton2"
   and ns.API.barButton("StanceButton2") == _G.StanceButton2, tostring(ns.C.keys["Defensive Stance"]))
-check("the smart key holds no stance", (ns.Engine.smartSteps(ns.C.profile, s(), {}).sequence or ""):find("Stance") == nil)
 
 -- What the client says about all this, for a player's report
 M.printed = {}

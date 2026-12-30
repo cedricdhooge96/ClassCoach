@@ -172,6 +172,7 @@ local function rescanSoon(keysOnly)
     local want = rescanWant
     rescanWant = nil
     lastRescan = clockNow()
+    safely("the smart key's key", C.returnSmartKey)   -- first, so that the scan finds the key where it belongs
     safely("rescan", want == "keys" and rescanKeys or rescan)
   end)
   rescanQueued = queued and now or nil
@@ -314,13 +315,6 @@ function C.lendMacroKeys()
   end
 end
 
--- The fight plan as one line ("Bane of Agony>Corruption>Shoot>..."), to notice when it changes.
-local function planLine(s)
-  local names = { Engine.pullsHere(C.profile, s) and "alone" or "group" }   -- the key waits for the fight in a group
-  for _, st in ipairs(Engine.timeline(C.profile, s)) do names[#names + 1] = st.key end
-  return table.concat(names, ">")
-end
-
 -- Automatic macro rewrites are rationed. If something ever made the addon
 -- want to rewrite macros again and again, it stops doing so by itself for the
 -- rest of the session rather than hammer the game. /coach macros still works.
@@ -332,10 +326,7 @@ local autoEdits, autoEditsSince = 0, 0
 function C.syncMacros(onlyExisting)
   local s = C.lastState
   if not s or API.inCombat() then return {} end
-  if onlyExisting and (ClassCoachDB.autoMacros == false or C.macrosPaused) then
-    C.loadPlan(s)   -- the setting is about macros: the smart key stayed dead after a login with it off
-    return {}
-  end
+  if onlyExisting and (ClassCoachDB.autoMacros == false or C.macrosPaused) then return {} end
   local now = GetTime()
   if onlyExisting then
     if C.macrosAt and now - C.macrosAt < (C.macroGap or 1.5) then return {} end   -- just done
@@ -363,35 +354,7 @@ function C.syncMacros(onlyExisting)
     end
   end
   C.lendMacroKeys()
-  C.loadPlan(s)
   return results
-end
-
--- Loads the smart key and notes which plan it holds. Nothing is noted when that failed or there is
--- no key yet: tick then tries again, and a key bound in the game's own menu comes to life too.
--- Not while your pull is on its way: loaded anew the key is back at its first step, and the fight that
--- begins now locks it there. (A Hunter's key went back to the mark during his Sniper Shot.)
-local PULL_KEEPS = 60
-local function pulling(s)
-  local t = s.target
-  return s.casting ~= nil or t.exists and not t.dead and #C.tracker:recent(t.key, 1, s.now, PULL_KEEPS) > 0
-end
-function C.loadPlan(s)
-  if ns.Smart.signature and pulling(s) then C.planSeen = nil return end
-  C.planSeen, C.planNext = C.syncSmart() and planLine(s) or nil, nil
-end
-
--- Loads the coach's current pull plan into the smart key (out of combat only).
-function C.syncSmart()
-  local s = C.lastState
-  if not s or ClassCoachDB.smartKey == false or API.inCombat() then return false end
-  -- The secure button is only made once you use it: a key bound to it, or /coach smart.
-  if not ns.Smart.button and not C.smartWanted and not ns.Smart.status().keys.next then return false end
-  if not ns.Smart.create() then return false end
-  local built = Engine.smartSteps(C.profile, s, { shoot = API.shootText() })
-  if not ns.Smart.load(built) then return false end
-  C.smartWaits = built.waits
-  return true
 end
 
 ---------------------------------------------------------------------------
@@ -668,47 +631,11 @@ local function tick()
     C.barPending = false
     if ClassCoachDB.autoBar then safely("automatic bar fill", C.setupBar, nil, true) end
   end
-  -- The pull plan follows your mana: when it changes between fights (you drank, or
-  -- spent mana on a buff), the smart key is loaded again. The macros are not
-  -- rewritten here: a key on the bar that changed with mana did a different thing
-  -- from fight to fight, and the player could not learn it.
-  if not s.inCombat and now >= (C.planCheckAt or 0) then
-    C.planCheckAt = now + 2
-    if ClassCoachDB.smartKey == false then
-      local freed, dead = ns.Smart.release()
-      if #freed + #dead > 0 then
-        for i, k in ipairs(freed) do freed[i] = ns.Smart.pretty(k) end
-        say("The smart key is off." .. (#freed > 0 and (" What %s did before works again."):format(table.concat(freed, " and ")) or "") .. ns.Smart.deadKeys(dead))
-      end
-    end
-    local plan = planLine(s)
-    if not C.planSeen or plan ~= C.planSeen and plan == C.planNext then   -- the same new plan two checks running
-      safely("plan follows mana", C.loadPlan, s)
-    end
-    C.planNext = plan
-  end
   local away = not s.inCombat and (s.dead or s.flying)   -- no key does anything now: show the plan, quietly
   view.next = not away and Engine.next(profile, s) or nil
   local before, after = ns.Panel.steps(ClassCoachDB)
   view.planning = view.next == nil
-  view.chain = view.planning and Engine.plan(profile, s, 1 + after) or Engine.chain(profile, s, 1 + after, nil, view.next)
-  -- The smart key: while you use it, the coach shows the key's own steps
-  -- (Engine.followKey), so the two never disagree; it only takes over, with
-  -- another key, when the key's step cannot be right.
-  local smart = ClassCoachDB.smartKey ~= false and view.chain[1] and ns.Smart.status() or nil
-  if C.smartWaits and not s.inCombat then smart = nil end   -- it does nothing yet: show each spell's own key
-  local tkey = s.target and s.target.exists and s.target.key
-  local fresh = not tkey or (#C.tracker:dotsOn(tkey, now) == 0 and #C.tracker:recent(tkey, 1, now, 60) == 0)
-  if smart and smart.ready and smart.keys.next and smart.step then
-    view.chain, view.followsKey = Engine.followKey(profile, s, view.chain, ns.Smart.steps, smart.step, fresh, 1 + after)
-  end
-  -- When the ring shows the key's next step, it shows the key's binding.
-  local now1 = view.chain[1]
-  -- A wand that already fires is left alone: written plain "Shoot", a press would switch it off.
-  local stopsWand = now1 and now1.running and smart and smart.nextText and smart.nextText:sub(1, 1) ~= "!"
-  if smart and smart.ready and smart.keys.next and (smart.nextLabel == now1.label or smart.nextWith == now1.label) and not stopsWand then
-    now1.keybind = smart.keys.next
-  end
+  view.chain = view.planning and Engine.plan(profile, s, 1 + after) or Engine.chain(profile, s, 1 + after, view.next)
   view.drawMana = API.drawMana
   -- What you already did to this enemy, and what is still ticking on it.
   local key = s.target and s.target.key
@@ -778,6 +705,7 @@ local function tick()
   end
   -- A step that is on none of your bars: say where to get it, once nothing more pressing is being said.
   -- (On a bar without a key is fine: its button is lit and can be clicked.)
+  local now1 = view.chain[1]
   local slot = now1 and C.slots and C.slots[now1.text or now1.label] or nil
   local missingSpell = now1 and not now1.keybind and not slot and not now1.melee and now1.label or nil
   if missingSpell and now1.rank and C.slots and C.slots[missingSpell] then missingSpell = nil end   -- only its rank 1 has no button
@@ -803,7 +731,7 @@ local function tick()
     safely("fonts", ns.Style.dress, ownFonts)
   end
   C.lastView = view
-  if ns.Trace.recording() then safely("trace", C.traceView, view, s, smart) end   -- here: the line under the ring is part of it
+  if ns.Trace.recording() then safely("trace", C.traceView, view, s) end   -- here: the line under the ring is part of it
   if C.demo then
     C.playDemo(now, view)
   else
@@ -1035,7 +963,6 @@ function handlers.PLAYER_SWING(duration, swingType)
 end
 
 function handlers.PLAYER_REGEN_DISABLED()
-  safely("settings window", ns.Window.combat, true)
   local t = currentTarget()
   C.levelNoteUntil = nil   -- the ring clears its messages for a fight, so the next report has the place
   C.petAtPull = C.lastState and C.lastState.hasPet
@@ -1060,8 +987,8 @@ function C.noteLayout(where)
 end
 
 -- One line for the trace when what the coach shows changed: the ring, what comes
--- next, where the smart key is, mana and the timers on this enemy.
-function C.traceView(view, s, smart)
+-- next, mana and the timers on this enemy.
+function C.traceView(view, s)
   local function step(st)
     if not st then return "-" end
     if st.friend then return "a spell for a friend" end   -- nothing about other players is written down
@@ -1071,12 +998,8 @@ function C.traceView(view, s, smart)
   for i = 2, #(view.chain or {}) do nexts[#nexts + 1] = step(view.chain[i]) end
   local dots = {}
   for _, d in ipairs(view.dots or {}) do dots[#dots + 1] = ("%s %.0fs"):format(d.label, d.left) end
-  local keyText = "no smart key"
-  if smart and smart.ready then
-    keyText = ("key step %s %s%s"):format(tostring(smart.step), tostring(smart.nextLabel), view.followsKey and " (ring follows it)" or " (coach decides)")
-  end
-  ns.Trace.change("ring", "%s %s | next %s | %s | mana %s %s | on enemy: %s | %s",
-    view.inCombat and "fight" or (view.planning and "plan" or "pull"), step(view.chain and view.chain[1]), table.concat(nexts, " > "), keyText,
+  ns.Trace.change("ring", "%s %s | next %s | mana %s %s | on enemy: %s | %s",
+    view.inCombat and "fight" or (view.planning and "plan" or "pull"), step(view.chain and view.chain[1]), table.concat(nexts, " > "),
     s.manaPct and ("%.0f%%"):format(s.manaPct) or "?", tostring(s.manaLevel), #dots > 0 and table.concat(dots, ", ") or "nothing",
     view.missing and view.missing[1] and view.missing[1].group and "a line about your group" or tostring(view.status or ""))
 end
@@ -1132,7 +1055,7 @@ end
 -- The fight is closed here, not with the report: what you cast from now on belongs to the next
 -- one. (It was closed 0.3 seconds later, and took the timers of a quick pull with it.)
 function handlers.PLAYER_REGEN_ENABLED()
-  safely("settings window", ns.Window.combat, false)
+  safely("settings window", ns.Window.fightOver)
   local t = currentTarget()
   if t.dead and not Engine.fallenFriend(t) then C.tracker:enemyDied(t.key, GetTime()) end   -- it died since the last refresh: a kill all the same
   local summary = C.tracker:endFight(GetTime(), C.ledger.known and C.ledger.mana or nil, C.manaMax)
@@ -1328,6 +1251,7 @@ local UPGRADES = {   -- ClassCoachDB, for every character
       "food", "remindRested", "remindTrain", "remindGear", "remindSupplies", "remindProfessions", "roadmap",
       "welcomed" }) do db[key] = nil end   -- welcomed: the setup is per character now (below)
   end,
+  function(db) db.smartKey = nil end,   -- 1.1: the smart key is gone; its key is given back by C.returnSmartKey
 }
 local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character
   function(char)   -- before 0.19
@@ -1367,6 +1291,23 @@ local function upgrade(saved, steps, what)
   saved.schema = #steps
 end
 C.UPGRADES, C.CHAR_UPGRADES, C.upgrade = UPGRADES, CHAR_UPGRADES, upgrade
+
+-- Before 1.1 the smart key took a key, and the game still holds that binding. No upgrade step: those
+-- run while the addon loads, when the bindings may not be there yet, and once, while the account and
+-- each character can have bindings of their own. What a key did before (smartKeyTook) stays saved for
+-- the same reason: a character that logs in next month may need it.
+function C.returnSmartKey()
+  local took = {}
+  for _, db in ipairs({ ClassCoachDB, ClassCoachCharDB }) do   -- what the character wrote down goes over the account's
+    for key, did in pairs(type(db.smartKeyTook) == "table" and db.smartKeyTook or {}) do took[key] = did end
+  end
+  local freed, dead = API.giveBackKeys("ClassCoachSmartButton", took)
+  if #freed > 0 then say(("The smart key is gone. What %s did before works again."):format(table.concat(freed, " and "))) end
+  if #dead > 0 then
+    say(("The smart key is gone, and %s does nothing now: what it did before was not remembered. Pick a use in the game's Keybindings screen (Esc, Options)."):format(
+      table.concat(dead, " and ")))
+  end
+end
 
 local function start()
   ClassCoachDB = type(ClassCoachDB) == "table" and ClassCoachDB or {}

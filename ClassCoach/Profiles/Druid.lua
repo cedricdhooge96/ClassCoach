@@ -459,9 +459,6 @@ ns.RegisterProfile({
   end },
   tips = join(CAT_TIPS, BEAR_TIPS),
   macros = { FERAL_PULL, HEAL, TRAVEL, INNERVATE_GIVE },
-  -- One fixed list cannot walk through three forms: out of a fight the key pulls, in it it claws.
-  -- Before the cat the bear's strike, before the bear Wrath: a new Druid has nothing else to press.
-  smart = { attack = true, pull = true, combat = { "Claw", "Maul", "Wrath" } },
   bars = FERAL_BARS,
   milestones = FERAL_MILESTONES,
   builds = {
@@ -507,8 +504,6 @@ ns.RegisterProfile({
   macros = { FERAL_PULL, HEAL, TRAVEL, INNERVATE_GIVE,
     { name = "CC Taunt", about = "Growl at the enemy you point at, else at your target.",
       body = function(s) return s:known("Growl") and ("#showtooltip %s\n/cast [@mouseover,harm,nodead][] %s"):format(name(s, "Growl"), name(s, "Growl")) or nil end } },
-  -- Swipe holds every enemy near you and has no cooldown to stand still on; Primal Bite keeps its own key.
-  smart = { attack = true, pull = true, combat = { "Swipe", "Maul", "Wrath" } },
   bars = FERAL_BARS,
   milestones = FERAL_MILESTONES,
   builds = {
@@ -599,9 +594,6 @@ local function moonfireTip(f, s)
     return "Use Moonfire early on every enemy: it burns while you cast."
   end
 end
--- Spells that are right only sometimes, and would hold up the smart key
-local CASTER_SMART = { skip = { ["Barkskin"] = true, ["Nature's Grasp"] = true, ["Innervate"] = true, ["Hurricane"] = true } }
-
 local CASTER_REACT_BAR = { { "Barkskin" }, { "Nature's Grasp" }, { "Entangling Roots" }, { "macro:CC Heal", "Regrowth" }, { "Rejuvenation" }, { "Regrowth" },
   { "Healing Touch" }, { "macro:CC Innervate", "Innervate" }, { "racial:react" }, { "item:healingpotion" }, { "item:manapotion" }, { "Dire Bear Form", "Bear Form" } }
 
@@ -654,7 +646,6 @@ ns.RegisterProfile({
     moonfireTip,
   },
   macros = { PULL, HEAL, TRAVEL, INNERVATE_GIVE },
-  smart = CASTER_SMART,
   bars = {
     fight = { { "macro:CC Pull", "Wrath" }, { "Wrath" }, { "Insect Swarm" }, { "Moonfire" }, { "Starfire" }, { "Hurricane" }, { "Moonkin Form" }, { "Faerie Fire" }, { "racial:fight" } },
     react = CASTER_REACT_BAR, prep = PREP,
@@ -759,7 +750,6 @@ ns.RegisterProfile({
         return ("#showtooltip %s\n/stopcasting\n/cast %s\n/cast [@mouseover,help,nodead][help,nodead][@player] %s")
           :format(name(s, "Nature's Swiftness"), name(s, "Nature's Swiftness"), name(s, "Healing Touch"))
       end } },
-  smart = CASTER_SMART,
   bars = {
     fight = { { "Rejuvenation" }, { "Regrowth" }, { "Swiftmend" }, { "Wild Growth" }, { "Healing Touch" }, { "macro:CC Pull", "Wrath" }, { "Wrath" }, { "Moonfire" },
       { "Insect Swarm" }, { "Hurricane", "Faerie Fire" }, { "macro:CC Heal" }, { "racial:fight" } },

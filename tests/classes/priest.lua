@@ -349,32 +349,24 @@ for spec, wanted in pairs({ Discipline = { [6] = "Lesser Heal", [20] = "Heal", [
 end
 
 ---------------------------------------------------------------------------
--- The smart key, macros, interrupt
+-- The plan, macros, interrupt
 ---------------------------------------------------------------------------
-local function key() return ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, { shoot = "!Shoot" }) end
-for _, spec in ipairs({ "Discipline", "Holy", "Shadow" }) do
-  for _, level in ipairs({ 8, 14, 24, 34, 44, 60 }) do
-    login(spec, level)
-    local seq = key().sequence or ""
-    check(("%s %d: the smart key reaches the wand"):format(spec, level), seq:find("!Shoot", 1, true) ~= nil, seq)
-    for _, own in ipairs({ S, "Holy Fire", "Shadow Word: Death", "Fade", "Inner Focus", "Shadowform" }) do
-      check(("%s %d: %s keeps its own key"):format(spec, level, own), not seq:find(own, 1, true), seq)
-    end
-  end
+local function plan()
+  local names = {}
+  for _, st in ipairs(ns.Engine.plan(ns.C.profile, ns.C.lastState)) do names[#names + 1] = st.key end
+  return table.concat(names, " > ")
 end
--- On a healer's own word ("Watch their health") the key ended after one spell and cast it for ever.
+-- a healer's own word ("Watch their health") is for a fight: the plan before one ends on the wand
 for _, spec in ipairs({ "Discipline", "Holy" }) do
   for _, level in ipairs({ 5, 14, 24, 60 }) do
     login(spec, level, { group = true })
-    check(("%s %d in a group: the smart key reaches the wand"):format(spec, level), (key().sequence or ""):find("!Shoot", 1, true) ~= nil, key().sequence)
+    check(("%s %d in a group: the plan reaches the wand"):format(spec, level), plan():find("Shoot$") ~= nil, plan())
   end
 end
 for _, level in ipairs({ 24, 44, 60 }) do
   for _, wand in ipairs({ true, false }) do
     login("Shadow", level, { wand = wand })
-    local seq = key().sequence or ""
-    check(("Shadow %d, %s: Mind Flay between two Mind Blasts"):format(level, wand and "a wand" or "no wand"),
-      seq:find("Mind Flay", 1, true) ~= nil and seq:find(P, 1, true) ~= nil and not seq:find("Mind Blast, Mind Blast", 1, true), seq)
+    check(("Shadow %d, %s: Mind Flay in the plan"):format(level, wand and "a wand" or "no wand"), plan():find("Mind Flay", 1, true) ~= nil and plan():find(P, 1, true) ~= nil, plan())
   end
 end
 login("Discipline", 40)

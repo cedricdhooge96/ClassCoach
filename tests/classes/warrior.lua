@@ -480,13 +480,4 @@ for _, spec in ipairs({ "Protection", "Arms", "Fury" }) do
   reset()
 end
 
--- The smart key: something to strike with from level 1 on
-for _, case in ipairs({ { "Protection", 8, "Heroic Strike" }, { "Protection", 14, "Revenge" }, { "Arms", 4, "Heroic Strike" }, { "Fury", 8, "Heroic Strike" },
-  { "Fury", 20, "Overpower" }, { "Fury", 36, "Whirlwind" } }) do
-  ns = login(case[1], case[2]); look(ns)
-  local body = ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).macrotext or ""
-  check(("%s %d: the smart key fights with %s"):format(case[1], case[2], case[3]), body:find("/cast [combat] " .. case[3], 1, true) ~= nil, body)
-end
-ns = login("Fury", 36, "battle", { without = { "Berserker Stance" } }); look(ns)
-check("Whirlwind without its stance would be a dead key", (ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).macrotext or ""):find("/cast [combat] Overpower", 1, true) ~= nil)
 check("no errors logged", T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

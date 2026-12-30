@@ -49,7 +49,6 @@ Profiles\Druid.lua
 UI\Style.lua
 UI\Panel.lua
 UI\Journey.lua
-UI\Smart.lua
 UI\Click.lua
 UI\Glow.lua
 UI\BarGlow.lua

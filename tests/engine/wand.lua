@@ -10,43 +10,34 @@ local check, load, tick, cast, target, nextText = T.check, T.frozen, T.tick, T.c
 for _, noGcd in ipairs({ false, true }) do
 M.noGcdSpell = noGcd
 for _, kill in ipairs({ "none", 8, 12, 16, 25 }) do
-  for _, keyed in ipairs({ "unused", "pressed", "bound, but the spells cast with their own keys" }) do
-    M.player({
-      class = "WARLOCK", className = "Warlock", level = 13, mana = 300, maxMana = 300,
-      spells = {
-        [686] = { name = "Shadow Bolt", cost = 25 }, [348] = { name = "Immolate", cost = 25 },
-        [172] = { name = "Corruption", cost = 35, text = "Corrupts the target, causing 40 Shadow damage over 12 sec." },
-        [980] = { name = "Bane of Agony", cost = 25 }, [1454] = { name = "Life Tap", cost = 0 },
-        [687] = { name = "Demon Skin", cost = 50 }, [697] = { name = "Summon Voidwalker", cost = 100 }, [5019] = { name = "Shoot", cost = 0 },
-      },
-      book = { 686, 348, 172, 980, 1454, 687, 697, 5019 }, equipped = { [18] = 11287 },
-    })
-    local ns = load()
-    M.P.pet = { family = "Voidwalker" }; M.P.buffs = { ["Demon Skin"] = true }
-    M.P.actions[2] = 5019; M.P.bindings.ACTIONBUTTON2 = "2"; M.fire("ACTIONBAR_SLOT_CHANGED", 2)
-    ClassCoachCharDB.kill = kill ~= "none" and { avg = kill, n = 5 } or nil
-    M.advance(3); tick(ns); M.advance(3); tick(ns)
-    if keyed ~= "unused" then
-      SlashCmdList.CLASSCOACH("smart")
-      M.P.bindings["CLICK ClassCoachSmartButton:LeftButton"] = "1"
-      M.advance(2.5); tick(ns)
-    end
-    target({ name = "Defias", level = 12, hostile = true, guid = "Creature-9" .. tostring(kill) .. keyed })
-    M.advance(2.1); local f = tick(ns)
-    local b = ns.Smart.button
-    local function go(id) if keyed == "pressed" then M.press(b) end cast(id) end
-    go(980); M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); M.advance(3)
-    go(172); M.advance(1.5)
-    go(348); M.advance(4.5)
-    go(5019); M.advance(1)
-    M.gcdUntil = M.now + 1   -- a wand shot just went off: the global cooldown runs
-    f = tick(ns)
-    local tag = ("kill time %s, smart key %s%s"):format(tostring(kill), keyed, noGcd and ", no global-cooldown spell on this client" or "")
-    check(tag .. ": wand firing during the global cooldown, the next step still shows", f.name.text == "Shoot" and nextText(f):find("^Corruption in %d+s") ~= nil,
-      f.name.text .. " / " .. nextText(f))
-    M.gcdUntil = nil
-    M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
-  end
+  M.player({
+    class = "WARLOCK", className = "Warlock", level = 13, mana = 300, maxMana = 300,
+    spells = {
+      [686] = { name = "Shadow Bolt", cost = 25 }, [348] = { name = "Immolate", cost = 25 },
+      [172] = { name = "Corruption", cost = 35, text = "Corrupts the target, causing 40 Shadow damage over 12 sec." },
+      [980] = { name = "Bane of Agony", cost = 25 }, [1454] = { name = "Life Tap", cost = 0 },
+      [687] = { name = "Demon Skin", cost = 50 }, [697] = { name = "Summon Voidwalker", cost = 100 }, [5019] = { name = "Shoot", cost = 0 },
+    },
+    book = { 686, 348, 172, 980, 1454, 687, 697, 5019 }, equipped = { [18] = 11287 },
+  })
+  local ns = load()
+  M.P.pet = { family = "Voidwalker" }; M.P.buffs = { ["Demon Skin"] = true }
+  M.P.actions[2] = 5019; M.P.bindings.ACTIONBUTTON2 = "2"; M.fire("ACTIONBAR_SLOT_CHANGED", 2)
+  ClassCoachCharDB.kill = kill ~= "none" and { avg = kill, n = 5 } or nil
+  M.advance(3); tick(ns); M.advance(3); tick(ns)
+  target({ name = "Defias", level = 12, hostile = true, guid = "Creature-9" .. tostring(kill) })
+  M.advance(2.1); local f = tick(ns)
+  cast(980); M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); M.advance(3)
+  cast(172); M.advance(1.5)
+  cast(348); M.advance(4.5)
+  cast(5019); M.advance(1)
+  M.gcdUntil = M.now + 1   -- a wand shot just went off: the global cooldown runs
+  f = tick(ns)
+  local tag = ("kill time %s%s"):format(tostring(kill), noGcd and ", no global-cooldown spell on this client" or "")
+  check(tag .. ": wand firing during the global cooldown, the next step still shows", f.name.text == "Shoot" and nextText(f):find("^Corruption in %d+s") ~= nil,
+    f.name.text .. " / " .. nextText(f))
+  M.gcdUntil = nil
+  M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
 end
 end
 M.noGcdSpell = nil

@@ -1,5 +1,5 @@
--- Affliction Warlock: damage over time per enemy, resists, the demon, the wand, the smart
--- key's whole fight, and the ring that follows the key.
+-- Affliction Warlock: damage over time per enemy, resists, the demon, the wand, and a
+-- whole fight by the ring.
 local T = ...
 local M = T.M
 M.readable.mana = "rest"   -- this test sets your mana and looks at the advice that follows
@@ -274,95 +274,34 @@ check("the report counts resists", ns.C.lastReport.headline:find("4 resisted") ~
 check("and puts them in perspective", table.concat(ns.C.lastReport.tips, " | "):find("4 of your 6 casts were resisted") ~= nil, table.concat(ns.C.lastReport.tips, " | "))
 target(nil); M.advance(1); tick(ns)
 
--- The smart key: one key walks the plan as the game's own /castsequence.
-check("no secure button until you ask for the smart key", ns.Smart.button == nil)
-M.P.mana = 300; M.advance(1); tick(ns)
-SlashCmdList.CLASSCOACH("errors")
-SlashCmdList.CLASSCOACH("smart")
-local b = ns.Smart.button
-local text = b and b:GetAttribute("cc-text") or ""
-check("smart key: made and loaded with one cast sequence", b ~= nil and text:find("\n/castsequence reset=target/combat Bane of Agony, Corruption, Immolate, Shoot, ", 1, true) ~= nil, text)
-check("smart key: it fits one macro, and every press also sends the demon in", #text <= 255 and text:find("^/petattack %[pet,@target,harm,nodead%]\n") ~= nil, text)
-local steps = table.concat(ns.Smart.describe(), ", ")
-check("the key holds a whole fight: each damage over time again as it runs out, the wand between", steps:find("^1 Bane of Agony, 2 Corruption, 3 Immolate, 4 Shoot, 5 Corruption, 6 Shoot") ~= nil
-  and steps:find("(then it starts over)", 1, true) ~= nil, steps)
-check("Life Tap is never on the key", not steps:find("Life Tap"), steps)
-check("the wand is written Shoot when the game would not follow !Shoot in a sequence", text:find(", Shoot,", 1, true) ~= nil and not text:find("!Shoot", 1, true), text)
-M.bangSpells = true; ns.C.syncSmart()
-check("... and !Shoot (never switches a firing wand off) when it would", b:GetAttribute("cc-text"):find(", !Shoot,", 1, true) ~= nil, b:GetAttribute("cc-text"))
-M.bangSpells = nil; ns.C.syncSmart()
-M.P.mana = 300; M.advance(2.5); tick(ns); M.advance(2.5); tick(ns)
-check("a plan that only flickers is never loaded", (function()
-  local before = ns.C.planSeen
-  ns.C.planNext = "flicker"; M.advance(2.1); tick(ns)
-  return ns.C.planSeen == before
-end)())
-target({ name = "Crab", level = 12, hostile = true, guid = "Creature-41" })
-M.advance(1); tick(ns)
-local kind, what = M.press(b)
-check("first press: the sequence's first spell, and the demon goes in with it", what == "Bane of Agony" and M.ranText:find("/petattack", 1, true) ~= nil, tostring(what))
-kind, what = M.press(b)
-check("a cast that did not go off (out of range): the next press is the same spell, nothing skipped", what == "Bane of Agony", tostring(what))
-cast(980); M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true
-kind, what = M.press(b)
-check("once it went off: Corruption", what == "Corruption", tostring(what))
-cast(172); kind, what = M.press(b)
-check("then Immolate", what == "Immolate", tostring(what))
-cast(348); kind, what = M.press(b)
-check("then the wand", what == "Shoot", tostring(what))
-cast(5019); kind, what = M.press(b)
-check("after the wand: the spell that runs out first, Corruption", what == "Corruption", tostring(what))
-M.channeling = true; kind = M.press(b); M.channeling = false
-check("never cuts off a channel", kind == nil)
-kind = M.press(b, "RightButton")
-check("other mouse buttons on the key do nothing", kind == nil)
-local ok = pcall(b.SetAttribute, b, "cc-text", "/cast Fear")
-check("the addon cannot touch the key during a fight", ok == false and ns.C.syncSmart() == false)
-target({ name = "Crab", level = 12, hostile = true, guid = "Creature-42" })
-kind, what = M.press(b)
-check("a new target: the game starts the sequence over by itself", what == "Bane of Agony", tostring(what))
-M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
-check("fight over: back at the start too", ns.Smart.status().step == 1, tostring(ns.Smart.status().step))
-
--- The coach follows the smart key: the ring shows what the key's next press casts, always.
+-- A whole fight, pressing what the ring says
 local killKept = ClassCoachCharDB.kill
 ClassCoachCharDB.kill = nil
-M.P.bindings["CLICK ClassCoachSmartButton:LeftButton"] = "1"
 M.P.mana, M.P.maxMana = 900, 900   -- a long fight: Immolate is only asked for while there is mana to spare
-local function keyNext() return ns.Smart.status().nextLabel end
 target({ name = "Crab", level = 12, hostile = true, guid = "Creature-43" })
 M.advance(2.1); f = tick(ns)
-check("follow: before the pull the ring is the key's first step, on the key", f.name.text == keyNext() and f.name.text == "Bane of Agony" and f.key.text == "1", f.name.text .. "/" .. tostring(f.key.text))
-check("follow: what comes next is the key's own order", nextText(f) == "Corruption > Immolate", nextText(f))
-M.press(b); M.advance(1.5); f = tick(ns)   -- out of range: nothing went off
-check("follow: out of range, the ring and the key both stay on Bane of Agony", f.name.text == "Bane of Agony" and keyNext() == "Bane of Agony" and f.key.text == "1", f.name.text)
-M.press(b); cast(980); M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); M.advance(1.5); f = tick(ns)
-check("follow: Corruption, as on the key", f.name.text == "Corruption" and keyNext() == "Corruption" and f.key.text == "1", f.name.text)
-M.press(b); cast(172); M.advance(1.5); f = tick(ns)
-check("follow: Immolate, as on the key", f.name.text == "Immolate" and keyNext() == "Immolate" and f.key.text == "1", f.name.text)
-M.press(b); cast(348); M.advance(2); f = tick(ns)
-check("follow: the wand, as on the key", f.name.text == "Shoot" and keyNext() == "Shoot" and f.key.text == "1", f.name.text)
-M.press(b); cast(5019); M.advance(1); f = tick(ns)
-check("follow: wand firing; next is the key's next, Corruption, with when", f.name.text == "Shoot" and keyNext() == "Corruption"
-  and nextText(f):find("^Corruption in %d+s > Shoot") ~= nil, f.name.text .. " / " .. nextText(f))
+check("before the pull: Bane of Agony, and what comes next", f.name.text == "Bane of Agony" and nextText(f) == "Corruption > Immolate", f.name.text .. " / " .. nextText(f))
+M.advance(1.5); f = tick(ns)   -- out of range: nothing went off
+check("nothing went off: the ring stays on Bane of Agony", f.name.text == "Bane of Agony", f.name.text)
+cast(980); M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); M.advance(1.5); f = tick(ns)
+check("then Corruption", f.name.text == "Corruption", f.name.text)
+cast(172); M.advance(1.5); f = tick(ns)
+check("then Immolate", f.name.text == "Immolate", f.name.text)
+cast(348); M.advance(2); f = tick(ns)
+check("then the wand", f.name.text == "Shoot", f.name.text)
+cast(5019); M.advance(1); f = tick(ns)
+check("wand firing; next is Corruption, with when", f.name.text == "Shoot" and nextText(f):find("^Corruption in %d+s") ~= nil, f.name.text .. " / " .. nextText(f))
 for _ = 1, 40 do M.advance(0.5); f = tick(ns); if f.name.text ~= "Shoot" then break end end
-check("follow: Corruption ran out: the ring and the key both say Corruption", f.name.text == "Corruption" and keyNext() == "Corruption" and f.key.text == "1", f.name.text .. "/" .. tostring(keyNext()))
-M.press(b); cast(172); M.advance(1.5); f = tick(ns)
-check("follow: then the wand again", f.name.text == "Shoot" and keyNext() == "Shoot", f.name.text .. "/" .. tostring(keyNext()))
--- the wand step skipped: Immolate runs out while the key is still on the wand step before it
-for _ = 1, 40 do M.advance(0.5); f = tick(ns); if f.name.text ~= "Shoot" or f.why.text:find("then Immolate") then break end end
-check("follow: the key's wand step comes first, then the spell after it", f.name.text == "Shoot" and keyNext() == "Shoot" and f.key.text == "1"
-  and f.why.text:find("then Immolate") ~= nil and nextText(f):find("^Immolate") ~= nil, f.name.text .. " / " .. f.why.text .. " / " .. nextText(f))
-M.press(b); cast(5019); M.advance(0.2); f = tick(ns)
-check("follow: then Immolate on the key", f.name.text == "Immolate" and keyNext() == "Immolate" and f.key.text == "1", f.name.text)
--- a resist: the cast went off, so the sequence moved on; the coach asks for it again with its own key
+check("Corruption ran out: Corruption", f.name.text == "Corruption", f.name.text)
+cast(172); M.advance(1.5); f = tick(ns)
+check("then the wand again", f.name.text == "Shoot", f.name.text)
+for _ = 1, 40 do M.advance(0.5); f = tick(ns); if f.name.text ~= "Shoot" then break end end
+check("Immolate ran out: Immolate", f.name.text == "Immolate", f.name.text)
 M.P.mana = 900
-M.press(b); cast(348); M.fire("UNIT_COMBAT", "target", "RESIST", "", 0, 32); M.advance(0.1); f = tick(ns)
-check("follow: resisted: the coach asks for it again, and not with the smart key", f.name.text == "Immolate" and f.key.text ~= "1"
-  and f.why.text:find("resisted") ~= nil, f.name.text .. "/" .. tostring(f.key.text) .. " " .. f.why.text)
--- low mana: Life Tap is not on the key, so the coach asks for it with its own key
+cast(348); M.fire("UNIT_COMBAT", "target", "RESIST", "", 0, 32); M.advance(0.1); f = tick(ns)
+check("resisted: the coach asks for it again", f.name.text == "Immolate" and f.why.text:find("resisted") ~= nil, f.name.text .. " " .. f.why.text)
 M.P.mana = 40; M.advance(0.5); f = tick(ns)
-check("follow: low mana, the coach takes over with Life Tap and not the smart key", f.name.text == "Life Tap" and f.key.text ~= "1", f.name.text .. "/" .. tostring(f.key.text))
+check("low mana: Life Tap", f.name.text == "Life Tap", f.name.text)
 M.P.mana, M.P.maxMana = 300, 300
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
 ClassCoachCharDB.kill = killKept
@@ -716,7 +655,6 @@ play("Affliction", 60, { group = true, pet = "Succubus" })
 enemy({ level = -1, elite = true, threat = 0 })
 check("Affliction 60, a boss: the bolt, and when to start it", ns.Panel.frame.name.text == "Shadow Bolt" and ns.Panel.frame.why.text:find("when the tank runs in", 1, true) ~= nil,
   ns.Panel.frame.name.text .. ": " .. ns.Panel.frame.why.text)
-check("...the smart key waits for the fight", (ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).macrotext or ""):find("/castsequence [combat] ", 1, true) ~= nil)
 stop()
 -- In a group the ring names before the fight what it asks for in it
 for _, want in ipairs({ { "Affliction", 40, ELITE }, { "Affliction", 60, ELITE }, { "Demonology", 30, ELITE }, { "Demonology", 60, RAID },

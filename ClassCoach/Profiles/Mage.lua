@@ -426,7 +426,6 @@ ns.RegisterProfile({
 
   macros = macros({ "Frostbolt", "Fireball" }),
   -- Each of these is right only at its own moment, and a list of casts would stand still on it.
-  smart = { skip = { ["Frost Nova"] = true, ["Ice Lance"] = true, ["Cone of Cold"] = true, ["Ice Barrier"] = true, ["Blizzard"] = true } },
   bars = {
     fight = { { "macro:CC Pull", "Frostbolt", "Fireball" }, { "macro:CC Wand", "Shoot" }, { "Ice Lance" }, { "Fire Blast" }, { "Cone of Cold" },
       { "Blizzard" }, { "Arcane Explosion" }, { "Flamestrike" }, { "book:Cold Snap" }, { "racial:fight" } },
@@ -625,7 +624,6 @@ ns.RegisterProfile({
     sheepTip, dryTip, wandTip,
   },
   macros = macros({ "Pyroblast", "Frostbolt", "Fireball" }),
-  smart = { skip = { ["Frost Nova"] = true, ["Cone of Cold"] = true, ["Arcane Power"] = true, ["Presence of Mind"] = true, ["Arcane Explosion"] = true } },
   bars = {
     fight = { { "macro:CC Pull", "Pyroblast", "Fireball" }, { "macro:CC Wand", "Shoot" }, { "Arcane Blast" }, { "Arcane Missiles" }, { "Arcane Wrath" }, { "Fire Blast" },
       { "Frostbolt" }, { "Arcane Power" }, { "Presence of Mind" }, { "Arcane Explosion" }, { "racial:fight" } },
@@ -763,7 +761,6 @@ ns.RegisterProfile({
     sheepTip, dryTip, wandTip,
   },
   macros = macros({ "Frostfire Bolt", "Fireball" }),
-  smart = { skip = { ["Frost Nova"] = true, ["Cone of Cold"] = true, ["Pyroblast"] = true, ["Combustion"] = true, ["Blast Wave"] = true, ["Flamestrike"] = true, ["Arcane Explosion"] = true } },
   bars = {
     fight = { { "macro:CC Pull", "Frostfire Bolt" }, { "macro:CC Wand", "Shoot" }, { "Fireball" }, { "Fire Blast" }, { "Pyroblast" }, { "Scorch" }, { "Arcane Blast", "Ice Lance" },
       { "Arcane Missiles" }, { "Blast Wave" }, { "Flamestrike" }, { "Combustion" }, { "racial:fight" } },

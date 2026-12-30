@@ -384,15 +384,6 @@ local function bars(fight)
 end
 local STEALTH, CRIT = { "macro:CC Stealth", "Stealth" }, { "macro:CC Crit", "Cold Blood" }
 
--- The key casts only the main attack. A list with finishers would stand still on each one until you have
--- the points; and a strike from hiding would block it for everybody who walks up.
-local MAIN = { ["Sinister Strike"] = true, ["Hemorrhage"] = true, ["Mutilate"] = true }
-local function smart(...)
-  local out = { attack = true, skip = {} }
-  for _, spells in ipairs({ ... }) do for key in pairs(spells) do out.skip[key] = not MAIN[key] or nil end end
-  return out
-end
-
 ---------------------------------------------------------------------------
 -- The road to 60, and where this comes from
 ---------------------------------------------------------------------------
@@ -466,7 +457,6 @@ ns.RegisterProfile({
   checklist = CHECKLIST,
   tips = { TIP.points, TIP.flurry, TIP.evasion, TIP.slice, TIP.shank, TIP.early },
   macros = macros(sinister, never),
-  smart = smart(SPELLS),
   bars = bars({ { "macro:CC Pull", "Sinister Strike" }, { "Eviscerate" }, { "Slice and Dice" }, { "Shank" }, { "Riposte" }, { "Blade Flurry" }, { "Adrenaline Rush" },
     CRIT, { "Expose Armor" }, { "Backstab" }, STEALTH, { "racial:fight" } }),
   supplies = SUPPLIES, milestones = MILESTONES,
@@ -525,7 +515,6 @@ ns.RegisterProfile({
       if f.elite and n(f, "Eviscerate") > 0 and unused(f, s, "Cold Blood") then return "Cold Blood was ready: press it just before a big Eviscerate." end
     end },
   macros = macros(function(s) return mutilates(s) and "Mutilate" or "Sinister Strike" end, mutilateBleed),
-  smart = smart(SPELLS),
   bars = bars({ { "macro:CC Pull", "Mutilate", "Sinister Strike" }, { "Eviscerate" }, { "Slice and Dice" }, { "Shank" }, CRIT, { "Sinister Strike" }, { "Riposte" },
     { "Expose Armor" }, { "Backstab" }, STEALTH, { "racial:fight" } }),
   supplies = SUPPLIES, milestones = MILESTONES,
@@ -619,7 +608,6 @@ ns.RegisterProfile({
     -- not at one: until the coach knows how long your fights take, the ring asks for it too
     function(f) if n(f, "Rupture") >= 2 and f.duration < 12 then return "It died before Rupture did its work: use Eviscerate on weak enemies." end end },
   macros = macros(function(s) return s:known("Hemorrhage") and "Hemorrhage" or "Sinister Strike" end, always),
-  smart = smart(SPELLS, SHADOWS),
   bars = bars({ { "macro:CC Pull", "Hemorrhage", "Sinister Strike" }, { "Eviscerate" }, { "Death Mark", "Slice and Dice" }, { "Shank" }, { "Rupture" }, { "Ghostly Strike" },
     { "Garrote" }, { "Premeditation" }, { "Preparation" }, { "Backstab" }, STEALTH, { "racial:fight" } }),
   supplies = SUPPLIES, milestones = MILESTONES,

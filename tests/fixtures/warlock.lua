@@ -227,9 +227,6 @@ ns.RegisterProfile({
       end },
   },
 
-  -- The smart key: every press also sends your demon at your target.
-  smart = { pet = true },
-
   -- /coach bar: three bars by purpose, the entries in the order they belong on the bar, best candidate first.
   -- An entry you cannot use yet takes no button (or leaves a gap, with the "fixed buttons" setting).
   bars = {

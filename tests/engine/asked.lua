@@ -96,26 +96,7 @@ ns.C.profile.role = "tank"; f = look(ns, 1.2)
 check("a tank pulls", f.name.text == "Jolt" and f.why.text == "Pull with Jolt.", f.why.text)
 ns.C.profile.role = nil
 
--- the smart key never pulls for you in a group either
-local function key(profileNs)
-  SlashCmdList.CLASSCOACH("smart"); M.advance(5); tick(profileNs); M.advance(5); tick(profileNs); M.advance(5); tick(profileNs)
-  return profileNs.Smart.button:GetAttribute("cc-text")
-end
-local text = key(ns)
-check("the key swings and casts only once you are in the fight", text:find("/startattack [combat,", 1, true) ~= nil and text:find("/castsequence [combat] ", 1, true) ~= nil, text)
-check("pressed before the tank has it: nothing", (M.press(ns.Smart.button)) == "macrotext")
-M.P.bindings["CLICK ClassCoachSmartButton:LeftButton"] = "7"; M.advance(3); f = look(ns)
-check("so before the fight the ring shows the spell's own key", f.key.text == "3", tostring(f.key.text))
-M.P.target.fighting = true; pull(); go("Jolt"); f = look(ns, 1.6)
-check("in the fight the key works", select(2, M.press(ns.Smart.button)) ~= nil and f.name.text ~= "", f.name.text)
 leave(); M.P.group = nil
-for _ = 1, 4 do look(ns, 2.1) end
-text = ns.Smart.button:GetAttribute("cc-text")
-check("alone again: the key pulls again", text:find("[combat", 1, true) == nil, text)
-
-ns = login("Archer"); M.P.group = true; M.P.pet = {}
-check("nor does it send your pet in", key(ns):find("/petattack [combat,pet,", 1, true) ~= nil, ns.Smart.button:GetAttribute("cc-text"))
-M.P.group, M.P.pet = nil, nil
 
 -- 5. A healer in a group is no fighter
 ns = login("Mender"); M.P.group = true
@@ -124,7 +105,6 @@ check("before the fight: his own line, not 'run in and attack'", f.name.text == 
 pull(); go("Mend"); target({ name = "Friend", level = 20, hostile = false, player = true, guid = "Player-7" }); f = look(ns, 1.6)
 check("with a friend targeted: healing, not 'pick an enemy'", f.name.text == "Heal", f.name.text)
 leave()
-check("his key holds nothing against an enemy, so it need not wait", not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).waits)
 
 -- 5b. A heal before the fight starts none: what follows it is not the list of a fight
 local p = ns.C.profile

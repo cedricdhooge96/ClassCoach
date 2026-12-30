@@ -1,12 +1,12 @@
--- What a player of version 0.25 finds after the update: his choices kept, or told once that they are gone.
+-- What a player of an older version finds after the update: his choices kept, or told once that they are gone.
 local T = ...
 local M = T.M
 local check, load, tick = T.check, T.frozen, T.tick
 
 local ns
-local function login(db, char)
+local function login(db, char, bindings)
   M.player({ class = "WARLOCK", className = "Warlock", level = 30, mana = 900, maxMana = 900,
-    spells = { [686] = { name = "Shadow Bolt", cost = 25 }, [172] = { name = "Corruption", cost = 35 } }, book = { 686, 172 } })
+    spells = { [686] = { name = "Shadow Bolt", cost = 25 }, [172] = { name = "Corruption", cost = 35 } }, book = { 686, 172 }, bindings = bindings or {} })
   M.frames, M.timers, M.printed = {}, {}, {}
   ClassCoachDB, ClassCoachCharDB = db, char
   ns = load()
@@ -80,4 +80,58 @@ check("an item that never gets a name does not keep the addon reading", reads <=
 check("...nor the list silent", later:find("No healing potion", 1, true) ~= nil, later)
 M.fire("BAG_UPDATE_DELAYED"); later = journeyAfter(6)
 check("other things in the bags: the reading starts again before anything is called missing", not later:find("No healing potion", 1, true), later)
+
+-- 5. The smart key of before 1.1 held a key: the player gets it back
+local SMART = "CLICK ClassCoachSmartButton:LeftButton"
+local function does(key) return GetBindingAction(key) end
+local function count(text, what) return select(2, text:gsub(what, "")) end
+local saves, save = {}, SaveBindings
+SaveBindings = function(set) saves[#saves + 1] = set end
+said = login({ schema = 2, smartKey = true, smartKeyTook = { ["3"] = "ACTIONBUTTON3" } }, nil, { [SMART] = "3", ACTIONBUTTON1 = "1" })
+check("the key does again what it did before, and that is kept", does("3") == "ACTIONBUTTON3" and does("1") == "ACTIONBUTTON1" and #saves == 1, does("3") .. " " .. #saves)
+check("it is said once", count(said, "The smart key is gone") == 1 and said:find("What 3 did before works again.", 1, true) ~= nil, said)
+check("the setting is gone too", ClassCoachDB.smartKey == nil and ClassCoachDB.log == nil, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
+SetBinding("3", "JUMP")
+said = login(ClassCoachDB, ClassCoachCharDB, { JUMP = "3" })
+check("the next login changes nothing: what you gave the key since stays", does("3") == "JUMP" and #saves == 1 and said == "", said)
+login({ schema = 2, smartKeyTook = { F8 = false, G = "TOGGLEBACKPACK" } }, nil, { [SMART] = "F8" })
+check("a key that did nothing does nothing again", does("F8") == "")
+login({ schema = 2 }, nil, { [SMART] = "1" })
+check("a number key of 0.25, which wrote nothing down: the game's own use of it", does("1") == "ACTIONBUTTON1", does("1"))
+login({ schema = 2 }, nil, { ["CLICK ClassCoachSmartButton:RightButton"] = "2" })
+check("...also a key of the first versions, on the button's other click", does("2") == "ACTIONBUTTON2", does("2"))
+said = login({ schema = 2 }, nil, { [SMART] = "1", ACTIONBUTTON1 = "Q" })
+check("button 1 has another key: 1 is free, and the player hears it", does("1") == "" and does("Q") == "ACTIONBUTTON1" and said:find("1 does nothing now", 1, true) ~= nil, said)
+local list = GetBindingKey
+GetBindingKey = function(action) if action ~= SMART then return list(action) end end
+login({ schema = 2, smartKeyTook = { ["SHIFT-F"] = "ACTIONBUTTON4" } }, nil, { [SMART] = "SHIFT-F" })
+check("a client that no longer lists the keys of a button that is gone", does("SHIFT-F") == "ACTIONBUTTON4", does("SHIFT-F"))
+GetBindingKey = list
+
+-- a character with keys of its own started with a copy of the account's
+local set = GetCurrentBindingSet
+GetCurrentBindingSet = function() return 2 end
+saves = {}
+login({ schema = 3, smartKeyTook = { G = "TOGGLEBACKPACK", H = "JUMP" } }, { schema = 3, smartKeyTook = { H = "TOGGLEWORLDMAP" } }, { [SMART] = "G" })
+check("the account knows what the key did, the character's own bindings are saved", does("G") == "TOGGLEBACKPACK" and saves[1] == 2, does("G"))
+login(ClassCoachDB, ClassCoachCharDB, { [SMART] = "H" })
+check("what the character wrote down goes first", does("H") == "TOGGLEWORLDMAP", does("H"))
+GetCurrentBindingSet = set
+
+-- never in a fight, and not again and again when the game refuses
+local db = { schema = 3, smartKeyTook = { ["3"] = "ACTIONBUTTON3" } }
+login(db, nil, {}); M.P.bindings[SMART] = "3"; saves, M.printed = {}, {}
+M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); M.fire("UPDATE_BINDINGS")
+for _ = 1, 10 do M.advance(0.5); tick(ns) end
+check("in a fight no key changes", does("3") == SMART and #saves == 0)
+M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED")
+for _ = 1, 10 do M.advance(0.5); tick(ns) end
+check("after it, it does", does("3") == "ACTIONBUTTON3" and #saves == 1, does("3"))
+local bind = SetBinding
+SetBinding = function() return false end
+said = login(db, nil, { [SMART] = "3" })
+check("a key the game does not let go of: nothing is claimed, nothing is saved", not said:find("smart key", 1, true) and #saves == 1, said)
+SetBinding, SaveBindings = bind, save
+M.printed = {}; SlashCmdList.CLASSCOACH("smart 1")
+check("/coach smart says in one line that it is gone, and takes no key", #M.printed == 1 and M.printed[1]:find("The smart key is gone", 1, true) ~= nil and does("1") == "", table.concat(M.printed, " | "))
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

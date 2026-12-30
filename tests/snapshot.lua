@@ -124,25 +124,25 @@ local function look(ns)
   return v
 end
 
-local WAND, SMART_BINDING = { [18] = 5240 }, "CLICK ClassCoachSmartButton:LeftButton"
+local WAND = { [18] = 5240 }
 local BAG = { { id = 159, count = 3, class = 0, sub = 5, use = "Drink", name = "Refreshing Spring Water", min = 1 },
   { id = 118, count = 2, class = 0, sub = 1, name = "Minor Healing Potion", min = 1 }, { id = 1251, count = 4, class = 0, sub = 7, name = "Linen Bandage", min = 1 },
   { id = 6948, count = 1, class = 15, sub = 0, name = "Hearthstone", min = 1 } }
 local SITUATIONS = {
   { mana = 300, wand = true, pet = true, buffs = { "Well Fed" }, talents = 0 },
   { mana = 900, talents = 1, bag = BAG },                          -- a full bar of mana, no wand, no demon
-  { mana = 120, wand = true, smart = true },
+  { mana = 120, wand = true },
   { mana = 30, pet = true },
-  { mana = 300, wand = true, pet = true, group = true, smart = true, racial = true },
+  { mana = 300, wand = true, pet = true, group = true, racial = true },
   { mana = 140, group = true },
   { mana = 300, wand = true, pet = true, hidden = true },          -- the game hides your buffs out of a fight too
-  { mana = 900, pack = "Undead", smart = true },                   -- several Undead at once
+  { mana = 900, pack = "Undead" },                   -- several Undead at once
 }
 -- The commands that change nothing for good, and the ones whose change the recording should see.
-local COMMANDS = { "", "help", "nonsense", "macros", "bar preview", "bar", "bar replace", "bar reset", "bar undo", "bars", "smart", "smart 7", "build", "build 1",
+local COMMANDS = { "", "help", "nonsense", "macros", "bar preview", "bar", "bar replace", "bar reset", "bar undo", "bars", "smart", "build", "build 1",
   "build 2", "build 99", "build custom", "build https://nowhere", "build words", "build auto", "professions", "tips", "talents", "last", "layout", "fonts", "trace", "trace clear",
   "trace consent", "trace export", "spec", "spec nonsense", "spec auto", "set", "set compact", "set compact off", "set opacity 40", "set cueSound ready", "set cueSound no", "setup", "share",
-  "lock", "unlock", "scale 1.2", "scale 1", "scale", "set scale banana", "smart nope F1", "journey", "hide", "show", "journey off", "journey on", "journey reset", "reset", "pages", "errors", "errors on", "errors off", "demo", "check" }
+  "lock", "unlock", "scale 1.2", "scale 1", "scale", "set scale banana", "journey", "hide", "show", "journey off", "journey on", "journey reset", "reset", "pages", "errors", "errors on", "errors off", "demo", "check" }
 
 local function record(class, spec)
   M.player({ class = class, className = NAMES[class], level = 1, spells = {}, book = {} })
@@ -172,7 +172,7 @@ local function record(class, spec)
     M.advance(3)   -- a rescan still waiting on its timer would read the next character's spells as this one's
     M.macros = {}
     M.player(world:player({ class = class, className = NAMES[class], level = level, mana = o.mana, maxMana = math.max(300, o.mana), spells = spells, book = book,
-      equipped = o.wand and level >= 5 and WAND or {}, pet = o.pet and {} or nil, bindings = o.smart and { [SMART_BINDING] = "7" } or {} }))
+      equipped = o.wand and level >= 5 and WAND or {}, pet = o.pet and {} or nil }))
     local function first(name) return game[name] and game[name].ids[1] end
     world:enter(function(name) return first(name) ~= nil and spells[first(name)] ~= nil end, first)
     world:bind(spells, first)
@@ -252,14 +252,8 @@ local function record(class, spec)
       rec("xp", dump(ns.C.lastJourney and ns.C.lastJourney.xp))
       local s = ns.C.lastState
       for _, m in ipairs(ns.Engine.macros(profile, s)) do rec("macro." .. m.name, dump(m)) end
-      rec("smart", dump((ns.Engine.smartSteps(profile, s, { shoot = "!Shoot" }))))
       local t = ns.C.talentState
       rec("talents", t and dump({ t.build.name, t.how, t.plan.next, t.plan.extra, t.plan.ahead, t.plan.taken, t.unspent }) or "nil")
-      if o.smart then
-        SlashCmdList.CLASSCOACH("smart"); said("smart says")
-        rec("smart button", dump(ns.Smart.button and rawget(ns.Smart.button, "attrs")))
-        M.advance(3); look(ns)   -- the ring that follows the key
-      end
       if i <= 2 then SlashCmdList.CLASSCOACH("bar preview"); said("bar preview") end
       if i <= 2 and level % 20 == 0 then
         if i == 2 then for slot = 1, 10 do M.P.actions[slot] = 6603 end end   -- a main bar full of the player's own things

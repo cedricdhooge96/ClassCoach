@@ -128,8 +128,6 @@ check("the pull: Frostbolt from far away", (look() and ring()) == "Frostbolt" an
 press("Frostbolt"); press("Frostbolt")
 foe.inMelee = true; look()
 check("it reached you: Frost Nova, and what comes after it", ring() == "Frost Nova" and why():find("then Frostbolt and Ice Lance", 1, true) ~= nil, ring() .. " " .. why())
-check("the smart key leaves the spells of one moment to their own keys", not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).sequence:find("Frost Nova", 1, true)
-  and not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).sequence:find("Ice Lance", 1, true))
 press("Frost Nova"); foe.inMelee = false; look()
 check("frozen: not Ice Lance yet, it would break the ice", ring() == "Frostbolt" and why():find("walk back", 1, true) ~= nil, ring() .. " " .. why())
 check("the plan: Ice Lance right behind it", nextText(ns.Panel.frame):find("^Ice Lance") ~= nil, nextText(ns.Panel.frame))

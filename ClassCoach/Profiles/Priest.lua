@@ -269,7 +269,7 @@ local TIPS = {
 
 local MACRO = {
   -- Retired: it was a /castsequence that changed with the plan, and stood still on Mind Blast's cooldown. The spells'
-  -- own buttons and the smart key cover the pull. keepOnly gives a copy the player still has one fixed meaning.
+  -- own buttons cover the pull. keepOnly gives a copy the player still has one fixed meaning.
   pull = { name = "CC Pull", keepOnly = true, about = "Casts Shadow Word: Pain on your target (Smite before you learn it).",
     body = function(s)
       local key = s:known(PAIN) and PAIN or s:known("Smite") and "Smite"
@@ -281,13 +281,6 @@ local MACRO = {
   healMe = { name = "CC Heal Me", about = "Heals you with Penance without dropping your target.",
     body = function(s) return s:known("Penance") and "#showtooltip\n/cast [@player] " .. s.spells["Penance"].name or nil end },
 }
-
--- Off the smart key: the shield goes on you, Holy Fire is only for an enemy far away, Starshards needs the shield
--- the key does not cast, and the rest is right only sometimes.
-local function smart()
-  return { skip = { [SHIELD] = true, ["Holy Fire"] = true, [DEATH] = true, ["Fade"] = true, ["Psychic Scream"] = true, ["Inner Focus"] = true,
-    ["Starshards"] = true } }
-end
 
 local RACE_FIGHT = { "Starshards", "book:Hex of Weakness", "book:Chastise", "book:Feedback" }
 local RACE_REACT = { "book:Desperate Prayer", "book:Divine Grace", "book:Contingency Plan", "book:Confounding Flash", "book:Dark Sacrifice", "book:Elune's Grace" }
@@ -388,7 +381,7 @@ local HEALER_OPENER = {
 }
 
 local function healFirst(filler)
-  -- Not in a plan: that has no target, and the smart key would end here instead of on the wand.
+  -- Not in a plan: that has no target, and would end here instead of on the wand.
   table.insert(filler, 1, { label = "Watch their health", icon = "Interface\\Icons\\Spell_Holy_FlashHeal",
     when = function(s)
       if not healing(s) or s.planned then return false end
@@ -425,7 +418,6 @@ ns.RegisterProfile({
   advice = healerAdvice(),
   tips = { TIPS.death, TIPS.wand, TIPS.smite, TIPS.flash, TIPS.shield, TIPS.shields },
   macros = { MACRO.pull, MACRO.shield, MACRO.healMe, Kit.wandMacro() },
-  smart = smart(),
   bars = {
     fight = { WAND, { PAIN }, { "Mind Blast" }, { "Smite" }, { "Penance" }, { "Holy Fire" }, { DEATH }, { PLAGUE }, RACE_FIGHT,
       { "Inner Focus" }, { "Power Infusion" }, { "racial:fight", "book:Shackle Undead" } },
@@ -486,7 +478,6 @@ ns.RegisterProfile({
   advice = healerAdvice(),
   tips = { TIPS.death, TIPS.mending, TIPS.mix, TIPS.wand, TIPS.flash, TIPS.shield },
   macros = { MACRO.pull, MACRO.shield, Kit.wandMacro() },
-  smart = smart(),
   bars = {
     fight = { WAND, { PAIN }, { "Mind Blast" }, { "Smite" }, { "Holy Fire" }, { "Holy Nova" }, { "Penance" }, { DEATH }, { PLAGUE }, RACE_FIGHT,
       { "Inner Focus" }, { "racial:fight", "book:Shackle Undead" } },
@@ -627,7 +618,6 @@ ns.RegisterProfile({
     TIPS.wand, TIPS.shield,
   },
   macros = { MACRO.pull, MACRO.shield, Kit.wandMacro() },
-  smart = smart(),
   bars = {
     fight = { { PAIN }, { "Mind Blast" }, { "Mind Flay" }, { PLAGUE }, { DEATH }, { "Vampiric Embrace" }, WAND, { "Smite" }, RACE_FIGHT, { "Inner Focus" },
       { "racial:fight" }, { "book:Shackle Undead" } },

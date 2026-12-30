@@ -26,12 +26,11 @@ An update works the same way. Close the game first: `/reload` does not load new 
 
 ## The first five minutes
 
-The setup page opens by itself the first time you log in with a character. `/coach setup` opens it again. It has four steps:
+The setup page opens by itself the first time you log in with a character. `/coach setup` opens it again. It has three steps:
 
 1. **Lay out your action bars.** *Fill empty buttons* puts your spells on free buttons and moves nothing. *Reset to the coach's layout* makes three bars exactly the coach's: the fight on your main bar, emergencies on Action Bar 2, buffs on Action Bar 3. *Undo* puts back what was there. If Action Bar 2 or 3 is switched off, the page tells you.
-2. **Pick your smart key.** Press the button on the page, then the key you want. See below.
-3. **Follow a talent build.** You follow the build for your class from the start. To follow one from a guide, type `/coach build` and the link of Icy Veins' or Warcraft Tavern's talent calculator.
-4. **Place the coach.** Drag the ring to where you like it. *Play the demo* shows everything the coach can show.
+2. **Follow a talent build.** You follow the build for your class from the start. To follow one from a guide, type `/coach build` and the link of Icy Veins' or Warcraft Tavern's talent calculator.
+3. **Place the coach.** Drag the ring to where you like it. *Play the demo* shows everything the coach can show.
 
 ## Commands
 
@@ -40,7 +39,6 @@ The setup page opens by itself the first time you log in with a character. `/coa
 | `/coach` | Opens the settings window. The minimap's addon menu does the same |
 | `/coach use` | Which buff, armor or stance to use now, and why |
 | `/coach legacy` | Your Legacy points: which perk to take next, and why |
-| `/coach smart 1` | Puts the smart key on 1. Any key works |
 | `/coach bar` | Puts your spells on empty buttons of your action bars |
 | `/coach build` | Your talent build, and where you are in it |
 | `/coach demo` | Shows everything the coach can show, so you can place it |
@@ -85,14 +83,6 @@ Every class has a guide for each of its specs. The first one of each class is th
 
 The coach picks your profile from your talents. You can pick one yourself: `/coach`, page *Coach*.
 
-## The smart key
-
-One key for the whole fight. Each press casts one spell, the next one of the coach's plan. It uses the game's own cast sequence:
-
-- It goes on only when the spell really went off. Out of range or not ready: press it again.
-- It starts over on a new target and after a fight.
-- The game does not let an addon change a key in a fight. When the coach's advice changes there, for example after a resisted spell, the ring shows the other spell with its own key. Press that one.
-
 ## Good to know
 
 - **Forever hides a lot from addons in a fight**: your mana, your buffs, the enemy's health and its debuffs. The mana bar under the ring is real, because the game draws it. The timers are counted from your own casts, so they are close but not exact.
@@ -110,7 +100,7 @@ Type `/coach debug`. A window opens with a report and an address: github.com/ced
 
 If a mistake is hard to find, you can record a **debug trace**. It is off until you switch it on: `/coach`, page *Share and report*.
 
-- It writes down your target (an enemy by name and level, a player only as "a player"), each cast and where it landed, resists, the start and end of each fight, and what the coach showed: the ring, the next steps, the smart key, your mana, the timers. It also notes the lines of the report.
+- It writes down your target (an enemy by name and level, a player only as "a player"), each cast and where it landed, resists, the start and end of each fight, and what the coach showed: the ring, the next steps, your mana, the timers. It also notes the lines of the report.
 - It never writes down player names, realm names or player ids.
 - It stays on your computer, in ClassCoach's own saved file (`WTF\Account\<account>\SavedVariables\ClassCoach.lua`). At most 10 sessions of 3000 lines: the oldest go first.
 - `/coach trace export` shows it to copy, `/coach trace clear` deletes it.

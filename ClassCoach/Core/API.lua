@@ -191,7 +191,7 @@ local NEEDS = {
   "issecretvalue", "GetTime", "time", "GetBuildInfo", "PlaySound", "GetProfessions", "GetProfessionInfo", "InCombatLockdown", "IsInGroup", "IsInRaid", "IsResting", "GetXPExhaustion", "GetTotemInfo",
   "GetInventoryItemID", "GetInventoryItemDurability", "CanMerchantRepair", "GetActionInfo", "GetActionBarToggles", "PlaceAction", "PickupAction",
   "PickupMacro", "ClearCursor", "CreateMacro", "EditMacro", "GetMacroBody", "GetMacroIndexByName", "GetMacroInfo", "GetNumMacros",
-  "GetBindingKey", "GetBindingAction", "SetBinding", "SetBindingClick", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
+  "GetBindingKey", "GetBindingAction", "SetBinding", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
   "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
   "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsDeadOrGhost", "UnitOnTaxi", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
   "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata",
@@ -206,12 +206,11 @@ local NEEDS = {
   "C_Item.GetItemCount", "C_Item.GetItemInfo", "C_Item.GetItemInfoInstant", "C_Item.GetItemSpell", "C_Item.GetWeaponEnchantInfo",
   "C_Item.PickupItem", "C_Secrets.ShouldAurasBeSecret", "C_Secrets.HasSecretRestrictions", "C_Secrets.GetPowerTypeSecrecy",
   "C_Secrets.GetSpellAuraSecrecy", "C_Secrets.GetSpellCastSecrecy", "C_Secrets.GetSpellCooldownSecrecy",
-  "C_Spell.GetSpellCooldown", "C_Spell.GetSpellDescription", "C_Spell.GetSpellInfo", "C_Spell.GetSpellName", "C_Spell.GetSpellIDForSpellIdentifier", "QueryCastSequence", "C_Spell.GetSpellPowerCost",
+  "C_Spell.GetSpellCooldown", "C_Spell.GetSpellDescription", "C_Spell.GetSpellInfo", "C_Spell.GetSpellName", "C_Spell.GetSpellPowerCost",
   "C_Spell.GetSpellTexture", "C_Spell.IsAutoRepeatSpell", "C_Spell.IsCurrentSpell", "C_Spell.IsSpellInRange", "C_Spell.IsSpellUsable", "C_Spell.PickupSpell",
   "C_SpellBook.GetNumSpellBookSkillLines", "C_SpellBook.GetSpellBookItemInfo", "C_SpellBook.GetSpellBookItemTexture",
   "C_SpellBook.GetSpellBookSkillLineInfo", "C_SpellBook.IsSpellKnown", "C_SwingTimer.IsTargetWithinSwingRange", "C_Timer.After", "C_Timer.NewTicker", "debugprofilestop",
   "Settings.RegisterVerticalLayoutCategory", "Settings.RegisterAddOnCategory", "CreateSettingsButtonInitializer",
-  "GetBindingName", "IsKeyPressIgnoredForBinding", "CreateKeyChordStringUsingMetaKeyState",
   "C_Traits.GetConfigInfo", "C_Traits.GetDefinitionInfo", "C_Traits.GetEntryInfo", "C_Traits.GetNodeInfo",
   "C_Traits.GetTreeCurrencyInfo", "C_Traits.GetTreeNodes", "C_Traits.GetConfigIDByTreeID", "C_MajorFactions.GetCurrentRenownLevel", "GetAchievementInfo",
   "C_UnitAuras.GetAuraDataByIndex", "PlayerUtil.GetCurrentSpecID", "C_SpecializationInfo.GetActiveSpecGroup",
@@ -646,17 +645,6 @@ function API.casting(now)
   local c = read(UnitChannelInfo, 8)
   if c then c.channel = true return c end
   return read(UnitCastingInfo, 9)
-end
-
--- How the wand is written in a /castsequence. "!Shoot" never switches a firing
--- wand off, but a sequence only follows it when the game reads "!Shoot" as the
--- wand spell; otherwise plain "Shoot".
-function API.shootText()
-  local name = API.spellName(5019) or "Shoot"
-  local id = plain(try(C_Spell.GetSpellIDForSpellIdentifier, "!" .. name))
-  local plainId = plain(try(C_Spell.GetSpellIDForSpellIdentifier, name))
-  if id and plainId and id == plainId then return "!" .. name end
-  return name
 end
 
 -- true when off cooldown (the global cooldown doesn't count), nil when unknown.
@@ -1133,6 +1121,41 @@ function API.freePageKeys()
   return freed
 end
 
+-- For a button of ClassCoach that is gone (named `button`): its keys would do nothing for ever, since
+-- the game keeps a binding without asking whether its button still exists.
+--   took  what each key did before: { [key] = action, or false for nothing }; a key that is not in it was not written down
+-- Returns the keys that do again what they did, and the ones left without a use. Out of combat only.
+local BAR_KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" }
+function API.giveBackKeys(button, took)
+  local freed, dead, keys, changed = {}, {}, {}, false
+  if API.inCombat() then return freed, dead end
+  local function bound(key)
+    local action = plain(try(GetBindingAction, key))
+    return type(action) == "string" and action:find("CLICK " .. button .. ":", 1, true) == 1
+  end
+  for _, click in ipairs({ "LeftButton", "RightButton", "MiddleButton" }) do
+    for _, key in ipairs({ try(GetBindingKey, "CLICK " .. button .. ":" .. click) }) do keys[#keys + 1] = plain(key) end
+  end
+  -- also asked key by key: whether the game still lists the keys of an action no addon declares is not known
+  for key in pairs(took) do keys[#keys + 1] = key end
+  local ofBar = {}
+  for i, key in ipairs(BAR_KEYS) do keys[#keys + 1], ofBar[key] = key, "ACTIONBUTTON" .. i end
+  for _, key in ipairs(keys) do
+    if bound(key) then
+      local did = took[key]
+      -- the game's own use of the key, and nearly always what was lost: only while no other key does it
+      if did == nil and ofBar[key] and plain((try(GetBindingKey, ofBar[key]))) == nil then did = ofBar[key] end
+      if type(did) == "string" then try(SetBinding, key, did) else try(SetBinding, key) end
+      if not bound(key) then
+        changed = true
+        if did then freed[#freed + 1] = key elseif did == nil then dead[#dead + 1] = key end
+      end
+    end
+  end
+  if changed then try(SaveBindings, plain(try(GetCurrentBindingSet)) or 1) end
+  return freed, dead
+end
+
 -- The item on an action button, if it holds one.
 function API.slotItem(slot)
   local kind, id = try(GetActionInfo, slot)
@@ -1387,7 +1410,6 @@ local function shortKey(key)
   key = key:gsub("NUMPAD", "N"):gsub("MOUSEWHEELUP", "WU"):gsub("MOUSEWHEELDOWN", "WD"):gsub("BUTTON", "M")
   return key
 end
-API.shortKey = shortKey
 
 -- What every button holds, all the sets of the main bar included: { [slot] = { name, icon } }, with
 -- "item:<id>" and "macro:<name>" (so its key can stand in for the spells inside it) as names.

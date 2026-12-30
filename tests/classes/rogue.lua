@@ -404,10 +404,6 @@ login("Subtlety", 60); check("finisher: Subtlety at 60", family("finisher").pick
 
 for spec, main in pairs({ Combat = "Sinister Strike", Assassination = "Mutilate", Subtlety = "Hemorrhage" }) do
   login(spec, 60, { main = DAGGER })
-  local steps = ns.Engine.smartSteps(ns.C.profile, s(), {})
-  local only = #steps.entries > 0
-  for _, e in ipairs(steps.entries) do only = only and e.key == main end
-  check(spec .. ": the smart key is the main attack", only, steps.sequence)
   check(spec .. ": CC Pull from hiding and from the open", made("CC Pull") == ("#showtooltip\n/startattack [nostealth]\n/cast [stealth] %s; %s"):format(spec == "Combat" and "Ambush" or "Garrote", main), made("CC Pull"))
   for _, m in ipairs(ns.Engine.macros(ns.C.profile, s())) do check(spec .. " " .. m.name .. ": short, no modifier", #m.body <= 255 and not m.body:find("mod", 1, true), m.body) end
   for _, group in ipairs({ "fight", "react", "prep" }) do check(spec .. ": room on the bar " .. group, #ns.C.profile.bars[group] <= 12, #ns.C.profile.bars[group]) end

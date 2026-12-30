@@ -45,7 +45,6 @@ check("no mana potion on the bars: nothing says to buy one", register({ bars = {
 -- A mistake is named, and the profile stays
 check("a word in priority; nowhere else but in filler", register({ priority = { { label = "Other enemy" } } }) ~= nil and register({ priority = { {} } }) == nil
   and register({ opener = { { label = "Wait" } } }) == nil)
-check("smart may be a function", register({ smart = function() return {} end }) ~= nil)
 local function mistake(what, fields, expected)
   local got, said = register(fields)
   check(what, got ~= nil and said:find(expected, 1, true) ~= nil, said)

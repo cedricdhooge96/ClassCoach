@@ -38,7 +38,7 @@ local function room(s) return s.inMelee ~= true and not between(s) and not leavi
 local function far(s) return room(s) and not chased(s) end
 -- The enemy stands next to you and is not known to be busy with your pet or the tank.
 local function onYou(s) return s.inMelee == true and s.tanking ~= false end
--- Not in a plan (it has no enemy): these long cooldowns would block the smart key.
+-- Not in a plan (it has no enemy): a long cooldown is for the enemy that is worth it.
 local function big(s) return s.target ~= nil and s.target.exists == true and tough(s) and not chased(s) or false end
 -- Your pet lost this one. Not in a plan, where every enemy counts as yours.
 local function lost(s) return s.tanking == true and s.target ~= nil and s.target.exists == true end
@@ -146,7 +146,7 @@ local MARK = { spell = "Hunter's Mark", when = function(s) return not s:debuffUp
 local function sendPet(s)
   return s.inGroup and s.hasPet and s:castsOnTarget("Serpent Sting") == 0 and " Send your pet in now: CC Shoot does that." or ""
 end
--- Before Arcane Shot once per enemy: the mana is for the next one, and the smart key would hold nothing but Stings.
+-- Before Arcane Shot once per enemy: the mana is for the next one.
 local STING = { spell = "Serpent Sting",
   when = function(s) return far(s) and not s:debuffUp("Serpent Sting") and (s:known("Arcane Shot") or s:castsOnTarget("Serpent Sting") == 0) end,
   why = function(s) return "Poison: it keeps hurting for 15 seconds, for little mana." .. sendPet(s) end }
@@ -415,17 +415,6 @@ local MACROS = {
     end },
 }
 
--- The smart key walks a list and waits on each spell. Off it: what is only right at some moments.
-local OWN_KEY = { "Rapid Fire", "Bestial Wrath", "Volley", "Multi-Shot", "Concussive Shot", "Raptor Strike", "Wing Clip", "Disengage", "Intimidation",
-  "Feign Death", "Explosive Trap", "Immolation Trap" }
-local function skip()
-  local out = {}
-  for _, key in ipairs(OWN_KEY) do out[key] = true end
-  return out
-end
-
-local SHOOTER_SMART = { pet = true, attack = "Auto Shot", skip = skip() }
-
 local function react(...)
   return join({ { "macro:CC Pet Back" }, { "macro:CC Pet", "Mend Pet" }, { "Wing Clip" }, { "Concussive Shot" }, { "Disengage" }, { "Feign Death" },
     { "Freezing Trap" } }, { ... }, { { "item:healingpotion" }, { "racial:react" } })
@@ -495,7 +484,6 @@ ns.RegisterProfile({
   },
 
   macros = MACROS,
-  smart = SHOOTER_SMART,
   bars = {
     fight = { { "macro:CC Pull", "Hunter's Mark" }, { "macro:CC Shoot", "Auto Shot" }, { "Serpent Sting" }, { "Summon Hawk" }, { "Aimed Shot" }, { "Arcane Shot" },
       { "Multi-Shot" }, { "Raptor Strike" }, { "Bestial Wrath" }, { "Rapid Fire" }, { "racial:fight" }, { "Volley" } },
@@ -563,7 +551,6 @@ ns.RegisterProfile({
   },
 
   macros = MACROS,
-  smart = SHOOTER_SMART,
   bars = {
     fight = { { "macro:CC Pull", "Hunter's Mark" }, { "macro:CC Shoot", "Auto Shot" }, { "Serpent Sting" }, { "Aimed Shot" }, { "Sniper Shot" }, { "Arcane Shot" },
       { "Multi-Shot" }, { "Raptor Strike" }, { "Rapid Fire" }, { "racial:fight" }, { "Summon Hawk" }, { "Volley" } },
@@ -669,10 +656,6 @@ ns.RegisterProfile({
   },
 
   macros = MACROS,
-  -- In melee not a list for the whole fight: it would stand still on Serpent Sting, which cannot be cast in melee.
-  smart = function(s)
-    return shooter(s) and SHOOTER_SMART or { pet = true, attack = true, pull = true, combat = "Raptor Strike", skip = skip() }
-  end,
   bars = {
     fight = { { "macro:CC Pull", "Hunter's Mark" }, { "Serpent Sting" }, { "Raptor Strike" }, { "Mongoose Bite" }, { "Strider Kick" }, { "Immolation Trap" }, { "Explosive Trap" },
       { "Summon Hawk", "Arcane Shot" }, { "Aimed Shot" }, { "Multi-Shot" }, { "Rapid Fire" }, { "racial:fight" } },

@@ -1,6 +1,6 @@
 -- The coach's decisions in a fight: what to press next and what follows, live
 -- mana advice, and the after-fight report. Core/Choices.lua (which Blessing now),
--- Core/Keys.lua (bars, smart key, macros), Core/Prepare.lua (checklist, journey)
+-- Core/Keys.lua (bars, macros), Core/Prepare.lua (checklist, journey)
 -- and Core/Builds.lua (talents) add their part to the same table.
 --
 -- The engine only reads a "state" table (see Engine.newState) and a profile.
@@ -391,8 +391,8 @@ local function step(entry, sp, s, change)
   end
   local out = { key = entry.spell, label = sp.name, icon = sp.icon, keybind = s.keys and s.keys[sp.name],
     why = text(entry.why, s), again = entry.again, stay = entry.stay, precast = entry.precast }
-  -- `rank = 1`: cast at rank 1 (a pull only has to bring the enemy to you). Macros and the
-  -- smart key write "Name(Rank 1)", which Forever's /cast and /castsequence accept (seen in game).
+  -- `rank = 1`: cast at rank 1 (a pull only has to bring the enemy to you). A macro
+  -- writes "Name(Rank 1)", which Forever's /cast accepts (seen in game).
   if entry.rank == 1 and sp.lowest and sp.lowest ~= sp.id then
     out.rank, out.text, out.cost = 1, sp.name .. "(Rank 1)", sp.lowestCost
     out.keybind = s.keys and s.keys[out.text]   -- the spell's own key casts the dearest rank
@@ -462,7 +462,7 @@ local function filler(profile, s)
 end
 
 -- wait: in a group, until the tank has the enemy. A rule of the engine, so that no profile can forget it. Only
--- an entry with `precast` says itself when to start. The smart key waits all the same: it cannot see the tank run.
+-- an entry with `precast` says itself when to start.
 local function opening(profile, s)
   local open = pick(profile.opener, s)
   if open then
@@ -520,8 +520,8 @@ end
 local function closer(step) return "Step closer: " .. step.label .. " does not reach." end
 
 -- Too far away. The step stays: a caster who is told to do something else ends up hitting with his
--- staff, and the smart key cannot skip a step either. Only a strike gives way to a spell that
--- does reach, for somebody who has both. at: the state the step was chosen in.
+-- staff. Only a strike gives way to a spell that does reach, for somebody who has both.
+-- at: the state the step was chosen in.
 local function reach(profile, s, list, step, at)
   if step.running or step.wait or step.stay or onYou(profile, step.key) then return step end
   if step.melee then
@@ -843,43 +843,29 @@ end
 
 -- How often the plan casts the same spell in a row before it looks no further. A spell with no
 -- end of its own (Drain Life) would go on for ever, and the ring only has room for what is new.
-local IN_A_ROW, IN_A_ROW_SHOWN = 4, 2
+local IN_A_ROW = 2
 
 -- Up to `max` steps. Step 1 is what Engine.next shows; with nothing targeted
 -- out of combat it is the plan for your next pull. A step with `inSeconds`
 -- is not due yet: it comes up again in that many seconds. A spell you cast twice in a row is
--- one step for the ring, and two for the smart key, where every press counts. A step more than SOON
--- away is left out for the ring: "Searing Totem in 591s" is nothing to get ready for.
--- With `fight` (seconds) the chain plays a whole fight that long: after the
--- filler, each spell that comes back as it runs out, then the filler again.
--- Only when the filler repeats by itself (a wand: one press, it keeps firing).
--- A filler spell you cast again and again cannot be one step of a fixed key.
+-- one step. A step more than SOON away is left out: "Searing Totem in 591s" is nothing to get ready for.
 -- `known` is Engine.next(profile, s) when the caller already has it (it is not worked out twice).
 local SOON = 30
-function Engine.chain(profile, s, max, fight, known)
+function Engine.chain(profile, s, max, known)
   max = max or 3
   local steps = {}
   local first = known or Engine.next(profile, s) or opening(profile, s)
   local sim = simulate(profile, s)
   sim.planned, sim.inCombat = true, true   -- a plan plays the fight, also the one for your next pull
-  if fight then sim.power = false end   -- a sequence of the game waits by itself until you can pay
   local current = first
   local opening = not s.inCombat and not (foe(s) and begun(profile, s))
   while current and #steps < max do
     steps[#steps + 1] = current
     if current.stop then break end
     if current.filler then
-      if #steps >= max or not (s.inCombat or fight) then break end
-      local again = later(profile, s, sim)
-      if not again then break end
-      local meta = profile.spells[current.key]
-      if not fight or not (meta and meta.auto) then
-        if s.inCombat and again.inSeconds <= SOON then steps[#steps + 1] = again end
-        break
-      end
-      if sim.fightTime > fight then break end
-      steps[#steps + 1] = again
-      current = again   -- pressed below like any other step
+      local again = #steps < max and s.inCombat and later(profile, s, sim)
+      if again and again.inSeconds <= SOON then steps[#steps + 1] = again end
+      break
     end
     if not current.channel then sim:pressed(current.key, current.cost) end
     -- Before the pull, a totem or a buff on yourself does not start the fight:
@@ -895,13 +881,12 @@ function Engine.chain(profile, s, max, fight, known)
     -- An entry with `again` (Arcane Blast, a few times in a row) is shown each time.
     local times = 1
     while nextStep.key == current.key and not nextStep.again do
-      if times >= (fight and IN_A_ROW or IN_A_ROW_SHOWN) then return steps end
+      if times >= IN_A_ROW then return steps end
       times = times + 1
-      if fight and #steps < max then steps[#steps + 1] = nextStep end
       sim:pressed(nextStep.key, nextStep.cost)
       nextStep = pick(profile.priority, sim) or filler(profile, sim)
     end
-    if times > 1 and not fight then nextStep.inSeconds = sim.now - s.now end
+    if times > 1 then nextStep.inSeconds = sim.now - s.now end
     current = nextStep
   end
   return steps
@@ -909,9 +894,8 @@ end
 
 -- The moment before your next pull: nothing cast yet, every short cooldown back, no enemy. Your
 -- totems, buffs and long cooldowns are what they are. The last fight must not shape this plan: a
--- quick pull locks it into the smart key for the whole next fight. The price: a short wait that
--- really carries over (15 seconds between two Power Word: Shields) is not in it. The ring, once
--- an enemy is targeted, goes by the real times.
+-- moment later all of that is ready again. The price: a short wait that really carries over (15 seconds
+-- between two Power Word: Shields) is not in it. The ring, once an enemy is targeted, goes by the real times.
 local LONG_COOLDOWN = 30
 local function nextFight(s)
   local function long(key)
@@ -941,12 +925,6 @@ end
 -- filler, on the mana you have now (full when that is unknown): on low mana it reaches the
 -- wand or Life Tap sooner.
 function Engine.plan(profile, s, max) return Engine.chain(profile, nextFight(s), max or 8) end
-
--- The plan for a whole fight, as the smart key walks it: the pull, the filler,
--- each damage-over-time spell again when it runs out, the filler again, and so
--- on for about a minute (or until your usual kill time says it is not worth it).
-Engine.FIGHT_SECONDS, Engine.FIGHT_STEPS = 60, 20
-function Engine.timeline(profile, s) return Engine.chain(profile, nextFight(s), Engine.FIGHT_STEPS, Engine.FIGHT_SECONDS) end
 
 ---------------------------------------------------------------------------
 -- Live advice line

@@ -460,8 +460,6 @@ ns.RegisterProfile({
       body = function(s) return s:known("Stormstrike") and "#showtooltip\n/startattack\n" .. castLine(s, "Stormstrike") or nil end },
     burst("Rage of the Farseer", "/startattack\n"),
   }, MACROS),
-  -- in a fight only the one spell that is right whenever it is ready; the shocks depend on your mana
-  smart = { attack = true, pull = true, combat = "Stormstrike" },
   bars = {
     fight = {
       { "macro:CC Pull", "Lightning Bolt" }, { "macro:CC Strike", "Stormstrike" }, { "Earth Shock" }, { "Flame Shock" },
@@ -585,11 +583,6 @@ ns.RegisterProfile({
   },
 
   macros = join({ OLD_PULL, burst("Lightning Mastery") }, MACROS),
-  -- Not the whole fight: Flame Shock reaches less far than the bolt, and the key would stand still on it.
-  -- Alone before level 10 the weapon does the work after the pull, as in `priority`: then the key only swings.
-  smart = function(s)
-    return { attack = true, pull = true, combat = (s.level >= 10 or s.inGroup) and "Lightning Bolt" or nil }
-  end,
   bars = {
     fight = {
       { "Lightning Bolt" }, { "Flame Shock" }, { "Chain Lightning" }, { "Fire Nova" }, { "Searing Totem" }, { "Magma Totem" },
@@ -741,8 +734,6 @@ ns.RegisterProfile({
         return "#showtooltip " .. s.spells["Nature's Swiftness"].name .. "\n" .. castLine(s, "Nature's Swiftness") .. "\n" .. castLine(s, "Healing Wave")
       end },
   }, MACROS),
-  -- only the pull: a healer's fight is no fixed list, and alone no spell is right on every press
-  smart = { attack = true, pull = true },
   bars = {
     fight = {
       -- Earth Shock itself: alone before 10 it is an attack, and the macro casts its weakest rank

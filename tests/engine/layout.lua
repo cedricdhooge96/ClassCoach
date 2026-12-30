@@ -119,7 +119,6 @@ for _, info in ipairs(W.PAGES) do
   check(info.name .. ": the whole page can be scrolled into view", bottom >= floor - 1, bottom - floor)
 end
 W.show("start")
-W.listen(true); fits("the setup page waiting for a key"); W.listen(false)
 
 -- the longest that page gets: points elsewhere, two perks that fade, and long challenges
 M.P.legacy = { earned = 16, ranks = { [110301] = 5, [110298] = 5 } }

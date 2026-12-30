@@ -26,13 +26,12 @@ end
 local FIELDS = {}
 for what, names in pairs({
   profile = "class spec default role power freeDamage restHint restFix conjure mana spells priority opener filler support "
-    .. "checklist choices advice tips macros smart bars supplies milestones builds sources",
+    .. "checklist choices advice tips macros bars supplies milestones builds sources",
   spell = "name ids learn taughtBy cd cdTime debuff mark worth stacks slot buff one hot shortens form isForm stealth builds spends proc queued "
     .. "channel channelWhy cast interrupt melee offGcd needsPet needsOne harm travel auto core self totem lasts summons restores racial",
   entry = "spell label icon why when mana power points enemies stealth form minLevel maxLevel rank again always stay precast",
   choice = "id name of kind pick also rows friend note",
   check = "buff weapon item slot pet check needs minLevel min fix label hint icon tip",
-  smart = "pet attack skip pull combat with",
   bars = "fight react prep forms",
   build = "name link points",
   source = "site url read updated for_",
@@ -184,9 +183,7 @@ function ns.RegisterProfile(p)
   if type(p.class) ~= "string" then return fail(p, "needs class (e.g. \"SHAMAN\", or \"ANY\")") end
   if type(p.spec) ~= "string" then return fail(p, "needs spec (e.g. \"Enhancement\")") end
   if type(p.spells) ~= "table" then p.spells = {} end
-  if p.smart ~= nil and type(p.smart) ~= "table" and type(p.smart) ~= "function" then return fail(p, "smart must be a table or a function") end
   known(p, "profile", p, "the profile")
-  known(p, "smart", p.smart, "smart")
   known(p, "bars", p.bars, "bars")
   for field, allowed in pairs(ONE_OF) do
     if p[field] ~= nil and not allowed[p[field]] then note(p, ("%s cannot be \"%s\""):format(field, tostring(p[field]))) end
@@ -216,8 +213,7 @@ function ns.RegisterProfile(p)
   -- Your race's damage cooldown (Data/Racials.lua), for every profile: first on
   -- tough fights, with your other big cooldowns. Only the race that has it ever
   -- knows it. Only for the fight in front of you, never in a plan (target key
-  -- "plan"): so never in the CC Pull macro or the smart key, where a fixed
-  -- /castsequence would stop on its cooldown. A profile that lists the spell
+  -- "plan"): which enemy comes next is not known. A profile that lists the spell
   -- itself keeps its own rules; profiles sharing one spells table each get the entry.
   local fight = ns.Racials and ns.Racials.fight or {}
   if #fight > 0 then
