@@ -452,7 +452,7 @@ function C.journeyData(now)
     readSupplies()
   end
   local talents = C.talentState
-  j = { at = now, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(),
+  j = { at = now, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(), worn = API.worn(),
     talentsSpent = talents and talents.have and talents.have.spent or nil, professions = API.professions(),
     race = API.race(), riding = API.riding(), twoSets = API.twoTalentSets(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
     legacy = C.legacyNow(now), atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false }

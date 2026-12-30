@@ -321,6 +321,7 @@ M.cvars = {}
 -- This is the Forever client: its project id, and no functions from other versions.
 WOW_PROJECT_MAINLINE, WOW_PROJECT_CLASSIC, WOW_PROJECT_CAMELOT = 1, 2, 23
 WOW_PROJECT_ID = WOW_PROJECT_CAMELOT
+function GetInventoryItemBroken(_, slot) return P.broken ~= nil and P.broken[slot] == true end
 function GetInventoryItemDurability(slot) if slot == 16 and P.durability then return P.durability, 100 end end
 -- P.bag = { { id, count, class, sub, use } }: bag 0 holds everything
 C_Container = {
@@ -540,7 +541,12 @@ C_Item = {
     if kind then return id, "", "", "", 0, type(kind) == "table" and kind[1] or kind, type(kind) == "table" and kind[2] or 0 end
   end,
 }
-function GetInventoryItemID(_, slot) return P.equipped[slot] end
+-- What a character always has on, unless a test takes it off (P.equipped[10] = false): chest, waist, legs, feet, wrists, hands, back.
+local CLOTHES = { [5] = 90005, [6] = 90006, [7] = 90007, [8] = 90008, [9] = 90009, [10] = 90010, [15] = 90015 }
+function GetInventoryItemID(_, slot)
+  if P.equipped[slot] == nil then return CLOTHES[slot] end
+  return P.equipped[slot] or nil
+end
 -- An action button holds a spell id, or { macro = name }.
 function GetActionInfo(slot)
   local a = P.actions[slot]

@@ -189,7 +189,7 @@ function API.locked() return plain(try(InCombatLockdown)) == true end
 -- client does not have, so a change in a Forever patch shows up by name.
 local NEEDS = {
   "issecretvalue", "GetTime", "time", "GetBuildInfo", "PlaySound", "GetProfessions", "GetProfessionInfo", "InCombatLockdown", "IsInGroup", "IsInRaid", "IsResting", "GetXPExhaustion", "GetTotemInfo",
-  "GetInventoryItemID", "GetInventoryItemDurability", "CanMerchantRepair", "GetActionInfo", "GetActionBarToggles", "PlaceAction", "PickupAction",
+  "GetInventoryItemID", "GetInventoryItemDurability", "GetInventoryItemBroken", "CanMerchantRepair", "GetActionInfo", "GetActionBarToggles", "PlaceAction", "PickupAction",
   "PickupMacro", "ClearCursor", "CreateMacro", "EditMacro", "GetMacroBody", "GetMacroIndexByName", "GetMacroInfo", "GetNumMacros",
   "GetBindingKey", "GetBindingAction", "SetBinding", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
   "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
@@ -951,6 +951,19 @@ function API.durability()
     end
   end
   return lowest
+end
+
+-- What you wear, by slot: { id, broken }, false for an empty slot. A slot the game does not tell about is left out.
+function API.worn()
+  local worn, any = {}, false
+  for slot = 1, 18 do
+    local ok, id = pcall(GetInventoryItemID, "player", slot)
+    if ok and not issecret(id) then
+      worn[slot] = id ~= nil and { id = id, broken = plain(try(GetInventoryItemBroken, "player", slot)) == true }
+      any = any or id ~= nil
+    end
+  end
+  return any and worn or {}   -- nothing on at all: the client has not loaded it yet
 end
 
 function API.freeBagSlots()

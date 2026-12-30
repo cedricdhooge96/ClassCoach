@@ -91,6 +91,7 @@ return { build = "1.60.1.71619", flags = {
   ["GetComboPoints"] = "SecretWhenUnitPowerRestricted",
   ["GetCurrentBindingSet"] = false,
   ["GetCursorInfo"] = "",
+  ["GetInventoryItemBroken"] = false,
   ["GetInventoryItemDurability"] = false,
   ["GetInventoryItemID"] = false,
   ["GetMacroBody"] = false,

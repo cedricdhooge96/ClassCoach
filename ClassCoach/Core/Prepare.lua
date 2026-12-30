@@ -118,7 +118,7 @@ function Engine.threat(s)
   if t.level < 0 or diff >= 5 then
     return { kind = "danger", text = t.level < 0 and "Far above your level" or (diff .. " levels above you"),
       badge = t.level < 0 and "??" or ("+" .. diff), icon = ICON.skull,
-      hint = "Red: most of your attacks will miss or be resisted. Walk away." }
+      hint = "Red: it hits very hard and you miss more. Walk away." }
   end
   if t.elite and not s.inGroup and diff >= -3 then
     return { kind = "danger", text = "Elite enemy", badge = diff > 0 and ("+" .. diff) or nil, icon = ICON.elite,
@@ -500,10 +500,29 @@ local function xpLines(add, s, j, options)
   return bar
 end
 
+local SLOTS = { { 1, "head" }, { 3, "shoulders" }, { 5, "chest" }, { 6, "waist" }, { 7, "legs" }, { 8, "feet" }, { 9, "wrists" }, { 10, "hands" }, { 15, "back" },
+  { 17, "off hand" }, { 18, "ranged weapon" } }
+
+-- One line about gear at most: what helps soonest.
 local function gearLines(add, j)
-  if j.durability and j.durability < 25 then
+  local worn, broken = j.worn or {}, {}
+  for _, slot in ipairs(SLOTS) do
+    if worn[slot[1]] and worn[slot[1]].broken then broken[#broken + 1] = slot[2] end
+  end
+  local weapon = worn[16] and worn[16].broken
+  if j.canRepair and (weapon or #broken > 0 or j.durability and j.durability < 90) then
+    add("vendor", "do", "Repair here" .. (j.durability and (" (gear at %d%%)"):format(math.floor(j.durability)) or ""), "This vendor repairs: click the anvil button.", ICON.repair)
+  elseif weapon then
+    add("gear", "do", "Your weapon is broken", "It does not help you until you repair it, at any vendor with an anvil icon.", ICON.repair)
+  elseif #broken > 0 then
+    add("gear", "do", "Broken: " .. (#broken <= 2 and sentence(broken) or ("%s and %d more"):format(broken[1], #broken - 1)),
+      ("Repair at any vendor with an anvil icon: until then your %s gives you nothing."):format(sentence(broken)), ICON.repair)
+  elseif j.durability and j.durability < 25 then
     add("gear", "do", ("Gear at %d%% durability"):format(math.floor(j.durability)), "Repair at any vendor with an anvil icon before it breaks.", ICON.repair)
   end
+end
+
+local function bagLines(add, j)
   if j.freeSlots and j.freeSlots <= 2 then
     add("bags", "do", j.freeSlots == 0 and "Bags full" or ("Bags nearly full (%d free)"):format(j.freeSlots), "Sell grey items at a vendor.", ICON.bags)
   end
@@ -583,14 +602,11 @@ local function emergencyLines(add, profile, s, j, options)
   end
 end
 
-local function vendorLines(add, j)
+local function bagSlotLines(add, j)
   if j.emptyBagSlots and j.emptyBagSlots > 0 then
     add(j.atVendor and "vendor" or "slots", j.atVendor and "do" or "info",
       j.emptyBagSlots == 1 and "A bag slot is empty" or (j.emptyBagSlots .. " bag slots are empty"),
       "Buy bags early: your backpack fills fast. Trade vendors and the auction house sell small bags for a few silver.", ICON.bags)
-  end
-  if j.atVendor and j.canRepair and j.durability and j.durability < 90 then
-    add("vendor", "do", ("Repair here (gear at %d%%)"):format(math.floor(j.durability)), "This vendor repairs: click the anvil button.", ICON.repair)
   end
 end
 
@@ -653,7 +669,7 @@ local function whereLine(add, profile, s, j, options)
   end
 end
 
--- s.journey = { xp = { cur, max, rested, resting }, talentPoints, durability (lowest %),
+-- s.journey = { xp = { cur, max, rested, resting }, talentPoints, durability (lowest %), worn (API.worn),
 --   freeSlots, hasItem(name), race, riding (you can ride), twoSets (you have a second set of talents) }. Every field may be nil when the game won't say.
 -- options.putAway = { [key of a line] = true }: what the player does not want to see any more.
 -- Returns { xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon, why, key } }, away = { key } }:
@@ -669,11 +685,12 @@ function Engine.journey(profile, s, options)
   trainerLines(add, profile, s)
   local xp = xpLines(add, s, j, options)
   gearLines(add, j)
+  bagLines(add, j)
   if j.supplies and s.level >= 5 then
     foodLines(add, profile, s, j, options)
     reagentLines(add, profile, s, j)
     emergencyLines(add, profile, s, j, options)
-    vendorLines(add, j)
+    bagSlotLines(add, j)
   end
   for _, line in ipairs(Engine.professionLines(j.professions, s.level, options)) do
     line.icon = line.icon or ICON.trainer
