@@ -487,14 +487,16 @@ function Engine.fallenFriend(t) return t.dead == true and t.player == true and t
 -- In a fight without a living enemy targeted: a step on yourself, else a word about the target.
 -- `stop` ends the plan here: what follows depends on the enemy you pick.
 local function nobody(profile, s)
-  local own = pick(profile.priority, s, function(entry) return onYou(profile, entry.spell) end)
-    or healsHere(profile, s) and filler(profile, s)
-  if own then own.stop = true return own end
   local dead = s.target and s.target.exists and s.target.dead and not Engine.fallenFriend(s.target)
   local others = s:enemies() > 0
   -- The fight goes on for a moment after the last enemy died. "Press Tab" would then make a
-  -- beginner pull the next one.
+  -- beginner pull the next one, and spend a totem or a long cooldown on nothing. Mana back is never for nothing.
   local over = not others and s.tracker:sinceDeath(s.now) < 2
+  local done = not others and (dead or over) and not healsHere(profile, s)
+  local own = pick(profile.priority, s, function(entry)
+    return onYou(profile, entry.spell) and (not done or profile.spells[entry.spell].restores ~= nil)
+  end) or healsHere(profile, s) and filler(profile, s)
+  if own then own.stop = true return own end
   local why = "Press Tab to target the enemy that hits you."
   if over then why = "Wait a moment: the fight is ending."
   elseif dead then why = others and "Press Tab for the next enemy." or "Still being hit? Press Tab to target the enemy." end
