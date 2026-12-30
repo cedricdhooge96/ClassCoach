@@ -117,7 +117,7 @@ local function status(family)
   if family.ok == nil or family.kind == "info" then return "", C.muted end
   local on
   for _, row in ipairs(family.rows) do if row.key == family.now then on = row.name or row.key end end
-  if family.ok then return on and on .. " is on" or "It is on", C.ok end
+  if family.ok then return on and on .. " is on" or family.pick and "It is on" or "None now", C.ok end
   return on and on .. " is on" or "None is on", C.warn
 end
 

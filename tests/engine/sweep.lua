@@ -291,7 +291,7 @@ local function choicesHold(level)
   local s = ns.C.lastState
   for _, family in ipairs(ns.Engine.choices(profile, s)) do
     local tag = ("%s L%d choice %s"):format(SPEC, level, family.id)
-    check(tag .. ": picks a spell you know, and says why", s:known(family.pick) and type(family.why) == "string" and family.why ~= "", tostring(family.pick))
+    check(tag .. ": picks a spell you know, and says why", (family.pick == nil or s:known(family.pick)) and type(family.why) == "string" and family.why ~= "", tostring(family.pick))
   end
   for _, choice in ipairs(profile.choices) do
     local of = {}

@@ -253,7 +253,8 @@ choices = {
 ```
 
 - `name`: as in the middle of a sentence, for "No Blessing" and "No weapon buff".
-- `pick` gives a key and why. It must always give one. While you do not know that spell yet, the first of `rows` that you know is taken.
+- `pick` gives a key and why. While you do not know that spell yet, the first of `rows` that you know is taken. When none is right now it
+  gives `false` and why ("Its power is in you already"): then nothing is called missing, and the page marks no row and shows the reason.
 - `also`: just as good now, so nothing is said. A key, a list or `function(s)`.
 - `rows`: every member, in the order of the page, with when to use it. Here you may name spells the player learns later.
 - `friend`: what to give a friendly player he targets out of a fight, and how many of his group lack one. `who` is `{ class, role, level, taken }`;

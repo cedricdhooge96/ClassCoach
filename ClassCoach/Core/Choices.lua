@@ -16,11 +16,15 @@ local function iconOf(s, key)
 end
 
 -- The best one now, and why. One you have not learned yet is no advice: then the first row you know.
+-- false: the profile says that none is right now. nil: you know none of them.
 local function best(choice, s)
   local fine, key, why = pcall(choice.pick, s)
-  if fine and s:known(key) then return key, why end
+  if fine and key and s:known(key) then return key, why end
   for _, row in ipairs(choice.rows) do
-    if s:known(row[1]) then return row[1], text(row[2], s) end
+    if s:known(row[1]) then
+      if fine and key == false then return false, why end
+      return row[1], text(row[2], s)
+    end
   end
 end
 
@@ -71,7 +75,7 @@ local function listOf(v, s)
 end
 
 -- Every family of the profile of which you know at least one, in its order:
---   { id, name, kind, now = the key that is on, pick = the key to use now, why,
+--   { id, name, kind, now = the key that is on, pick = the key to use now (nil: none, and why), why,
 --     ok = true / false / nil (the game does not say, or the family is only explained),
 --     rows = { { key, name, icon, text, known, now, picked } }, note }
 function Engine.choices(profile, s)
@@ -79,12 +83,15 @@ function Engine.choices(profile, s)
   for _, choice in ipairs(profile.choices) do
     local kind = SEEN[choice.kind] and choice.kind or "buff"
     local pick, why = best(choice, s)
-    if pick then
+    if pick ~= nil then
       local now, unknown, others = SEEN[kind](choice, s, pick)
       if others and others[pick] then now = pick end
       local ok
-      if not unknown then ok = now ~= nil and (now == pick or listOf(choice.also, s)[now] == true) end
-      local family = { id = choice.id, name = choice.name, kind = kind, now = now, pick = pick, why = why, ok = ok, rows = {}, note = text(choice.note, s) }
+      if not unknown then ok = not pick or now ~= nil and (now == pick or listOf(choice.also, s)[now] == true) end
+      local note = text(choice.note, s)
+      -- the page says why in the row of the one to use: without one it stands under the family
+      if not pick then note = why and note and why .. " " .. note or why or note end
+      local family = { id = choice.id, name = choice.name, kind = kind, now = now, pick = pick or nil, why = why, ok = ok, rows = {}, note = note }
       for i, row in ipairs(choice.rows) do
         local key = row[1]
         family.rows[i] = { key = key, name = nameOf(s, key), icon = iconOf(s, key), text = text(row[2], s), known = s:known(key),

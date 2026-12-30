@@ -126,6 +126,24 @@ local pick = blessing.pick
 blessing.pick = function() return "Blessing of Kings", "Always." end
 M.P.buffs = { ["Devotion Aura"] = { spell = 465 }, ["Blessing of Kings"] = { left = 200, from = "party1" } }; M.fire("UNIT_AURA", "player"); look(ns)
 check("the one to use is on you, from another: that is good enough", missing(ns) == "" and family(ns, "blessing").ok == true, missing(ns))
+-- None is right now, with the reason
+target(nil); M.P.buffs = {}; M.fire("UNIT_AURA", "player"); look(ns, 3)
+check("(none on: it is asked for)", missing(ns):find("No Blessing", 1, true) ~= nil, missing(ns))
+blessing.pick = function() return false, "Not now: save your mana." end; look(ns, 3)
+f = family(ns, "blessing")
+check("'none now' is an answer: nothing is missing", f and f.ok == true and f.pick == nil and not missing(ns):find("Blessing", 1, true), missing(ns))
+ns.Window.show("use"); look(ns)
+do
+  local page = ns.Window.frame.pages.use
+  page.scripts.OnUpdate(page, 0.6)
+  local shown, marked = page.families[1], 0
+  for _, r in ipairs(shown.rows) do if r.shown and r.pill.shown then marked = marked + 1 end end
+  check("...the page marks no row, and says why", shown.head.text == "Blessing" and marked == 0 and shown.status.text == "None now"
+    and shown.note.text:find("^Not now: save your mana%. One Blessing") ~= nil, marked .. " " .. shown.status.text .. " / " .. shown.note.text)
+end
+ns.Window.close()
+M.printed = {}; SlashCmdList.CLASSCOACH("check")
+check("...and /coach check can say it too", table.concat(M.printed, " "):find("Blessing: on nil, best now none", 1, true) ~= nil)
 blessing.pick = pick
 
 -- A friend: a Priest you target
