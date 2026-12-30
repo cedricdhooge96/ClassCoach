@@ -15,7 +15,7 @@
 **Fewer settings**
 
 - **The sound** is now part of "When a new key is needed": nothing, a pulse, or a pulse and a click. Your choice comes with you. The "Ready check" sound is gone.
-- **Always on now:** your `CC` macros learn new spells, and the journey list stays on screen in a fight.
+- **Always on now:** your `CC` macros learn new spells (had you switched that off? Then they stay as they are, until you type `/coach macros`), and the journey list stays on screen in a fight.
 - **Gone:** ClassCoach's own typefaces (the download is less than half as big), and your settings as a line to share.
 - The pages "Look" and "Professions" are now part of "Coach" and "Journey".
 

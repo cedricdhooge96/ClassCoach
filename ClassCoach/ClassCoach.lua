@@ -326,7 +326,7 @@ local autoEdits, autoEditsSince = 0, 0
 function C.syncMacros(onlyExisting)
   local s = C.lastState
   if not s or API.inCombat() then return {} end
-  if onlyExisting and C.macrosPaused then return {} end
+  if onlyExisting and (ClassCoachDB.autoMacros == false or C.macrosPaused) then return {} end
   local now = GetTime()
   if onlyExisting then
     if C.macrosAt and now - C.macrosAt < (C.macroGap or 1.5) then return {} end   -- just done
@@ -1277,7 +1277,9 @@ local UPGRADES = {   -- ClassCoachDB, for every character
     -- "Pulse the ring" and "Sound with the pulse" are one setting
     if db.cue == false then db.cue = "off"
     elseif db.cue ~= nil or db.cueSound ~= nil then db.cue = db.cueSound == "off" and "pulse" or "sound" end
-    for _, key in ipairs({ "ownFonts", "cueSound", "autoMacros", "journeyInCombat" }) do db[key] = nil end
+    for _, key in ipairs({ "ownFonts", "cueSound", "journeyInCombat" }) do db[key] = nil end
+    -- Off stays off, without a switch: he did that to keep a macro text of his own, and one overwritten is lost for good.
+    if db.autoMacros ~= false then db.autoMacros = nil end
   end,
 }
 local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character

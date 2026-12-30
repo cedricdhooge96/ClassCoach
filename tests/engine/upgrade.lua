@@ -149,12 +149,27 @@ check("the pulse and its sound are one setting: off stays off", cue(false, "clic
 check("...a pulse without a sound", cue(true, "off") == "pulse")
 check("...and with one, whichever it was", cue(true, "click") == "sound" and cue(true, "ready") == "sound" and cue(nil, nil) == "sound")
 said = login({ schema = 3, ownFonts = true, autoMacros = false, journeyInCombat = false, cue = true, cueSound = "off" }, { schema = 3 })
-for _, key in ipairs({ "ownFonts", "autoMacros", "journeyInCombat", "cueSound" }) do
+for _, key in ipairs({ "ownFonts", "journeyInCombat", "cueSound" }) do
   check(key .. " leaves nothing behind", ClassCoachDB[key] == nil and ns.Options.find(key) == nil)
 end
 check("...and no trouble", said == "" and T.errors() == 0, said)
 said = login(ClassCoachDB, ClassCoachCharDB)
 check("the next login changes nothing", ClassCoachDB.cue == "pulse" and said == "", said)
+-- Who switched "Keep my CC macros up to date" off did it for a text of his own
+local function macroAfter(auto)
+  login({ schema = 3, autoMacros = auto }, { schema = 3 })
+  SlashCmdList.CLASSCOACH("macros")
+  local at = GetMacroIndexByName("CC Pull"); EditMacro(at, "CC Pull", nil, "/cast My own")
+  ns = load()   -- the next login: the game keeps the macros
+  for _ = 1, 4 do M.advance(0.5); tick(ns) end
+  M.fire("BAG_UPDATE_DELAYED")
+  for _ = 1, 4 do M.advance(0.5); tick(ns) end
+  return GetMacroBody(GetMacroIndexByName("CC Pull"))
+end
+check("macros he kept for himself are not written over", macroAfter(false) == "/cast My own", macroAfter(false))
+check("...and the switch itself is gone", ns.Options.find("autoMacros") == nil)
+macroAfter(true)
+check("on was what everybody has now: nothing is kept of it", ClassCoachDB.autoMacros == nil)
 check("22 settings are left", #ns.Options.keys() == 22, #ns.Options.keys())
 
 -- never in a fight, and not again and again when the game refuses
