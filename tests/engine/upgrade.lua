@@ -132,8 +132,6 @@ local text = lists()
 check("the professions you did not want suggested stay away", not text:find("Also learn", 1, true) and #ns.C.lastJourney.away == 1, text)
 check("the profession you picked is still the one suggested", text:find("Learn Alchemy and Tailoring", 1, true) ~= nil, text)
 check("...and /coach professions agrees", ns.Engine.professionReport({}, "Warlock", ns.C.journeyOptions())[2]:find("Alchemy and Tailoring. Your own choice", 1, true) ~= nil)
-ns.Options.import("ClassCoach1 professionGoal=endgame", ClassCoachDB)
-check("a line of settings from a friend does not touch what this character picked", lists():find("Learn Alchemy and ", 1, true) ~= nil, lists())
 ns.Options.set(ClassCoachDB, ClassCoachCharDB, "professionGoal", "gold")
 check("a new goal takes its place: there is no other way to change it now", lists():find("Learn Mining and Skinning", 1, true) ~= nil, lists())
 login(ClassCoachDB, nil)
@@ -146,8 +144,18 @@ check("who never touched them sees what he saw", lists():find("Also learn First 
 for _, key in ipairs({ "professionA", "professionB", "remindSecondary" }) do check(key .. " is no setting any more", ns.Options.find(key) == nil) end
 
 -- 7. What went in 1.6
-login({ schema = 3, ownFonts = true }, { schema = 4 })
-check("ClassCoach's own typefaces: the setting is gone, and nothing is said about it", ClassCoachDB.ownFonts == nil and ns.Options.find("ownFonts") == nil and #M.printed == 0)
+local function cue(old, sound) login({ schema = 3, cue = old, cueSound = sound }, { schema = 3 }); return ClassCoachDB.cue end
+check("the pulse and its sound are one setting: off stays off", cue(false, "click") == "off")
+check("...a pulse without a sound", cue(true, "off") == "pulse")
+check("...and with one, whichever it was", cue(true, "click") == "sound" and cue(true, "ready") == "sound" and cue(nil, nil) == "sound")
+said = login({ schema = 3, ownFonts = true, autoMacros = false, journeyInCombat = false, cue = true, cueSound = "off" }, { schema = 3 })
+for _, key in ipairs({ "ownFonts", "autoMacros", "journeyInCombat", "cueSound" }) do
+  check(key .. " leaves nothing behind", ClassCoachDB[key] == nil and ns.Options.find(key) == nil)
+end
+check("...and no trouble", said == "" and T.errors() == 0, said)
+said = login(ClassCoachDB, ClassCoachCharDB)
+check("the next login changes nothing", ClassCoachDB.cue == "pulse" and said == "", said)
+check("22 settings are left", #ns.Options.keys() == 22, #ns.Options.keys())
 
 -- never in a fight, and not again and again when the game refuses
 local db = { schema = 3, smartKeyTook = { ["3"] = "ACTIONBUTTON3" } }

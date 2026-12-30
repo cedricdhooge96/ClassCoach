@@ -4,8 +4,7 @@
 -- way to upset the action bars in combat), so this window is ClassCoach's own
 -- plain frame: a sidebar of pages, each option on one row with its control
 -- on the right, a live preview where a setting is about looks, a first-time
--- setup page, "What to use" (UI/Choices.lua), "Legacy points" (UI/Legacy.lua), and a page to share your settings
--- and to report a mistake.
+-- setup page, "What to use" (UI/Choices.lua), "Legacy points" (UI/Legacy.lua), and a page to report a mistake.
 -- Every control writes straight into the saved settings; the coach picks the
 -- change up on its next refresh.
 local _, ns = ...
@@ -28,10 +27,8 @@ Window.PAGES = {
   { id = "Action bars", name = "Action bars", section = true, about = "Your bars by purpose: the fight on the main bar, emergencies on Action Bar 2, buffs on Action Bar 3." },
   { id = "Talents", name = "Talents", section = true, about = "Your build, followed inside the game's talent window." },
   { id = "legacy", name = "Legacy points" },
-  { id = "Journey", name = "Journey", section = true, about = "The list beside the coach: XP, rested XP and what to do between fights." },
-  { id = "Professions", name = "Professions", section = true, about = "Which two professions suit your class, and what to make next in each." },
-  { id = "Look", name = "Look", section = true, about = "How the coach and the journey list are drawn." },
-  { id = "share", name = "Share and report" },
+  { id = "Journey", name = "Journey", section = true, about = "The list beside the coach: XP, what to do between fights, and your professions." },
+  { id = "report", name = "Report a mistake" },
 }
 
 local S, C = ns.Style, ns.Style.COLORS
@@ -307,8 +304,8 @@ local function sectionPage(content, info)
     y = y - 32
     button(page, "Stop Shift+number from changing my main bar", 0, y, run("pages"), 372)
     y = y - 32
-  elseif info.id == "Professions" then
-    button(page, "Show the whole plan in chat", 0, y - 6, run("professions"), 220)
+  elseif info.id == "Journey" then
+    button(page, "Show the plan for my professions in chat", 0, y - 6, run("professions"), 290)
     y = y - 38
   elseif info.id == "Talents" then
     y = y - 6
@@ -445,69 +442,15 @@ local function startPage(content)
   return live(page)
 end
 
-local function sharePage(content)
+local function reportPage(content)
   local page = newPage(content)
-  local y = 0
-  local _, h = para(page, 0, y, "Your settings as one line of text: keep it, or give it to a friend. Only what differs from the defaults is in it, and nothing that belongs to one character.", 12, C.muted)
-  y = y - h - 16
-  local function box(yy)
-    local frame = CreateFrame("Frame", nil, page)
-    frame:SetPoint("TOPLEFT", 0, yy)
-    frame:SetSize(BODY_W, 28)
-    frame.bg = frame:CreateTexture(nil, "BACKGROUND")
-    frame.bg:SetAllPoints()
-    frame.bg:SetColorTexture(1, 1, 1, 0.06)
-    local e = CreateFrame("EditBox", nil, frame)
-    e:SetPoint("TOPLEFT", 8, 0)
-    e:SetPoint("BOTTOMRIGHT", -8, 0)
-    e:SetAutoFocus(false)
-    e:SetFontObject("GameFontHighlightSmall")
-    S.on(e, "OnEscapePressed", function(self) self:ClearFocus() end)
-    return e
-  end
-  local _, h1 = para(page, 0, y, "Your settings", 13, C.ink)
-  y = y - h1 - 8
-  page.out = box(y)
-  S.on(page.out, "OnEditFocusGained", function(self) self:HighlightText() end)
-  S.on(page.out, "OnTextChanged", function(self, typed) if typed then self:SetText(page.exported or ""); self:HighlightText() end end)
-  y = y - 28 - 6
-  local _, h2 = para(page, 0, y, "Click the line, then press Ctrl+C to copy it.", 11, C.muted)
-  y = y - h2 - 20
-  local _, h3 = para(page, 0, y, "Use settings from a line", 13, C.ink)
-  y = y - h3 - 8
-  page.inBox = box(y)
-  y = y - 28 - 8
-  page.result = S.text(page, 11, C.muted)
-  page.result:SetPoint("TOPLEFT", 162, y - 6)
-  page.result:SetWidth(BODY_W - 162)
-  button(page, "Use these settings", 0, y, function()
-    local taken, skipped = ns.Options.import(page.inBox:GetText(), db())
-    local more = #skipped - 5   -- a line of an older version can name twenty settings that are gone
-    if more > 0 then skipped = { skipped[1], skipped[2], skipped[3], skipped[4], ("%s and %d more"):format(skipped[5], more) } end
-    if not taken then
-      page.result:SetText("That is not a ClassCoach settings line.")
-      color(page.result, C.warn)
-    else
-      page.result:SetText(("%d setting%s used."):format(taken, taken == 1 and "" or "s")
-        .. (#skipped > 0 and (" Not used: " .. table.concat(skipped, ", ") .. ".") or ""))
-      color(page.result, #skipped > 0 and C.warn or C.ok)
-      page:update()
-    end
-  end, 150)
-  y = y - 24 - 24
-  local _, h4 = para(page, 0, y, "Something wrong?", 13, C.ink)
-  y = y - h4 - 3
-  local _, h5 = para(page, 0, y, "The report holds what ClassCoach reads from the game and what went wrong. Its window says where to send it.", 11, C.muted)
-  y = y - h5 - 8
+  local _, h = para(page, 0, 0, "Something wrong? The report holds what ClassCoach reads from the game and what went wrong. Its window says where to send it.", 12, C.muted)
+  local y = -h - 16
   button(page, "Make a report", 0, y, run("debug"), 150)
   y = y - 24 - 18
   y = optionRow(page, { key = "trace", kind = "check", name = "Record a debug trace",
     tip = "Writes down what the coach sees and decides in your fights: your spells, their timers, your mana, its advice. It stays on this computer until you send it, and player names are never in it.",
     get = function() return ns.Trace.consent() == true end, set = ns.Trace.answer }, y)
-  function page.update()
-    page.exported = ns.Options.export(db())
-    page.out:SetText(page.exported)
-  end
   page:SetHeight(-y + 12)
   return page
 end
@@ -666,7 +609,7 @@ local function home()
   return barsDone() and "use" or "start"
 end
 
--- Shows a page by id ("start", "use", a section name, "share").
+-- Shows a page by id ("start", "use", a section name, "report").
 function Window.show(id)
   local f = Window.frame or create()
   local info
@@ -678,7 +621,7 @@ function Window.show(id)
     if info.id == "start" then page = startPage(f.content)
     elseif info.id == "use" then page = ns.Choices.page(f.content)
     elseif info.id == "legacy" then page = ns.Legacy.page(f.content)
-    elseif info.id == "share" then page = sharePage(f.content)
+    elseif info.id == "report" then page = reportPage(f.content)
     else page = sectionPage(f.content, info) end
     f.pages[info.id] = page
   end

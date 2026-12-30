@@ -98,7 +98,7 @@ Few people have played with version 1.0 yet. It was tested outside the game, for
 
 Type `/coach debug`. A window opens with a report and an address: github.com/cedricdhooge96/ClassCoach/issues. Copy the report and paste it there. No player names are in it.
 
-If a mistake is hard to find, you can record a **debug trace**. It is off until you switch it on: `/coach`, page *Share and report*.
+If a mistake is hard to find, you can record a **debug trace**. It is off until you switch it on: `/coach`, page *Report a mistake*.
 
 - It writes down your target (an enemy by name and level, a player only as "a player"), each cast and where it landed, resists, the start and end of each fight, and what the coach showed: the ring, the next steps, your mana, the timers. It also notes the lines of the report.
 - It never writes down player names, realm names or player ids.

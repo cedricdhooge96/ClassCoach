@@ -122,7 +122,7 @@ local function rescan()
   end
   C.keys = API.scanKeys()
   C.slots = API.barSlots or {}
-  C.lendMacroKeys()   -- also when the macros are not rewritten now (automatic updates off, or just done)
+  C.lendMacroKeys()   -- also when the macros are not rewritten now (just done, or paused)
   refreshIcons()
   safely("talents", C.refreshTalents)
   C.talentsStale = false
@@ -326,7 +326,7 @@ local autoEdits, autoEditsSince = 0, 0
 function C.syncMacros(onlyExisting)
   local s = C.lastState
   if not s or API.inCombat() then return {} end
-  if onlyExisting and (ClassCoachDB.autoMacros == false or C.macrosPaused) then return {} end
+  if onlyExisting and C.macrosPaused then return {} end
   local now = GetTime()
   if onlyExisting then
     if C.macrosAt and now - C.macrosAt < (C.macroGap or 1.5) then return {} end   -- just done
@@ -1273,8 +1273,11 @@ local UPGRADES = {   -- ClassCoachDB, for every character
       "welcomed" }) do db[key] = nil end   -- welcomed: the setup is per character now (below)
   end,
   function(db) db.smartKey = nil end,   -- 1.1: the smart key is gone; its key is given back by C.returnSmartKey
-  function(db)   -- 1.6
-    db.ownFonts = nil
+  function(db)   -- 1.6: typefaces of its own, and four settings that are now always on or part of another
+    -- "Pulse the ring" and "Sound with the pulse" are one setting
+    if db.cue == false then db.cue = "off"
+    elseif db.cue ~= nil or db.cueSound ~= nil then db.cue = db.cueSound == "off" and "pulse" or "sound" end
+    for _, key in ipairs({ "ownFonts", "cueSound", "autoMacros", "journeyInCombat" }) do db[key] = nil end
   end,
 }
 local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character

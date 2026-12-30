@@ -51,7 +51,6 @@ M.player({
   book = { 348, 172, 980, 697, 5019 }, equipped = { [18] = 11287 },
 })
 local ns2 = load()
-ClassCoachDB.autoMacros = false
 M.P.pet = { family = "Voidwalker" }
 M.macros[#M.macros + 1] = { name = "My Wand", body = "#showtooltip\n/cast !Shoot" }
 M.P.actions[2] = { macro = "My Wand" }; M.P.bindings.ACTIONBUTTON2 = "2"

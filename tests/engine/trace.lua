@@ -25,8 +25,8 @@ M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); cast(980); M.advance(2); tic
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
 check("...also not during a fight", #sessions() == 0)
 SlashCmdList.CLASSCOACH("trace consent")
-local switch = ns.Window.frame.pages.share.byKey.trace
-check("/coach trace consent opens the page with its switch", ns.Window.current == "share" and switch.on == false)
+local switch = ns.Window.frame.pages.report.byKey.trace
+check("/coach trace consent opens the page with its switch", ns.Window.current == "report" and switch.on == false)
 click(switch)
 check("on: a session starts, kept in ClassCoach's own saved file", ClassCoachTrace.settings.consent == true and switch.on == true and ns.Trace.recording() and #sessions() == 1)
 click(switch)

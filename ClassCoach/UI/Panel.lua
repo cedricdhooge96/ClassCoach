@@ -356,8 +356,7 @@ function Panel.cue()
   Panel.pulseUntil = GetTime() + 1.6
   ns.Style.on(f, "OnUpdate", animate)
   Panel.cues = (Panel.cues or 0) + 1
-  local sound = Panel.db.cueSound
-  if sound ~= "off" then ns.API.sound(sound or "click") end
+  if Panel.db.cue ~= "pulse" then ns.API.click() end
 end
 
 -- view = { chain = steps (1 = now), planning, inCombat, done = { {label, icon, left, missed} },
@@ -427,7 +426,7 @@ function Panel.render(view)
   -- The cue. Most of a fight is one steady key (wand, attack). When something
   -- else comes up, or a spell was resisted, the ring pulses once.
   local cueKey = now and view.inCombat and not now.filler and (now.key .. (now.retry and "!" or "")) or nil
-  if cueKey and cueKey ~= Panel.lastCue and (Panel.wasSteady or now.retry) and db.cue ~= false then Panel.cue() end
+  if cueKey and cueKey ~= Panel.lastCue and (Panel.wasSteady or now.retry) and db.cue ~= "off" then Panel.cue() end
   Panel.lastCue = cueKey
   Panel.wasSteady = view.inCombat and now ~= nil and now.filler == true
 

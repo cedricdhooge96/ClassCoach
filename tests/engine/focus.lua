@@ -175,7 +175,9 @@ tick(ns); tick(ns)
 check("the same step does not pulse twice", ns.Panel.cues == 1)
 M.advance(2); f.scripts.OnUpdate(f, 0.1)
 check("the pulse ends and stops running", f.scripts.OnUpdate == nil and rawget(f.pulse, "alpha") == 0)
-ClassCoachDB.cueSound = "off"; ClassCoachDB.cue = false
+ClassCoachDB.cue = "pulse"; ns.Panel.cue()
+check("without the click: only the pulse", ns.Panel.cues == 2 and #M.sounds == 1)
+ClassCoachDB.cue = "off"
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.6); target(nil); M.advance(1); tick(ns)
 
 -- A step with no key
@@ -201,7 +203,7 @@ leave()
 -- The demo
 SlashCmdList.CLASSCOACH("demo")
 local seen, cuesBefore = {}, ns.Panel.cues
-ClassCoachDB.cue = true
+ClassCoachDB.cue = "sound"
 for _ = 1, 80 do
   M.advance(0.5); f = tick(ns)
   seen[f.msg.text] = true

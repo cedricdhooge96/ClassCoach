@@ -171,7 +171,7 @@ check("the storm knows the addon's events", listed.SPELL_UPDATE_COOLDOWN and lis
 local ARGS = { nil, SECRET, M.SECRETS.string, M.SECRETS.boolean, "player", "target", "RESIST", "IMMUNE", 980, 172, 5019, -1, 0 / 0, {}, true, "ClassCoach", 13, 60, 999 }
 local COMMANDS = { "macros", "bar", "bar replace", "bar preview", "pages", "reset", "check", "errors", "last",
   "set compact", "set scale 1.3", "spec auto", "hide", "show", "use", "debug", "demo", "bar reset", "bar undo", "build", "build 2", "professions",
-  "bars", "layout", "setup", "share", "legacy", "trace export", "talents", "smart 1" }
+  "bars", "layout", "setup", "legacy", "trace export", "talents", "smart 1" }
 local began, steps = os.clock(), 0
 for i = 1, 6000 do
   local r = rnd(100)
@@ -227,11 +227,11 @@ check("after the chaos it runs normally again", ns.C.trouble == nil and ns.C.las
 -- 8. Damaged saved settings are repaired
 ClassCoachDB.scale, ClassCoachDB.opacity, ClassCoachDB.compact, ClassCoachDB.drinkAt = "big", 0 / 0, "yes", 9999
 ClassCoachCharDB.focusPos, ClassCoachCharDB.journeyPos = { "CENTER", 5, "x" }, "nowhere"
-ClassCoachDB.barGlow, ClassCoachDB.cueSound = 12, {}
+ClassCoachDB.barGlow, ClassCoachDB.cue = 12, true
 ClassCoachCharDB.kill, ClassCoachCharDB.specChoice, ClassCoachDB.log = { avg = -3, n = "many" }, 77, "oops"
 ns.Options.sanitize(ClassCoachDB, ClassCoachCharDB)
 check("damaged settings go back to defaults", ClassCoachDB.scale == 1 and ClassCoachDB.opacity == 60 and ClassCoachDB.compact == false
-  and ClassCoachDB.barGlow == "glow" and ClassCoachDB.cueSound == "click"
+  and ClassCoachDB.barGlow == "glow" and ClassCoachDB.cue == "sound"
   and ClassCoachDB.drinkAt == 60 and ClassCoachCharDB.pos == nil and ClassCoachCharDB.journeyPos == nil
   and ClassCoachCharDB.kill == nil and ClassCoachCharDB.specChoice == "auto" and ClassCoachDB.log == nil)
 for _ = 1, 5 do M.advance(1); refresh(1) end

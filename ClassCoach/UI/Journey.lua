@@ -2,7 +2,7 @@
 -- XP, where to be, then two short lists: what to do now and what is coming (food
 -- buff, trainer, talent points, repairs, bags, milestones). The engine picks the few
 -- lines shown; "+N more" holds the others. In combat it is not redrawn: it stays as
--- it was before the pull, or hides if you turned that option off.
+-- it was before the pull.
 local _, ns = ...
 
 local Journey = {}
@@ -166,9 +166,9 @@ function Journey.render(view)
   if not f then return end
   local db = Journey.db
   -- In combat the game hides most of what this panel reads, so it is not redrawn.
-  -- It stays up showing what it showed before the pull, unless you asked it to hide.
+  -- It stays up showing what it showed before the pull.
   -- (After a reload in the middle of a fight there is nothing to show until the fight ends.)
-  if view.inCombat and db.journey ~= false and db.journeyInCombat ~= false and Journey.drawn then
+  if view.inCombat and db.journey ~= false and Journey.drawn then
     if Journey.visible ~= true then f:Show(); Journey.visible = true end
     return
   end

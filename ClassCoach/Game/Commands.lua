@@ -413,7 +413,6 @@ COMMANDS = {
       for _, line in ipairs(issues) do ns.Trace.add("layout", "%s", line) end
     end },
   { "setup", "start", run = function() safely("settings window", ns.Window.show, "start") end },
-  { "share", run = function() safely("settings window", ns.Window.show, "share") end },
   { "talents",
     run = function()
       -- what the marks on the talent window found, and anything that went wrong drawing them

@@ -1559,15 +1559,8 @@ function API.barButton(slot)
   return button
 end
 
--- A short sound for the coach's cue. Returns false when the game would not play it.
-local SOUNDS = { click = { "IG_MAINMENU_OPTION_CHECKBOX_ON", 856 }, ready = { "READY_CHECK", 8960 } }
-function API.sound(kind)
-  local sound = SOUNDS[kind]
-  if not sound then return false end
-  local id = (type(SOUNDKIT) == "table" and SOUNDKIT[sound[1]]) or sound[2]
-  local ok, played = pcall(PlaySound, id, "Master")
-  return ok and played ~= false
-end
+-- A short sound for the coach's cue.
+function API.click() pcall(PlaySound, type(SOUNDKIT) == "table" and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856, "Master") end
 
 ---------------------------------------------------------------------------
 -- Are the game's action bars on screen? (read only)

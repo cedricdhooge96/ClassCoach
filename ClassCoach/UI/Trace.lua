@@ -1,6 +1,6 @@
 -- The debug trace: an opt-in record of what the coach saw and decided, kept on
 -- this computer. It works the way QuestieTrace does (Questie's recorder):
---   * it is off until you switch it on (settings window, "Share and report", which says
+--   * it is off until you switch it on (settings window, "Report a mistake", which says
 --     what it records). It used to ask at the first login, before the player had seen
 --     what the addon does, on top of the setup page
 --   * every play session is recorded into the addon's own saved file, which the
@@ -292,8 +292,7 @@ function Trace.command(arg)
   local what, rest = (arg or ""):match("^(%S*)%s*(.-)$")
   what = (what or ""):lower()
   if what == "consent" then
-    ns.Window.show("share")
-    ns.Window.scrollBy(9999)   -- its switch is at the foot of the page
+    ns.Window.show("report")
   elseif what == "export" then
     Trace.export(rest == "all")
   elseif what == "clear" then

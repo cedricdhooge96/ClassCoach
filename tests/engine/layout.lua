@@ -147,12 +147,6 @@ for _, level in ipairs({ 24, 60 }) do
 end
 ns.C.level, M.P.legacy = 24, nil
 
-local share = W.show("share")
-share.inBox:SetText("ClassCoach1 showMana=off readyAlpha=20 lantern=off threat=off smartDots=off spellbookGlow=off remindSupplies=off remindProfessions=off")
-for _, b in ipairs(M.frames) do if rawget(b, "label") and b.label.text == "Use these settings" then b.scripts.OnClick(b) end end
-check("a line of an older version: the settings that are gone are named, not all of them", share.result.text:find("smartDots and 3 more", 1, true) ~= nil, share.result.text)
-fits("a shared line of an older version")
-
 local _, windowBottom = M.rect(W.frame)
 local _, _, _, ringTop = M.rect(ns.Panel.frame)
 check("the window does not cover the ring", windowBottom > ringTop, windowBottom .. " / " .. ringTop)
