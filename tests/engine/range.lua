@@ -50,6 +50,15 @@ check("the game cannot say: unknown, not too far", f.name.text == "Burn" and f.w
 D.leave(); f = D.look(ns)
 check("the plan without an enemy says nothing about it", ns.C.lastView.planning and f.why.text == "Pull with Dart.", f.why.text)
 
+-- 2a. A word between the spells: something to do before the next one
+table.insert(ns.C.profile.priority, 2, { label = "Other enemy", when = function(s) return s.target.elite end, why = "Press Tab." })
+e = at(40, { elite = true }); target(e); D.look(ns, 1); D.pull(); f = D.look(ns, 5)
+check("a word in `priority`, with its own text also from far away", f.name.text == "Other enemy" and f.why.text == "Press Tab.", f.name.text .. ": " .. f.why.text)
+check("...it ends the plan", #ns.C.lastView.chain == 1, #ns.C.lastView.chain)
+D.leave(); ns.C.profile.priority[2].when = function() return true end; f = D.look(ns)
+check("...and is in no plan, nor on the smart key", T.nextText(f):find("Burn", 1, true) ~= nil and #ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).entries > 2, T.nextText(f))
+table.remove(ns.C.profile.priority, 2)
+
 -- 2b. A bow does not shoot at what stands next to you: "closer" would be the wrong way
 M.P.spells[D.ID.Burn].minRange, M.P.spells[D.ID.Burn].range = 8, 35; M.fire("SPELLS_CHANGED"); M.advance(3)
 e = at(3); target(e); D.look(ns, 1); D.pull(); D.look(ns, 5); f = D.look(ns)

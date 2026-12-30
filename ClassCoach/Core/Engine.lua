@@ -368,6 +368,12 @@ local function allowed(entry, s)
   return sp, change
 end
 
+-- An entry that is no spell but something to do: "Melee", "Step back", "Other enemy".
+local function word(entry, s)
+  return { key = "attack", label = entry.label or "Melee", icon = entry.icon or ATTACK_ICON, why = text(entry.why, s),
+    filler = true, melee = true, stay = entry.stay }
+end
+
 local function step(entry, sp, s, change)
   if change then
     local form, why = s.spells[change], text(entry.why, s)
@@ -385,7 +391,7 @@ local function step(entry, sp, s, change)
   if s.check and s.check.repeating and s.meta and s.meta[entry.spell] and s.meta[entry.spell].auto
     and s.check.repeating(sp.id) == true then
     out.running = true
-    out.why = "Firing. Leave it running until something else comes up."
+    out.why = text(s.meta[entry.spell].channelWhy, s) or "Firing. Leave it running until something else comes up."
   end
   return out
 end
@@ -394,7 +400,15 @@ end
 local function pick(list, s, only)
   for _, entry in ipairs(list) do
     local sp, change
-    if not only or only(entry) then sp, change = allowed(entry, s) end
+    if not only or only(entry) then
+      if entry.spell then sp, change = allowed(entry, s)
+      -- What follows depends on what the player does with it, so it ends the plan and is never in the middle of one.
+      elseif not s.planned and fits(entry, s) then
+        local out = word(entry, s)
+        out.stop, out.stay = true, true
+        return out
+      end
+    end
     if sp then return step(entry, sp, s, change) end
   end
 end
@@ -431,14 +445,11 @@ local function filler(profile, s)
         out.filler = true
         return out
       end
-    else
-      if fits(f, s) then
-        return { key = "attack", label = f.label or "Melee", icon = f.icon or ATTACK_ICON, why = text(f.why, s),
-          filler = true, melee = true, stay = f.stay }
-      end
+    elseif fits(f, s) then
+      return word(f, s)
     end
   end
-  return { key = "attack", label = "Melee", icon = ATTACK_ICON, why = "Auto attack costs no mana.", filler = true, melee = true }
+  return word({ why = "Auto attack costs no mana." }, s)
 end
 
 -- wait: in a group, until the tank has the enemy. A rule of the engine, so that no profile can forget it.

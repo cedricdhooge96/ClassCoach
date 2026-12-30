@@ -137,13 +137,18 @@ local function interruptSpells(p)
   return keys
 end
 
--- What can go to a friend: with one targeted, a cast of these says nothing about your own buffs.
+-- What can go to a friend: with one targeted, a cast of these says nothing about your own buffs. A buff
+-- in `support` is on yourself all the same: a healer who had his friend targeted was asked for his Water
+-- Shield without end.
 local function giftSpells(p)
   local gives = {}
   for _, choice in ipairs(p.choices) do
     for _, key in ipairs(choice.friend and choice.of or {}) do gives[key] = true end
   end
-  for _, entry in ipairs(p.support) do gives[entry.spell] = true end
+  for _, entry in ipairs(p.support) do
+    local spell = p.spells[entry.spell]
+    if not (spell.buff or spell.one) then gives[entry.spell] = true end
+  end
   return gives
 end
 
@@ -198,7 +203,7 @@ function ns.RegisterProfile(p)
       if type(entry) ~= "table" then return fail(p, listName .. " entry " .. i .. " must be a table") end
       known(p, what, entry, ("%s entry %d"):format(listName, i))
       if what == "entry" then
-        if listName ~= "filler" and not entry.spell then return fail(p, listName .. " entry " .. i .. " needs spell") end
+        if listName ~= "filler" and not entry.spell and not (listName == "priority" and entry.label) then return fail(p, listName .. " entry " .. i .. " needs spell") end
         if entry.spell and not p.spells[entry.spell] then
           return fail(p, listName .. " entry " .. i .. " uses unknown spell " .. tostring(entry.spell))
         end

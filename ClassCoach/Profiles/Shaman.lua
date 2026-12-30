@@ -681,7 +681,7 @@ ns.RegisterProfile({
     { label = "Melee", why = "Your swings cost nothing. Save your mana for a heal." },
   },
   support = {
-    -- not Water Shield: a buff in this list is booked on the friend, and would be asked for without end
+    SHIELD_AGAIN,
     MANA_TIDE,
     { spell = "Riptide", when = function(s) return s.inCombat and s:hotLeft("Riptide") < 2 end, why = "It heals him for 15 seconds, and makes Chain Heal on him stronger." },
     SPRING_AGAIN,

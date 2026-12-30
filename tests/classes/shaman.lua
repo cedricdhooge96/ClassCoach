@@ -817,6 +817,10 @@ check("...then Healing Wave, with the others for when they fit better", fc.name.
 local swift
 for _, m in ipairs(ns.Engine.macros(ns.C.profile, ns.C.lastState)) do if m.name == "CC Swift Heal" then swift = m.body end end
 check("CC Swift Heal: Nature's Swiftness, then Healing Wave", swift == "#showtooltip Nature's Swiftness\n/cast Nature's Swiftness\n/cast Healing Wave", tostring(swift))
+ns.C.tracker.buffs["Water Shield"], ns.C.buffs["Water Shield"] = nil, nil; M.advance(1); fc = tick(ns)
+check("your own shield is gone while the tank is targeted: put it back", fc.name.text == "Water Shield", fc.name.text)
+cast(id["Water Shield"]); M.advance(1); fc = tick(ns)
+check("...once: it is on you, not on him", fc.name.text ~= "Water Shield" and ns.C.lastState:buffLeft("Water Shield") > 500, fc.name.text)
 over(); target(tank); M.advance(2); fc = tick(ns)
 check("the tank targeted before the pull: no Riptide, and the heal only when he is hurt", fc.name.text == "Healing Wave" and fc.why.text:find("^When he is hurt") ~= nil, fc.name.text .. " / " .. fc.why.text)
 M.P.party, M.P.group = nil, nil; M.advance(2); fc = tick(ns)

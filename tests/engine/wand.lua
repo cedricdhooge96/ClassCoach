@@ -71,4 +71,11 @@ cast(980); M.advance(1.5); cast(172); M.advance(1.5); cast(348); M.advance(2); c
 local f2 = tick(ns2)
 check("Shoot in a macro on your bar: its key, and no 'not on your action bars'", f2.name.text == "Shoot" and f2.key.text == "2"
   and not f2.status.text:find("not on your action bars", 1, true), f2.name.text .. " / " .. tostring(f2.key.text) .. " / " .. f2.status.text)
+-- While it fires: the profile may have something better to say than "leave it running"
+ns2.C.profile.spells.Shoot.channelWhy = function(s) return s.inGroup and "Press Tab." or nil end
+M.P.repeating = 5019; f2 = tick(ns2)
+check("the wand fires, and the profile says nothing: leave it running", f2.name.text == "Shoot" and f2.why.text:find("^Firing") ~= nil, f2.why.text)
+M.P.group = true; f2 = tick(ns2)
+check("...or its own line", f2.name.text == "Shoot" and f2.why.text == "Press Tab.", f2.name.text .. ": " .. f2.why.text)
+M.P.repeating, M.P.group = nil, nil
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED")

@@ -7,6 +7,13 @@ local Kit = ns.Kit
 local n, tough, wandOrMelee = Kit.count, Kit.tough, Kit.wandOrMelee
 local took = Kit.took
 
+-- Several enemies on the tank: the next one gets your spells too, also while the wand already fires.
+local function spread(s)
+  if s.inGroup and s:enemies() >= 3 and s.manaLevel ~= "low" and s:known("Bane of Agony") then
+    return "This one has your spells: press Tab and put Bane of Agony on the next."
+  end
+end
+
 local SPELLS = {
   ["Shadow Bolt"]    = { harm = true, travel = true, core = true },   -- core: without a wand it is the main spell
   -- worth: a good part of Immolate is its first hit, the best part of the slow ones comes last. No
@@ -36,7 +43,7 @@ local SPELLS = {
   ["Summon Incubus"]    = { summons = "Incubus" },
   ["Summon Felhunter"]  = { summons = "Felhunter" },
   ["Demonic Sacrifice"] = { self = true, needsPet = true },
-  ["Shoot"]          = { ids = { 5019 }, core = true, auto = true },   -- no class spell, so not in Data/Spells.lua
+  ["Shoot"]          = { ids = { 5019 }, core = true, auto = true, channelWhy = spread },   -- no class spell, so not in Data/Spells.lua
 }
 
 local AMPLIFY = { buff = 30, offGcd = true }   -- the talent of Affliction and of Destruction
@@ -77,6 +84,7 @@ local function scared(s) return s:debuffUp("Fear") end
 local function unlessScared(why, ifScared)
   return function(s) return scared(s) and (ifScared or "Not on this one, it runs away: press Tab and fight the other one.") or why end
 end
+local OTHER = { label = "Other enemy", when = function(s) return scared(s) and s:enemies() >= 2 end, why = "Fear sent this one away. Press Tab and fight the other one." }
 local DOT_AND_LEAVE = "It runs away: put this on it, then press Tab and fight the other one."
 
 -- Mana enough for the next spell. The mana level rises late, so that it does not flicker: right after
@@ -428,11 +436,7 @@ local function advice(main, fill)
   }
 end
 
-local afterDots = unlessScared("Your damage over time works on its own: wand meanwhile, it costs no mana.")
-local function wandWhy(s)
-  if s.inGroup and s:enemies() >= 3 and s:known("Bane of Agony") then return "This one has your spells: press Tab and put Bane of Agony on the next." end
-  return afterDots(s)
-end
+local function wandWhy(s) return spread(s) or "Your damage over time works on its own: wand meanwhile, it costs no mana." end
 
 local function drains(s) return s.level >= 30 and s:known("Drain Life") and "Drain Life" or nil end
 
@@ -568,6 +572,7 @@ ns.RegisterProfile({
     { spell = "Shadow Bolt", when = function(s) return s:lit("Shadow Bolt") == true end, why = "It is free of its cast time now: use it at once." },
     STEP.shard,
     STEP.tap,
+    OTHER,
     -- It only speeds up what is already on the enemy (Blizzard, 10 November), and it does not heal.
     { spell = "Wrack",
       when = function(s)
@@ -699,6 +704,7 @@ ns.RegisterProfile({
       why = "A big first hit, then it burns." },
     STEP.shard,
     STEP.tap,
+    OTHER,
     { spell = "Shadow Bolt", minLevel = 60, when = function(s) return s.inGroup and fed(s) end, why = "Your main spell between the others." },
     -- Icy Veins and Maxroll: the wand is the filler and Drain Life only brings health back. Warcraft
     -- Tavern alone drains until the enemy is dead; here that is for a player without a wand.
@@ -828,10 +834,10 @@ ns.RegisterProfile({
     STEP.rain,
     STEP.doom,
     STEP.elements,
+    { label = "Other enemy", when = function(s) return s:debuffUp("Bane of Havoc") and s:enemies() >= 2 end,
+      why = "Press Tab and go back to the first one: this one shares in the damage by itself." },
     { spell = "Immolate", when = missing("Immolate", function(s) return not scared(s) end),
       why = function(s)
-        -- After the Tab the ring looks at the wrong enemy, and this is the first thing it asks for there.
-        if s:debuffUp("Bane of Havoc") then return "Wrong enemy: press Tab and go back to the first one. This one shares in the damage by itself." end
         return (s:known("Incinerate") or s:known("Conflagrate")) and "It must burn: your other fire spells need it." or "A hit, then it burns."
       end },
     -- One cast a fight: the coach cannot see on whom you want it. Alone the second enemy gets Fear, and
@@ -851,6 +857,7 @@ ns.RegisterProfile({
       why = function(s) return flame(s) and "Instant damage, and your fire spells hit harder after it." or "Nearly dead: finish it, and your Soul Shard comes back." end },
     STEP.shard,
     STEP.tap,
+    OTHER,
     STEP.drainHurt,
     { spell = "Incinerate", when = fed, why = unlessScared("Your main spell: harder on an enemy that burns.") },
     { spell = "Shadow Bolt", mana = "medium", minLevel = 10, when = function(s) return not s:known("Incinerate") end, why = unlessScared("Your main spell while you have mana.") },

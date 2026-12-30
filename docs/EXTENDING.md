@@ -65,7 +65,7 @@ What the trainer teaches at each level, whether to buy mana potions, and which L
 | `interrupt = true` | stops a cast. The engine offers it by itself, before everything else. Or `function(s)`, true when you can: `s.offHand == "shield"` |
 | `melee = true` | a strike: needs melee reach, and can be dodged |
 | `channel = 5`, `cast = 2.5` | seconds; `cast` only when the game's own number is wrong for the plan |
-| `channelWhy` | the line while its `channel` runs, for one that is not safe to let finish. Text or `function(s)`. Without it: "let it finish" |
+| `channelWhy` | the line while its `channel` runs, for one that is not safe to let finish; with `auto`: while it repeats. Text or `function(s)`. Without it, or when it gives nothing: "let it finish", "leave it running" |
 | `offGcd = true` | takes no time in the plan |
 | `auto = true` | repeats by itself once started (a wand, Auto Shot) |
 | `needsPet = true` | needs a living pet. `summons = "Imp"`: brings that one (`s.demon`) |
@@ -83,7 +83,9 @@ fixed at the moment of the cast, with the combo points you had. All timers are c
 - `opener`: before the fight, with an enemy targeted.
 - `priority`: in the fight. The first entry that fits is on the ring.
 - `filler`: when nothing in `priority` fits. `{ label = "Melee", why = "..." }` is no spell but a word on the ring (`icon` is its picture).
-- `support`: with a friendly player targeted.
+  In `priority` a word is for something that goes before the next spell: `{ label = "Other enemy", when = ..., why = "Press Tab ..." }`. What comes after it is not
+  known, so it ends the plan, and it is never in the smart key. Give it a `when`, or nothing after it is ever shown.
+- `support`: with a friendly player targeted. A spell with `buff` or `one` in it is one on yourself (Water Shield), unless a choice with `friend` has it.
 
 | Entry field | Meaning |
 |---|---|

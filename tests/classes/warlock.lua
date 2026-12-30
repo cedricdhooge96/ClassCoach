@@ -642,7 +642,7 @@ stop()
 id = play("Destruction", 45, { group = true, pet = "Imp", talents = BURN })
 enemy({ fighting = true }); begin(); cast(id["Corruption"]); M.advance(1.5)
 enemy({ fighting = true }); cast(id["Bane of Havoc"]); M.advance(1.5)
-check("on the enemy with Bane of Havoc: go back", tick(ns).why.text:find("go back to the first one", 1, true) ~= nil, ns.Panel.frame.why.text)
+check("on the enemy with Bane of Havoc: go back", tick(ns).name.text == "Other enemy" and ns.Panel.frame.why.text:find("go back to the first one", 1, true) ~= nil, ns.Panel.frame.why.text)
 stop()
 
 -- Two enemies and nobody to help: one is scared away, and no big hit brings it back
@@ -653,7 +653,9 @@ for _, spec in ipairs({ "Affliction", "Demonology", "Destruction" }) do
   cast(id["Fear"]); M.advance(1.5)
   check("...then what does not wake it", tick(ns).name.text == "Bane of Agony" and ns.Panel.frame.why.text:find("press Tab", 1, true) ~= nil, ns.Panel.frame.name.text)
   cast(id["Bane of Agony"]); M.advance(1.5)
-  check("...and no Immolate, no second Fear", not round(id, 3):find("Immolate", 1, true) and not nextText(ns.Panel.frame):find("Fear", 1, true), ns.Panel.frame.name.text)
+  local rest = round(id, 3)
+  check("...and then the other enemy", rest:find("Other enemy", 1, true) ~= nil, rest)
+  check("...and no Immolate, no second Fear", not rest:find("Immolate", 1, true) and not nextText(ns.Panel.frame):find("Fear", 1, true), ns.Panel.frame.name.text)
   stop(); M.P.plates = nil
 end
 play("Affliction", 24, { pet = "Succubus" })
