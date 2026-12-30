@@ -99,6 +99,7 @@ fixed at the moment of the cast, with the combo points you had. All timers are c
 | `rank = 1` | cast rank 1: a pull only has to bring the enemy. The ring then shows the key of a macro that casts `Name(Rank 1)`, so offer one |
 | `again = true` | shown each time when it is cast a few times in a row |
 | `always = true` | a damage over time that is worth it on a dying enemy too |
+| `precast = true` | in `opener`: a slow cast that may begin before the tank hits. Your text stays in place of "let the tank hit it first", so say when: "Start it when the tank runs in". Too early pulls: only for an enemy where that is worth it |
 | `stay = true` | keeps your text when the enemy is out of reach. For a word that is no strike ("Step back", "Other enemy"): else it reads "Walk to the enemy" |
 
 Known, ready and affordable are checked for you. So are these, so do not write them:

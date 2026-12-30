@@ -29,7 +29,7 @@ for what, names in pairs({
     .. "checklist choices advice tips macros smart bars supplies milestones builds sources",
   spell = "name ids learn taughtBy cd cdTime debuff mark worth stacks slot buff one hot shortens form isForm stealth builds spends proc queued "
     .. "channel channelWhy cast interrupt melee offGcd needsPet needsOne harm travel auto core self totem lasts summons restores racial",
-  entry = "spell label icon why when mana power points enemies stealth form minLevel maxLevel rank again always stay",
+  entry = "spell label icon why when mana power points enemies stealth form minLevel maxLevel rank again always stay precast",
   choice = "id name of kind pick also rows friend note",
   check = "buff weapon item slot pet check needs minLevel min fix label hint icon tip",
   smart = "pet attack skip pull combat with",

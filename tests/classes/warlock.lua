@@ -698,8 +698,15 @@ s = setmetatable({ tanking = true, inMelee = true }, { __index = ns.C.lastState 
 check("...one at a time", ns.Engine.pick(ns.C.profile.priority, s).key ~= "Drain Life", ns.Engine.pick(ns.C.profile.priority, s).key)
 stop()
 
+-- On a boss the first bolt is started while the tank runs in
+play("Affliction", 60, { group = true, pet = "Succubus" })
+enemy({ level = -1, elite = true, threat = 0 })
+check("Affliction 60, a boss: the bolt, and when to start it", ns.Panel.frame.name.text == "Shadow Bolt" and ns.Panel.frame.why.text:find("when the tank runs in", 1, true) ~= nil,
+  ns.Panel.frame.name.text .. ": " .. ns.Panel.frame.why.text)
+check("...the smart key waits for the fight", (ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).macrotext or ""):find("/castsequence [combat] ", 1, true) ~= nil)
+stop()
 -- In a group the ring names before the fight what it asks for in it
-for _, want in ipairs({ { "Affliction", 40, ELITE }, { "Affliction", 60, RAID }, { "Demonology", 30, ELITE }, { "Demonology", 60, RAID },
+for _, want in ipairs({ { "Affliction", 40, ELITE }, { "Affliction", 60, ELITE }, { "Demonology", 30, ELITE }, { "Demonology", 60, RAID },
   { "Destruction", 14 }, { "Destruction", 24, ELITE }, { "Destruction", 60, RAID } }) do
   play(want[1], want[2], { group = true, pet = "Succubus", talents = { ["Demonic Brand"] = 3 } })
   local on = {}

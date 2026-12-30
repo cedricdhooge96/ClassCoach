@@ -81,6 +81,9 @@ M.P.actions[3], M.P.bindings.ACTIONBUTTON3 = ID.Jolt, "3"; M.fire("ACTIONBAR_SLO
 check("its button is not lit while you wait", ns.C.slots.Jolt == 3 and ns.BarGlow.slot == nil, tostring(ns.BarGlow.slot))
 M.P.target.fighting = true; f = look(ns)
 check("the tank has it: the fight list, though you are not in it yet", f.name.text == "Cut" and f.why.text:find("tank", 1, true) == nil, f.name.text .. " " .. f.why.text)
+M.P.target.fighting, ns.C.profile.opener[2].precast = nil, true; f = look(ns)
+check("a slow cast that may begin before he hits keeps its own words", f.name.text == "Jolt" and f.why.text == "Pull with Jolt." and ns.BarGlow.slot == 3, f.why.text)
+ns.C.profile.opener[2].precast = nil
 M.P.buffs = {}; M.fire("UNIT_AURA", "player"); M.P.target.fighting = nil; f = look(ns, 1.2)
 check("a buff on yourself does not wait for the tank", f.name.text == "Guard" and f.why.text == "Guard first.", f.why.text)
 M.P.buffs = { Guard = true }; M.fire("UNIT_AURA", "player")

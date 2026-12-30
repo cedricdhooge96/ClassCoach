@@ -390,7 +390,7 @@ local function step(entry, sp, s, change)
       why = "Then " .. sp.name .. (why and ": " .. why or ".") }
   end
   local out = { key = entry.spell, label = sp.name, icon = sp.icon, keybind = s.keys and s.keys[sp.name],
-    why = text(entry.why, s), again = entry.again, stay = entry.stay }
+    why = text(entry.why, s), again = entry.again, stay = entry.stay, precast = entry.precast }
   -- `rank = 1`: cast at rank 1 (a pull only has to bring the enemy to you). Macros and the
   -- smart key write "Name(Rank 1)", which Forever's /cast and /castsequence accept (seen in game).
   if entry.rank == 1 and sp.lowest and sp.lowest ~= sp.id then
@@ -461,12 +461,13 @@ local function filler(profile, s)
   return word({ why = "Auto attack costs no mana." }, s)
 end
 
--- wait: in a group, until the tank has the enemy. A rule of the engine, so that no profile can forget it.
+-- wait: in a group, until the tank has the enemy. A rule of the engine, so that no profile can forget it. Only
+-- an entry with `precast` says itself when to start. The smart key waits all the same: it cannot see the tank run.
 local function opening(profile, s)
   local open = pick(profile.opener, s)
   if open then
     open.why = open.why or "Pull with this."
-    if not Engine.pullsHere(profile, s) and not Engine.quiet(profile, open.key) then
+    if not Engine.pullsHere(profile, s) and not Engine.quiet(profile, open.key) and not open.precast then
       open.wait = true
       open.why = "In a group: let the tank hit it first. Then " .. open.label .. "."
     end

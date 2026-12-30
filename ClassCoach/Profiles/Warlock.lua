@@ -549,7 +549,11 @@ ns.RegisterProfile({
     ["Amplify Curse"] = AMPLIFY,
   }),
 
-  opener = { PULL.curse, PULL.agony, PULL.corruption, PULL.bolt },
+  opener = {
+    -- all three sites, of raids; only on a skull, where the tank surely has it before the bolt lands
+    { spell = "Shadow Bolt", minLevel = 60, precast = true, when = boss, why = "Start it when the tank runs in, not sooner: it lands just after his first hit." },
+    PULL.curse, PULL.agony, PULL.corruption, PULL.bolt,
+  },
   priority = {
     STEP.fear,
     STEP.rain,
