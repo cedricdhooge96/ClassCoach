@@ -212,8 +212,8 @@ M.P.bagSizes = { 6, 0, 0, 6 }
 ns.C.journey = nil; M.advance(3); tick(ns)
 check("an empty bag slot is pointed out", journey(ns):find("2 bag slots are empty", 1, true) ~= nil, journey(ns))
 M.P.bagSizes = nil
-SlashCmdList.CLASSCOACH("tips")
-check("/coach tips: ten habits, each one line", #ns.JourneyData.tips == 10)
+M.printed = {}; SlashCmdList.CLASSCOACH("tips")
+check("/coach tips: every habit, each one line", #ns.JourneyData.tips > 0 and #M.printed == 1 + #ns.JourneyData.tips, #M.printed)
 
 -- 6. The watcher: when the game's bars leave the screen, the addon notices and says what it saw
 M.advance(2); tick(ns)

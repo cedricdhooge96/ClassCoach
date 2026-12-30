@@ -289,6 +289,10 @@ check("right-click there brings back what you put away", seen("Cozy") and not f.
 M.P.talentPoints, M.P.durability = 1, 10; ns.C.journey = nil; M.advance(3); tick(ns)
 rightClick(rowOf("talent point")); rightClick(rowOf("Gear at 10%"))
 check("what needs you every time cannot be put away, and does not offer it", rowOf("talent point") ~= nil and rowOf("Gear at 10%") ~= nil and rowOf("Gear at 10%").rightClick == nil)
+-- nobody could try yet whether the game answers "yes" once you ride: the player has the last word
+local rides = E.newState({ level = 43, faction = "Alliance", spells = {}, keys = {}, check = {}, journey = { riding = false } })
+local mountKey = line(E.journey(BARE, rides, { data = data, class = "MAGE" }), "Your first mount").key
+check("the mount line put away: the sentence on top stops too", E.journey(BARE, rides, { data = data, class = "MAGE", putAway = { [mountKey] = true } }).lines[1].why:find("Riverglades", 1, true) ~= nil)
 local function keys(o) local out = {}; for _, l in ipairs(journey(o).lines) do if l.key then out[#out + 1] = l.key end end return out end
 for level = 1, 60 do
   local had = {}

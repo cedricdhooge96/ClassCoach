@@ -618,9 +618,9 @@ local function milestoneLines(add, profile, s, options)
 end
 
 -- What matters most at your level, and why (data.focus).
-local function focus(rows, s, class)
+local function focus(rows, s, class, putAway)
   for _, row in ipairs(rows or {}) do
-    if s.level >= row[1] and s.level <= row[2] and not (row.skip and row.skip[class]) and (not row.when or row.when(s)) then return row[3] end
+    if s.level >= row[1] and s.level <= row[2] and not (row.skip and row.skip[class]) and (not row.when or row.when(s, putAway)) then return row[3] end
   end
 end
 
@@ -645,7 +645,7 @@ local function whereLine(add, profile, s, j, options)
     elseif s.level < 60 then more[1] = "Move on when most quests in your log are green or grey: they give little XP." end
     more[#more + 1] = dungeonLine(data.dungeons and data.dungeons[s.faction or ""], s.level, s.faction)
     if spells then more[#more + 1] = ("New spells at level %d: %s."):format(nextLevel, spells) end
-    return { kind = "where", key = "where " .. zone, text = "Quest in: " .. zone, why = focus(data.focus, s, options.class), hint = table.concat(more, "\n"), icon = ICON.map }
+    return { kind = "where", key = "where " .. zone, text = "Quest in: " .. zone, why = focus(data.focus, s, options.class, options.putAway or {}), hint = table.concat(more, "\n"), icon = ICON.map }
   elseif spells then
     add("later", "info", ("New spells at level %d"):format(nextLevel), "Your trainer will teach: " .. spells .. ".", ICON.trainer, "spells " .. nextLevel)
   end

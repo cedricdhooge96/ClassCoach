@@ -73,14 +73,14 @@ ns.JourneyData = {
       done = function(s) return s.journey and s.journey.twoSets end },
   },
 
-  -- What matters most now and why, shown under "Quest in". The first row that fits counts; { from, to, text, skip, when }.
+  -- What matters most now and why, shown under "Quest in". The first row that fits counts; { from, to, text, skip, when(s, putAway) }.
   focus = {
     { 1, 9, "Do every quest here: quests give most of your XP, and your first gear." },
     { 10, 17, "Quests first. From level 13 also a dungeon: collect all its quests before you go in." },
     { 30, 39, "Save your gold now: riding costs 100 gold at level 40, and you travel much faster.", skip = OWN_MOUNT },
     { 18, 39, "Quest in two zones: one runs out of quests. Run each dungeon once, for its quests." },
     { 40, 50, "Your mount comes first: less walking is faster leveling. Other big buys can wait.", skip = OWN_MOUNT,
-      when = function(s) return s.journey and s.journey.riding == false end },
+      when = function(s, putAway) return s.journey and s.journey.riding == false and not putAway["milestone 40 Your first mount"] end },
     { 40, 44, "Riverglades has nearly 200 quests: one zone can bring you to level 45." },
     { 45, 57, "Quests are far apart now: collect those of two zones, then do them in one trip." },
     { 58, 59, "Nearly 60. Do the quests of Mount Hyjal, and leave its elite enemies for a group." },
