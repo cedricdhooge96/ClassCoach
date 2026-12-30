@@ -9,6 +9,14 @@ ns.Kit = Kit
 -- For tips: how often you cast a spell in the fight that just ended.
 function Kit.count(fight, key) return fight.castCount[key] or 0 end
 
+-- For tips: had your mana gone low (the profile's line, in %) before your last cast? Until then the ring itself
+-- asks for spells, and a dear one can end far under that line: no reason to blame the player.
+function Kit.wentLow(fight, line)
+  local dearest = 0
+  for _, c in ipairs(fight.casts or {}) do dearest = math.max(dearest, c.mana / math.max(1, c.count)) end
+  return (fight.endPct or 100) + 100 * dearest / (fight.manaMax or math.huge) < line
+end
+
 -- A fight worth your big cooldowns and totems: an elite, or a group.
 function Kit.tough(s) return s.inGroup or (s.target and s.target.elite) end
 

@@ -134,7 +134,7 @@ local CONE_AWAY = { spell = "Cone of Cold", mana = "medium",
   why = "It is next to you again: this slows it, so you can walk away." }
 
 local function restHint(s)
-  if s:known("Evocation") then return "Evocation if it is ready (every 8 minutes), else drink your own water." end
+  if s:known("Evocation") and s:ready("Evocation") ~= false then return "Evocation if it is ready (every 8 minutes), else drink your own water." end
   return s:known("Conjure Water") and "Drink your own water before the next pull." or "Drink before the next pull."
 end
 local function lowMana(s)
@@ -263,7 +263,7 @@ local function dryTip(f, s)
     or "You ran out of mana: freeze the enemy, walk back and cast Evocation (every 8 minutes)."
 end
 local function wandTip(f, s)
-  if s.hasWand and n(f, "Shoot") == 0 and not strong(f, s) and f.duration > 10 and (f.endPct or 100) < 20 then
+  if s.hasWand and n(f, "Shoot") == 0 and not strong(f, s) and f.duration > 10 and Kit.wentLow(f, 25) then
     return "You ran low on mana: let your wand finish the enemy, it costs nothing."
   end
 end
@@ -613,6 +613,7 @@ ns.RegisterProfile({
       end
     end,
     function(f, s)
+      if strong(f, s) and n(f, "Arcane Blast") < 4 then return nil end   -- there the ring keeps it for your stacks
       if s:known("Arcane Wrath") and n(f, "Arcane Wrath") == 0 and f.duration > 8 then return "You did not use Arcane Wrath: your biggest hit, every 6 seconds." end
     end,
     pyroTip,

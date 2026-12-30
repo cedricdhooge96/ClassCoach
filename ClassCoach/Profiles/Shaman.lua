@@ -539,7 +539,10 @@ ns.RegisterProfile({
     -- one enemy: more bolts, not Chain Lightning, which costs more than twice as much for about half as much damage again
     { spell = "Lightning Mastery", when = function(s) return lives(s, 15) end, why = "Faster bolts for 15 seconds. Use it often: it is back in 2 minutes." },
     { spell = "Chain Lightning", when = function(s) return s:lit("Chain Lightning") == true end, why = "It lights up: this one is free." },
-    { spell = "Lightning Bolt", mana = "medium", when = function(s) return s.level >= 10 or s.inGroup end, why = "Your main spell: keep casting it." },
+    { spell = "Lightning Bolt", mana = "medium",
+      -- before 30, when a bolt costs double, the last seconds of an enemy are for your weapon
+      when = function(s) return s.inGroup or s.level >= 30 or s.level >= 10 and (s.manaLevel == "high" or lives(s, 4)) end,
+      why = "Your main spell: keep casting it." },
   }),
   filler = {
     -- No guide says what a caster in a group does on low mana. Not swings: that sends him into the pack.
@@ -570,12 +573,12 @@ ns.RegisterProfile({
       end
     end,
     function(f, s)
-      if f.duration > 45 and n(f, "Lightning Mastery") == 0 and s:known("Lightning Mastery") and s:cooldownLeft("Lightning Mastery") == 0 then
+      if f.duration > 45 and n(f, "Lightning Mastery") == 0 and s:known("Lightning Mastery") and s:sinceCast("Lightning Mastery") > 140 then   -- there for 20 seconds, not just now
         return "Lightning Mastery was ready. It is back every 2 minutes, so use it often."
       end
     end,
     function(f, s)
-      if s.level < 30 and solo(s) and n(f, "Lightning Bolt") >= 5 and (f.endPct or 100) < 20 then
+      if s.level < 30 and solo(s) and n(f, "Lightning Bolt") >= 5 and Kit.wentLow(f, 25) then
         return "You ran dry. Let your weapon finish an enemy that is nearly dead."
       end
     end,
@@ -724,7 +727,7 @@ ns.RegisterProfile({
       end
     end,
     function(f, s)
-      if solo(s) and n(f, "Lightning Bolt") >= 4 and (f.endPct or 100) < 30 then
+      if solo(s) and n(f, "Lightning Bolt") > 3 * f.targets and (f.endPct or 100) < 30 then   -- the ring asks for three on each
         return ("%d bolts left you without mana. Alone, swing more and keep mana for a heal."):format(n(f, "Lightning Bolt"))
       end
     end,
@@ -742,7 +745,8 @@ ns.RegisterProfile({
   smart = { attack = true, pull = true },
   bars = {
     fight = {
-      { "Healing Wave" }, { "Riptide" }, { "Chain Heal" }, { "Lesser Healing Wave" }, { "macro:CC Swift Heal", "Nature's Swiftness" }, { "Mana Tide Totem" },
+      -- Earth Shock itself: alone before 10 it is an attack, and the macro casts its weakest rank
+      { "Healing Wave" }, { "Riptide" }, { "Chain Heal", "Earth Shock" }, { "Lesser Healing Wave" }, { "macro:CC Swift Heal", "Nature's Swiftness" }, { "Mana Tide Totem" },
       { "macro:CC Interrupt", "Earth Shock" }, { "Lightning Bolt" }, { "Flame Shock" }, { "Chain Lightning" }, { "Fire Nova" }, { "racial:fight" },
     },
     react = {

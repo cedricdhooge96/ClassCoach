@@ -795,6 +795,26 @@ for _, level in ipairs({ 5, 12, 35 }) do
   check(("Restoration %d: the weapon buff it asks for has a button"):format(level), buttons[pick] == true, tostring(pick))
 end
 
+-- alone before 10 the shock is an attack; the macro for stopping a cast has its weakest rank
+ns = shaman("Restoration", 8)
+local best
+for _, b in ipairs(ns.Engine.bars(ns.C.profile, ns.C.lastState, { macro = function() return true end, book = function() end, item = function() end }).fight) do
+  if b.label == "Earth Shock" then best = b.spell end
+end
+check("Restoration 8: Earth Shock has a button of its own, at its best rank", best == SPELL["Earth Shock"].ids[2], tostring(best))
+
+-- Elemental before 30: the end of an enemy is for the weapon, once the coach knows how long they take
+for level, wanted in pairs({ [14] = "Melee", [32] = "Lightning Bolt" }) do
+  ns = shaman("Elemental", level); ClassCoachCharDB.kill = { n = 10, avg = 20, v = 2 }
+  M.P.mana = math.floor(M.P.maxMana * 0.6); M.advance(3); tick(ns)
+  target(enemy({ inMelee = true, yards = 3 })); cast(id["Lightning Bolt"]); M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); tick(ns)
+  cast(id["Searing Totem"]); cast(id["Flame Shock"]); M.advance(6); tick(ns)
+  local early = tick(ns).name.text
+  M.advance(12)
+  check(("Elemental %d, half the mana: bolts, and at the end %s"):format(level, wanted), early == "Lightning Bolt" and tick(ns).name.text == wanted, early .. " > " .. ns.Panel.frame.name.text)
+  over()
+end
+
 local HEALER = { ["Water Shield"] = 1, ["Mana Tide Totem"] = 1, ["Nature's Swiftness"] = 1, ["Riptide"] = 1 }
 local tank = { name = "Tank", class = "WARRIOR", level = 45, friend = true, role = "TANK", guid = "Player-1", buffs = {} }
 ns = shaman("Restoration", 45, { talents = HEALER })
@@ -870,7 +890,8 @@ local function tip(spec, level, f, state)
     if p.spec == spec then
       f.castCount, f.targets = f.castCount or {}, f.targets or 1
       f.most = f.most or f.targets
-      local s = setmetatable(state or {}, { __index = { level = level, known = function() return true end, talent = function() return 0 end, cooldownLeft = function() return 0 end } })
+      local s = setmetatable(state or {}, { __index = { level = level, known = function() return true end, talent = function() return 0 end, cooldownLeft = function() return 0 end,
+        sinceCast = function() return math.huge end } })
       for _, rule in ipairs(p.tips) do local said = rule(f, s); if said then return said end end
     end
   end
@@ -885,6 +906,13 @@ says("three enemies, one of them targeted", tip("Elemental", 40, { duration = 30
 says("no burn in a long fight", tip("Elemental", 40, { duration = 30, castCount = { ["Lightning Mastery"] = 1 } }), "Flame Shock early")
 says("the burn cast too early", tip("Elemental", 40, { duration = 30, castCount = { ["Flame Shock"] = 5 } }), "too early")
 says("Lightning Mastery left unused", tip("Elemental", 40, { duration = 50, castCount = { ["Flame Shock"] = 3 } }), "Lightning Mastery")
+says("...which came back just as the fight ended", tip("Elemental", 40, { duration = 50, castCount = { ["Flame Shock"] = 3 } }, { sinceCast = function() return 125 end }))
+says("ran dry, though the ring had asked for swings", tip("Elemental", 14, { duration = 20, endPct = 6, manaMax = 600, casts = { { name = "Lightning Bolt", count = 6, mana = 360 } },
+  castCount = { ["Lightning Bolt"] = 6, ["Flame Shock"] = 1 } }), "ran dry")
+says("...not for the one dear bolt the ring asked for", tip("Elemental", 14, { duration = 20, endPct = 17, manaMax = 600, casts = { { name = "Lightning Bolt", count = 6, mana = 360 } },
+  castCount = { ["Lightning Bolt"] = 6, ["Flame Shock"] = 1 } }))
+says("four bolts on one enemy", tip("Restoration", 24, { duration = 20, endPct = 25, castCount = { ["Lightning Bolt"] = 4 } }), "4 bolts")
+says("...on two enemies the ring asks for that many", tip("Restoration", 24, { duration = 20, endPct = 25, targets = 2, castCount = { ["Lightning Bolt"] = 6 } }))
 says("Riptide too rarely", tip("Restoration", 45, { duration = 60, castCount = { Riptide = 1 } }, { inGroup = true }), "Riptide more often")
 says("ran dry without Mana Tide", tip("Restoration", 45, { duration = 60, endPct = 10, castCount = { Riptide = 6 } }, { inGroup = true }), "Mana Tide Totem")
 says("the dear heal too often", tip("Restoration", 45, { duration = 60, endPct = 30, castCount = { Riptide = 6, ["Lesser Healing Wave"] = 5, ["Healing Wave"] = 1, ["Mana Tide Totem"] = 1 } },

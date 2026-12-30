@@ -239,7 +239,14 @@ check("tip: no Frost Nova in a long fight", tip({ castCount = { Frostbolt = 5 } 
 -- a goal only for what the ring did ask, and what was possible
 check("tip: Evocation, while it was ready", tip({ castCount = { ["Frost Nova"] = 1, ["Ice Lance"] = 1 }, elite = true, duration = 40, endPct = 5 }):find("cast Evocation", 1, true) ~= nil)
 check("...not for a normal enemy", tip({ castCount = { ["Frost Nova"] = 1, ["Ice Lance"] = 1, Shoot = 1 }, duration = 40, endPct = 5 }) == "")
-T.cast(id["Evocation"]); T.cast(id["Frost Nova"]); look(3)
+-- after it, with little mana: Evocation while it is ready, else the water
+M.P.mana = 700; look(3)
+local function rest() for _, item in ipairs(ns.C.lastView.missing) do if item.text:find("^Mana") then return item end end return {} end
+check("little mana after a fight: Evocation", rest().spell == "Evocation" and rest().use == nil, rest().hint)
+T.cast(id["Evocation"]); M.P.cooldowns[id["Evocation"]] = M.now + 480
+M.P.mana = 700; look(3)
+check("...on cooldown: drink, and no word about it", rest().spell == nil and rest().use == "rest" and rest().hint == "Drink your own water before the next pull.", rest().hint)
+M.P.mana = 2000; T.cast(id["Frost Nova"]); look(3)
 check("...nor two minutes after the last one", tip({ castCount = { ["Frost Nova"] = 1, ["Ice Lance"] = 1 }, elite = true, duration = 40, endPct = 5 }) == "")
 check("it died in the ice at once: no tip about Ice Lance", tip({ castCount = { ["Frost Nova"] = 1, Frostbolt = 5 } }) == "")
 check("the ring never asked for the wand: no tip about it", tip({ castCount = { ["Frost Nova"] = 1, ["Ice Lance"] = 1, Frostbolt = 5 }, endPct = 40 }) == "")
@@ -347,7 +354,14 @@ press("Fire Blast"); check("three: Pyroblast", ring() == "Pyroblast", ring())
 press("Pyroblast")
 check("never two Pyroblasts in a row", ring() ~= "Pyroblast", ring())
 check("in a group at 60 the ring never stops the Blasts: no tip", tip({ castCount = { ["Arcane Blast"] = 12, ["Arcane Power"] = 1, ["Arcane Wrath"] = 1 }, endPct = 20 }) == "")
+local calm = { ["Pyroblast"] = 1, ["Fire Blast"] = 2, ["Arcane Blast"] = 3, ["Arcane Power"] = 1 }
+check("a weak enemy died before the four stacks: Arcane Wrath was not forgotten", tip({ castCount = calm }) == "", tip({ castCount = calm }))
+calm["Arcane Blast"] = 6
+check("...after them it was", tip({ castCount = calm }):find("did not use Arcane Wrath", 1, true) ~= nil, tip({ castCount = calm }))
 M.P.group = nil; over()
+local dear = { castCount = { ["Arcane Wrath"] = 2, ["Arcane Missiles"] = 1 }, casts = { { name = "Arcane Missiles", count = 1, mana = 300 } }, manaMax = 2000 }
+dear.endPct = 18; check("a dear spell the ring asked for ended the mana: no word about the wand", tip(dear) == "", tip(dear))
+dear.endPct = 5; check("...cast on when it was low already: the wand", tip(dear):find("let your wand finish", 1, true) ~= nil, tip(dear))
 look(2); check("Arcane wears Mage Armor, also alone", family("armor").pick == "Mage Armor", family("armor").pick)
 check("tip: too many Arcane Blasts", tip({ castCount = { ["Arcane Blast"] = 7, ["Arcane Missiles"] = 1 }, endPct = 20 }):find("each one costs more", 1, true) == nil
   and tip({ castCount = { ["Arcane Blast"] = 8, ["Arcane Missiles"] = 1 }, endPct = 20 }):find("each one costs more", 1, true) ~= nil)

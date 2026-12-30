@@ -160,10 +160,11 @@ function Engine.checklist(profile, s, options)
       icon = ICON.food, badge = ("%d"):format(math.floor(s.healthPct)), use = "rest" }
   end
   if s.usesMana and s.manaPct and s.manaPct < (options.drinkAt or 60) then
-    -- restFix: a spell that gets mana back without drinking (Life Tap)
-    local sp = profile.restFix and s.spells[profile.restFix]
+    -- restFix: a spell that gets mana back without drinking (Life Tap). Not while it is on cooldown: Evocation is
+    -- that for 8 minutes, and a lit button that does nothing hides the drink.
+    local sp = profile.restFix and s:ready(profile.restFix) ~= false and s.spells[profile.restFix]
     missing[#missing + 1] = { text = ("Mana %d%%"):format(math.floor(s.manaPct)), hint = text(profile.restHint, s) or "Drink before the next pull.",
-      icon = sp and sp.icon or ICON.drink, spell = sp and sp.name, keybind = sp and s.keys and s.keys[sp.name] or nil,
+      icon = sp and sp.icon or ICON.drink, spell = sp and sp.name or nil, keybind = sp and s.keys and s.keys[sp.name] or nil,
       badge = ("%d"):format(math.floor(s.manaPct)), use = not sp and "rest" or nil }
   end
   for _, item in ipairs(better) do missing[#missing + 1] = item end   -- last: you can pull without these
