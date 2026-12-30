@@ -251,6 +251,9 @@ function Tracker:crowd(count)
   if f and count > (f.most or 0) then f.most = count end
 end
 
+-- An enemy went after you while a tank should have it (Engine.chased).
+function Tracker:chased(now) if self.fight then self.fight.chasedAt = now end end
+
 -- A main-hand melee swing (the game's PLAYER_SWING, which Forever does not hide).
 -- `now` is optional: without a time the swing only counts for the fight report.
 local SWINGS_KEPT = 16
@@ -421,6 +424,7 @@ function Tracker:endFight(now, manaEnd, manaMax)
     manaStart = f.manaStart, manaEnd = manaEnd, manaMax = max, hadPet = f.hadPet, demon = f.demon,
     targets = math.max(1, f.targets), most = math.max(1, f.most or 0), precast = f.precast == true,
     missed = f.missed or 0, missedBy = f.missedBy or {}, killed = f.lastDeath ~= nil,
+    chased = f.chasedAt ~= nil and now - f.chasedAt <= 3,   -- still so when it ended
   }
   if max and max > 0 then
     if f.manaStart then summary.startPct = f.manaStart / max * 100 end

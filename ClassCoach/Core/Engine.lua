@@ -444,6 +444,14 @@ end
 -- Are you the one who starts the fight? Alone always; in a group only as the tank.
 function Engine.pullsHere(profile, s) return not s.inGroup or profile.role == "tank" end
 local function healsHere(profile, s) return s.inGroup and profile.role == "heal" end
+-- What you do in this group: the role the game gave you, else what your profile is for.
+function Engine.job(profile, s) return s.givenRole or profile.role end
+-- The enemy goes after you and there is a tank who should have it. Only then: of two friends without a
+-- tank one always gets hit, and there is nobody to walk to. Two seconds, or the line flickers.
+function Engine.chased(profile, s)
+  if not s.inGroup or s.tanking ~= true or (s.onYouFor or 0) < 2 or Engine.job(profile, s) == "tank" then return false end
+  return s.groupTank == true or s.groupTank == nil and s.place == "party"
+end
 
 local function filler(profile, s)
   for _, f in ipairs(profile.filler or {}) do
@@ -939,6 +947,9 @@ function Engine.advice(profile, s)
   if s.inCombat and s.barPage and s.barPage ~= 1 then
     return ("Your main bar is on page %d, so your buttons look gone. Press Shift+1 to get them back."):format(s.barPage)
   end
+  if s.inCombat and Engine.chased(profile, s) then
+    return Engine.job(profile, s) == "heal" and "It attacks you: walk to the tank." or "It attacks you: stop for a moment and walk to the tank."
+  end
   local missed = s.inCombat and s:justMissed()
   if missed and missed.immune then
     local sp = s.spells[missed.name]
@@ -980,7 +991,8 @@ end
 -- others choose what is pulled.
 local COUNT = { [2] = "Two", [3] = "Three", [4] = "Four", [5] = "Five" }
 local function whyDied(fight, s)
-  if not fight.died or fight.player or s.inGroup or battleground(s) then return nil end
+  if not fight.died or fight.player or battleground(s) then return nil end
+  if s.inGroup then return fight.chased and "It attacked you, not the tank. When it turns to you, stop at once and walk to the tank." or nil end
   if fight.most >= 2 then
     return (fight.unsure and "Probably several" or COUNT[fight.most] or "Many") .. " enemies at once. Pull one from far away and let it come to you."
   end

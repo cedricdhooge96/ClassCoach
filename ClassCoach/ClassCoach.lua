@@ -547,6 +547,7 @@ local function buildState(now)
   local enemy = target.exists and target.hostile
   local points, targetCasting, tanking
   if enemy then points, targetCasting, tanking = API.comboPoints(), API.targetCasting(), API.tanking() end
+  if not tanking then C.onYou = nil elseif not C.onYou or C.onYou.key ~= target.key then C.onYou = { key = target.key, since = now } end
   local power, maxPower, powerKind = API.power(profile.power)
   local weapons, imbues = C.weapons or {}, ClassCoachCharDB.imbues or {}
   local onMain, onOff = C.enchants[0], C.enchants[1]
@@ -564,9 +565,9 @@ local function buildState(now)
     form = form, stealthed = stealthed, barForm = swapped and (stealthed and lists.stealth and "stealth" or form) or nil,
     atVendor = C.atVendor == true, dead = API.dead(), ghost = API.ghost(), place = API.place(), flying = API.flying(),
     healthPct = (not inCombat) and API.healthPct() or nil, pet = API.pet(), hasPet = hasPet,
-    casting = casting, target = target, targetCasting = targetCasting, tanking = tanking,
+    casting = casting, target = target, targetCasting = targetCasting, tanking = tanking, onYouFor = C.onYou and now - C.onYou.since or 0,
     fighting = inCombat and API.enemiesFighting() or 0, friend = currentFriend(target, inCombat), party = currentParty(now, inCombat),
-    group = group, groupTank = group and group.tank,
+    group = group, groupTank = group and group.tank, givenRole = API.role(),
     hasWand = C.hasWand, mainHand = weapons.mainHand, twoHand = weapons.twoHand, offHand = weapons.offHand, offHandType = weapons.offHandType, ranged = weapons.ranged,
     swingSpeed = C.swingSpeed, lastFight = C.tracker.last,
     inMelee = API.inMeleeRange(), buffs = C.buffs, buffsAt = C.buffsAt, buffsNow = not inCombat, mainHandBuff = onMain.on, offHandBuff = onOff.on,
@@ -611,7 +612,10 @@ local function tick()
   local profile = C.profile
   local s = buildState(now)
   C.lastState = s
-  if s.inCombat then C.tracker:crowd(s:enemies()) end
+  if s.inCombat then
+    C.tracker:crowd(s:enemies())
+    if Engine.chased(profile, s) then C.tracker:chased(now) end
+  end
   if s.target.dead and not Engine.fallenFriend(s.target) then C.tracker:enemyDied(s.target.key, now) end
   local view = {
     usesMana = s.usesMana, manaPct = s.manaPct, manaExact = s.manaExact, manaLevel = s.manaLevel,
@@ -662,7 +666,7 @@ local function tick()
   view.otherDotted = C.tracker:otherDotted(key or "none", now)
   if s.inCombat and not s.dead then
     view.status = Engine.advice(profile, s)
-    view.statusKind = (s.manaLevel == "low" or (s.barPage and s.barPage ~= 1)) and "warn" or nil
+    view.statusKind = (s.manaLevel == "low" or (s.barPage and s.barPage ~= 1) or Engine.chased(profile, s)) and "warn" or nil
   else
     local missing = Engine.checklist(profile, s, { drinkAt = ClassCoachDB.drinkAt, putAway = ClassCoachCharDB.putAway })
     view.missing = missing
@@ -1004,6 +1008,7 @@ function C.traceView(view, s)
     view.missing and view.missing[1] and view.missing[1].group and "a line about your group" or tostring(view.status or ""))
 end
 
+local LONG_FIGHT = 30   -- in a group a shorter fight without advice says nothing: a dungeon has one every minute
 local function finishFight(summary)
   local cur, max = API.mana()   -- the true number, if the game shows it now and it is still the end of this fight
   if summary and cur and not C.tracker.fight then summary.manaEnd, summary.endPct = cur, cur / max * 100 end
@@ -1046,7 +1051,8 @@ local function finishFight(summary)
   if more > 0 then lines[#lines + 1] = ("(%d more: /coach last)"):format(more) end
   -- Most levels come from a kill: the report, a moment later, took the place of what to train and
   -- which talent to take. It waits in /coach last instead.
-  if GetTime() >= (C.levelNoteUntil or 0) then ns.Panel.flash(lines, report.cause and 25 or 15) end
+  local news = #lines > 1 or not s.inGroup or summary.elite and summary.duration >= LONG_FIGHT
+  if news and GetTime() >= (C.levelNoteUntil or 0) then ns.Panel.flash(lines, report.cause and 25 or 15) end
 end
 
 function handlers.SPELL_UPDATE_COOLDOWN()

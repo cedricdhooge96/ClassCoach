@@ -309,11 +309,13 @@ function API.tanking()
   if type(threat) == "number" then return threat >= 2 end
 end
 
+local ROLE = { TANK = "tank", HEALER = "heal", DAMAGER = "damage" }
+-- The role you have in your group ("tank", "heal", "damage"), or nil: many groups choose none.
+function API.role() return ROLE[plain(try(UnitGroupRolesAssigned, "player"))] end
 -- Somebody of your side: { class = "PRIEST", role = "tank" / "heal" / "damage" or nil, level,
 -- isPlayer, you }, or nil for a creature, or one who is away or dead. Never a name.
 -- look: also his buffs, as has = { [spell name] = "you" / "other" }: who gave it. Only where the game
 -- shows buffs (API.aurasReadable), so not in a fight. In doubt it is yours: then nothing is asked.
-local ROLE = { TANK = "tank", HEALER = "heal", DAMAGER = "damage" }
 function API.person(unit, look)
   if plain(try(UnitIsPlayer, unit)) ~= true or plain(try(UnitIsConnected, unit)) == false or plain(try(UnitIsDead, unit)) == true
     or plain(try(UnitIsVisible, unit)) == false then return nil end
