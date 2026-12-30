@@ -76,8 +76,7 @@ local function layout()
       tip = "XP, rested XP and a short to-do list." },
     { key = "journeyInCombat", kind = "check", name = "Keep it visible in combat", default = true,
       tip = "It shows what it showed before the pull, and updates again when the fight ends." },
-    -- Not one size with the coach: a list in a corner is made small to fit there, and a frame that
-    -- changes size also moves, since the game counts its place in its own size.
+    -- Not one size with the coach: a list in a corner is made small to fit there.
     { key = "journeyScale", kind = "slider", name = "Size", default = 1, min = 0.6, max = 1.6, step = 0.05, unit = "x",
       tip = "Of the journey list." },
 

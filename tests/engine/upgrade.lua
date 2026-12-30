@@ -17,8 +17,16 @@ end
 -- 1. The size of the journey list
 login({ schema = 1, journeyScale = 0.6, scale = 1.6, showMana = false }, { schema = 1, journeyPos = { "TOPLEFT", "LEFT", 700, 300 } })
 local list = ns.Journey.frame
-check("the journey list keeps its own size and place", rawget(list, "scale") == 0.6 and rawget(ns.Panel.frame, "scale") == 1.6 and list.point[4] == 700 and list.point[5] == 300,
+local function near(a, b) return math.abs(a - b) < 0.01 end
+check("the journey list keeps its own size and place", rawget(list, "scale") == 0.6 and rawget(ns.Panel.frame, "scale") == 1.6 and near(list.point[4], 700) and near(list.point[5], 300),
   tostring(rawget(list, "scale")))
+login({ schema = 1, scale = 1.6 }, { schema = 1, focusPos = { "BOTTOMLEFT", "BOTTOMLEFT", 300, 200 } })
+local ring = ns.Panel.frame.point
+check("and the ring its place: the same middle, held by it", ring[1] == "CENTER" and ring[3] == "BOTTOMLEFT" and near(ring[4], 342) and near(ring[5], 242), ring[1] .. " " .. ring[4] .. " " .. ring[5])
+login(ClassCoachDB, ClassCoachCharDB); ring = ns.Panel.frame.point
+check("...also at the login after it", near(ring[4], 342) and near(ring[5], 242), ring[4])
+login({ schema = 1 }, { schema = 1, focusPos = { 7, {}, "x" }, journeyPos = { "TOPLEFT" } })
+check("a damaged place is dropped", ClassCoachCharDB.focusPos == nil and ClassCoachCharDB.journeyPos == nil)
 
 -- 2. What is simpler now, said once
 local said = login({ schema = 1, showMana = false, food = false }, { schema = 1 })

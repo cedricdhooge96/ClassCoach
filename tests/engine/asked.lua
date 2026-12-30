@@ -115,4 +115,17 @@ check("with a friend targeted: healing, not 'pick an enemy'", f.name.text == "He
 leave()
 check("his key holds nothing against an enemy, so it need not wait", not ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).waits)
 
+-- 6. Dead, or on a flight path: nothing can be cast, so nothing is asked for
+ns = login("Blade"); M.P.group, M.readable.health, M.P.health = nil, true, 40
+f = look(ns, 1.2)
+check("alive and hurt: something is asked for", f.status.text ~= "" and T.missing(ns) ~= "", f.status.text)
+target(enemy()); M.P.ghost = true; f = look(ns, 1.2)
+check("a ghost: only the way back", T.missing(ns) == "" and f.status.text == "You are dead: walk to your body.", T.missing(ns) .. " / " .. f.status.text)
+check("and the ring steps back, also with the enemy still targeted", ns.C.lastView.planning and ns.Panel.quiet)
+M.P.ghost, M.P.taxi = nil, true; f = look(ns, 1.2)
+check("on a flight: quiet", T.missing(ns) == "" and f.status.text == "" and ns.Panel.quiet, T.missing(ns) .. " / " .. f.status.text)
+M.P.taxi, M.readable.life = nil, false; f = look(ns, 1.2)
+check("a client that does not say: asked for as before", T.missing(ns) ~= "" and not ns.C.lastView.planning, T.missing(ns))
+M.readable.life, M.readable.health = nil, nil
+
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

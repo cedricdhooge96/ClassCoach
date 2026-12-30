@@ -131,7 +131,7 @@ check("low mana: melee", f.name.text == "Melee", f.name.text)
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
 local r = ns.C.lastReport
 check("fight report made", r ~= nil)
-check("report headline without the hidden name", r and r.headline:find("^Fight: ") ~= nil, r and r.headline)
+check("the report names the enemy: read before the fight, which hides it", r and r.headline:find("^Rockjaw Trogg %(11%): ") ~= nil, r and r.headline)
 local tips = r and table.concat(r.tips, " | ") or ""
 check("too many shocks before 20: tip", tips:find("3 shocks on one enemy") ~= nil, tips)
 check("report casts line", r and r.casts and r.casts:find("Earth Shock ×3") ~= nil, r and r.casts)

@@ -138,12 +138,19 @@ local function taken()
   if type(db.smartKeyTook) ~= "table" then db.smartKeyTook = {} end
   return db.smartKeyTook
 end
+-- Every answer about keys goes through `plain`: they are table keys below, which a hidden value may not be.
+local function actionOf(key) return ns.API.plain(ns.API.try(GetBindingAction, key)) end
+local function smartKeys()
+  local keys = {}
+  for _, k in ipairs({ ns.API.try(GetBindingKey, BIND.next) }) do if ns.API.plain(k) then keys[#keys + 1] = k end end
+  return keys
+end
 local function isSmart(action) return type(action) == "string" and action:find(NAME, 1, true) ~= nil end
 -- Without this a player who tried 1, 2 and 3 was left with two dead buttons on his bar. A key that
 -- does something else by now was changed by the player: it stays his.
 local function giveBack(key)
   local before = taken()
-  if isSmart(GetBindingAction(key)) then
+  if isSmart(actionOf(key)) then
     if before[key] then SetBinding(key, before[key]) else SetBinding(key) end
   end
   before[key] = nil
@@ -153,7 +160,7 @@ end
 -- one wrong press on the setup page may not cost a beginner that.
 local NEEDED = { MOVEFORWARD = true, MOVEBACKWARD = true, TURNLEFT = true, TURNRIGHT = true, STRAFELEFT = true, STRAFERIGHT = true,
   JUMP = true, TOGGLEGAMEMENU = true, CAMERAORSELECTORMOVE = true, TURNORACTION = true }
-function Smart.mayTake(action) return not NEEDED[action] end
+function Smart.mayTake(action) return not NEEDED[ns.API.plain(action) or ""] end
 
 -- Puts the smart key on a key ("1", "SHIFT-2") and takes it off the one it had, or two keys
 -- would go on casting. Returns true when the game took it: a word that is no key ("banana")
@@ -161,11 +168,11 @@ function Smart.mayTake(action) return not NEEDED[action] end
 function Smart.bind(key)
   if not Smart.button or inCombat() then return false end
   local ok, took = pcall(function()
-    local old, action = { GetBindingKey(BIND.next) }, GetBindingAction(key)
+    local old, action = smartKeys(), actionOf(key)
     if not Smart.mayTake(action) then return false end
     SetBindingClick(key, NAME, "LeftButton")
     local now = {}
-    for _, k in ipairs({ GetBindingKey(BIND.next) }) do now[k] = true end
+    for _, k in ipairs(smartKeys()) do now[k] = true end
     if not now[key] then return false end
     if not isSmart(action) then taken()[key] = type(action) == "string" and action ~= "" and action end
     for _, k in ipairs(old) do if k ~= key then giveBack(k) end end
@@ -187,7 +194,7 @@ function Smart.release()
       Smart.button:SetAttribute("cc-text", nil)
       Smart.signature, Smart.steps, Smart.sequence, Smart.combat = nil, nil, nil, nil
     end
-    for _, k in ipairs({ GetBindingKey(BIND.next) }) do
+    for _, k in ipairs(smartKeys()) do
       giveBack(k)
       freed[#freed + 1] = k
     end

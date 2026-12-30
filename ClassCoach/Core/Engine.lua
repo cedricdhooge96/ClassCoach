@@ -962,7 +962,11 @@ function Engine.report(profile, summary, s)
     if profile.power == "mana" and top and summary.spent > 0 and top.mana >= summary.spent * 0.5 and summary.endPct and summary.endPct < 40 then
       local meta = profile.spells[top.name]
       if not (meta and meta.core) then
-        add(("Most of your mana went on %s. Use it less and let %s do the work."):format(label(top.name), profile.freeDamage or "your attacks"))
+        local free = profile.freeDamage == nil and "your attacks" or text(profile.freeDamage, s)
+        -- a wand is bought some levels in: until then the ring itself tells him to keep casting
+        if free and not (s.hasWand == false and free:find("wand", 1, true)) then
+          add(("Most of your mana went on %s. Use it less and let %s do the work."):format(label(top.name), free))
+        end
       end
     end
     if summary.endPct and summary.endPct < 30 then add("Drink before the next pull.") end

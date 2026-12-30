@@ -284,6 +284,30 @@ M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.6)
 SlashCmdList.CLASSCOACH("demo"); SlashCmdList.CLASSCOACH("demo")
 f = tick(ns)
 check("/coach demo again stops it, and all it said goes", ns.C.demo == nil and not f.note.shown)
+-- ...also for a player who hid the coach
+ClassCoachDB.showCoach = false; f = tick(ns)
+ns.Window.show("Coach"); ns.C.toggleDemo(); M.advance(0.5); f = tick(ns)
+check("coach hidden: the demo shows it, with the button that ends it", f.shown and f.demoEnd.shown and not ns.Window.isOpen())
+f.demoEnd.scripts.OnClick(f.demoEnd); f = tick(ns)
+check("and it hides again with the demo, and the window is back", not f.shown and ns.Window.isOpen())
+ns.Window.close(); ClassCoachDB.showCoach = true; f = tick(ns)
+
+-- The icons beside the ring take a click only to drag the coach by: never in a fight, nor when told not to
+local function takes()
+  tick(ns)
+  local n, all = 0, 0
+  for _, l in ipairs({ f.done, f.upcoming, f.missing }) do
+    for _, s in ipairs(l) do all = all + 1; if s.mouseClicks then n = n + 1 end; if not s.mouse then return "no hover" end end
+  end
+  return n == all and "all" or n == 0 and "none" or n
+end
+target(nil); M.advance(6)
+check("before a fight they do", takes() == "all", takes())
+ClassCoachDB.clickable = false; check("\"Off: the icons let your mouse through\"", takes() == "none", takes()); ClassCoachDB.clickable = true
+ClassCoachDB.locked = true; check("nor with the panels locked", takes() == "none", takes()); ClassCoachDB.locked = false
+check("and back", takes() == "all", takes())
+f = fightTo("Creature-75"); check("nor in a fight, where a right-drag turns the camera", takes() == "none", takes()); leave()
+check("after it they do again", takes() == "all", takes())
 SlashCmdList.CLASSCOACH("check")
 check("no errors logged", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
 check("no tick error", ns.C.lastError == nil, ns.C.lastError)

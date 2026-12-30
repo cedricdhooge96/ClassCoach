@@ -36,7 +36,7 @@ for key, spell in pairs(profile.spells) do for _, field in ipairs({ "cdTime", "d
 local hasWand, hasPet = profile.spells["Shoot"] ~= nil, false
 for _, spell in pairs(profile.spells) do if spell.summons then hasPet = true end end
 -- before level 10 a melee spec may have nothing to pull with yet but its swings
-local function walksIn(level) return level < 10 and (profile.freeDamage or ""):find("melee", 1, true) ~= nil end
+local function walksIn(level) return level < 10 and tostring(profile.freeDamage):find("melee", 1, true) ~= nil end
 local offersPull = false
 for _, m in ipairs(profile.macros or {}) do if m.name == "CC Pull" then offersPull = true end end
 

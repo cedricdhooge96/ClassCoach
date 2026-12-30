@@ -157,6 +157,10 @@ end
 function UnitHealthMax(u) if u == "player" then return P.maxHealth end end
 function UnitCanAttack(_, u) local who = unitOf(u); return who ~= nil and who.hostile == true end
 function UnitIsDead(u) local who = unitOf(u); return who ~= nil and who.dead == true end
+-- You: P.dead, P.ghost, P.taxi. M.readable.life = false: the game does not say.
+local function ofYou(v) if M.readable.life == false then return SECRET_FLAG end return v == true end
+function UnitIsDeadOrGhost(u) return u == "player" and ofYou(P.dead or P.ghost) or u ~= "player" and UnitIsDead(u) end
+function UnitOnTaxi(u) return u == "player" and ofYou(P.taxi) end
 -- Who an enemy is. Your group and other players are never hidden.
 local function identity(who, v, always)
   if who == P or who.player or isMember(who) or M.readable.identity then return v end
@@ -770,7 +774,8 @@ local function widget(kind)
     GetScale = function(self) return rawget(self, "scale") or 1 end,
     SetScale = function(self, v) rawset(self, "scale", v) end,
     SetFrameStrata = function(self, v) rawset(self, "strata", v) end,
-    EnableMouse = function(self, v) rawset(self, "mouse", v) end,
+    EnableMouse = function(self, v) rawset(self, "mouse", v); rawset(self, "mouseClicks", v) end,
+    SetMouseClickEnabled = function(self, v) rawset(self, "mouseClicks", v) end,
     SetPoint = function(self, ...) rawset(self, "point", { ... }) end,
     -- secure buttons: attributes may not change in combat, like the real thing
     SetAttribute = function(self, k, v)

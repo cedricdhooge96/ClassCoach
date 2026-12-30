@@ -121,6 +121,37 @@ check("a dead enemy that the game no longer calls an enemy is still a kill", tra
 leave(); run(ns, 1); target(nil)
 check("no errors so far", ns.C.lastError == nil and T.errors() == 0, ns.C.lastError)
 
+-- 6d. The report: whom you fought, and what it must not push away
+local function said() return tick(ns).msg.text end
+target(enemy({ name = "Old Boar", level = 11 })); run(ns, 1); pull(); cast(980); run(ns, 5); leave(); run(ns, 1)
+check("the report names the enemy, though a fight hides his name", said():find("^Old Boar %(11%): ") ~= nil, said())
+target({ name = "Rival", level = 13, hostile = true, player = true, guid = "Player-9" }); run(ns, 1)
+check("another player's name is never kept", ns.C.targetName == nil, tostring(ns.C.targetName))
+M.P.instance = true; target(enemy({ name = "Second Boar" })); run(ns, 1); pull(); cast(980); run(ns, 5); leave(); run(ns, 1)
+check("a name nobody could read is not the one of the enemy before", said():find("^Fight: ") ~= nil, said())
+M.P.instance = nil; target(nil); run(ns, 20)
+target(enemy()); run(ns, 1); pull(); cast(980); run(ns, 5); M.P.level = 14; M.fire("PLAYER_LEVEL_UP", 14); leave(); run(ns, 1)
+check("a level-up in the fight: its note stays, the report waits", said():find("Level 14", 1, true) ~= nil and ns.C.lastReport.headline:find("Boar", 1, true) ~= nil, said())
+M.printed = {}; SlashCmdList.CLASSCOACH("last")
+check("in /coach last", table.concat(M.printed, " "):find("Boar", 1, true) ~= nil, table.concat(M.printed, " "))
+target(enemy()); run(ns, 1); pull(); cast(980); run(ns, 5); leave(); run(ns, 1)
+check("the next fight has its report again, however soon", said():find("Boar", 1, true) ~= nil and said():find("Level 14", 1, true) == nil, said())
+M.P.level = 13; M.fire("PLAYER_LEVEL_UP", 13); target(nil); run(ns, 30)
+
+-- 6e. "Let your wand do the work" is no advice for who has none
+local spent = { duration = 20, spent = 400, spentPct = 60, endPct = 20, targets = 1, missedBy = {}, spentBy = {}, castCount = {},
+  casts = { { name = "Shadow Bolt", count = 6, mana = 400 } } }
+local function goal(hasWand, free)
+  local p, s = setmetatable({ tips = {}, freeDamage = free }, { __index = ns.C.profile }), setmetatable({ hasWand = hasWand }, { __index = ns.C.lastState })
+  return ns.Engine.report(p, spent, s).goal or ""
+end
+check("with a wand: the wand", goal(true, "your wand"):find("let your wand do the work", 1, true) ~= nil, goal(true, "your wand"))
+check("without one it is not named", not goal(false, "your wand"):find("wand", 1, true), goal(false, "your wand"))
+check("something else that is free still is", goal(false, "your melee swings"):find("your melee swings", 1, true) ~= nil)
+local function either(s) return s.hasWand and "your wand" or nil end
+check("a profile may decide by itself", goal(true, either):find("your wand", 1, true) ~= nil and not goal(false, either):find("Use it less", 1, true), goal(false, either))
+check("a profile that says nothing: your attacks", goal(true):find("your demon", 1, true) ~= nil or goal(true):find("your attacks", 1, true) ~= nil, goal(true))
+
 -- 7. /reload in a fight: no event says that a fight is on
 warlock(); M.P.combat = true; M.P.target = enemy({ elite = true })
 ns = load(); tracker = ns.C.tracker

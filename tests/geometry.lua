@@ -4,7 +4,7 @@
 --   dofile("tests/geometry.lua")(M)     before the addon loads; then M.rect(widget) and M.widgets
 -- It is an estimate: letters are as wide as in Inter, which is wider than the game's own
 -- font. Only the game itself can prove a layout (/coach layout).
-local SCREEN_W, SCREEN_H = 1365, 768
+local SCREEN_W, SCREEN_H = 1365, 768   -- another height: M.screenHigh(1080)
 local PIXELS = { GameFontHighlightLarge = 16, GameFontHighlightMedium = 14, GameFontHighlight = 12, GameFontHighlightOutline = 12 }   -- the rest: 10
 local WIDE = { { "[ijlI'|]", 0.25 }, { "[frt%(%)%.,:;!/ %-]", 0.34 }, { "[mwMW%%]", 0.88 }, { "[%u%d%+]", 0.67 } }   -- the rest: 0.57
 local LINE = 1.2
@@ -118,6 +118,10 @@ return function(M)
       end
       return true
     end,
+    GetCenter = function(self)
+      local l, b, r, t = rect(self)
+      if l then return (l + r) / 2 / scaleOf(self), (b + t) / 2 / scaleOf(self) end
+    end,
     GetLeft = edge(1), GetBottom = edge(2), GetRight = edge(3), GetTop = edge(4),
     GetWidth = function(self) local l, _, r = rect(self); return l and (r - l) / scaleOf(self) or size(self, "width") end,
     GetHeight = function(self) local l, b, _, t = rect(self); return l and (t - b) / scaleOf(self) or size(self, "height") end,
@@ -144,5 +148,6 @@ return function(M)
   function CreateFrame(kind, name, parent, template) return equip(plain(kind, name, parent, template), parent or UIParent) end
   UIParent.GetWidth, UIParent.GetHeight = function() return SCREEN_W end, function() return SCREEN_H end
   M.rect = rect
+  function M.screenHigh(high) SCREEN_H = high end
   return M
 end

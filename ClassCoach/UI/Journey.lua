@@ -70,13 +70,7 @@ function Journey.create(charDB, db)
   f:SetScript("OnDragStart", S.guard(function(self) if not db.locked then self:StartMoving() end end))
   f:SetScript("OnDragStop", S.guard(function(self)
     self:StopMovingOrSizing()
-    local pinned = S.pin(self)
-    if pinned then
-      charDB.journeyPos = pinned
-    else
-      local point, _, relPoint, x, y = self:GetPoint()
-      charDB.journeyPos = { point, relPoint, x, y }
-    end
+    charDB.journeyPos = S.pin(self) or charDB.journeyPos
   end))
 
   -- "Level 11" on the left, "79% · rested 4%" on the right, a thin XP bar under both
@@ -126,18 +120,22 @@ function Journey.create(charDB, db)
 end
 
 -- Its own spot on screen: it never follows the coach panel. Drag it anywhere.
+local ALONE, GROUPED = 30, 160   -- how far from the left; the game's party frames stand at 22 to 142
 function Journey.place()
   local f = Journey.frame
   if not f then return end
-  f:ClearAllPoints()
   local pos = Journey.charDB.journeyPos
   Journey.repin = ns.Style.unpinned(pos)
-  if pos then
-    f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
-  else
-    -- high enough that a full list ends above the game's default chat window (its top edge is at 315 of 768)
-    f:SetPoint("TOPLEFT", UIParent, "LEFT", 30, 240)
-  end
+  Journey.grouped = ns.API.inGroup()
+  -- high enough that a full list ends above the game's default chat window (its top edge is at 315 of 768)
+  ns.Style.put(f, pos or { "TOPLEFT", "LEFT", Journey.grouped and GROUPED or ALONE, 240 })
+end
+
+-- In a group the list would lie over your group's health, and take the clicks on them. Not beside
+-- them all the time: there it is under the settings window, which a player alone opens far more
+-- often. A list you dragged stays where you put it.
+function Journey.makeRoom()
+  if Journey.frame and Journey.charDB.journeyPos == nil and ns.API.inGroup() ~= Journey.grouped then Journey.place() end
 end
 
 -- view = { title, inCombat, xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon } } }
@@ -159,7 +157,9 @@ function Journey.render(view)
     return
   end
   if Journey.visible ~= true then f:Show(); Journey.visible = true end
+  local scale = f.skinScale
   ns.Style.apply(f, Journey.db, Journey.db.journeyScale)
+  if f.skinScale ~= scale then Journey.place() end
   if Journey.repin then
     local pinned = ns.Style.pin(f)
     if pinned then Journey.charDB.journeyPos = pinned; Journey.repin = false end

@@ -232,11 +232,13 @@ local function currentTarget()
   if t.exists then
     if not C.targetKey then
       C.targetKey, C.targetMode = API.targetKey()
-      C.targetKind = nil   -- a new enemy
+      C.targetKind, C.targetName, C.targetLevel = nil, nil, nil   -- a new enemy
     end
     t.key = C.targetKey
     -- the enemy's type (Undead, Demon...) may be hidden in a fight: keep what was read before it
     if t.kind then C.targetKind = t.kind else t.kind = C.targetKind end
+    -- The same for who it is, for the report. Never a player: his name is not ours to keep.
+    if t.hostile and not t.player then C.targetName, C.targetLevel = t.name or C.targetName, t.level or C.targetLevel end
   end
   return t
 end
@@ -541,6 +543,7 @@ local function buildState(now)
     manaPad = manaPad, manaRegen = C.regen and C.regen.idle,
     power = power, maxPower = maxPower, powerKind = powerKind, points = points,
     form = form, stealthed = stealthed, barForm = swapped and (stealthed and lists.stealth and "stealth" or form) or nil,
+    dead = API.dead(), flying = API.flying(),
     healthPct = (not inCombat) and API.healthPct() or nil, pet = API.pet(), hasPet = hasPet,
     casting = casting, target = target, targetCasting = targetCasting, tanking = tanking,
     fighting = inCombat and API.enemiesFighting() or 0, friend = currentFriend(target, inCombat), party = currentParty(now, inCombat),
@@ -623,7 +626,8 @@ local function tick()
     end
     C.planNext = plan
   end
-  view.next = Engine.next(profile, s)
+  local away = not s.inCombat and (s.dead or s.flying)   -- no key does anything now: show the plan, quietly
+  view.next = not away and Engine.next(profile, s) or nil
   local before, after = ns.Panel.steps(ClassCoachDB)
   view.planning = view.next == nil
   view.chain = view.planning and Engine.plan(profile, s, 1 + after) or Engine.chain(profile, s, 1 + after, nil, view.next)
@@ -674,7 +678,11 @@ local function tick()
   else
     local missing = Engine.checklist(profile, s, { drinkAt = ClassCoachDB.drinkAt })
     view.missing = missing
-    if #missing > 0 then
+    if s.dead then
+      view.status = "You are dead: walk to your body."
+    elseif s.flying then
+      view.status, view.statusKind = "Ready to pull.", "ok"
+    elseif #missing > 0 then
       -- the panel shows each as the icon of what fixes it; the line under them explains the first
       view.status = missing[1].hint
       view.statusKind = not missing[1].soft and "warn" or nil   -- the soft ones come last
@@ -955,11 +963,12 @@ end
 
 function handlers.PLAYER_REGEN_DISABLED()
   safely("settings window", ns.Window.combat, true)
-  local t = API.target()
+  local t = currentTarget()
+  C.levelNoteUntil = nil   -- the ring clears its messages for a fight, so the next report has the place
   C.petAtPull = C.lastState and C.lastState.hasPet
   C.demonAtPull = C.lastState and C.lastState.demon
   C.tracker:startFight(GetTime(), {
-    target = t.hostile and t.name or nil, targetLevel = t.level, elite = t.elite,
+    target = t.hostile and (t.name or C.targetName) or nil, targetLevel = t.level or C.targetLevel, elite = t.elite,
     manaStart = C.ledger.known and C.ledger.mana or nil, manaMax = C.manaMax, hasPet = C.petAtPull, demon = C.demonAtPull,
   })
   local pct = C.lastState and tonumber(C.lastState.manaPct)
@@ -1032,7 +1041,9 @@ local function finishFight(summary)
   if report.goal then lines[#lines + 1] = "Next fight: " .. report.goal end
   local more = #report.tips - (report.note and 1 or 0) - (report.goal and 1 or 0)
   if more > 0 then lines[#lines + 1] = ("(%d more: /coach last)"):format(more) end
-  ns.Panel.flash(lines, 15)
+  -- Most levels come from a kill: the report, a moment later, took the place of what to train and
+  -- which talent to take. It waits in /coach last instead.
+  if GetTime() >= (C.levelNoteUntil or 0) then ns.Panel.flash(lines, 15) end
 end
 
 function handlers.SPELL_UPDATE_COOLDOWN()
@@ -1106,6 +1117,7 @@ function handlers.PLAYER_DEAD() C.wasDead = true end
 function handlers.PLAYER_ALIVE() if C.wasDead then backToLife() end end
 handlers.PLAYER_UNGHOST = backToLife
 
+local LEVEL_NOTE = 25
 function handlers.PLAYER_LEVEL_UP(level)
   level = API.plain(level)
   if type(level) ~= "number" then return end
@@ -1116,7 +1128,8 @@ function handlers.PLAYER_LEVEL_UP(level)
   local state = C.talentState
   local plan = state and state.plan
   local lines = Engine.levelUp(C.profile, level, plan and plan.readable and Engine.nextTalent(plan) or Engine.talentFor(plan, level))
-  ns.Panel.flash(lines, 25)
+  ns.Panel.flash(lines, LEVEL_NOTE)
+  C.levelNoteUntil = GetTime() + LEVEL_NOTE
   for _, l in ipairs(lines) do say(l) end
   -- the talent to take, as a card at the top of the screen
   if state and state.plan.readable then
@@ -1154,7 +1167,10 @@ local function mainBarChanged()
   C.refreshNow()
 end
 handlers.UPDATE_BONUS_ACTIONBAR, handlers.ACTIONBAR_PAGE_CHANGED = mainBarChanged, mainBarChanged
-function handlers.GROUP_ROSTER_UPDATE() C.party = nil end
+function handlers.GROUP_ROSTER_UPDATE()
+  C.party = nil
+  ns.Journey.makeRoom()
+end
 
 -- A weapon buff ran out or went on. Readable in a fight too, so this keeps it right there.
 handlers.WEAPON_ENCHANT_CHANGED = C.readWeapons
@@ -1171,6 +1187,7 @@ for _, e in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_EQ
 end
 function handlers.PLAYER_ENTERING_WORLD()
   C.entered = true
+  ns.Journey.makeRoom()
   rescanSoon()
 end
 -- These fire in bursts (every step of a sequence macro changes a button): keys only.
@@ -1231,6 +1248,16 @@ local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character
     -- the memory of a bar reset is kept per talent set now (Game/Bars.lua)
     local backup = char.barBackup
     if type(backup) == "table" and backup.slots then char.barBackup = { [API.talentSet()] = backup } end
+  end,
+  function(char)   -- 1.0: places are saved in the units of the screen, the ring's by its middle (UI/Style.lua, Style.put)
+    local HALF = 42   -- of the ring then
+    local function corner(point, low, high) return point:find(low) and HALF or point:find(high) and -HALF or 0 end
+    local ring, list = char.focusPos, char.journeyPos
+    local size, listSize = tonumber(ClassCoachDB.scale) or 1, tonumber(ClassCoachDB.journeyScale) or 1
+    if type(ring) == "table" then
+      char.focusPos = { "CENTER", ring[2], (ring[3] + corner(ring[1], "LEFT", "RIGHT")) * size, (ring[4] + corner(ring[1], "BOTTOM", "TOP")) * size }
+    end
+    if type(list) == "table" then char.journeyPos = { list[1], list[2], list[3] * listSize, list[4] * listSize } end
   end,
 }
 local function upgrade(saved, steps, what)
