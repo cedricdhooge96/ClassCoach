@@ -116,10 +116,11 @@ local OPEN_SMITE = { spell = "Smite", why = "Start from as far away as you can: 
 local BIG_HEAL = { "Greater Heal", "Heal", "Lesser Heal" }
 local function bestHeal(s) for _, key in ipairs(BIG_HEAL) do if s:known(key) then return key end end end
 
+-- The best one, then straight to the cheapest: these two have a button on the coach's bars, what is between them has not.
 local function healSteps()
   local out = {}
   for i, key in ipairs(BIG_HEAL) do
-    out[i] = { spell = key, when = function(s) return s.inCombat end,
+    out[i] = { spell = key, when = function(s) return s.inCombat and (key == bestHeal(s) or key == "Lesser Heal") end,
       why = function(s)
         if bestHeal(s) ~= key then return "Little mana left: this one is cheap." end
         local flash = s.manaLevel ~= "low" and s:known("Flash Heal")
@@ -227,8 +228,8 @@ local TIPS = {
     end
   end,
   smite = function(f, s)
-    if s.hasWand and s.level < 40 and n(f, "Smite") >= 3 and (f.endPct or 100) < 45 then
-      return ("Smite ×%d cost %d mana. One or two per fight, then your wand."):format(n(f, "Smite"), f.spentBy["Smite"] or 0)
+    if s.hasWand and s.level < 40 and n(f, "Smite") >= 3 * f.targets and (f.endPct or 100) < 45 then
+      return ("Smite ×%d cost %d mana. One or two on each enemy, then your wand."):format(n(f, "Smite"), f.spentBy["Smite"] or 0)
     end
   end,
   shield = function(f, s)
@@ -428,7 +429,7 @@ ns.RegisterProfile({
   bars = {
     fight = { WAND, { PAIN }, { "Mind Blast" }, { "Smite" }, { "Penance" }, { "Holy Fire" }, { DEATH }, { PLAGUE }, RACE_FIGHT,
       { "Inner Focus" }, { "Power Infusion" }, { "racial:fight", "book:Shackle Undead" } },
-    react = { { "macro:CC Shield", SHIELD }, { "macro:CC Heal Me" }, { "Flash Heal", "Lesser Heal" }, BIG_HEAL, { "Renew" }, { "Psychic Scream" }, RACE_REACT,
+    react = { { "macro:CC Shield", SHIELD }, { "macro:CC Heal Me" }, { "Flash Heal" }, BIG_HEAL, { "Lesser Heal" }, { "Renew" }, { "Psychic Scream" }, RACE_REACT,
       { "Prayer of Healing" }, { "Fade" }, { "book:Dispel Magic" }, { "item:manapotion" }, { "item:healingpotion", "racial:react" } },
     prep = PREP,
   },
@@ -489,7 +490,7 @@ ns.RegisterProfile({
   bars = {
     fight = { WAND, { PAIN }, { "Mind Blast" }, { "Smite" }, { "Holy Fire" }, { "Holy Nova" }, { "Penance" }, { DEATH }, { PLAGUE }, RACE_FIGHT,
       { "Inner Focus" }, { "racial:fight", "book:Shackle Undead" } },
-    react = { { "macro:CC Shield", SHIELD }, { "Prayer of Mending" }, { "Flash Heal", "Lesser Heal" }, BIG_HEAL, { "Renew" }, { "Prayer of Healing" },
+    react = { { "macro:CC Shield", SHIELD }, { "Prayer of Mending" }, { "Flash Heal" }, BIG_HEAL, { "Lesser Heal" }, { "Renew" }, { "Prayer of Healing" },
       { "Psychic Scream" }, RACE_REACT, { "Fade" }, { "book:Dispel Magic" }, { "item:manapotion" }, { "item:healingpotion", "racial:react" } },
     prep = PREP,
   },
@@ -630,7 +631,7 @@ ns.RegisterProfile({
   bars = {
     fight = { { PAIN }, { "Mind Blast" }, { "Mind Flay" }, { PLAGUE }, { DEATH }, { "Vampiric Embrace" }, WAND, { "Smite" }, RACE_FIGHT, { "Inner Focus" },
       { "racial:fight" }, { "book:Shackle Undead" } },
-    react = { { "macro:CC Shield", SHIELD }, { "Silence" }, { "Psychic Scream" }, { "Flash Heal", "Lesser Heal" }, BIG_HEAL, { "Renew" }, { "Fade" }, RACE_REACT,
+    react = { { "macro:CC Shield", SHIELD }, { "Silence" }, { "Psychic Scream" }, { "Flash Heal" }, BIG_HEAL, { "Lesser Heal" }, { "Renew" }, { "Fade" }, RACE_REACT,
       { "book:Dispel Magic" }, { "item:manapotion" }, { "item:healingpotion" }, { "racial:react" } },
     prep = { { "Shadowform" }, { "Power Word: Fortitude" }, { "Inner Fire" }, { "Divine Spirit" }, { "book:Fear Ward" }, { "book:Shadow Protection" },
       { "book:Abolish Disease", "book:Cure Disease" }, { "book:Resurrection" }, { "Touch of Weakness", "Shadowguard" }, { "racial:prep" },

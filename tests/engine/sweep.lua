@@ -281,6 +281,9 @@ local function ringOnBars(level, opts, noMacros)
   for form, keys in pairs(profile.forms) do   -- these sit on the game's own stance bar
     for _, key in ipairs(form ~= "stealth" and keys or {}) do if s.spells[key] then covered[s.spells[key].name] = true end end
   end
+  -- and what it can name with a hurt friend targeted: on little mana that is the cheapest heal, not the best
+  local hurt = setmetatable({ inCombat = true, inGroup = true }, { __index = s })
+  for _, entry in ipairs(profile.support) do if not entry.when or entry.when(hurt) then ringNamed[entry.spell] = true end end
   for name in pairs(ringNamed) do
     if name ~= "" and not RING_ALLOW[name] and byName[name] then
       check(tag .. ": the ring names " .. name .. ", and it has a button on the coach's bars", covered[name] == true, name)
