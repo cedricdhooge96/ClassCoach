@@ -527,7 +527,7 @@ do
       source("Maxroll", "level 60 rotation", "https://maxroll.gg/wow-forever/class-guides/paladin-endgame-guide", "2026-12-23"),
     }, SOURCES),
     spells = Kit.spells(SPELLS, {
-      [FURY] = { buff = 30, one = "seal", core = true },
+      [FURY] = { taunt = true, buff = 30, one = "seal", core = true },   -- its Judgement is his taunt
       ["Righteous Fury"]  = { buff = 1800 },
       ["Holy Shield"]     = { core = true, buff = 10 },
       ["Swift Judgement"] = { harm = true, needsOne = "seal", offGcd = true },

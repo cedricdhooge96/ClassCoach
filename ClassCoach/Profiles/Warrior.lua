@@ -53,7 +53,7 @@ local SPELLS = {
   ["Shield Bash"]      = { form = BATTLE_DEFENSIVE, melee = true, harm = true, interrupt = shield, cd = "kick" },
   ["Shield Block"]     = { form = "defensive", self = true, offGcd = true },
   ["Shield Wall"]      = { form = "defensive", self = true },
-  ["Taunt"]            = { form = "defensive", harm = true, offGcd = true },
+  ["Taunt"]            = { taunt = true, form = "defensive", harm = true, offGcd = true },
   ["Disarm"]           = { form = "defensive", melee = true, harm = true },
   ["Mocking Blow"]     = { form = "battle", melee = true, harm = true },
   ["Retaliation"]      = { form = "battle", self = true },

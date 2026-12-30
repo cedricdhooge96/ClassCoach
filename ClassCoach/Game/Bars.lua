@@ -29,10 +29,10 @@ end
 
 -- The spells of which a button you see casts an old rank, while the rank you know now is on no button.
 -- Two Forever sites say that a class with mana has to drag a new rank to its bar; the game does it for
--- the others. A rank 1 that a CC macro casts too is low on purpose.
+-- the others, and there a line would be about a rank that a talent changed. A rank 1 that a CC macro casts too is low on purpose.
 function C.oldRanks()
   local on, cheap, names = API.spellsOnBars(), {}, {}
-  if not C.lastState then return names end
+  if not (C.lastState and C.usesMana) then return names end
   for _, m in ipairs(Engine.macros(C.profile, C.lastState)) do
     for name, how in pairs(Engine.macroCasts(m.body)) do if how == 1 then cheap[name] = true end end
   end

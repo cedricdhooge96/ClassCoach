@@ -460,16 +460,18 @@ function Engine.journey(profile, s, options)
 
   for _, m in ipairs(j.macros or {}) do   -- one at a time: a beginner learns one key at a time
     if not hushed["macro:" .. m.name] then
-      add("macro", "do", "New key: " .. m.name, ("%s %s /coach bar gives it a button."):format(m.about, m.why), ICON.key, { "macro:" .. m.name })
+      add("macro", "do", "New key: " .. m.name, ("%s %s /coach bar puts it on a free button. None free? Type /coach macros and drag it from /macro."):format(m.about, m.why), ICON.key, { "macro:" .. m.name })
       break
     end
   end
 
   -- Two options of the game that work on every button. The key and the switch are read, because a line that
   -- names the wrong key, or asks for what is on already, is worse than none.
-  local heals = false
-  for key, meta in pairs(profile.spells) do heals = heals or meta.heal == true and s:known(key) end
-  local held, helper = j.mouseoverKey, s.inGroup and (s.role == "heal" and heals or s.role == "tank")
+  local heals, taunts = false, false
+  for key, meta in pairs(profile.spells) do
+    if s:known(key) then heals, taunts = heals or meta.heal == true, taunts or meta.taunt == true end
+  end
+  local held, helper = j.mouseoverKey, s.inGroup and (s.role == "heal" and heals or s.role == "tank" and taunts)
   if heals and not hushed.selfcast and j.selfCast ~= nil then
     add("cast", "info", j.selfCast and ("Hold %s and press a heal: it goes to you"):format(j.selfCast) or "Pick a key that sends a heal to you",
       (j.selfCast and "" or "In Esc > Options > Combat > Self Cast. Hold that key and press a heal: it goes to you. ")
@@ -478,8 +480,8 @@ function Engine.journey(profile, s, options)
   if helper and j.mouseoverCast == false and held ~= nil and not hushed.mouseover then
     local tank = s.role == "tank"
     add("cast", "info", tank and "Point at an enemy to pull it to you" or "Point at a friend's frame to heal him",
-      ("Turn on Mouseover Cast in Esc > Options > Combat. Then %s at %s and press the spell: your target stays the same.%s"):format(
-        held and ("hold %s, point"):format(held) or "point", tank and "the enemy" or "your friend",
+      ("Turn on Mouseover Cast in Esc > Options > Combat. Then %s at %s and press %s: your target stays the same.%s"):format(
+        held and ("hold %s, point"):format(held) or "point", tank and "the enemy" or "your friend", tank and "the spell that makes it attack you" or "the heal",
         held and "" or " Every spell then goes to who is under your mouse."), ICON.heal, { "mouseover" })
   end
 

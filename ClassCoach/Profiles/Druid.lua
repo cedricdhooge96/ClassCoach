@@ -61,7 +61,7 @@ local FERAL = {
   ["Lacerate"]          = { form = "bear", melee = true, harm = true, debuff = 15, stacks = 5 },
   ["Primal Bite"]       = { form = "bear", melee = true, harm = true },
   ["Demoralizing Roar"] = { form = "bear", harm = true, mark = 30 },
-  ["Growl"]             = { form = "bear", harm = true, offGcd = true },
+  ["Growl"]             = { taunt = true, form = "bear", harm = true, offGcd = true },
   ["Enrage"]            = { form = "bear", buff = 10, offGcd = true },
   -- Only for who is a bear already: after a change of form the cast is over before the rage is there.
   ["Bash"]              = { form = "bear", melee = true, harm = true, interrupt = function(s) return s.form == "bear" and s.inMelee ~= false end },

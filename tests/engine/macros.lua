@@ -92,6 +92,11 @@ check("the newest rank: nothing to say", not ranks({ [1] = T3 }):find("old rank"
 check("the newest is also on a button: the low one is there on purpose", not ranks({ [1] = T1, [2] = T3 }):find("old rank", 1, true))
 check("on a bar nobody sees: nothing", not ranks({ [100] = T1 }):find("old rank", 1, true))
 check("the cheapest Drain Soul is for the Soul Shard", not ranks({ [1] = 1120 }, { 686, 1120, 8288 }):find("old rank", 1, true))
+-- The game itself puts a new rank on a Warrior's button, and Vanguard changes the numbers of Charge: a line would never go away.
+M.macros = {}
+login({ schema = 99, welcomed = true, specChoice = "Protection" }, T.load, { class = "WARRIOR", className = "Warrior", powerType = 1, power = { [1] = 0 },
+  spells = { [100] = { name = "Charge" }, [1240287] = { name = "Charge" } }, book = { 100, 1240287 }, actions = { [1] = 100 } })
+check("a class without mana hears nothing about ranks", not T.journey(ns):find("old rank", 1, true), T.journey(ns))
 
 -- 5. The macros that went away: said once to who has them, and left alone
 M.macros = {}
@@ -137,6 +142,8 @@ check("...with a key it only works while that is held", hintOf("Point at"):find(
 check("it is on: nothing to say", not lines({ "ALT", "NONE" }, "1", true, "Holy"):find("Point at", 1, true))
 check("the game does not say whether it is on: nothing", not lines({ "ALT", "NONE" }, nil, true, "Holy"):find("Point at", 1, true))
 local FIGHTER = { class = "WARRIOR", className = "Warrior", spells = { [78] = { name = "Heroic Strike" } }, book = { 78 } }
+check("a tank who has no taunt yet: nothing", not lines({ "ALT", "NONE" }, "0", true, "Protection", FIGHTER):find("Point at", 1, true))
+FIGHTER.spells[355], FIGHTER.book[2] = { name = "Taunt" }, 355
 list = lines({ "ALT", "NONE" }, "0", true, "Protection", FIGHTER)
 check("a tank: for the enemy he wants, and no word about heals", list:find("Point at an enemy to pull it to you", 1, true) ~= nil and not list:find("a heal", 1, true), list)
 check("a fighter who does damage: neither", not lines({ "ALT", "NONE" }, "0", true, "Fury", FIGHTER):find("Point at", 1, true))
@@ -194,7 +201,7 @@ local function newKeys() return select(2, T.journey(ns):gsub("New key: ", "")) e
 M.macros = {}
 login({ schema = 99, welcomed = true }, T.load, MAGE)
 check("a macro that became possible is on the journey list, one at a time", newKeys() == 1 and T.journey(ns):find("New key: CC Wand", 1, true) ~= nil, T.journey(ns))
-check("...with what it does, why, and how to get it", hintOf("New key"):find("Starts your wand. On the plain button a second press stops the wand. /coach bar gives it a button.", 1, true) ~= nil, hintOf("New key"))
+check("...with what it does, why, and how to get it", hintOf("New key"):find("Starts your wand. On the plain button a second press stops the wand. /coach bar puts it on a free button. None free? Type /coach macros", 1, true) ~= nil, hintOf("New key"))
 check("nothing is made by itself", #M.macros == 0, #M.macros)
 local page = ns.Window.show("Action bars")
 check("the settings window lists them", page.macros.text:find("CC Stop (not made yet): Stops your own cast, then the enemy's. Counterspell cannot wait", 1, true) ~= nil, page.macros.text)

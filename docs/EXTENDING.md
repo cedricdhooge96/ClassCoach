@@ -54,6 +54,7 @@ What the trainer teaches at each level, whether to buy mana potions, and which L
 | `buff = 30` | a timed buff on you: `s:buffLeft(key)` |
 | `one = "seal"` | one of the group on you: another one ends it |
 | `heal = true` | a heal you can cast on yourself or a friend. One of the first you learn is enough: the journey list then explains Self Cast and Mouseover Cast |
+| `taunt = true` | it makes an enemy attack you: a tank who knows it hears about Mouseover Cast in a group |
 | `hot = 12` | a heal over time: `s:hotLeft(key)` |
 | `shortens` | `{ spell = "Power Word: Shield", by = 3 }`: this heal takes so many seconds off that timer on the same friend. `by` may be a `function(s)` for a talent |
 | `self = true` | on yourself, and no reason to pull. Implied by `buff` and `isForm` |
