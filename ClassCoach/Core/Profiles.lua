@@ -265,9 +265,11 @@ local function generic()
 end
 
 -- override: a spec name the player picked with /coach spec, or nil for automatic.
--- outside: function(profile) -> how many of your talent points lie outside its builds; nil while
--- the game does not show your talents. (Forever has one tree per class: points per tree say nothing.)
--- current: the spec in use. It stays on a tie, so a leveling build two specs share changes nothing.
+-- outside: function(profile) -> how many of your talent points lie outside its builds, and how many are
+-- ahead of their order (Engine.pointsOutside); nil while the game does not show your talents. (Forever has one tree per class: points per tree say nothing.)
+-- current: the spec in use. It stays on a tie, so a leveling build two specs share changes nothing, and it
+-- stays for a talent or two out of order: else your bars and advice would change back and forth by the level.
+local STAYS = 2.5   -- two talents; the half wins the tie
 function Profiles.choose(class, override, outside, current)
   local mine = Profiles.forClass(class)
   if #mine == 0 then return generic(), "generic" end
@@ -276,11 +278,12 @@ function Profiles.choose(class, override, outside, current)
       if type(override) == "string" and p.spec:lower() == override:lower() then return p, "chosen" end
     end
   end
-  local best, fewest
+  local best, fewest, least
   for _, p in ipairs(mine) do
-    local n = outside and outside(p) or 0
-    local wins = p.spec == current or p.default and best and best.spec ~= current
-    if not best or n < fewest or n == fewest and wins then best, fewest = p, n end
+    local n, ahead = 0, 0
+    if outside then n, ahead = outside(p) end
+    if p.spec == current then ahead = ahead - STAYS end
+    if not best or n < fewest or n == fewest and (ahead < least or ahead == least and p.default) then best, fewest, least = p, n, ahead end
   end
   return best, outside and "talents" or "default"
 end

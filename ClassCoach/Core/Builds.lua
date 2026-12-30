@@ -186,11 +186,16 @@ function Engine.outsideBuild(plan, have)
   return out
 end
 
--- How many of your points no build of a profile asks for, in the build that holds the most.
+-- How badly your points fit a profile, in the build that fits best: how many that build never asks for, and how
+-- many it only asks for later. The second one parts a Mage's Fire build from Arcane while leveling: until level 45
+-- the finished Arcane build holds all of its points too, in another order.
 function Engine.pointsOutside(builds, have)
-  local fewest = have.spent
-  for _, b in ipairs(builds) do fewest = math.min(fewest or math.huge, Engine.talentPlan(b.order, have).extra) end
-  return fewest or 0
+  local extra, ahead
+  for _, b in ipairs(builds) do
+    local plan = Engine.talentPlan(b.order, have)
+    if not extra or plan.extra < extra or plan.extra == extra and plan.ahead < ahead then extra, ahead = plan.extra, plan.ahead end
+  end
+  return extra or have.spent or 0, ahead or 0
 end
 
 -- What is saved of a build you picked: never its place in the list, which changes with every update

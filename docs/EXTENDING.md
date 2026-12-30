@@ -21,7 +21,7 @@ A profile never calls the game: it reads `s` (below). Many values are hidden in 
 | Field | Meaning |
 |---|---|
 | `class`, `spec` | `"WARRIOR"` and so on; the name on the panel and for `/coach spec <name>` |
-| `default` | `true` for the spec used until your talents say otherwise. Then it is the spec whose builds leave the fewest of your points outside |
+| `default` | `true` for the spec used until your talents say otherwise. Then it is the spec whose builds leave the fewest of your points outside; on a tie, the one whose order you follow best |
 | `role` | `"damage"` (default), `"tank"` or `"heal"`. A tank pulls in a group, the others wait |
 | `power` | `"mana"` (default), `"rage"` or `"energy"`: what the class fights with. Without mana there are no drink or mana lines. A Druid with `"energy"` or `"rage"` keeps them between fights |
 | `spells`, `priority`, `opener`, `filler`, `support` | below |

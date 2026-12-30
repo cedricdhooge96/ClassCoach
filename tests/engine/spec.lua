@@ -47,20 +47,42 @@ check("a respec: the default profile until your points say more", before == "Men
 talents({ ["Common Ground"] = 2, ["Soft Hands"] = 0 }); M.fire("PLAYER_TALENT_UPDATE"); D.look(ns, 3)
 check("also with the first shared points", spec(ns) ~= "Mender", spec(ns))
 
--- 4. Every class of the addon: a finished build picks its own profile
+-- 4. Every class of the addon: walked point by point, each build leads to its own profile, and on the way
+-- the coach never goes back to one it left. The Mage's Fire build holds only points of the finished Arcane
+-- build until level 45: he was coached as Arcane all that time.
 ns = T.load()
+local at = {}   -- "MAGE Fire 1" -> the level from which its profile is used
 for _, p in ipairs(ns.Profiles.list) do
   local mine = ns.Profiles.forClass(p.class)
   ns.C.class = p.class
-  local build = #mine > 1 and ns.C.buildsFor(p)[1]
-  if build then
-    local have, spent = { list = {}, byName = {} }, 0
-    for _, step in ipairs(build.order) do
+  local builds = #mine > 1 and ns.C.buildsFor(p) or {}
+  for i, build in ipairs(builds) do
+    local have, last, left, back = { list = {}, byName = {}, spent = 0 }, nil, {}, nil
+    for _, q in ipairs(mine) do if q.default then last = q.spec end end
+    local function outside(q) return ns.Engine.pointsOutside(ns.C.buildsFor(q), have) end
+    local strays
+    for k, step in ipairs(build.order) do
       local key = ns.API.talentKey(step.name)
       if not have.byName[key] then have.byName[key] = { name = step.name, rank = 0, max = 5 }; table.insert(have.list, have.byName[key]) end
-      have.byName[key].rank, spent = have.byName[key].rank + 1, spent + 1
+      have.byName[key].rank, have.spent = have.byName[key].rank + 1, k
+      local now = ns.Profiles.choose(p.class, nil, outside, last).spec
+      if now ~= last then
+        if left[now] then back = k + 9 end
+        left[last], last = true, now
+        at[p.class .. " " .. p.spec .. " " .. i] = k + 9
+      end
+      -- a login without a profile in use: only one that these points fit as well
+      local fresh = ns.Profiles.choose(p.class, nil, outside)
+      local extra, ahead = outside(fresh)
+      if extra + ahead > 0 then strays = k + 9 end
     end
-    local chosen = ns.Profiles.choose(p.class, nil, function(other) return ns.Engine.pointsOutside(ns.C.buildsFor(other), have) end)
-    check(("%s %s: its own build of %d points picks it"):format(p.class, p.spec, spent), chosen == p, chosen.spec)
+    local name = ("%s %s, %s"):format(p.class, p.spec, build.name)
+    -- Feral Tank also offers the build of Feral: who tanks with that one says so himself
+    local shared = p.spec == "Feral Tank" and i > 1
+    check(name .. ": its own points pick its profile", last == p.spec or shared, last)
+    check(name .. ": no profile comes back that was left", back == nil, back)
+    check(name .. ": after a login too", strays == nil, strays)
   end
 end
+check("the Mage's Fire build: soon after its first own point, at level 27", (at["MAGE Fire 1"] or 60) <= 30, at["MAGE Fire 1"])
+check("an Elemental Shaman does not swing until level 15", (at["SHAMAN Elemental 1"] or 60) <= 12, at["SHAMAN Elemental 1"])
