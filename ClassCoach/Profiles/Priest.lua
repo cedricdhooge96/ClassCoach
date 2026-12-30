@@ -14,7 +14,8 @@ local SHIELD, PAIN, DEATH, PLAGUE = "Power Word: Shield", "Shadow Word: Pain", "
 local PRIEST_SPELLS = {
   ["Smite"]              = { harm = true },
   [PAIN]                 = { harm = true, debuff = 18, core = true },
-  ["Mind Blast"]         = { harm = true, core = true },
+  -- 8 seconds in Data/Spells.lua; the Shadow builds take it down to 6.
+  ["Mind Blast"]         = { harm = true, core = true, cdTime = function(s) return 8 - 0.5 * (s:talent("Improved Mind Blast") or 0) end },
   ["Holy Fire"]          = { harm = true, debuff = 10 },
   ["Penance"]            = { harm = true, channel = 2, core = true },
   [DEATH]                = { harm = true },
@@ -23,7 +24,7 @@ local PRIEST_SPELLS = {
   ["Psychic Scream"]     = { harm = true },
   -- Not how long the shield holds: 15 seconds is Weakened Soul, which refuses a second one on the same
   -- player. A function, because the client's own text says 30 seconds and would win from a number.
-  [SHIELD]               = { hot = function() return 15 end, core = true },
+  [SHIELD]               = { hot = function() return 15 end, core = true, cdTime = function(s) return 4 - 4 * (s:talent("Soul Warding") or 0) end },
   ["Renew"]              = { hot = 15, core = true },
   -- A heal ends Shadowform by itself, so it needs no step to leave it.
   ["Lesser Heal"]        = { form = "none", core = true },
@@ -293,7 +294,7 @@ local function milestones(own)
     { level = 20, text = "Second quest for your race", hint = "Your class trainer has the second spell of your race. Train too: this level brings many new spells." },
     { level = 32, text = "Shadow Word: Death", hint = "Only for the last blow: if the enemy lives, you lose 30% of your health." },
     { level = 48, text = "Fortitude for the whole group", hint = "A book, the Codex, teaches it. It drops in dungeons from level 48, and players sell it in the auction house." },
-    { level = 50, text = "Priest quest in Azshara", hint = "Cenarion Aid leads you to Ogtinc in Azshara. It ends in the Sunken Temple, with a good Shadow wand." },
+    { level = 50, text = "Priest quest in Azshara", hint = "Cenarion Aid leads you to Ogtinc in Azshara. It ends in the Sunken Temple, with a Shadow wand or a trinket." },
   }, own)
 end
 
