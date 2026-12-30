@@ -483,6 +483,7 @@ local function smart(skip)
 end
 
 local MILESTONES = {
+  Kit.wandMilestone(),
   { level = 10, text = "Voidwalker quest and a Healthstone", icon = "Interface\\Icons\\Spell_Shadow_SummonVoidWalker",
     hint = QUEST_GIVERS .. " has it. Also learn to make a Healthstone: a free heal.",
     done = function(s) return s:known("Summon Voidwalker") end },

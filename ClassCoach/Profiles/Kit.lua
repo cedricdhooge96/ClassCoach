@@ -73,10 +73,10 @@ function Kit.wandFiller(spell, wandWhy, more)
   }
 end
 
--- Checklist entry, for the journey list: get a wand.
+-- Checklist entry, for the journey list: get a wand. From 12 on: until then the milestone below asks for it.
 function Kit.wandTip(hint)
-  return { tip = true, slot = 18, needs = "Shoot", minLevel = 5, label = "No wand", icon = "Interface\\Icons\\INV_Wand_01",
-    hint = hint or "Get a wand (Lesser Magic Wand, level 5): your free damage while leveling." }
+  return { tip = true, slot = 18, needs = "Shoot", minLevel = 12, label = "No wand", icon = "Interface\\Icons\\INV_Wand_01",
+    hint = hint or "Your free damage while leveling. From an enchanter or the auction house: Greater Magic Wand from level 13." }
 end
 
 -- The same as a milestone. The names are the ones to look for in the auction house.

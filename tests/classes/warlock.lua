@@ -698,6 +698,13 @@ s = setmetatable({ tanking = true, inMelee = true }, { __index = ns.C.lastState 
 check("...one at a time", ns.Engine.pick(ns.C.profile.priority, s).key ~= "Drain Life", ns.Engine.pick(ns.C.profile.priority, s).key)
 stop()
 
+-- A wand from the first level on, asked for in one line at a time
+for _, level in ipairs({ 2, 8, 11, 12, 20 }) do
+  play("Affliction", level, { wand = false }); M.P.equipped = {}; M.fire("PLAYER_EQUIPMENT_CHANGED"); M.advance(4); tick(ns)
+  local list = T.journeyNow(ns)
+  local soon, missingWand = list:find("Get a wand |", 1, true) ~= nil, list:find("No wand", 1, true) ~= nil
+  check(("level %d without a wand: one line about it"):format(level), soon == (level < 12) and missingWand == (level >= 12), list)
+end
 -- On a boss the first bolt is started while the tank runs in
 play("Affliction", 60, { group = true, pet = "Succubus" })
 enemy({ level = -1, elite = true, threat = 0 })
