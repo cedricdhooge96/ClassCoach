@@ -107,6 +107,12 @@ check("the setup says that the emergencies have no keys", start.steps[1].line.te
   and start.steps[1].line.text:find("Esc > Options > Keybindings > Quick Keybind Mode", 1, true) ~= nil, start.steps[1].line.text)
 press(start.shift); start:update()
 check("...and is content when they have", start.steps[1].line.text == "Your fight spells are on your bars.", start.steps[1].line.text)
+coach("pages")
+check("nothing left to give: said why", has("Nothing changed. The buttons of Action Bar 2 have keys already."), said)
+M.P.bindings = {}; for i = 1, 6 do SetBinding("SHIFT-" .. i, "MACRO " .. i) end
+coach("pages")
+check("all six are yours: none is taken, and it does not say that the bar has keys", does("SHIFT-1") == "MACRO 1" and has("Nothing changed. Left alone"), said)
+M.P.bindings = {}; ClassCoachDB.shiftTook = nil
 -- your own set of bindings: noted with the character
 SlashCmdList.CLASSCOACH("pages undo")
 GetCurrentBindingSet = function() return 2 end

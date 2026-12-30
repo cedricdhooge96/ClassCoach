@@ -460,7 +460,7 @@ function C.shiftKeys(undo)
   for i, key in ipairs(busy) do busy[i] = key:gsub("SHIFT%-", "Shift+") end
   local left = #busy > 0 and (" Left alone, because you use them for something else: %s."):format(table.concat(busy, ", ")) or ""
   if not next(took) then
-    say(("Nothing to change: the buttons of %s have keys already."):format(API.barInfo(2).name) .. left)
+    say("Nothing changed." .. (API.barHasKeys(2) and (" The buttons of %s have keys already."):format(API.barInfo(2).name) or "") .. left)
     return
   end
   note.shiftTook = C.shifted() and note.shiftTook or {}
