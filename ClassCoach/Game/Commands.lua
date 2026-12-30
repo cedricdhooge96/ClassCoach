@@ -202,17 +202,20 @@ end
 local NO_PLAN = "There is no plan to put on the smart key yet for this class and level."
 function C.bindSmartKey(key)
   if API.inCombat() then return false, "The smart key can only be set up out of combat." end
+  local name, before = ns.Smart.pretty(key), API.plain(API.try(GetBindingAction, key))
+  local does = type(before) == "string" and before ~= "" and tostring(API.plain(API.try(GetBindingName, before)) or before)
+  if does and not ns.Smart.mayTake(before) then return false, ("%s is your key for \"%s\", which you cannot do without. Pick another one."):format(name, does) end
   ClassCoachDB.smartKey, C.smartWanted = true, true
   C.syncMacros(false)   -- it uses a few CC macros (wand, demon, attack)
   if not C.syncSmart() then return false, "The smart key could not be set up on this client. /coach debug makes a report." end
   if #ns.Smart.describe() == 0 then return false, NO_PLAN end
-  local name, before = ns.Smart.pretty(key), API.plain(API.try(GetBindingAction, key))
-  if not ns.Smart.bind(key) then return false, "The game does not take " .. name .. " as a key. Pick another one." end
+  local bound, dead = ns.Smart.bind(key)
+  if not bound then return false, "The game does not take " .. name .. " as a key. Pick another one." end
   local said = name .. " is your smart key now."
-  if type(before) == "string" and before ~= "" and not before:find(ns.Smart.NAME, 1, true) then
-    said = ("%s It used to be \"%s\", which no longer has this key."):format(said, tostring(API.plain(API.try(GetBindingName, before)) or before))
+  if does and not before:find(ns.Smart.NAME, 1, true) then
+    said = ("%s It used to be \"%s\", which no longer has this key."):format(said, does)
   end
-  return true, said
+  return true, said .. ns.Smart.deadKeys(dead)
 end
 
 -- The settings are ClassCoach's own window (UI/Window.lua). The addon never
@@ -281,9 +284,9 @@ COMMANDS = {
     help = "/coach bar - puts your spells on empty buttons of your action bars",
     run = function(arg)
       local mode = arg:lower()
-      if mode == "reset" then C.resetBars()
+      if mode == "reset" or mode == "replace" then C.resetBars()   -- "replace" (0.25) overwrote without a way back
       elseif mode == "undo" then C.undoBars()
-      else C.setupBar((mode == "replace" or mode == "preview") and mode or nil) end
+      else C.setupBar(mode == "preview" and mode or nil) end
     end },
   { "build",
     help = "/coach build - your talent build. Put a link of Icy Veins' or Warcraft Tavern's talent calculator behind it to follow that one",
@@ -304,7 +307,7 @@ COMMANDS = {
         ClassCoachCharDB.build = "custom"
       elseif tonumber(wanted) then
         if not list[tonumber(wanted)] then say("There is no build number " .. wanted .. ". Type /coach build to see the list.") return end
-        ClassCoachCharDB.build = tonumber(wanted)
+        ClassCoachCharDB.build = Engine.buildId(list[tonumber(wanted)])
       elseif wanted ~= "" then
         say("Type /coach build to see the list, /coach build 2 to pick one, /coach build auto, or /coach build and a calculator link.")
         return

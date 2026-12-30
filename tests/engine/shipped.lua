@@ -16,6 +16,13 @@ for path in io.popen("cd " .. ROOT .. " && find ClassCoach -name '*.lua'"):lines
   check(path .. " is on disk, and in the .toc", inToc[path] == true)
 end
 
+-- What a player reads: his class in the README, and a changelog that is not the list of commits
+local function read(path) local file = io.open(ROOT .. "/" .. path); local s = file and file:read("*a") or ""; if file then file:close() end return s end
+local readme, changelog = read("ClassCoach/README.md"), read("CHANGELOG.md")
+check("the packager publishes CHANGELOG.md", read(".pkgmeta"):find("\nmanual%-changelog:\n%s+filename: CHANGELOG%.md\n%s+markup%-type: markdown\n") ~= nil)
+check("it has a version, and nothing meant for developers", changelog:find("\n## %d+%.%d+%.%d+\n") ~= nil and not changelog:find("Co-Authored-By", 1, true) and not changelog:find("tests/", 1, true))
+check("the table of classes in the README is filled in (every class and spec)", not readme:find("CLASS TABLE", 1, true))
+
 M.player({ class = "TINKER", className = "Tinker", level = 1 })
 local ns = T.load()
 check("no profile is left out", #ns.Profiles.problems == 0, table.concat(ns.Profiles.problems, "; "))
@@ -39,6 +46,10 @@ for _, p in ipairs(ns.Profiles.list) do
   local first = next(sites)
   local who = p.class .. "/" .. p.spec
   if p.class ~= "ANY" then
+    -- "| Shaman | Enhancement | ...": the class and the spec in one row
+    local named, class = false, p.class:sub(1, 1) .. p.class:sub(2):lower()
+    for row in readme:gmatch("\n(|[^\n]*)") do named = named or row:find(class, 1, true) ~= nil and row:find(p.spec, 1, true) ~= nil end
+    check(who .. " is in the README's table of classes (every class and spec)", named)
     check(who .. " names two different sites that were read, with the date", first ~= nil and next(sites, first) ~= nil)
   end
 end

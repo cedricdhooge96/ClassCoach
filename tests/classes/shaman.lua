@@ -102,7 +102,7 @@ ClassCoachDB.journeyInCombat = false; tick(ns)
 check("unless you turn that off", journey(ns) == "(hidden)", journey(ns))
 ClassCoachDB.journeyInCombat = true; tick(ns)
 check("turned back on mid-fight it comes back", journey(ns) == beforePull, journey(ns))
-check("mana bar is handed the real hidden value", f.bar.value == M.SECRET)
+check("mana bar is handed the real hidden value", rawequal(f.bar.value, M.SECRET))
 check("mana text written by the game", f.barText.secretText == true and f.barText.text == "%.0f%%", f.barText.text)
 -- the shock cast, during the global cooldown (every spell reads "active", times hidden):
 -- melee from here, and the ring holds still (before 20 one shock per enemy)
@@ -131,7 +131,7 @@ check("low mana: melee", f.name.text == "Melee", f.name.text)
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
 local r = ns.C.lastReport
 check("fight report made", r ~= nil)
-check("report headline without the hidden name", r and r.headline:find("^Fight: ") ~= nil, r and r.headline)
+check("the report names the enemy: read before the fight, which hides it", r and r.headline:find("^Rockjaw Trogg %(11%): ") ~= nil, r and r.headline)
 local tips = r and table.concat(r.tips, " | ") or ""
 check("too many shocks before 20: tip", tips:find("3 shocks on one enemy") ~= nil, tips)
 check("report casts line", r and r.casts and r.casts:find("Earth Shock ×3") ~= nil, r and r.casts)

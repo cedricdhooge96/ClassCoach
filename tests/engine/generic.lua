@@ -8,7 +8,7 @@ M.player({ class = "TINKER", className = "Tinker", level = 8, powerType = 1, man
   spells = { [78] = { name = "Heroic Strike", cost = 0 } }, book = { 78 } })
 Settings = nil   -- a client without the Settings system: the addon must still run
 local ns = load()
-check("runs without the game's options page", ns.C.optionsReady == false and ClassCoachDB.showCoach == true)
+check("runs without the game's options page", ns.Options.category == nil and ClassCoachDB.showCoach == true)
 SlashCmdList.CLASSCOACH("")
 check("generic profile", ns.C.profile.class == "ANY", ns.C.profile.class)
 local f = tick(ns)

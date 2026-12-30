@@ -109,4 +109,47 @@ for _ = 1, 100 do M.advance(0.1); tick(ns) end
 check("pulled off a drink: the rate read while drinking is not used in the fight", ns.C.lastState.manaPct - before < 3, before .. " -> " .. tostring(ns.C.lastState.manaPct))
 leave()
 
+-- 6b. "Suggest drinking below" is yours to set
+target(nil); M.P.buffs = { ["Demon Skin"] = true }; M.fire("UNIT_AURA", "player")
+ns.C.ledger.mana = 600; ClassCoachDB.drinkAt = 60; M.advance(0.5); tick(ns)
+check("half your mana, and you want to hear it under 60%", missing(ns):find("Mana 5%d%%") ~= nil, missing(ns))
+ClassCoachDB.drinkAt = 40; M.advance(0.5); tick(ns)
+check("...under 40%: no word", not missing(ns):find("Mana", 1, true), missing(ns))
+ClassCoachDB.drinkAt = 60
+
+-- 7. A spell you cannot cast now for another reason says nothing about your mana
+ns = login({ mana = 300 }); target(nil)
+M.P.spells[697].cost = 200; M.P.unusable = { [697] = true }; M.fire("SPELLS_CHANGED"); M.advance(3); tick(ns)
+ns.C.ledger.mana, ns.C.ledger.known = 300, true
+enemy(ns, { elite = true }); pull()
+for _ = 1, 10 do f = press(ns, 686); f = pass(ns, 1.5) end
+check("the count follows your casts down, past a spell that is no use in a fight", off(ns) < 5 and ns.C.lastState.manaLevel == "low", tostring(ns.C.lastState.manaPct))
+M.P.unusable = nil
+
+-- 8. The game fills your mana by itself
+M.P.level, M.P.maxMana, M.P.mana = 14, 330, 330
+M.fire("PLAYER_LEVEL_UP", 14); M.advance(0.5); tick(ns)
+check("a level-up in the fight: full, and the coach knows", ns.C.lastState.manaPct == 100 and ns.C.lastState.manaLevel == "high", tostring(ns.C.lastState.manaPct))
+for _ = 1, 10 do press(ns, 686); pass(ns, 1.5) end
+local empty = ns.C.lastState.manaPct
+M.P.spells[438] = { name = "Restore Mana", cost = 0, text = "Restores 140 to 180 mana." }
+M.P.mana = M.P.mana + 160; M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 438); M.advance(0.5); tick(ns)
+check("a mana potion counts, by the least it gives", ns.C.lastState.manaPct - empty > 40 and off(ns) < 10, empty .. " -> " .. ns.C.lastState.manaPct)
+M.fire("PLAYER_ALIVE"); tick(ns)
+check("PLAYER_ALIVE without a death (at login) keeps the count", ns.C.ledger.known == true)
+M.fire("PLAYER_DEAD"); leave(); M.fire("PLAYER_ALIVE"); M.advance(0.5); tick(ns)
+check("back from the dead: nobody knows how much you have", ns.C.lastState.manaPct == nil, tostring(ns.C.lastState.manaPct))
+ns.C.ledger.mana, ns.C.ledger.known = 300, true; M.fire("PLAYER_UNGHOST"); M.advance(0.5); tick(ns)
+check("also when you walked back to your body", ns.C.lastState.manaPct == nil, tostring(ns.C.lastState.manaPct))
+target(nil)
+
+-- 9. A Druid rests in his form: his mana comes back, not his energy or rage
+for _, form in ipairs({ { "a cat", 3 }, { "a bear", 1 } }) do
+  ns = login({ powerType = 0, manaToo = true, mana = 100, maxMana = 1000 })
+  M.P.powerType, M.P.power = form[2], { [form[2]] = 0 }
+  M.advance(0.5); ns.C.ledger.mana, ns.C.ledger.known, ns.C.regen = 100, true, nil
+  M.P.regenIdle = 4; tick(ns); f = pass(ns, 60)
+  check(form[1] .. " rests: the count stays with his real mana", math.abs(ns.C.ledger.mana / 10 - M.P.mana / 10) < 5, ns.C.ledger.mana .. ", really " .. M.P.mana)
+end
+
 check("no errors logged", T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

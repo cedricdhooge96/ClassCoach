@@ -72,10 +72,8 @@ end
 -- In a fight the game may hide names: then the name read when you picked it.
 local known = {}
 function Trace.unit(unit)
-  local okE, exists = pcall(UnitExists, unit)
-  if not okE or exists ~= true then return "nothing" end
-  local okP, isPlayer = pcall(UnitIsPlayer, unit)
-  if okP and isPlayer == true then known[unit] = "a player" return "a player" end
+  if ns.API.plain(ns.API.try(UnitExists, unit)) ~= true then return "nothing" end
+  if ns.API.plain(ns.API.try(UnitIsPlayer, unit)) == true then known[unit] = "a player" return "a player" end
   local okN, name = pcall(UnitName, unit)
   local okL, level = pcall(UnitLevel, unit)
   name = okN and type(name) == "string" and not (issecretvalue and issecretvalue(name)) and name or nil

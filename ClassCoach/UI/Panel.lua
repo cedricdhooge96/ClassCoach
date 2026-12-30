@@ -126,14 +126,8 @@ end
 function Panel.place()
   local f = Panel.frame
   if not f then return end
-  f:ClearAllPoints()
-  local pos = Panel.charDB.focusPos
-  if type(pos) == "table" and type(pos[3]) == "number" and type(pos[4]) == "number" then
-    f:SetPoint(pos[1] or "CENTER", UIParent, pos[2] or "CENTER", pos[3], pos[4])
-  else
-    -- under your character, well above the action bars
-    f:SetPoint("CENTER", UIParent, "BOTTOM", 0, DEFAULT_ABOVE_BOTTOM)
-  end
+  -- by default under your character, well above the action bars
+  ns.Style.put(f, Panel.charDB.focusPos or { "CENTER", "BOTTOM", 0, DEFAULT_ABOVE_BOTTOM })
 end
 
 function Panel.create(charDB, db)
@@ -156,8 +150,11 @@ function Panel.create(charDB, db)
   S.on(f, "OnDragStart", function(self) if not db.locked then self:StartMoving() end end)
   S.on(f, "OnDragStop", function(self)
     self:StopMovingOrSizing()
-    local point, _, relPoint, x, y = self:GetPoint()
-    if type(x) == "number" and type(y) == "number" then charDB.focusPos = { point, relPoint, x, y } end
+    -- its middle, not the corner the game holds it by: only the middle stays where it is at another size
+    local x, y = self:GetCenter()
+    local scale = S.scale(self)
+    if type(x) == "number" and type(y) == "number" then charDB.focusPos = { "CENTER", "BOTTOMLEFT", x * scale, y * scale } end
+    Panel.place()
   end)
 
   -- "Lantern": a soft light on the ground under the coach (your class colour; amber
@@ -371,7 +368,8 @@ function Panel.render(view)
   if not f then return end
   local S, db = ns.Style, Panel.db
   local C = S.COLORS
-  local wanted = db.showCoach ~= false
+  -- the demo is there to be seen, and its end button is on the ring: also for who hid the coach
+  local wanted = db.showCoach ~= false or Panel.demo ~= nil
   if Panel.visible ~= wanted then
     Panel.visible = wanted
     if wanted then f:Show() else f:Hide() end
@@ -380,10 +378,22 @@ function Panel.render(view)
   if Panel.scale ~= (db.scale or 1) then
     Panel.scale = db.scale or 1
     f:SetScale(Panel.scale)
+    Panel.place()
   end
   if Panel.locked ~= (db.locked == true) then
     Panel.locked = db.locked == true
     f:EnableMouse(not Panel.locked)
+  end
+  -- A frame that takes the mouse takes the right button too: turning the camera, or a click on the
+  -- enemy behind it, was lost. The icons only need clicks to drag the coach by. Hovering stays.
+  local grab = not view.inCombat and not Panel.locked and db.clickable ~= false
+  if Panel.grab ~= grab then
+    Panel.grab = grab
+    for _, list in ipairs({ f.done, f.upcoming, f.missing }) do
+      for _, s in ipairs(list) do
+        if not pcall(s.SetMouseClickEnabled, s, grab) then s:EnableMouse(grab) end
+      end
+    end
   end
   local compact = db.compact == true
   local steps = view.chain or {}

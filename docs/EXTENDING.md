@@ -29,7 +29,7 @@ A profile never calls the game: it reads `s` (below). Many values are hidden in 
 | `checklist` | what else must be there before a pull (below) |
 | `builds` | `{ name, link }` with an Icy Veins or Warcraft Tavern calculator link, or `{ name, points = { { 10, 14, "Talent" }, ... } }`. The first is the default |
 | `sources` | the pages you really read: `{ site, url, for_ = "rotation", read = "2026-12-27", updated = "2026-12-20" }`, from at least two sites |
-| `freeDamage` | what does damage for free, for the tips: `"your melee swings"`, `"your wand"` |
+| `freeDamage` | what does damage for free, for the tips: `"your melee swings"`, `"your wand"`. A name with "wand" in it is left out for a player without one. May be a `function(s)`; nil: no such tip now |
 | `mana` | `{ low = 25, medium = 55 }`: under this many % the level is low or medium |
 | `restHint`, `restFix` | the hint at low mana; the spell that gives mana back without a drink (`"Life Tap"`) |
 | `conjure` | `{ drink = "Conjure Water", food = "Conjure Food" }`: spells instead of a shop |
@@ -126,6 +126,7 @@ Known, ready and affordable are checked for you. So are these, so do not write t
 | `s:enemies()`, `s:timeOnTarget()`, `s.killTime` | living enemies in this fight; seconds on this one; how long you usually need |
 | `s:swingsSince(key)`, `s.swingSpeed`, `s:totemUp("fire")` | |
 | `s.casting` | `{ key, name, channel, left }` or nil |
+| `s.dead`, `s.flying` | you are dead or a ghost; on a flight path. The checklist is empty then |
 | `s.pet`, `s.hasPet`, `s.demon` | `{ out, dead, happy }` (`happy` 1 to 3); alive at your side; which one |
 | `s.mainHand`, `s.twoHand`, `s.offHand`, `s.ranged`, `s.hasWand` | `"dagger"`, `"sword"`, `"axe"`...; both hands; `"shield"` or `"weapon"`; `"bow"`, `"gun"`, `"wand"`... |
 | `s.mainHandBuff`, `s.offHandBuff` | a buff on that weapon |
@@ -348,7 +349,7 @@ A milestone with `done` stays until it is done, the others for two levels. Keep 
 ## Testing
 
 `tests/run.sh sweep:<CLASS>` plays every spec at every level with every mix of wand, pet, mana, form and power. It fails when a text names a spell that is not learned yet, a
-spell on the ring has no button, a function of the profile stops with an error, or a macro is too long. `SWEEP_PRINT=yes` (`tests/run.sh --print sweep:<CLASS>`) shows what it plays: read it, it is the
+spell on the ring has no button, a function of the profile stops with an error, or a macro is too long. `tests/run.sh --print sweep:<CLASS>` shows what it plays: read it, it is the
 quickest way to see a wrong order.
 
 `tests/classes/<class>.lua` is for what your guide says: give the fake player spells, cast them, look at the ring. `T.hero` makes one from `Data/Spells.lua`; `tests/engine/rage.lua`, `energy.lua`,

@@ -444,13 +444,17 @@ local function opening(profile, s)
   return f
 end
 
+-- A dead player of your side. "Not an enemy" is not enough: a killed enemy may be called that too,
+-- and then no kill would ever be noticed.
+function Engine.fallenFriend(t) return t.dead == true and t.player == true and t.friend == true end
+
 -- In a fight without a living enemy targeted: a step on yourself, else a word about the target.
 -- `stop` ends the plan here: what follows depends on the enemy you pick.
 local function nobody(profile, s)
   local own = pick(profile.priority, s, function(entry) return onYou(profile, entry.spell) end)
     or healsHere(profile, s) and filler(profile, s)
   if own then own.stop = true return own end
-  local dead = s.target and s.target.exists and s.target.dead
+  local dead = s.target and s.target.exists and s.target.dead and not Engine.fallenFriend(s.target)
   local others = s:enemies() > 0
   -- The fight goes on for a moment after the last enemy died. "Press Tab" would then make a
   -- beginner pull the next one.
@@ -502,12 +506,19 @@ end
 
 local simulate   -- below: the moment after what you are casting now
 
+-- The spell you are casting goes to an enemy you no longer have targeted. A heal or a buff goes to
+-- whom you meant all the same: for those this is never asked.
+local function elsewhere(s, meta)
+  local c, t = s.casting, s.target
+  return (meta.harm or meta.debuff or meta.mark) and c.target ~= nil and t ~= nil and t.key ~= nil and c.target ~= t.key or false
+end
+
 -- The fight has begun for this enemy, though the game does not say so yet: your pull is on its
 -- way, or the tank has it.
 local function begun(profile, s)
   local c, t = s.casting, s.target
   local meta = c and profile.spells[c.key]
-  return s.tracker:pulled(t.key, s.now) or (meta and (meta.harm or meta.debuff)) or (s.inGroup and t.fighting == true)
+  return s.tracker:pulled(t.key, s.now) or (meta and (meta.harm or meta.debuff) and not elsewhere(s, meta)) or (s.inGroup and t.fighting == true)
 end
 
 -- In combat: the priority list. Out of combat with an enemy targeted: the opener. A friend
@@ -554,8 +565,9 @@ local ENERGY = 10                -- energy that comes back a second. Rage comes 
 local SWING = 3.5                -- seconds between swings while the weapon's speed is unknown
 
 local Sim = {}
--- left: seconds until it goes off, for the cast you are in the middle of
-function Sim:pressed(key, cost, left)
+-- left: seconds until it goes off, for the cast you are in the middle of; away: that one goes to
+-- another enemy, so here it only takes time and mana
+function Sim:pressed(key, cost, left, away)
   local meta = self.profile.spells[key]
   -- The plan spends mana as it goes: a step it cannot afford any more drops out.
   if self.mana then
@@ -568,11 +580,13 @@ function Sim:pressed(key, cost, left)
   meta = meta or {}
   local goesOff = left or meta.cast or sp.cast or 0
   local at = self.now + goesOff
-  self.virtual[key] = (self.virtual[key] or 0) + 1
-  self.virtualAt[key] = at
+  if not away then
+    self.virtual[key] = (self.virtual[key] or 0) + 1
+    self.virtualAt[key] = at
+  end
   if meta.totem then self.virtualTotems[meta.totem] = true end
   if meta.cd then self.virtualCd[meta.cd == true and key or meta.cd] = at + (self:cooldown(key) or math.huge) end
-  self:affect(key, meta, at)
+  if not away then self:affect(key, meta, at) end
   local step = (meta.offGcd or meta.queued) and 0 or sp.powerKind == "energy" and FAST_STEP or STEP
   self:advance(left or math.max(step, goesOff, meta.channel or 0))
 end
@@ -713,7 +727,7 @@ function simulate(profile, s)
   -- a channel was counted when it began; a cast counts when it goes off
   local c = s.casting
   if c and c.channel then sim:advance(c.left or 0)
-  elseif c then sim:pressed(c.key, nil, c.left or 0) end
+  elseif c then sim:pressed(c.key, nil, c.left or 0, elsewhere(s, profile.spells[c.key] or {})) end
   return sim
 end
 
@@ -948,7 +962,11 @@ function Engine.report(profile, summary, s)
     if profile.power == "mana" and top and summary.spent > 0 and top.mana >= summary.spent * 0.5 and summary.endPct and summary.endPct < 40 then
       local meta = profile.spells[top.name]
       if not (meta and meta.core) then
-        add(("Most of your mana went on %s. Use it less and let %s do the work."):format(label(top.name), profile.freeDamage or "your attacks"))
+        local free = profile.freeDamage == nil and "your attacks" or text(profile.freeDamage, s)
+        -- a wand is bought some levels in: until then the ring itself tells him to keep casting
+        if free and not (s.hasWand == false and free:find("wand", 1, true)) then
+          add(("Most of your mana went on %s. Use it less and let %s do the work."):format(label(top.name), free))
+        end
       end
     end
     if summary.endPct and summary.endPct < 30 then add("Drink before the next pull.") end

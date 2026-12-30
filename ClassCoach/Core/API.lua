@@ -38,6 +38,7 @@ local C_ActionBar, C_UnitAuras, C_Secrets = group("C_ActionBar"), group("C_UnitA
 local C_ClassTalents, C_Traits, C_CVar = group("C_ClassTalents"), group("C_Traits"), group("C_CVar")
 local C_PetInfo, C_SpellActivationOverlay = group("C_PetInfo"), group("C_SpellActivationOverlay")
 local C_MajorFactions = group("C_MajorFactions")
+local C_SpecializationInfo = group("C_SpecializationInfo")
 
 local issecret = issecretvalue or function() return true end   -- never on Forever; elsewhere the addon is off
 
@@ -76,7 +77,6 @@ local function field(t, k)
   if ok then return plain(v) end
   return nil
 end
-API.field = field
 
 API.log = function() end   -- replaced by ClassCoach.lua once saved variables exist
 
@@ -103,7 +103,6 @@ end
 
 -- The resources a class fights with, by the game's own numbers.
 local POWER = { [1] = "rage", [3] = "energy" }
-API.POWER = POWER
 
 -- Rage or energy: how much you have, the most you can have (both nil when hidden), and which of
 -- the two. A Druid's changes with his form, so it is what the game says now, else `usual`.
@@ -144,9 +143,10 @@ function API.manaPct()
 end
 
 -- Mana per second coming back: outside the five-second rule and inside it
--- (while casting). nil for a number the game hides or that makes no sense.
-function API.powerRegen()
-  local idle, casting = try(GetPowerRegen)
+-- (while casting). nil for a number the game hides or that makes no sense. Not GetPowerRegen: for
+-- a Druid in a form that is his energy or his rage.
+function API.manaRegen()
+  local idle, casting = try(GetManaRegen)
   idle, casting = plain(idle), plain(casting)
   local function sane(v) return type(v) == "number" and v == v and v >= 0 and v < 10000 and v or nil end
   return sane(idle), sane(casting)
@@ -193,9 +193,9 @@ local NEEDS = {
   "PickupMacro", "ClearCursor", "CreateMacro", "EditMacro", "GetMacroBody", "GetMacroIndexByName", "GetMacroInfo", "GetNumMacros",
   "GetBindingKey", "GetBindingAction", "SetBinding", "SetBindingClick", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
   "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
-  "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
+  "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsDeadOrGhost", "UnitOnTaxi", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
   "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata",
-  "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetPowerRegen", "GetComboPoints", "IsStealthed", "GetNumShapeshiftForms", "GetShapeshiftFormInfo",
+  "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetManaRegen", "GetComboPoints", "IsStealthed", "GetNumShapeshiftForms", "GetShapeshiftFormInfo",
   "UnitThreatSituation", "UnitGroupRolesAssigned", "UnitIsConnected", "UnitIsVisible", "C_PetInfo.GetPetHappiness", "C_SpellActivationOverlay.IsSpellOverlayed",
   "C_ActionBar.GetActionBarPage", "C_ActionBar.SetActionBarPage", "C_ActionBar.HasOverrideActionBar", "C_ActionBar.HasVehicleActionBar",
   "C_ActionBar.HasTempShapeshiftActionBar", "C_ActionBar.HasBonusActionBar", "C_ActionBar.GetBonusBarIndex", "C_ActionBar.GetBonusBarOffset", "C_ActionBar.GetActionText", "C_ActionBar.GetActionTexture",
@@ -214,7 +214,8 @@ local NEEDS = {
   "GetBindingName", "IsKeyPressIgnoredForBinding", "CreateKeyChordStringUsingMetaKeyState",
   "C_Traits.GetConfigInfo", "C_Traits.GetDefinitionInfo", "C_Traits.GetEntryInfo", "C_Traits.GetNodeInfo",
   "C_Traits.GetTreeCurrencyInfo", "C_Traits.GetTreeNodes", "C_Traits.GetConfigIDByTreeID", "C_MajorFactions.GetCurrentRenownLevel", "GetAchievementInfo",
-  "C_UnitAuras.GetAuraDataByIndex", "PlayerUtil.GetCurrentSpecID",
+  "C_UnitAuras.GetAuraDataByIndex", "PlayerUtil.GetCurrentSpecID", "C_SpecializationInfo.GetActiveSpecGroup",
+  "GetCursorInfo", "IsMouseButtonDown",
 }
 function API.missing()
   local out = {}
@@ -235,6 +236,9 @@ function API.showErrors(on)
   if now == nil then return nil end
   return tostring(now) == "1"
 end
+
+function API.dead() return plain(try(UnitIsDeadOrGhost, "player")) end   -- also a ghost
+function API.flying() return plain(try(UnitOnTaxi, "player")) end       -- on a flight path
 
 function API.inGroup() return plain(try(IsInGroup)) == true end
 
@@ -267,6 +271,7 @@ function API.target()
   if not t.exists then return t end
   local can = plain(try(UnitCanAttack, "player", "target"))
   t.hostile, t.friend = can == true, can == false
+  t.you, t.player = plain(try(UnitIsUnit, "target", "player")) == true, plain(try(UnitIsPlayer, "target")) == true
   t.dead = plain(try(UnitIsDead, "target")) == true
   t.fighting = plain(try(UnitAffectingCombat, "target"))   -- somebody has it in a fight; nil when unknown
   t.name = plain(try(UnitName, "target"))
@@ -337,7 +342,7 @@ end
 --   "nameplate" we matched your target to one of the visible nameplates
 --   "count"     neither is readable: every target change counts as a new enemy
 -- The nameplates are known from the game's own event, so no field of a frame of the game is
--- needed (the field read before 0.26 did not exist in this client, and this never worked).
+-- needed (the field read before 1.0 did not exist in this client, and this never worked).
 local plateGen, targetSeq = {}, 0
 -- Enemies with a nameplate on screen that are in a fight with you. In a group: with anybody, since
 -- the tank holds them. Alone only the ones that have something against you, or a stranger's fight
@@ -400,6 +405,14 @@ function API.drinkRate(id)
   return mana and seconds and seconds > 0 and mana / seconds or nil
 end
 
+-- Mana a potion gives at once, from its text ("Restores 140 to 180 mana"): the least of it, since
+-- too much in the count costs you a spell you cannot pay for. nil for a spell that says no such thing.
+function API.manaGift(id)
+  local text = plain(try(C_Spell.GetSpellDescription, id))
+  local least = type(text) == "string" and text:match("[Rr]estores ([%d,]+) to [%d,]+ mana")
+  return least and tonumber((least:gsub(",", ""))) or nil
+end
+
 ---------------------------------------------------------------------------
 -- Macros (the game only lets addons create or change them out of combat)
 ---------------------------------------------------------------------------
@@ -417,7 +430,7 @@ function API.saveMacro(name, body, onlyExisting)
       written[name] = body
       return "same"
     end
-    local done = try(EditMacro, index, name, nil, body)
+    local done = plain(try(EditMacro, index, name, nil, body))
     if done then written[name] = body end
     return done and "updated" or nil
   end
@@ -426,7 +439,7 @@ function API.saveMacro(name, body, onlyExisting)
   perChar = plain(perChar)
   local most = field(Constants and Constants.MacroConsts, "MAX_CHARACTER_MACROS")
   if type(perChar) == "number" and most and perChar >= most then return "full" end
-  local done = try(CreateMacro, name, "INV_MISC_QUESTIONMARK", body, true)
+  local done = plain(try(CreateMacro, name, "INV_MISC_QUESTIONMARK", body, true))
   if done then written[name] = body end
   return done and "created" or nil
 end
@@ -698,7 +711,7 @@ function API.buffs(unit)
   pcall(function()
     for i = 1, 40 do
       local aura = C_UnitAuras.GetAuraDataByIndex(unit, i, "HELPFUL")
-      if not aura then break end
+      if type(aura) ~= "table" then break end
       local name = field(aura, "name")
       if name then
         local ends, lasts = field(aura, "expirationTime"), field(aura, "duration")
@@ -966,7 +979,8 @@ local BOTH_USE = { ["Food & Drink"] = true, Refreshment = true }
 function API.supplies(playerLevel, known)
   known = known or {}
   if not C_Container or not C_Container.GetContainerNumSlots then return nil end
-  local out = { food = 0, drink = 0, best = {}, kindOf = {} }
+  -- unnamed: items the game could not describe yet, as happens after a cold start of the client
+  local out = { food = 0, drink = 0, best = {}, kindOf = {}, unnamed = 0 }
   local any = false
   local function consider(kind, id, name, level)
     out.kindOf[id] = out.kindOf[id] or kind
@@ -983,6 +997,7 @@ function API.supplies(playerLevel, known)
         classID, subID = plain(classID), plain(subID)
         local name, _, _, _, minLevel = try(C_Item.GetItemInfo, id)
         name, minLevel = plain(name), plain(minLevel) or 0
+        if name == nil then out.unnamed = out.unnamed + 1 end
         local usable = not playerLevel or minLevel <= playerLevel
         if id == HEARTHSTONE then
           consider("hearth", id, name or "Hearthstone", 0)
@@ -1097,8 +1112,36 @@ function API.slotEmpty(slot)
   return plain((try(GetActionInfo, slot))) == nil
 end
 
+-- Something hangs on your mouse: a spell you are dragging to another button. Putting anything on a
+-- bar now would drop it, and its old button is empty already.
+function API.cursorBusy() return plain((try(GetCursorInfo))) ~= nil end
+
+-- Is the left mouse button held down? In doubt it is not.
+function API.mouseHeld() return plain(try(IsMouseButtonDown, "LeftButton")) == true end
+
+-- Which of your two talent sets is on (1 or 2); 1 when the game won't say.
+function API.talentSet()
+  local set = plain(try(C_SpecializationInfo.GetActiveSpecGroup))
+  return set == 2 and 2 or 1
+end
+
+local function macroOn(slot, id)
+  local name = plain(try(C_ActionBar.GetActionText, slot))
+  if not name and id then name = plain(try(GetMacroInfo, id)) end
+  return type(name) == "string" and name ~= "" and name or nil
+end
+-- A spell counts by its name too: the game may put another rank on the button than was asked for.
+local function holds(slot, what)
+  local kind, id = try(GetActionInfo, slot)
+  kind, id = plain(kind), plain(id)
+  if what.item then return kind == "item" and id == what.item end
+  if what.macro then return kind == "macro" and macroOn(slot, id) == what.macro end
+  return kind == "spell" and id ~= nil and (id == what.spell or API.spellName(id) ~= nil and API.spellName(id) == API.spellName(what.spell))
+end
+
 -- Puts a spell (by id) or a macro (by name) on an action button.
--- Whatever was there is removed. Returns true when the button now holds something.
+-- Whatever was there is removed. Returns true when the button holds it now: a spell of other
+-- talents or a deleted macro can not be picked up, and the button then keeps what it had.
 function API.placeAction(slot, what)
   if API.inCombat() then return false end
   try(ClearCursor)
@@ -1111,7 +1154,7 @@ function API.placeAction(slot, what)
   end
   try(PlaceAction, slot)
   try(ClearCursor)
-  return not API.slotEmpty(slot)
+  return holds(slot, what)
 end
 
 -- Empties an action button. Returns true when it is empty afterwards.
@@ -1123,8 +1166,20 @@ function API.clearAction(slot)
   return API.slotEmpty(slot)
 end
 
+-- Players name macros " " to keep their buttons clean. A macro can only be picked up by its name or
+-- by its number, and the number changes when a macro is made or deleted: of two with one name,
+-- nobody can say later which one it was.
+local function oneOfSeveral(name)
+  local account, own = try(GetNumMacros)
+  local ownFrom = upTo(field(Constants and Constants.MacroConsts, "MAX_ACCOUNT_MACROS"), 1000)
+  local n = 0
+  for i = 1, upTo(account, 1000) do if plain(try(GetMacroInfo, i)) == name then n = n + 1 end end
+  for i = ownFrom + 1, ownFrom + upTo(own, 1000) do if plain(try(GetMacroInfo, i)) == name then n = n + 1 end end
+  return n > 1
+end
+
 -- What an action button holds, in the form API.placeAction takes: { spell = id },
--- { macro = name } or { item = id }. Anything else (a mount, an equipment set)
+-- { macro = name } or { item = id }. Anything else (a mount, one of two macros with the same name)
 -- comes back as { other = kind }: it can be seen and cleared, not put back.
 -- nil for an empty button.
 function API.slotContent(slot)
@@ -1134,9 +1189,8 @@ function API.slotContent(slot)
   if kind == "spell" and id then return { spell = id } end
   if kind == "item" and id then return { item = id } end
   if kind == "macro" then
-    local name = plain(try(C_ActionBar.GetActionText, slot))
-    if not name and id then name = plain(try(GetMacroInfo, id)) end
-    if type(name) == "string" and name ~= "" then return { macro = name } end
+    local name = macroOn(slot, id)
+    if name and not oneOfSeveral(name) then return { macro = name } end
   end
   return { other = tostring(kind) }
 end
@@ -1296,6 +1350,7 @@ end
 
 -- A key as short as a bar button shows it: SHIFT-1 is S1, the mouse wheel WU and WD.
 local function shortKey(key)
+  key = plain(key)
   if type(key) ~= "string" or key == "" then return nil end
   key = key:gsub("SHIFT%-", "S"):gsub("CTRL%-", "C"):gsub("ALT%-", "A")
   key = key:gsub("NUMPAD", "N"):gsub("MOUSEWHEELUP", "WU"):gsub("MOUSEWHEELDOWN", "WD"):gsub("BUTTON", "M")

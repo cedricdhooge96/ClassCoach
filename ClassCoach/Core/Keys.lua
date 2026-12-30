@@ -227,9 +227,10 @@ end
 -- list (the game lets nothing change it during a fight), so while you use it
 -- the coach shows the key's own steps, in the key's order, with the real
 -- timers of this enemy. The coach only takes over, with another key, when the
--- key's step cannot be right: it was resisted (Again), a new enemy (Restart),
--- the spell is not usable now (mana, cooldown, immune), or a spell that is not
--- on the key is needed (Life Tap on low mana).
+-- key's step cannot be right: the last cast was resisted, this is an enemy you
+-- have not touched while the key stands further on in its list, the spell is not
+-- usable now (mana, cooldown, immune), or a spell that is not on the key is
+-- needed (Life Tap on low mana).
 --   chain  the coach's own steps (1 = now)
 --   keySteps, at  the key's steps (Smart.steps) and the step its next press casts
 --   fresh  true when nothing of yours is on this enemy yet
@@ -243,7 +244,7 @@ function Engine.followKey(profile, s, chain, keySteps, at, fresh, max)
   end
   local K = keySteps and at and keySteps[at]
   if not now or not K or not K.key or now.retry or now.stop or now.channel or now.interrupt then return chain, false end
-  if fresh and at > 1 then return chain, false end      -- a new enemy: the coach says Restart
+  if fresh and at > 1 then return chain, false end      -- a new enemy: its first spell comes first, with its own key
   local onKey = {}
   for _, st in ipairs(keySteps) do if st.key then onKey[st.key] = true end end
   local function asStep(st, inSeconds)
@@ -251,7 +252,7 @@ function Engine.followKey(profile, s, chain, keySteps, at, fresh, max)
     if not sp then return nil end
     local meta = profile.spells[st.key]
     return { key = st.key, label = sp.name, icon = sp.icon, keybind = s.keys and s.keys[sp.name],
-      filler = meta and meta.auto or nil, inSeconds = inSeconds, onKey = true }
+      filler = meta and meta.auto or nil, inSeconds = inSeconds }
   end
   local function leftOn(key)
     local meta = profile.spells[key]

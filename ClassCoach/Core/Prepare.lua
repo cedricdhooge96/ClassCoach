@@ -135,7 +135,7 @@ end
 function Engine.checklist(profile, s, options)
   options = options or {}
   local missing = {}
-  if s.inCombat then return missing end
+  if s.inCombat or s.dead or s.flying then return missing end   -- dead or on a flight path: none of it can be cast
   if s.barPage and s.barPage ~= 1 then
     missing[#missing + 1] = { kind = "danger", text = "Main bar is on page " .. s.barPage, badge = "P" .. s.barPage, icon = ICON.page,
       hint = "Your spells are on page 1. Press Shift+1 to go back. /coach pages stops Shift+number from switching pages." }
@@ -519,7 +519,7 @@ function Engine.journey(profile, s, options)
       end
     end
     -- For emergencies: a healing potion (instant, works in a fight), a mana potion, bandages.
-    if s.level >= 10 and sup.best then
+    if s.level >= 10 and sup.best and (sup.unnamed or 0) == 0 then
       local firstAid
       for _, p in ipairs(j.professions or {}) do if p.name == "First Aid" then firstAid = p end end
       if not sup.best.healingpotion then

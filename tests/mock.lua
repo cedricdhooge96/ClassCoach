@@ -3,7 +3,7 @@
 -- the game), so a call to anything else simply finds nothing here, as it would there.
 -- What it hides follows Blizzard's own documentation of this client (build 1.60.1.71619,
 -- Blizzard_APIDocumentationGenerated); tests/fixtures/secrecy.lua holds the flags and the
--- `secrecy` scenario compares. Comparing or adding a SECRET raises an error, as in the game.
+-- `secrecy` scenario compares. Whatever the game forbids with a hidden value raises an error here too (M.SECRETS, tests/strict.lua).
 --   always       your health, your mana, rage and energy, your combo points
 --   in combat    regen, attack speed, buffs (reading one raises an error), totems, cooldown times,
 --                what UNIT_AURA says; an enemy's name and type
@@ -13,18 +13,50 @@
 -- and one that needs a stricter one: { forms = false }: no word about your stance.
 local M = { readable = {} }
 
-local SECRET = setmetatable({}, {
-  __tostring = function() return "SECRET" end,
-  __lt = function() error("compared a secret value") end,
-  __le = function() error("compared a secret value") end,
-  __add = function() error("arithmetic on a secret value") end,
-  __sub = function() error("arithmetic on a secret value") end,
-  __mul = function() error("arithmetic on a secret value") end,
-  __div = function() error("arithmetic on a secret value") end,
-  __index = function() error("indexed a secret value") end,
-})
-M.SECRET = SECRET
-function issecretvalue(v) return rawequal(v, SECRET) end
+-- A hidden value of each type. A userdata, because only that lets plain Lua object to #; `type` tells
+-- what it stands for, as in the game. What Lua cannot object to by itself (==, a table key, a test of a
+-- hidden boolean) goes through STRICT, which tests/strict.lua puts into the addon's source.
+local TYPES = {}
+-- Every breach is also written down, because the addon catches its own errors: a caught one costs the
+-- player that piece of advice, and every scenario checks at its end that there was none.
+M.breaches = {}
+local function breach(what)
+  M.breaches[#M.breaches + 1] = what .. " a secret value at " .. (debug.traceback("", 3):match("(ClassCoach/[^:]+:%d+)") or "a test")
+  error(what .. " a secret value", 3)
+end
+local function secret(kind)
+  local v = newproxy(true)
+  local traps = getmetatable(v)
+  traps.__tostring = function() return "SECRET" end
+  for name, what in pairs({ __lt = "compared", __le = "compared", __add = "did arithmetic on", __sub = "did arithmetic on", __mul = "did arithmetic on",
+    __div = "did arithmetic on", __mod = "did arithmetic on", __unm = "did arithmetic on", __index = "indexed", __newindex = "indexed", __call = "called", __len = "measured" }) do
+    traps[name] = function() breach(what) end
+  end
+  TYPES[v] = kind
+  return v
+end
+local SECRET, SECRET_TEXT, SECRET_FLAG = secret("number"), secret("string"), secret("boolean")
+local SECRETS = { number = SECRET, string = SECRET_TEXT, boolean = SECRET_FLAG }
+M.SECRET, M.SECRETS = SECRET, SECRETS
+local function isSecret(v) return v ~= nil and TYPES[v] ~= nil end   -- STRICT's own: a test may take the global away
+issecretvalue = isSecret
+local luaType = type
+function type(...)
+  if select("#", ...) == 0 then return luaType() end
+  local v = ...
+  return v ~= nil and TYPES[v] or luaType(v)
+end
+STRICT = {}
+function STRICT.eq(a, b)
+  if (isSecret(a) or isSecret(b)) and type(a) == type(b) then breach("compared") end
+  return a == b
+end
+function STRICT.ne(a, b)
+  if (isSecret(a) or isSecret(b)) and type(a) == type(b) then breach("compared") end
+  return a ~= b
+end
+function STRICT.key(v) if isSecret(v) then breach("used as a table key") end return v end
+function STRICT.truth(v) if v ~= nil and TYPES[v] == "boolean" then breach("tested") end return v end
 
 M.now = 1000
 function GetTime() return M.now end
@@ -53,7 +85,7 @@ function M.player(t)
   P.spells = t.spells or {}        -- id -> { name, cost }
   P.book = t.book or {}            -- list of ids in the spellbook (all ranks)
   P.cooldowns = {}
-  P.actions, P.bindings = t.actions or {}, t.bindings or {}
+  P.actions, P.bindings, P.moreKeys = t.actions or {}, t.bindings or {}, {}
   P.pet = t.pet                    -- nil = no pet, else { dead = bool }
   P.health, P.maxHealth = t.health or 200, t.maxHealth or 200
   P.knownIds = {}
@@ -61,7 +93,8 @@ function M.player(t)
   if M.forms then M.forms({}); M.mainBar(nil) end   -- the last character's stance bar
 end
 
-local function hidden(v) if P.combat then return SECRET end return v end
+local function secretOf(v) return SECRETS[type(v)] or SECRET end
+local function hidden(v) if P.combat then return secretOf(v) end return v end
 
 -- Who a unit token stands for. P.plates = { nameplate1 = enemy }: the enemies with a nameplate on screen.
 -- P.party = { { class, level, role = "TANK", buffs, guid, away, dead } ... }; the same tables can be P.target.
@@ -102,7 +135,12 @@ function UnitPowerMax(_, kind)   -- your own maximum is never hidden
   return (P.powerType == 0 or P.manaToo) and P.maxMana or 0
 end
 -- Mana per second back outside and inside the five-second rule (hidden in combat, like the rest).
-function GetPowerRegen() return hidden(P.regenIdle or 3), hidden(P.regenCasting or 0) end
+function GetManaRegen() return hidden(P.regenIdle or 3), hidden(P.regenCasting or 0) end
+-- What comes back of what you fight with now: energy as a cat, nothing as a bear (Camelot/PaperDollFrame.lua).
+function GetPowerRegen()
+  if P.powerType == 3 then return hidden(10), hidden(10) elseif P.powerType ~= 0 then return hidden(0), hidden(0) end
+  return GetManaRegen()
+end
 -- P.target.fighting: somebody (the tank) already has it in a fight
 function UnitAffectingCombat(u)
   if u == "player" then return P.combat or P.combatLingers == true end
@@ -119,10 +157,14 @@ end
 function UnitHealthMax(u) if u == "player" then return P.maxHealth end end
 function UnitCanAttack(_, u) local who = unitOf(u); return who ~= nil and who.hostile == true end
 function UnitIsDead(u) local who = unitOf(u); return who ~= nil and who.dead == true end
+-- You: P.dead, P.ghost, P.taxi. M.readable.life = false: the game does not say.
+local function ofYou(v) if M.readable.life == false then return SECRET_FLAG end return v == true end
+function UnitIsDeadOrGhost(u) return u == "player" and ofYou(P.dead or P.ghost) or u ~= "player" and UnitIsDead(u) end
+function UnitOnTaxi(u) return u == "player" and ofYou(P.taxi) end
 -- Who an enemy is. Your group and other players are never hidden.
 local function identity(who, v, always)
   if who == P or who.player or isMember(who) or M.readable.identity then return v end
-  if P.instance or (P.combat and not always) then return SECRET end
+  if P.instance or (P.combat and not always) then return SECRET_TEXT end
   return v
 end
 function UnitName(u)
@@ -290,9 +332,12 @@ function UnitIsUnit(a, b) return unitOf(a) ~= nil and rawequal(unitOf(a), unitOf
 
 -- Macros
 M.macros = {}
+-- Your own macros are numbered from 121 on, after the account's; M.macros counts from 1, and the tests use that.
+local OWN_FROM = 120
+local function macroAt(i) return M.macros[i > OWN_FROM and i - OWN_FROM or i] end
 function GetMacroIndexByName(name) for i, m in ipairs(M.macros) do if m.name == name then return i end end return 0 end
-function GetMacroBody(i) return M.macros[i] and M.macros[i].body end
-function GetMacroInfo(i) return M.macros[i] and M.macros[i].name end
+function GetMacroBody(i) return macroAt(i) and macroAt(i).body end
+function GetMacroInfo(i) return macroAt(i) and macroAt(i).name end
 function GetNumMacros() return 0, #M.macros end
 function CreateMacro(name, icon, body, perChar)
   assert(not P.combat, "macros cannot be made in combat")
@@ -319,13 +364,13 @@ C_SpellBook = {
 local function underWay(c) return c and M.now >= c.from and M.now < c.ends and (c.name or P.spells[c.id].name) end
 -- P.target.casts = "cast" or "channel": then all is hidden but the number of its cast bar.
 function UnitCastingInfo(u)
-  if u == "target" and P.target and P.target.casts == "cast" then return SECRET, SECRET, SECRET, SECRET, SECRET, false, SECRET, SECRET, SECRET, 9, 0 end
+  if u == "target" and P.target and P.target.casts == "cast" then return SECRET_TEXT, SECRET_TEXT, SECRET, SECRET, SECRET, false, SECRET_TEXT, SECRET_FLAG, SECRET, 9, 0 end
   local c = u == "player" and P.cast
   local name = underWay(c)
   if name then return name, name, 136000 + c.id % 1000, c.from * 1000, c.ends * 1000, false, "cast-guid", false, c.id, 7, 0 end
 end
 function UnitChannelInfo(u)
-  if u == "target" and P.target and P.target.casts == "channel" then return SECRET, SECRET, SECRET, SECRET, SECRET, false, SECRET, SECRET, false, 0, 9 end
+  if u == "target" and P.target and P.target.casts == "channel" then return SECRET_TEXT, SECRET_TEXT, SECRET, SECRET, SECRET, false, SECRET_FLAG, SECRET, false, 0, 9 end
   local c = u == "player" and P.channel
   local name = underWay(c)
   if name then return name, name, 136000 + c.id % 1000, c.from * 1000, c.ends * 1000, false, false, c.id, false, 0, 7 end
@@ -356,7 +401,7 @@ function IsStealthed() return P.stealthed == true end
 function GetNumShapeshiftForms() return #(P.forms or {}) end
 function GetShapeshiftFormInfo(i)
   local form = P.forms and P.forms[i]
-  if form then return "Interface\\Icons\\form", M.readable.forms == false and SECRET or i == P.form, true, form.id end
+  if form then return "Interface\\Icons\\form", M.readable.forms == false and SECRET_FLAG or i == P.form, true, form.id end
 end
 C_SpellActivationOverlay = { IsSpellOverlayed = function(id) return P.lit ~= nil and P.lit[id] == true end }
 C_PetInfo = { GetPetHappiness = function() if P.pet and P.pet.happy then return P.pet.happy, 100, 0 end end }
@@ -377,7 +422,7 @@ C_Spell = {
     if P.target and P.target.yards and s and s.range then return P.target.yards <= s.range end
   end,
   IsAutoRepeatSpell = function(id) return P.repeating == id end,
-  PickupSpell = function(id) M.cursor = { spell = id } end,
+  PickupSpell = function(id) M.cursor = P.spells[id] and { spell = id } or M.cursor end,   -- not a spell you do not have
   GetSpellDescription = function(id) return P.spells[id] and P.spells[id].text end,
   GetSpellName = function(id) return P.spells[id] and P.spells[id].name or M.names[id] end,
   GetSpellIDForSpellIdentifier = function(text)
@@ -464,11 +509,13 @@ C_UnitAuras = {
 function GetTotemInfo(slot) return hidden(P.totems[slot] == true) end
 C_Item = {
   GetItemCount = function(id) return P.items[id] or 0 end,   -- by id or by name
+  -- P.coldItems: the client just started and has no item data yet
   GetItemInfo = function(id)
+    if P.coldItems then return nil end
     for _, it in ipairs(P.bag or {}) do if it.id == id then return it.name or ("item " .. id), "", 1, it.min or 1, it.min or 1 end end
   end,
   PickupItem = function(id) M.cursor = { item = id } end,
-  GetItemSpell = function(id) for _, it in ipairs(P.bag or {}) do if it.id == id then return it.use end end end,
+  GetItemSpell = function(id) if P.coldItems then return nil end for _, it in ipairs(P.bag or {}) do if it.id == id then return it.use end end end,
   -- one entry per enchant layer: the permanent enchant (type 1) and the imbue (type 3)
   GetWeaponEnchantInfo = function(slot)
     if slot ~= 0 and slot ~= 1 then return {} end
@@ -512,17 +559,30 @@ C_ActionBar = {
 }
 Constants = { MacroConsts = { MAX_CHARACTER_MACROS = 30, MAX_ACCOUNT_MACROS = 120 } }
 function ClearCursor() M.cursor = nil end
--- A key does one thing: what it did before has no key any more.
+-- A key does one thing: what it did before has no key any more. An action can have more keys: the
+-- ones after its first are in P.moreKeys = { [key] = action }, so that a test can still write P.bindings.
 function GetBindingAction(key)
   for action, k in pairs(P.bindings) do if k == key then return action end end
-  return ""
+  return P.moreKeys[key] or ""
 end
 function SetBinding(key, action)
-  for old, k in pairs(P.bindings) do if k == key then P.bindings[old] = nil end end
-  if action then P.bindings[action] = key end
+  P.moreKeys[key] = nil
+  for old, k in pairs(P.bindings) do
+    if k == key then
+      P.bindings[old] = nil
+      for more, its in pairs(P.moreKeys) do if its == old then P.bindings[old], P.moreKeys[more] = more, nil break end end
+    end
+  end
+  if action and P.bindings[action] then P.moreKeys[key] = action elseif action then P.bindings[action] = key end
   return true
 end
-function PickupMacro(name) M.cursor = { macro = name } end
+function PickupMacro(name) if GetMacroIndexByName(name) > 0 then M.cursor = { macro = name } end end
+function GetCursorInfo()
+  local held = M.cursor
+  if held then return held.spell and "spell" or held.item and "item" or held.macro and "macro" or "other" end
+end
+-- The second set of talents: P.talentSet = 2
+C_SpecializationInfo = { GetActiveSpecGroup = function() return P.talentSet or 1 end }
 function PickupAction(slot)
   assert(not P.combat, "the action bar cannot change in combat")
   local a = P.actions[slot]
@@ -637,10 +697,29 @@ function M.press(b, click)
   end
   return nil
 end
--- The state driver noticing there is no living enemy targeted.
-function M.secureReset(b)
-  local fn = assert(loadstring("return function(self, newstate) " .. b:GetAttribute("_onstate-ccreset") .. "\nend"))()
-  M.inSecure = true; fn(b, "reset"); M.inSecure = false
+-- One mouse click on a secure button, by the client's own rules (SecureTemplates.lua: an addon's button acts on
+-- the way down when useOnKeyDown says so, or without that attribute the player's setting). drag: the mouse
+-- moves in between. Returns what was cast, in order: { "Corruption" }.
+M.mouse = {}
+function IsMouseButtonDown(button) return M.mouse[button] == true end
+function M.click(b, button, drag)
+  local cast = {}
+  local function moves(down)
+    local wanted = false
+    for _, c in ipairs(rawget(b, "clicks") or { "LeftButtonUp" }) do
+      wanted = wanted or c == button .. (down and "Down" or "Up") or c == (down and "AnyDown" or "AnyUp")
+    end
+    local onDown = b:GetAttribute("useOnKeyDown")
+    if onDown == nil then onDown = M.cvars.ActionButtonUseKeyDown == "1" end
+    local kind = b:GetAttribute("type")
+    if wanted and onDown == down and kind then cast[#cast + 1] = b:GetAttribute(kind) end
+  end
+  M.mouse[button] = true
+  moves(true)
+  if drag then b.scripts.OnDragStart(b); drag(); b.scripts.OnDragStop(b) end
+  M.mouse[button] = nil
+  moves(false)
+  return cast
 end
 -- Action Bars 2 and 3 are on unless a test switches one off: P.bars = { false, true }
 function GetActionBarToggles()
@@ -659,13 +738,38 @@ end
 function UnitFactionGroup() return P.faction or "Alliance" end
 function UnitRace() return P.race, P.race end
 function CanMerchantRepair() return P.vendorRepairs == true end
-function GetBindingKey(b) return P.bindings[b] end
+function GetBindingKey(b)
+  local keys = { P.bindings[b] }
+  for key, action in pairs(P.moreKeys) do if action == b then keys[#keys + 1] = key end end
+  return unpack(keys)
+end
 function GetBuildInfo() return "1.60.1", "99999", "Nov 2026", 16001 end
 Enum = { SpellBookSpellBank = { Player = 0 } }
 
 -- Frames ------------------------------------------------------------------
 M.frames = {}
-local function widget()
+-- Which kind of object has which methods, from Blizzard's documentation (tests/fixtures/widgets.lua, written by
+-- tools/secrecy.lua). Anything else is nil, as in the game: a method that kind does not have, or a field nobody set.
+local PARTS = dofile("tests/fixtures/widgets.lua")
+local ANY = "SimpleFrameScriptObjectAPI SimpleObjectAPI SimpleScriptRegionAPI SimpleScriptRegionResizingAPI SimpleAnimatableObjectAPI "
+local FRAME, DRAWN = ANY .. "SimpleFrameAPI ", ANY .. "SimpleRegionAPI "
+local HAS = {
+  Frame = FRAME, Button = FRAME .. "SimpleButtonAPI", StatusBar = FRAME .. "SimpleStatusBarAPI", Slider = FRAME .. "SimpleSliderAPI",
+  EditBox = FRAME .. "SimpleEditBoxAPI", ScrollFrame = FRAME .. "SimpleScrollFrameAPI", GameTooltip = FRAME .. "FrameAPITooltip", Cooldown = FRAME .. "FrameAPICooldown",
+  Texture = DRAWN .. "SimpleTextureBaseAPI SimpleTextureAPI", MaskTexture = DRAWN .. "SimpleTextureBaseAPI SimpleMaskTextureAPI",
+  Line = DRAWN .. "SimpleTextureBaseAPI SimpleLineAPI", FontString = DRAWN .. "SimpleFontStringAPI",
+}
+for kind, parts in pairs(HAS) do
+  local all = {}
+  for part in parts:gmatch("%S+") do for name in PARTS[part]:gmatch("%S+") do all[name] = true end end
+  HAS[kind] = all
+end
+-- Not in the documentation, but the client's own code calls them.
+for _, name in ipairs({ "SetOwner", "SetText", "AddLine" }) do HAS.GameTooltip[name] = true end
+local function nothing() end
+
+local function widget(kind)
+  local has = assert(HAS[kind], "the fake client has no such object yet")
   local w = { scripts = {}, events = {}, shown = true, text = "" }
   local methods = {
     SetScript = function(self, name, fn) self.scripts[name] = fn end,
@@ -673,20 +777,20 @@ local function widget()
     RegisterEvent = function(self, e) self.events[e] = true end,
     RegisterUnitEvent = function(self, e) self.events[e] = true end,
     UnregisterEvent = function(self, e) self.events[e] = nil end,
-    CreateTexture = function() return widget() end,
+    CreateTexture = function() return widget("Texture") end,
     CreateFontString = function(self, name, layer, template)
-      local fs = widget()
+      local fs = widget("FontString")
       rawset(fs, "template", template)
       return fs
     end,
     SetFontObject = function(self, object) rawset(self, "fontObject", object); rawset(self, "font", nil) end,
     GetFont = function(self) local f = rawget(self, "font"); if f then return f[1], f[2], f[3] end end,
-    CreateMaskTexture = function() return widget() end,
-    CreateLine = function() return widget() end,
+    CreateMaskTexture = function() return widget("MaskTexture") end,
+    CreateLine = function() return widget("Line") end,
     SetFrameLevel = function(self, l) rawset(self, "frameLevel", l) end,
     GetFrameLevel = function(self) return rawget(self, "frameLevel") end,
     GetFrameStrata = function(self) return rawget(self, "strata") end,
-    GetThumbTexture = function(self) local t = rawget(self, "thumb") or widget(); rawset(self, "thumb", t); return t end,
+    GetThumbTexture = function(self) local t = rawget(self, "thumb") or widget("Texture"); rawset(self, "thumb", t); return t end,
     AddMaskTexture = function(self, mask) rawset(self, "mask", mask) end,
     SetShown = function(self, on) self.shown = on and true or false end,
     SetSize = function(self, w, h) rawset(self, "width", w); rawset(self, "height", h) end,
@@ -705,7 +809,7 @@ local function widget()
     end,
     SetText = function(self, t) self.text = t end,
     SetFormattedText = function(self, fmt, v)
-      if v == SECRET then self.text, self.secretText = fmt, true else self.text, self.secretText = fmt:format(v), false end
+      if issecretvalue(v) then self.text, self.secretText = fmt, true else self.text, self.secretText = fmt:format(v), false end
     end,
     SetMinMaxValues = function(self, lo, hi) self.min, self.max = lo, hi end,
     GetText = function(self) return self.text end,
@@ -724,7 +828,8 @@ local function widget()
     GetScale = function(self) return rawget(self, "scale") or 1 end,
     SetScale = function(self, v) rawset(self, "scale", v) end,
     SetFrameStrata = function(self, v) rawset(self, "strata", v) end,
-    EnableMouse = function(self, v) rawset(self, "mouse", v) end,
+    EnableMouse = function(self, v) rawset(self, "mouse", v); rawset(self, "mouseClicks", v) end,
+    SetMouseClickEnabled = function(self, v) rawset(self, "mouseClicks", v) end,
     SetPoint = function(self, ...) rawset(self, "point", { ... }) end,
     -- secure buttons: attributes may not change in combat, like the real thing
     SetAttribute = function(self, k, v)
@@ -732,16 +837,13 @@ local function widget()
       if not rawget(self, "attrs") then rawset(self, "attrs", {}) end
       self.attrs[k] = v
     end,
+    RegisterForClicks = function(self, ...) rawset(self, "clicks", { ... }) end,
     GetAttribute = function(self, k) local a = rawget(self, "attrs"); return a and a[k] end,
-    WrapScript = function(self, _, script, body)
-      if not rawget(self, "wrapped") then rawset(self, "wrapped", {}) end
-      self.wrapped[script] = body
-    end,
   }
-  return setmetatable(w, { __index = function(_, k) return methods[k] or function() end end })
+  return setmetatable(w, { __index = function(_, k) if has[k] then return methods[k] or nothing end end })
 end
 M.violations = {}
-UIParent = widget()
+UIParent = widget("Frame")
 UIParent.height = 768
 UIParent.name = "UIParent"
 -- The whole interface hangs under UIParent: an addon may read it and parent to it, never change it.
@@ -755,8 +857,12 @@ end
 -- cannot be made, shown, hidden, moved or resized while a fight is on.
 local PROTECTED = { "Show", "Hide", "SetPoint", "ClearAllPoints", "SetSize", "SetScale", "SetShown" }
 function CreateFrame(kind, name, parent, template)
-  local f = widget()
+  local f = widget(kind)
   f.kind, f.name, f.template = kind, name, template
+  if type(template) == "string" and template:find("SecureHandler") then   -- the template brings it (SecureHandlerTemplates.xml), no frame has it by itself
+    rawset(f, "wrapped", {})
+    rawset(f, "WrapScript", function(self, _, script, body) self.wrapped[script] = body end)
+  end
   if type(template) == "string" and template:find("Secure") then
     assert(not P.combat, "a secure frame cannot be created in combat")
     f.secure = true
@@ -902,7 +1008,7 @@ local function sequenceEvent(event, ...)
 end
 
 function M.fire(event, ...)
-  if event == "UNIT_AURA" and P.combat and not M.readable.auras then return M.send(event, SECRET, SECRET) end
+  if event == "UNIT_AURA" and P.combat and not M.readable.auras then return M.send(event, SECRET_TEXT, SECRET) end
   if event == "UNIT_COMBAT" then
     local unit, action, text, _, school = ...
     return M.send(event, unit, action, text, SECRET, school)
@@ -936,7 +1042,7 @@ end
 
 SlashCmdList = {}
 RAID_CLASS_COLORS = { SHAMAN = { r = 0, g = 0.44, b = 0.87 }, WARLOCK = { r = 0.53, g = 0.53, b = 0.93 } }
-GameTooltip = widget()
+GameTooltip = widget("GameTooltip")
 
 -- The game's own options page: a category, and buttons on it.
 M.settings = { buttons = {}, opened = nil }

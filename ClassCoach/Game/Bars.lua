@@ -16,26 +16,58 @@ local function sameAction(a, b)
   return a ~= nil and b ~= nil and ((a.spell ~= nil and a.spell == b.spell) or (a.macro ~= nil and a.macro == b.macro) or (a.item ~= nil and a.item == b.item))
 end
 
--- Your own buttons, for /coach bar undo: ClassCoachCharDB.barBackup = {
+-- Your own buttons, for /coach bar undo: ClassCoachCharDB.barBackup[talent set, 1 or 2] = {
 --   slots  = { [slot] = what was there before the coach, or false for an empty button },
 --   placed = { [slot] = what the coach left there, or false } }
 -- Kept per button until you undo. A reset over an earlier reset would otherwise remember the
 -- coach's own layout as yours, and the only copy of your buttons was gone.
-local function memory()
-  local m = ClassCoachCharDB.barBackup
+-- Per talent set, because nobody could say yet whether Forever gives each set its own buttons. If it
+-- does, an undo in the other set would write the wrong bars; if not, this does no harm.
+local function memory(set)
+  local all = ClassCoachCharDB.barBackup
+  -- One of 0.25, from before there were sets. It gets its set here and not when the addon loads:
+  -- then the game may not tell yet which set is on, and an undo in set 1 would write the bars of set 2.
+  if type(all) == "table" and all.slots then
+    all = { [API.talentSet()] = all }
+    ClassCoachCharDB.barBackup = all
+  end
+  local m = type(all) == "table" and all[set or API.talentSet()]
   if type(m) ~= "table" or type(m.slots) ~= "table" then return nil end
   if type(m.placed) ~= "table" then m.placed = {} end
   return m
+end
+local function remember(m)
+  local all = ClassCoachCharDB.barBackup
+  if type(all) ~= "table" then all = {} ClassCoachCharDB.barBackup = all end
+  all[API.talentSet()] = m
+  if not next(all) then ClassCoachCharDB.barBackup = nil end
 end
 local function notePlaced(slot)
   local m = memory()
   if m then m.placed[slot] = API.slotContent(slot) or false end
 end
+-- Puts an entry of the layout on a button. An item is remembered with its kind: once it is used up
+-- your bags no longer say what it was, and only the coach's own may be replaced by a better one.
+local function place(slot, e)
+  if not API.placeAction(slot, e) then return false end
+  if e.item then
+    ClassCoachCharDB.coachItems = ClassCoachCharDB.coachItems or {}
+    ClassCoachCharDB.coachItems[e.item] = e.kindOfItem
+  end
+  return true
+end
+-- Said before the player's own command, never by the automatic pass: that one waits (tick).
+local function handsFull()
+  if not API.cursorBusy() then return false end
+  say("Put down what is on your mouse first, then do this again.")
+  return true
+end
 -- Does the button still hold what the coach left there? The game puts a new rank on the button
--- by itself, so a spell counts by its name.
+-- by itself, so a spell counts by its name. A CC macro you also have a second one of is read as
+-- "one of two macros": not yours either, or a second reset would forget your real button.
 local function untouched(had, placed)
   if not had or not placed then return not had and not placed end
-  return sameAction(had, placed) or (had.spell and placed.spell and API.spellName(had.spell) == API.spellName(placed.spell)) or false
+  return sameAction(had, placed) or (had.other ~= nil and had.other == placed.other) or (had.spell and placed.spell and API.spellName(had.spell) == API.spellName(placed.spell)) or false
 end
 
 -- In a stance or a form your main bar is another set of twelve buttons, and only the one you see can
@@ -58,9 +90,8 @@ end
 --   nil        fill only empty buttons; a taken spot sends the entry to the
 --              next free button of the same bar, so nothing you use moves,
 --              and a full bar to the first free button of another shown coach bar
---   "replace"  put every entry on its own button, overwriting what is there,
---              and take away the copy it leaves on another button of that bar
 --   "preview"  only say what would go where
+-- To overwrite what is there: C.resetBars, which remembers it.
 local BAR_OF = { fight = 1, react = 2, prep = 3 }
 local BAR_TITLE = { fight = "Fight", react = "React", prep = "Prepare" }
 local function switchedOff(bars)
@@ -93,34 +124,29 @@ function C.setupBar(mode, quiet)
   if not C.profile.bars then report("No bar layout for " .. C.profile.spec .. " yet.") return end
   if not s then report("Still loading: try again in a moment.") return end
   if API.inCombat() then report("The action bars can only be changed out of combat.") return end
-  if mode ~= "preview" and not quiet then C.syncMacros(false) end   -- the layout uses the CC macros
+  if mode ~= "preview" and not quiet then
+    if handsFull() then return end
+    C.syncMacros(false)   -- the layout uses the CC macros
+  end
   local supplies = s.journey and s.journey.supplies
   local fixed = ClassCoachDB.barFixed
-  -- The button of an item entry that may be refreshed: one on this bar holding
-  -- a weaker item of the same kind (old water, a smaller bandage), or the
-  -- entry's own button when what is on it is used up.
+  -- The button of an item entry that may be refreshed: one on this bar holding a weaker item of the
+  -- same kind (old water, a smaller bandage). Any other item stays, also when you have none left:
+  -- it may be your elixir, and nothing here could put it back.
   local function weaker(info, e)
     if not e.item then return nil end
+    local kinds, used = supplies and supplies.kindOf or {}, ClassCoachCharDB.coachItems or {}
     for i = 1, 12 do
       local old = API.slotItem(info.first + i - 1)
-      if old and old ~= e.item and supplies and supplies.kindOf[old] == e.kindOfItem then return i end
+      if old and old ~= e.item and (kinds[old] or used[old]) == e.kindOfItem then return i end
     end
-  end
-  local function stale(info, e)
-    if not e.item then return nil end
-    local button = weaker(info, e)
-    if button then return button end
-    if not e.index then return nil end
-    local old = API.slotItem(info.first + e.index - 1)
-    return old and old ~= e.item and API.itemCount(old) == 0 and e.index or nil
   end
   local plan = C.barPlan(s)
   local total, off, unsorted = 0, {}, false
-  local shown, results, homeless, filled = {}, {}, {}, {}
+  local shown, results, homeless = {}, {}, {}
   local function put(info, e, button, list)
-    if not API.placeAction(info.first + button - 1, e) then return false end
+    if not place(info.first + button - 1, e) then return false end
     notePlaced(info.first + button - 1)
-    filled[info.first + button - 1] = true
     list[#list + 1] = ("%d %s"):format(button, e.label)
     unsorted = unsorted or button ~= e.index
     return true
@@ -148,13 +174,11 @@ function C.setupBar(mode, quiet)
         for _, e in ipairs(entries) do
           local keyName = e.item and ("item:" .. e.item) or e.macro and ("macro:" .. e.macro) or e.label
           local onBar = C.keys and C.keys[keyName] ~= nil and not (C.lentFor == C.keys and C.lent[keyName])
-          if mode == "replace" and e.index then
-            put(info, e, e.index, r.placed)
-          elseif onBar then
+          if onBar then
             r.already[#r.already + 1] = e.label
           else
             -- with fixed buttons an entry goes to its own button when that is free
-            local button = stale(info, e) or (fixed and e.index and API.slotEmpty(info.first + e.index - 1) and e.index)
+            local button = weaker(info, e) or (fixed and e.index and API.slotEmpty(info.first + e.index - 1) and e.index)
             if button then put(info, e, button, r.placed) else waiting[#waiting + 1] = e end
           end
         end
@@ -164,26 +188,13 @@ function C.setupBar(mode, quiet)
           local free = firstFree(info)
           if not (free and put(info, e, free, fixed and r.moved or r.placed)) then homeless[group][#homeless[group] + 1] = e end
         end
-        if mode == "replace" then
-          -- an entry that came from another button of this bar would now be on it twice;
-          -- a button this run filled (an entry past the twelfth has no own button) stays
-          local own = {}
-          for _, e in ipairs(entries) do if e.index then own[e.index] = true end end
-          for i = 1, 12 do
-            local had = not own[i] and not filled[info.first + i - 1] and API.slotContent(info.first + i - 1)
-            for _, e in ipairs(had and entries or {}) do
-              if sameAction(had, e) then API.clearAction(info.first + i - 1) break end
-            end
-          end
-        end
       end
     end
   end
   -- Only after every bar has its own entries: a spell with no room on its own bar
   -- takes a free button on another coach bar (fight, react, prep order) rather
   -- than not being on any bar. The key then means a different kind of thing,
-  -- which is the lesser harm; /coach bar reset sorts it out. Replace mode keeps
-  -- its own bars exact and does not spill.
+  -- which is the lesser harm; /coach bar reset sorts it out.
   for _, group in ipairs(Engine.BAR_GROUPS) do
     local r = results[group]
     for _, e in ipairs(homeless[group] or {}) do
@@ -194,7 +205,7 @@ function C.setupBar(mode, quiet)
           -- an item that spilled before is upgraded where it is, or each upgrade
           -- would take one more button
           local free = other ~= group and shown[other] and (weaker(info, e) or firstFree(info))
-          if free and API.placeAction(info.first + free - 1, e) then
+          if free and place(info.first + free - 1, e) then
             notePlaced(info.first + free - 1)
             r.spilled[info.name] = r.spilled[info.name] or {}
             table.insert(r.spilled[info.name], e.label)
@@ -253,6 +264,7 @@ function C.resetBars()
   if not C.profile.bars then say("No bar layout for " .. C.profile.spec .. " yet.") return false end
   if not s then say("Still loading: try again in a moment.") return false end
   if API.inCombat() then say("The action bars can only be changed out of combat.") return false end
+  if handsFull() then return false end
   C.syncMacros(false)   -- the layout uses the CC macros
   local plan = C.barPlan(s)
   local backup = memory() or { slots = {}, placed = {} }
@@ -272,14 +284,21 @@ function C.resetBars()
         local slot = info.first + i - 1
         local had = API.slotContent(slot)
         local e = wanted[i]
-        local placed = backup.placed[slot]
-        if placed == nil then placed = e or false end   -- a memory of an older version: what the coach would put there
-        if backup.slots[slot] == nil or not untouched(had, placed) then backup.slots[slot] = had or false end
+        local placed, coachs = backup.placed[slot]
+        if placed ~= nil then coachs = untouched(had, placed)
+        else
+          -- A memory of an older version does not say what the coach put there, and today's layout
+          -- is another one. What only you can have put there (your macro, a mount) is yours now;
+          -- for the rest the remembered button is the better guess.
+          coachs = not had or had.item ~= nil or had.spell ~= nil and C.book[API.spellName(had.spell)] ~= nil
+            or had.macro ~= nil and had.macro:find("^CC ") ~= nil
+        end
+        if backup.slots[slot] == nil or not coachs then backup.slots[slot] = had or false end
         if e and sameAction(had, e) then
           kept = kept + 1
         elseif e then
           if had and had.other then lost = lost + 1 end
-          if API.placeAction(slot, e) then set = set + 1 else failed[#failed + 1] = e.label end
+          if place(slot, e) then set = set + 1 else failed[#failed + 1] = e.label end
         elseif had then
           if had.other then lost = lost + 1 end
           if API.clearAction(slot) then cleared = cleared + 1 end
@@ -289,11 +308,11 @@ function C.resetBars()
       say(("%s, %s: %d set, %d already right, %d emptied."):format(BAR_TITLE[group], info.name, set, kept, cleared))
     end
   end
-  if next(backup.slots) then ClassCoachCharDB.barBackup = backup end
+  if next(backup.slots) then remember(backup) end
   if #failed > 0 then say("Could not be placed: " .. table.concat(failed, ", ") .. ".") end
   if #off > 0 then say(switchedOff(off)) end
   if lost > 0 then
-    say(("%d button%s held something undo cannot put back (for example a mount): drag %s onto a bar again yourself."):format(lost,
+    say(("%d button%s held something undo cannot put back (for example a mount, or one of two macros with the same name): drag %s onto a bar again yourself."):format(lost,
       lost == 1 and "" or "s", lost == 1 and "it" or "those"))
   end
   local others = otherBars(s)
@@ -305,22 +324,31 @@ end
 
 function C.undoBars()
   local backup = memory()
-  if not backup or not next(backup.slots) then say("There is no bar reset to undo.") return false end
+  if not backup or not next(backup.slots) then
+    local other = memory(3 - API.talentSet())
+    say(other and next(other.slots) and "Your bars were reset with your other talent set. Switch to it and type this again." or "There is no bar reset to undo.")
+    return false
+  end
   if API.inCombat() then say("The action bars can only be changed out of combat.") return false end
+  if handsFull() then return false end
   local restored, failed = 0, 0
   for slot, had in pairs(backup.slots) do
+    local done = true
     if type(slot) == "number" and slot >= 1 and slot <= 180 then
       local now = API.slotContent(slot)
       if had == false then
-        if now and API.clearAction(slot) then restored = restored + 1 end
+        if now then done = API.clearAction(slot); restored = restored + (done and 1 or 0) end
       elseif type(had) == "table" and not had.other and not sameAction(now, had) then
-        if API.placeAction(slot, had) then restored = restored + 1 else failed = failed + 1 end
+        done = API.placeAction(slot, had)
+        restored = restored + (done and 1 or 0)
       end
     end
+    -- what could not be put back stays remembered: this is the only copy
+    if done then backup.slots[slot], backup.placed[slot] = nil, nil else failed = failed + 1 end
   end
-  ClassCoachCharDB.barBackup = nil
-  say(("Put back: %d button%s as before the reset.%s"):format(restored, restored == 1 and "" or "s",
-    failed > 0 and (" %d could not be put back (a deleted macro, or an item you no longer carry)."):format(failed) or ""))
+  if not next(backup.slots) then remember(nil) end
+  say(("Put back: %d button%s as before the reset.%s"):format(restored, restored == 1 and "" or "s", failed > 0
+    and (" %d could not be put back now (a spell you do not have, a deleted macro, an item you do not carry). Type /coach bar undo again when you have it."):format(failed) or ""))
   C.rescanKeysSoon()
   return true
 end

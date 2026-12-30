@@ -15,16 +15,16 @@ local PRECAST_WINDOW = 3   -- a cast this soon before combat belongs to the figh
 local RESULT_WINDOW, FLIGHT_WINDOW = 0.35, 1.6
 
 function Tracker.new()
-  return setmetatable({ lastCast = {}, dots = {}, totems = {}, pre = {}, recentCasts = {}, immune = {}, fight = nil, last = nil,
+  return setmetatable({ lastCast = {}, dots = {}, totems = {}, pre = {}, recentCasts = {}, immune = {}, suspect = {}, fight = nil, last = nil,
     swingTimes = {}, buffs = {}, one = {}, points = {} }, Tracker)
 end
+
+-- The target key of a cast that is not on an enemy (a buff, a heal, a totem, a demon).
+Tracker.SELF = "self"
 
 -- A wand (and a hunter's Auto Shot) reports every shot as a new cast. Shots
 -- that follow each other are ONE cast: the first shot goes into the history,
 -- the next ones only move its time on, until you cast something else.
--- The target key of a cast that is not on an enemy (a buff, a heal, a totem, a demon).
-Tracker.SELF = "self"
-
 local REPEATS = { Shoot = true, ["Auto Shot"] = true }
 Tracker.REPEATS = REPEATS
 
@@ -119,7 +119,7 @@ function Tracker:cast(now, name, cost, meta, targetKey, o)
     if self.dotCount > 40 then
       self.dotCount = 0
       for key, d in pairs(self.dots) do if now >= d.expires then self.dots[key] = nil end end
-      if not self.fight then self.immune = {} end
+      if not self.fight then self.immune, self.suspect = {}, {} end
     end
   end
   if (meta.buff or meta.one) and not o.given then
@@ -152,16 +152,23 @@ end
 -- this enemy cannot be affected by it. targetKey: the enemy the game reported
 -- it on (your target): a cast on another enemy is never undone. strike: "was dodged" and the like,
 -- which only happens to a melee strike. That is no resist: the fight report draws conclusions
--- about the enemy's level from those. Returns the cast, or nil.
-function Tracker:castMissed(now, immune, targetKey, strike)
+-- about the enemy's level from those. unsure: it can have been your pet's spell. Then only a cast of
+-- this very moment counts, and an enemy is only immune when a second cast says so too: one Imp
+-- shooting at a fire elemental took Corruption out of the whole fight. Returns the cast, or nil.
+function Tracker:castMissed(now, immune, targetKey, strike, unsure)
   for i = #self.recentCasts, 1, -1 do
     local c = self.recentCasts[i]
-    local window = c.meta.travel and FLIGHT_WINDOW or RESULT_WINDOW
+    local window = c.meta.travel and not unsure and FLIGHT_WINDOW or RESULT_WINDOW
     if now - c.at > FLIGHT_WINDOW then break end
     local could = c.meta.debuff or c.meta.harm
     if strike then could = c.meta.melee end
     if not c.missed and could and now >= c.at and now - c.at <= window
       and (targetKey == nil or c.target == targetKey) then
+      local how = strike or "was resisted"
+      if immune and unsure then
+        local id = c.target .. "|" .. c.name
+        if not self.suspect[id] then self.suspect[id], immune, how = true, false, "did nothing" end
+      end
       c.missed = immune and "immune" or "resist"
       if c.dotKey then self.dots[c.dotKey] = c.before end
       for key, d in pairs(c.ended or {}) do self.dots[key] = d end
@@ -177,7 +184,7 @@ function Tracker:castMissed(now, immune, targetKey, strike)
           f.missedBy[c.name] = (f.missedBy[c.name] or 0) + 1
         end
       end
-      self.lastMiss = { name = c.name, target = c.target, at = now, immune = immune == true, how = strike or "was resisted" }
+      self.lastMiss = { name = c.name, target = c.target, at = now, immune = immune == true, how = how }
       return c
     end
   end
@@ -189,7 +196,7 @@ end
 
 -- The same enemy under a better key (its nameplate appeared): what you did to it moves along.
 function Tracker:rename(from, to)
-  for _, list in ipairs({ self.dots, self.immune }) do
+  for _, list in ipairs({ self.dots, self.immune, self.suspect }) do
     local moved = {}
     for key, v in pairs(list) do if key:sub(1, #from + 1) == from .. "|" then moved[key] = v end end
     for key, v in pairs(moved) do list[key], list[to .. key:sub(#from + 1)] = nil, v end
@@ -398,7 +405,7 @@ function Tracker:endFight(now, manaEnd, manaMax)
   for key, d in pairs(self.dots) do if d.kind ~= "hot" then self.dots[key] = nil end end
   self.points = {}
   self.recentCasts = {}
-  self.immune = {}
+  self.immune, self.suspect = {}, {}
   self.lastMiss = nil
   return summary
 end

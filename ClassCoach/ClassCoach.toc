@@ -25,13 +25,15 @@ Core\Prepare.lua
 Core\Builds.lua
 Core\Legacy.lua
 
-# One file per class. Add new classes here.
+# Forever's own data
 Data\Spells.lua
 Data\Journey.lua
 Data\TalentLinks.lua
 Data\Professions.lua
 Data\Racials.lua
 Data\Legacy.lua
+
+# One file per class, after what they share. Add new classes here.
 Profiles\Kit.lua
 Profiles\Generic.lua
 Profiles\Shaman.lua

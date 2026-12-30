@@ -135,12 +135,13 @@ end
 table.sort(names)
 local tables = {}
 for _, tn in ipairs({ "C_Spell", "C_SpellBook", "C_Item", "C_Container", "C_UnitAuras", "C_Secrets", "C_NamePlate", "C_ActionBar",
-  "C_ClassTalents", "C_Traits", "C_CVar", "C_PetInfo", "C_SpellActivationOverlay", "C_MajorFactions" }) do
+  "C_ClassTalents", "C_Traits", "C_CVar", "C_PetInfo", "C_SpellActivationOverlay", "C_MajorFactions", "C_SpecializationInfo" }) do
   if type(_G[tn]) == "table" then tables[#tables + 1] = tn end
 end
 local seed = 12345
 local function rnd(n) seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n end
 local junk = { function() return nil end, function() return SECRET end, function() return SECRET, SECRET, SECRET end,
+  function() return M.SECRETS.string, M.SECRETS.string end, function() return M.SECRETS.boolean end,
   function() error("the game refused") end, function() return {} end, function() return "text" end, function() return -1 end,
   function() return 0 / 0 end, function() return true end, function() return math.huge end,
   function() return { itemID = SECRET, stackCount = SECRET, isActive = SECRET, name = SECRET } end }
@@ -167,7 +168,7 @@ for _, frame in ipairs(M.frames) do
 end
 table.sort(EVENTS)
 check("the storm knows the addon's events", listed.SPELL_UPDATE_COOLDOWN and listed.PLAYER_TOTEM_UPDATE and listed.PLAYER_LOGOUT and #EVENTS > 25, #EVENTS)
-local ARGS = { nil, SECRET, "player", "target", "RESIST", "IMMUNE", 980, 172, 5019, -1, 0 / 0, {}, true, "ClassCoach", 13, 60, 999 }
+local ARGS = { nil, SECRET, M.SECRETS.string, M.SECRETS.boolean, "player", "target", "RESIST", "IMMUNE", 980, 172, 5019, -1, 0 / 0, {}, true, "ClassCoach", 13, 60, 999 }
 local COMMANDS = { "macros", "bar", "bar replace", "bar preview", "smart", "smart next 1", "pages", "reset", "check", "errors", "last",
   "set compact", "set scale 1.3", "spec auto", "hide", "show", "use", "debug", "demo", "bar reset", "bar undo", "build", "build 2", "professions",
   "bars", "layout", "setup", "share", "legacy", "trace export", "talents", "smart 1" }

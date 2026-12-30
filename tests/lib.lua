@@ -18,6 +18,18 @@ local function tocFiles()
   return files
 end
 
+-- A file of the addon, raising where the game raises on a hidden value (tests/strict.lua). The same source
+-- is loaded many times over by the sweeps, so it is changed only once.
+local strict, changed = dofile(ROOT .. "/tests/strict.lua"), {}
+local function addonFile(path)
+  if not changed[path] then
+    local file = assert(io.open(ROOT .. "/" .. path))
+    changed[path] = strict(file:read("*a"), path)
+    file:close()
+  end
+  return assert(loadstring(changed[path], "@" .. path))
+end
+
 -- Loads the addon and logs in.
 --   extra   one more profile file, loaded after the others
 --   only    this class file instead of every class the addon ships
@@ -31,7 +43,7 @@ local function load(extra, only)
     if class then files.lastProfile = #files end
   end
   if extra then table.insert(files, files.lastProfile + 1, extra) end
-  for _, path in ipairs(files) do assert(loadfile(ROOT .. "/" .. path))("ClassCoach", ns) end
+  for _, path in ipairs(files) do addonFile(path)("ClassCoach", ns) end
   if not KEEP_LIMITS then ns.C.rescanGap, ns.C.macroGap = 0, 0 end   -- the rate limits have their own test
   M.fire("ADDON_LOADED", "ClassCoach")
   M.fire("PLAYER_ENTERING_WORLD")
@@ -192,6 +204,6 @@ local function hero(class, spec, level, spells, more)
   return frozen("tests/fixtures/" .. class:lower() .. ".lua"), id
 end
 
-return { M = M, ROOT = ROOT, duel = duel, hero = hero, count = count, check = check, tocFiles = tocFiles, load = load, frozen = frozen, tick = tick, cast = cast, target = target,
+return { M = M, ROOT = ROOT, strict = strict, duel = duel, hero = hero, count = count, check = check, tocFiles = tocFiles, load = load, frozen = frozen, tick = tick, cast = cast, target = target,
   missing = missing, journeyNow = journeyNow, journey = journey, errors = errors, nextText = nextText, dotIcons = dotIcons, timers = timers,
   keyOn = keyOn, barRow = barRow }

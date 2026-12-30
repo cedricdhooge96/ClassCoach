@@ -182,7 +182,6 @@ local function create()
   for i = 1, MARKS do holder.marks[i] = mark(holder) end
   holder.glow = ns.Glow.new("ClassCoachTalentGlow")
   holder.card = makeCard(holder)
-  holder.banner = holder.card   -- what the tests and /coach check call it
   holder:Hide()
   Talents.holder = holder
   return holder
@@ -273,10 +272,8 @@ local function fillCard(card, state, db, level)
       S.set(r.detail, ns.Engine.describeTalentRow(e))
       local c = e.due and C.accent or C.muted
       r.detail:SetTextColor(c[1], c[2], c[3])
-      r.entry = e
       r:Show()
     else
-      r.entry = nil
       r:Hide()
     end
   end
@@ -458,11 +455,11 @@ local function makeToast()
   f.ring:SetSize(46, 46)
   S.tint(f.ring, C.accent)
   f.kicker = S.text(f, "body", 10, C.muted)
-  f.kicker:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 12, 1)
+  f.kicker:SetPoint("TOPLEFT", 66, -11)
   f.name = S.text(f, "bold", 15, C.ink)
   f.name:SetPoint("TOPLEFT", f.kicker, "BOTTOMLEFT", 0, -3)
-  f.name:SetWidth(180)
-  f.name:SetWordWrap(false)
+  f.name:SetWordWrap(true)
+  f.name:SetMaxLines(2)
   f.detail = S.text(f, "body", 10, C.muted)
   f.detail:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -3)
   f.learn = S.button(f, "Learn", 70)
@@ -494,7 +491,11 @@ function Talents.toast(entry, db, level)
   S.set(f.name, entry.name)
   S.set(f.detail, ("Rank %d of %d in your build"):format(entry.fromRank, entry.max))
   Talents.toastNode = entry.known and entry.due and entry.node or nil
-  f.learn:SetShown(db.learnNow == true and Talents.toastNode ~= nil and not ns.API.inCombat())
+  local learn = db.learnNow == true and Talents.toastNode ~= nil and not ns.API.inCombat()
+  f.learn:SetShown(learn)
+  -- "Two-Handed Weapon Specialization" needs the whole card, or a second line beside the button
+  f.name:SetWidth(learn and 180 or 262)
+  f:SetHeight(46 + math.max(18, f.name:GetStringHeight() or 0))
   f.untilT = GetTime() + TOAST_SECONDS
   f:SetAlpha(1)
   f:Show()

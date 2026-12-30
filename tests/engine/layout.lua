@@ -13,7 +13,66 @@ M.P.bars = { false, false }
 local ns = T.load()
 tick(ns); M.advance(7); tick(ns)
 local W = ns.Window
-ns.Journey.frame:Hide()   -- the journey list cuts long lines on purpose; its tooltip has them whole
+
+-- In a group the journey list stands beside the game's party frames, not on them (their place: 22 to 142 from the
+-- left, from 147 under the top down, 63 a member; Blizzard_EditMode and PartyFrameTemplates of this client)
+local list = ns.Journey.frame
+local function onParty(high)
+  M.screenHigh(high)
+  local l, b, r, t = M.rect(list)
+  return l < 142 and r > 22 and t > high - 147 - 4 * 63 and b < high - 147
+end
+check("alone the list stands at the left", (M.rect(list)) == 30, (M.rect(list)))
+M.P.party = { { class = "PRIEST", role = "HEALER" } }; M.fire("GROUP_ROSTER_UPDATE")
+for _, high in ipairs({ 768, 1080, 1200 }) do check("the journey list leaves the party frames free, " .. high .. " high", not onParty(high), (M.rect(list))) end
+M.P.party = nil; M.fire("GROUP_ROSTER_UPDATE")
+check("alone again: back at the left", (M.rect(list)) == 30 and onParty(1080))
+M.screenHigh(768)
+ClassCoachCharDB.journeyPos = { "TOPLEFT", "BOTTOMLEFT", 400, 700 }; ns.Journey.place()
+M.P.party = { { class = "PRIEST" } }; M.fire("GROUP_ROSTER_UPDATE")
+check("a list you dragged stays where you put it", (M.rect(list)) == 400, (M.rect(list)))
+M.P.party = nil; M.fire("GROUP_ROSTER_UPDATE")
+
+-- Another size: the ring keeps its middle, the list its corner
+local function middle() local l, b, r, t = M.rect(ns.Panel.frame); return (l + r) / 2, (b + t) / 2 end
+local function sizes(what, x, y)
+  for _, size in ipairs({ 0.6, 1.6, 1 }) do
+    ClassCoachDB.scale, ClassCoachDB.journeyScale = size, size
+    ns.C.journey = nil; tick(ns)
+    local mx, my = middle()
+    check(what .. " at size " .. size .. ": it stays in its place", math.abs(mx - x) < 0.5 and math.abs(my - y) < 0.5, mx .. ", " .. my)
+    local l, _, _, t = M.rect(list)
+    check("the list at size " .. size .. " too", math.abs(l - 400) < 0.5 and math.abs(t - 700) < 0.5, l .. ", " .. t)
+  end
+end
+local ring = ns.Panel.frame
+sizes("the ring where it starts", 1365 / 2, 240)
+ClassCoachDB.scale = 1.6; tick(ns)
+ring:ClearAllPoints(); ring:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 600, 200)   -- as the game holds it after a drag
+local atX, atY = middle()
+ring.scripts.OnDragStop(ring)
+sizes("the ring you dragged", atX, atY)
+list:ClearAllPoints(); list:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 400, 700); ClassCoachDB.journeyScale = 1.6; ns.C.journey = nil; tick(ns)
+list:ClearAllPoints(); list:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 100, 450)
+list.scripts.OnDragStop(list)
+local _, _, _, top = M.rect(list)
+check("a big list you drag stays where you let go", math.abs((M.rect(list)) - 160) < 0.5 and math.abs(top - 720) < 0.5, (M.rect(list)) .. ", " .. top)
+ClassCoachDB.scale, ClassCoachDB.journeyScale, ClassCoachCharDB.focusPos, ClassCoachCharDB.journeyPos = 1, 1, nil, nil
+ns.Panel.place(); ns.Journey.place(); ns.C.journey = nil; tick(ns)
+
+-- The card of a level-up holds the longest name of a talent there is, with and without its button
+for _, learn in ipairs({ false, true }) do
+  ns.Talents.toast({ name = "Two-Handed Weapon Specialization", fromRank = 1, max = 5, known = true, due = true, node = 1 }, { learnNow = learn }, 20)
+  local card = ns.Talents.toastFrame
+  local what = learn and "with the button" or "without it"
+  check("a long talent name is whole, " .. what, not card.name:IsTruncated() and card.learn.shown == learn)
+  local _, floor, edge = M.rect(card)
+  local _, detailBottom = M.rect(card.detail)
+  local _, _, nameEdge = M.rect(card.name)
+  check("...and all of it is on the card, " .. what, detailBottom >= floor + 4 and nameEdge <= (learn and (M.rect(card.learn)) or edge), detailBottom .. " / " .. floor)
+  card:Hide()
+end
+list:Hide()   -- the journey list cuts long lines on purpose; its tooltip has them whole
 
 local function fits(what)
   local issues = ns.Style.layoutCheck()

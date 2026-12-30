@@ -22,7 +22,7 @@ local ASKED = {
   { "UnitPower", "hidden", "player", 1 }, { "UnitPowerMax", "readable", "player", 1 }, { "GetComboPoints", "hidden", "player", "target" },
   { "UnitThreatSituation", "nothing", "player", "target" }, { "UnitGroupRolesAssigned", "readable", "party1" }, { "UnitClass", "readable", "party1" },
   { "UnitCastingInfo", "hidden", "target" },
-  { "GetPowerRegen", "hidden" }, { "UnitAttackSpeed", "hidden", "player" }, { "GetTotemInfo", "hidden", 1 },
+  { "GetManaRegen", "hidden" }, { "UnitAttackSpeed", "hidden", "player" }, { "GetTotemInfo", "hidden", 1 },
   { "UnitName", "hidden", "target" }, { "UnitGUID", "hidden", "target" }, { "UnitCreatureType", "hidden", "target" },
   { "UnitClass", "readable", "player" }, { "UnitRace", "readable", "player" }, { "UnitCreatureFamily", "readable", "pet" }, { "UnitIsUnit", "readable", "target", "nameplate1" },
   { "UnitCastingInfo", "readable", "player" }, { "UnitChannelInfo", "readable", "player" },
