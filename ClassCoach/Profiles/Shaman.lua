@@ -52,7 +52,7 @@ local SPELLS = {
   ["Windfury Totem"]   = { totem = "air", lasts = 300 },
   ["Grace of Air Totem"] = { totem = "air", lasts = 300 },
   ["Grounding Totem"]  = { totem = "air", lasts = 45 },
-  ["Call of the Elements"] = { self = true },
+  ["Call of the Elements"] = { totem = "all" },
   ["Totemic Recall"]   = { self = true },
   ["Healing Wave"]     = { self = true },
   ["Lesser Healing Wave"] = { self = true },
@@ -83,17 +83,17 @@ local function freshSet(s) return s.inGroup or (s.manaPct or 100) >= 70 end
 local function forFive(what)
   return function(s) return what .. ", for 5 minutes" .. (solo(s) and ": fight the next enemies here too." or ".") end
 end
-local function noTotem(s, element) return not s:totemUp(element) and s:sinceCast("Call of the Elements") > 5 end
+local function noTotem(s, element) return not s:totemUp(element) end
 local function totemsFirst(melee)
   local earth, air = earthTotem(melee), airTotem(melee)
   local function when(element, pick, key)
     return function(s) return noTotem(s, element) and freshSet(s) and (not pick or pick(s) == key) end
   end
   return {
-    -- Only with an enemy targeted: the plan for the next pull does not remember this cast, and would ask for it again and again.
     { spell = "Call of the Elements", mana = "high",
+      -- `sinceCast`: with an empty totem bar it plants nothing, and would be asked for without end
       when = function(s)
-        return s.inGroup and s.target.exists and not (s:totemUp("earth") or s:totemUp("water") or s:totemUp("air")) and s:sinceCast("Call of the Elements") > 60
+        return s.inGroup and not (s:totemUp("earth") or s:totemUp("water") or s:totemUp("air")) and s:sinceCast("Call of the Elements") > 60
       end, why = "One cast drops the four totems you chose on the totem bar." },
     { spell = "Strength of Earth Totem", mana = "high", when = when("earth", earth, "Strength of Earth Totem"),
       why = forFive("Stronger swings") },
@@ -370,7 +370,7 @@ ns.RegisterProfile({
   }),
 
   opener = join(SHIELD_FIRST, totemsFirst(true), {
-    -- the ring shows the key of the strongest rank: so the text names the macro
+    -- without that macro on a bar the ring shows no key for rank 1: so the text names it
     { spell = "Lightning Bolt", rank = 1,
       why = function(s)
         local bolt = s.spells["Lightning Bolt"]
@@ -461,7 +461,7 @@ ns.RegisterProfile({
     burst("Rage of the Farseer", "/startattack\n"),
   }, MACROS),
   -- in a fight only the one spell that is right whenever it is ready; the shocks depend on your mana
-  smart = { attack = true, pull = true, combat = "Stormstrike", skip = { ["Call of the Elements"] = true } },
+  smart = { attack = true, pull = true, combat = "Stormstrike" },
   bars = {
     fight = {
       { "macro:CC Pull", "Lightning Bolt" }, { "macro:CC Strike", "Stormstrike" }, { "Earth Shock" }, { "Flame Shock" },
@@ -544,6 +544,7 @@ ns.RegisterProfile({
   filler = {
     -- No guide says what a caster in a group does on low mana. Not swings: that sends him into the pack.
     { spell = "Lightning Bolt", when = function(s) return s.inGroup end, why = "Mana low: only this one, from where you stand." },
+    { label = "Wait", when = function(s) return s.inGroup end, stay = true, why = "Too little mana for a bolt. Stay here: it comes back while you do not cast." },
     { label = "Melee", why = "Swings cost nothing, and your mana comes back." },
   },
   support = HEAL_FRIEND,
@@ -584,7 +585,7 @@ ns.RegisterProfile({
   -- Not the whole fight: Flame Shock reaches less far than the bolt, and the key would stand still on it.
   -- Alone before level 10 the weapon does the work after the pull, as in `priority`: then the key only swings.
   smart = function(s)
-    return { attack = true, pull = true, combat = (s.level >= 10 or s.inGroup) and "Lightning Bolt" or nil, skip = { ["Call of the Elements"] = true } }
+    return { attack = true, pull = true, combat = (s.level >= 10 or s.inGroup) and "Lightning Bolt" or nil }
   end,
   bars = {
     fight = {
@@ -738,7 +739,7 @@ ns.RegisterProfile({
       end },
   }, MACROS),
   -- only the pull: a healer's fight is no fixed list, and alone no spell is right on every press
-  smart = { attack = true, pull = true, skip = { ["Call of the Elements"] = true } },
+  smart = { attack = true, pull = true },
   bars = {
     fight = {
       { "Healing Wave" }, { "Riptide" }, { "Chain Heal" }, { "Lesser Healing Wave" }, { "macro:CC Swift Heal", "Nature's Swiftness" }, { "Mana Tide Totem" },

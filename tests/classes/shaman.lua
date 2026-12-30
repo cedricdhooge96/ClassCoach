@@ -769,6 +769,9 @@ cast(id["Magma Totem"]); M.P.mana = M.P.maxMana * 0.4; M.advance(1); fc = tick(n
 check("...at half mana no Chain Lightning outside Lightning Mastery", fc.name.text ~= "Chain Lightning" and fc.name.text ~= "Magma Totem", fc.name.text)
 M.P.mana = M.P.maxMana * 0.15; M.P.target.yards, M.P.target.inMelee = 18, false; M.advance(3); fc = tick(ns)
 check("...at low mana the bolt his key casts, not a walk into the pack", fc.name.text == "Lightning Bolt" and ns.C.lastView.chain[1].rank == nil, fc.name.text)
+M.P.unusable = { [id["Lightning Bolt"]] = true, [SPELL["Lightning Bolt"].ids[2]] = true }; M.advance(1); fc = tick(ns)
+check("...no mana for a bolt: he waits where he stands", fc.name.text == "Wait" and fc.why.text:find("Stay here", 1, true) ~= nil, fc.name.text .. ": " .. fc.why.text)
+M.P.unusable = nil; M.advance(1); tick(ns)
 check("...and the line below says the same", ns.C.profile.advice.low(ns.C.lastState):find("only Lightning Bolt", 1, true) ~= nil)
 M.readable.mana = "rest"
 check("Elemental in a group: Strength of Earth and Windfury for the others", use("earth") == "Strength of Earth Totem" and use("air") == "Windfury Totem")
@@ -828,11 +831,26 @@ check("alone, somebody walks by: no heal", fc.name.text ~= "Healing Wave" and fc
 check("the Fire totem of a healer is Searing Totem, as on the ring", use("fire") == "Searing Totem")
 target(nil); noErrors("Restoration 45")
 
--- An empty totem set: with nobody targeted it asked for Call of the Elements for ever
+-- The four at once are in the plan before an enemy is targeted, and then no single ones
 ns = shaman("Enhancement", 22, { group = true })
+local function planned() local out = {} for _, st in ipairs(ns.Engine.plan(ns.C.profile, ns.C.lastState)) do out[#out + 1] = st.key end return table.concat(out, " > ") end
+check("a group, nobody targeted: one cast for all totems", has(planned(), "Call of the Elements") and not has(planned(), "Strength of Earth Totem") and not has(planned(), "Searing Totem"), planned())
+local smart = ns.Engine.smartSteps(ns.C.profile, ns.C.lastState, {}).macrotext or ""
+check("...the smart key casts it too, before the fight", smart:find("[nocombat]", 1, true) ~= nil and smart:find("Call of the Elements", 1, true) ~= nil and not smart:find("Earth Totem", 1, true), smart)
+cast(id["Call of the Elements"]); M.P.totems = { true, true, true, true }; M.advance(5); tick(ns)
+check("...they stand: no totem in the plan", not planned():find("Totem", 1, true) and not has(planned(), "Call of the Elements"), planned())
+M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); target(enemy({ fighting = true })); M.advance(58); tick(ns)
+check("...and the coach knows how long, also in a fight", ns.C.lastState:totemUp("earth") and not ns.C.lastState:totemUp("fire"))
+over()
+-- An empty totem bar: it plants nothing, and was asked for for ever
+ns = shaman("Enhancement", 22, { group = true }); target(enemy({ elite = true })); M.advance(1)
 local calls = 0
-for _ = 1, 20 do if tick(ns).name.text == "Call of the Elements" then calls = calls + 1; cast(id["Call of the Elements"]) end M.advance(2) end
-check("Call of the Elements, nobody targeted: not asked for again and again", calls <= 1, tostring(calls))
+for _ = 1, 20 do 
+  local name = tick(ns).name.text
+  if name == "Call of the Elements" then calls = calls + 1; cast(id[name]) elseif name == "Lightning Shield" then cast(id[name]); M.P.buffs[name] = true; M.fire("UNIT_AURA", "player") end
+  M.advance(2)
+end
+check("an empty totem bar: Call of the Elements is not asked for again and again", calls == 1, tostring(calls))
 
 -- Alone a set of 5-minute totems is for a full bar
 ns = shaman("Enhancement", 40, { talents = TALENTS })
