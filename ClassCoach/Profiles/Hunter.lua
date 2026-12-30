@@ -194,7 +194,7 @@ local REACHED = {
 local SHOOT = { spell = "Auto Shot", when = far, why = "Stand still: your weapon shoots by itself, for free." }
 -- From an enemy that is after you only just after Wing Clip: at full speed it keeps up, and later
 -- the ring would change its mind at every yard around the eighth.
-local STEP_BACK = { label = "Step back", icon = "Interface\\Icons\\Ability_Hunter_Pet_Goto",
+local STEP_BACK = { label = "Step back", stay = true, icon = "Interface\\Icons\\Ability_Hunter_Pet_Goto",
   when = function(s)
     return leaving(s) or s.tanking == false and (between(s) or s.inMelee == true) or s.tanking == nil and between(s)
   end,
@@ -202,7 +202,7 @@ local STEP_BACK = { label = "Step back", icon = "Interface\\Icons\\Ability_Hunte
     return leaving(s) and "It is slow now: run away for 4 seconds, then turn and shoot." or "You are too close to shoot. Walk back a few steps, then shoot on."
   end }
 -- One source (Icy Veins): "always run a loose target back to your tank".
-local RUN = { label = "Run to the tank", icon = "Interface\\Icons\\Ability_Hunter_Pet_Goto", when = function(s) return shooter(s) and chased(s) end,
+local RUN = { label = "Run to the tank", stay = true, icon = "Interface\\Icons\\Ability_Hunter_Pet_Goto", when = function(s) return shooter(s) and chased(s) end,
   why = "It attacks you. Stop shooting and run to the tank, so that he can take it." }
 local SWING = { label = "Melee", why = "Too close to shoot: hit it with your weapon." }
 local SHOOTER_FILLER = { RUN, SHOOT, STEP_BACK, SWING }
