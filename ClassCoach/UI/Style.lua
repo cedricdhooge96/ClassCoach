@@ -363,8 +363,6 @@ function Style.setBadge(b, key)
   b:Show()
 end
 
--- Wraps a script handler (mouse-over, drag) so it can never raise an error
--- into the game; a problem is noted in the addon's own log instead.
 -- A plain flat button in the coach's look: a tinted plate with a hairline edge.
 function Style.button(parent, label, width)
   local S, C = Style, Style.COLORS
@@ -382,18 +380,21 @@ function Style.button(parent, label, width)
     local c = self.off and C.line or C.accent
     self.bg:SetColorTexture(c[1], c[2], c[3], a)
   end
-  b:SetScript("OnEnter", function(self) if not self.off then shade(self, 0.32) end end)
-  b:SetScript("OnLeave", function(self) shade(self, 0.16) end)
+  Style.on(b, "OnEnter", function(self) if not self.off then shade(self, 0.32) end end)
+  Style.on(b, "OnLeave", function(self) shade(self, 0.16) end)
   b.shade = shade
   return b
 end
 
+-- A script handler that can never raise an error into the game: a problem goes to the
+-- addon's own log instead. Every handler in UI/ is set with Style.on; a test reads the source.
 function Style.guard(fn)
   return function(...)
     local ok, err = pcall(fn, ...)
     if not ok and ns.API and ns.API.log then ns.API.log("panel: %s", tostring(err)) end
   end
 end
+function Style.on(frame, script, fn) frame:SetScript(script, Style.guard(fn)) end
 
 -- The dark plate behind a panel's text ("Lantern"): a rounded plate drawn in
 -- nine slices so its corners stay round at any size, a soft shadow that spills
@@ -420,11 +421,23 @@ function Style.skin(f)
     rim:SetPoint("TOPLEFT", 8, -1)
     rim:SetPoint("TOPRIGHT", -8, -1)
     rim:SetHeight(1)
-    f.skinRim = rim
   else
     shadow:Hide()
     bg:SetTexture(nil)
   end
+end
+
+-- The game counts a frame's place in the frame's own size, so a panel ran away from its place when
+-- the player made it bigger, up to under the settings window. Every saved place and every default is
+-- in the units of the screen, and divided by the size only here.
+function Style.scale(f)
+  local scale = f:GetScale()
+  return type(scale) == "number" and scale > 0 and scale or 1
+end
+function Style.put(f, pos)
+  local scale = Style.scale(f)
+  f:ClearAllPoints()
+  f:SetPoint(pos[1], UIParent, pos[2], pos[3] / scale, pos[4] / scale)
 end
 
 -- Pins a panel by the edge that faces the middle of the screen. A panel in
@@ -434,13 +447,11 @@ end
 -- Returns the position to save, or nil when the frame has no place yet.
 function Style.pin(f)
   local left, bottom, top = f:GetLeft(), f:GetBottom(), f:GetTop()
-  local screen, scale = UIParent:GetHeight(), f:GetScale()
+  local screen, scale = UIParent:GetHeight(), Style.scale(f)
   if type(left) ~= "number" or type(bottom) ~= "number" or type(top) ~= "number" or type(screen) ~= "number" then return nil end
-  if type(scale) ~= "number" or scale <= 0 then scale = 1 end
   local lower = (bottom + top) / 2 * scale < screen / 2
-  local pos = lower and { "BOTTOMLEFT", "BOTTOMLEFT", left, bottom } or { "TOPLEFT", "BOTTOMLEFT", left, top }
-  f:ClearAllPoints()
-  f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+  local pos = lower and { "BOTTOMLEFT", "BOTTOMLEFT", left * scale, bottom * scale } or { "TOPLEFT", "BOTTOMLEFT", left * scale, top * scale }
+  Style.put(f, pos)
   return pos
 end
 

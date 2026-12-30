@@ -152,19 +152,19 @@ local function makeCard(holder)
   card.line:SetWidth(CARD_W - 28)
   card.line:SetWordWrap(true)
   card.learn = S.button(card, "Learn now")
-  card.learn:SetScript("OnClick", S.guard(function() Talents.learn() end))
+  S.on(card.learn, "OnClick", function() Talents.learn() end)
   -- The card is our own frame: it catches clicks on itself only, and you can
   -- drag it anywhere. Where you put it is remembered.
   card:EnableMouse(true)
   card:SetMovable(true)
   card:SetClampedToScreen(true)
   card:RegisterForDrag("LeftButton")
-  card:SetScript("OnDragStart", function(self) self:StartMoving() end)
-  card:SetScript("OnDragStop", S.guard(function(self)
+  S.on(card, "OnDragStart", function(self) self:StartMoving() end)
+  S.on(card, "OnDragStop", function(self)
     self:StopMovingOrSizing()
     local left, top = self:GetLeft(), self:GetTop()
     if Talents.db and type(left) == "number" and type(top) == "number" then Talents.db.talentCardPos = { left, top } end
-  end))
+  end)
   return card
 end
 
@@ -182,7 +182,6 @@ local function create()
   for i = 1, MARKS do holder.marks[i] = mark(holder) end
   holder.glow = ns.Glow.new("ClassCoachTalentGlow")
   holder.card = makeCard(holder)
-  holder.banner = holder.card   -- what the tests and /coach check call it
   holder:Hide()
   Talents.holder = holder
   return holder
@@ -273,10 +272,8 @@ local function fillCard(card, state, db, level)
       S.set(r.detail, ns.Engine.describeTalentRow(e))
       local c = e.due and C.accent or C.muted
       r.detail:SetTextColor(c[1], c[2], c[3])
-      r.entry = e
       r:Show()
     else
-      r.entry = nil
       r:Hide()
     end
   end
@@ -383,11 +380,10 @@ function Talents.update(state, db, level)
   for i = used + 1, MARKS do holder.marks[i].node = nil; holder.marks[i]:Hide() end
   -- the glow means "spend a point here now": with no point to spend, only the Next tag shows
   local canSpend = state.unspent == nil or state.unspent > 0
-  ns.Glow.show(holder.glow, canSpend and glowOn or nil, db.talentGlow or "glow", db.glowColor, LAYER_LEVEL - 10, LAYER)
-  Talents.nextFound = glowOn ~= nil
+  ns.Glow.show(holder.glow, canSpend and glowOn or nil, ns.Glow.look(db), db.glowColor, LAYER_LEVEL - 10, LAYER)
 
   -- a veil over every talent that is not part of the build
-  local outside = db.talentDim ~= false and plan.readable and ns.Engine.outsideBuild(plan, state.have) or {}
+  local outside = plan.readable and ns.Engine.outsideBuild(plan, state.have) or {}
   local veiled = 0
   for node in pairs(outside) do
     local button = buttons[node]
@@ -405,15 +401,8 @@ function Talents.update(state, db, level)
   Talents.veiled = veiled
 
   -- the card
-  local card = holder.card
-  if db.talentList ~= false then
-    place(card, t, db)
-    fillCard(card, state, db, level or 1)
-    card:Show()
-  else
-    card.text = nil
-    card:Hide()
-  end
+  place(holder.card, t, db)
+  fillCard(holder.card, state, db, level or 1)
   if not Talents.shown then holder:Show() end
   Talents.shown = true
   return true
@@ -466,27 +455,27 @@ local function makeToast()
   f.ring:SetSize(46, 46)
   S.tint(f.ring, C.accent)
   f.kicker = S.text(f, "body", 10, C.muted)
-  f.kicker:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 12, 1)
+  f.kicker:SetPoint("TOPLEFT", 66, -11)
   f.name = S.text(f, "bold", 15, C.ink)
   f.name:SetPoint("TOPLEFT", f.kicker, "BOTTOMLEFT", 0, -3)
-  f.name:SetWidth(180)
-  f.name:SetWordWrap(false)
+  f.name:SetWordWrap(true)
+  f.name:SetMaxLines(2)
   f.detail = S.text(f, "body", 10, C.muted)
   f.detail:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -3)
   f.learn = S.button(f, "Learn", 70)
   f.learn:SetPoint("RIGHT", -12, 0)
-  f.learn:SetScript("OnClick", S.guard(function()
+  S.on(f.learn, "OnClick", function()
     local result = Talents.learn(Talents.toastNode)
     if result == "learned" then f:Hide() end
-  end))
+  end)
   f:EnableMouse(true)
-  f:SetScript("OnMouseUp", S.guard(function(self) self:Hide() end))   -- a click anywhere else on it puts it away
-  f:SetScript("OnUpdate", S.guard(function(self)
+  S.on(f, "OnMouseUp", function(self) self:Hide() end)   -- a click anywhere else on it puts it away
+  S.on(f, "OnUpdate", function(self)
     local left = (self.untilT or 0) - GetTime()
     if self:IsMouseOver() then self.untilT = GetTime() + 2 return end   -- reading it: keep it
     if left <= 0 then self:Hide() return end
     self:SetAlpha(left < 1 and left or 1)
-  end))
+  end)
   f:Hide()
   return f
 end
@@ -494,7 +483,7 @@ end
 -- At a level-up with a talent point: which talent to take, with Learn when you turned that on.
 -- entry: the first line of Engine.talentSchedule. Returns true when shown.
 function Talents.toast(entry, db, level)
-  if not entry or db.talentToast == false or (level or 0) < ns.Engine.FIRST_TALENT_LEVEL then return false end
+  if not entry then return false end
   local f = Talents.toastFrame or makeToast()
   Talents.toastFrame = f
   f.icon:SetTexture(entry.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
@@ -502,7 +491,11 @@ function Talents.toast(entry, db, level)
   S.set(f.name, entry.name)
   S.set(f.detail, ("Rank %d of %d in your build"):format(entry.fromRank, entry.max))
   Talents.toastNode = entry.known and entry.due and entry.node or nil
-  f.learn:SetShown(db.learnNow == true and Talents.toastNode ~= nil and not ns.API.inCombat())
+  local learn = db.learnNow == true and Talents.toastNode ~= nil and not ns.API.inCombat()
+  f.learn:SetShown(learn)
+  -- "Two-Handed Weapon Specialization" needs the whole card, or a second line beside the button
+  f.name:SetWidth(learn and 180 or 262)
+  f:SetHeight(46 + math.max(18, f.name:GetStringHeight() or 0))
   f.untilT = GetTime() + TOAST_SECONDS
   f:SetAlpha(1)
   f:Show()

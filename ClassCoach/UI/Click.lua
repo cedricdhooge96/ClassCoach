@@ -37,16 +37,32 @@ function Click.create(panel)
     local buttons = {}
     for i = 1, MAX do
       local b = CreateFrame("Button", "ClassCoachClick" .. i, holder, "SecureActionButtonTemplate")
-      b:RegisterForClicks("AnyDown", "AnyUp")
+      -- Only a left click that is let go. With "any", and the game's setting to cast when a key goes
+      -- down, the first touch cast: turning the camera or dragging the coach over an icon pulled.
+      b:RegisterForClicks("LeftButtonUp")
+      b:SetAttribute("useOnKeyDown", false)
       b:SetFrameLevel(60)
       b:SetAttribute("checkselfcast", true)
       b.clickable = true
-      b:SetScript("OnEnter", S.guard(S.tooltip))
-      b:SetScript("OnLeave", S.guard(S.hideTooltip))
+      S.on(b, "OnEnter", S.tooltip)
+      S.on(b, "OnLeave", S.hideTooltip)
       -- dragging a button drags the coach under it
       b:RegisterForDrag("LeftButton")
-      b:SetScript("OnDragStart", S.guard(function() local d = panel:GetScript("OnDragStart"); if d and not inCombat() then d(panel) end end))
-      b:SetScript("OnDragStop", S.guard(function() local d = panel:GetScript("OnDragStop"); if d then d(panel) end end))
+      S.on(b, "OnDragStart", function()
+        if inCombat() then return end
+        -- Nobody could check whether the client still sends the click when a drag ends, so the button
+        -- holds no spell from here until the refresh after it.
+        Click.dragging = true
+        b:SetAttribute("type", nil)
+        b.sig = nil
+        local d = panel:GetScript("OnDragStart")
+        if d then d(panel) end
+      end)
+      S.on(b, "OnDragStop", function()
+        Click.dragging = nil
+        local d = panel:GetScript("OnDragStop")
+        if d then d(panel) end
+      end)
       b:Hide()
       buttons[i] = b
     end
@@ -60,6 +76,10 @@ end
 -- measured from the middle of the ring. Out of combat only; in a fight this does nothing.
 function Click.update(panel, targets, db)
   if inCombat() then return false end
+  if Click.dragging then
+    if ns.API.mouseHeld() then return true end
+    Click.dragging = nil   -- a fight hid the button in the middle of the drag: its end was never told
+  end
   if db.clickable == false then targets = {} end
   if #targets == 0 and not Click.holder then return true end   -- nothing to click yet: make nothing
   if not Click.create(panel) then return false end

@@ -6,9 +6,6 @@ local _, ns = ...
 local Bar = {}
 ns.BarGlow = Bar
 
-Bar.STYLES = ns.Glow.STYLES
-Bar.around = ns.Glow.around
-
 function Bar.hide()
   if Bar.holder and Bar.slot then ns.Glow.hide(Bar.holder) end
   Bar.slot, Bar.button = nil, nil

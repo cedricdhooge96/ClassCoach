@@ -11,8 +11,8 @@
 --     after a fight, and after its last step.
 --   * The coach reads where the sequence is (QueryCastSequence, the same
 --     thing the game's own buttons read) and shows exactly that step.
---   * One key, bound in the game's Keybindings screen (AddOns > ClassCoach).
---     It will not cut off a spell you are channeling.
+--   * One key, picked on the setup page, with /coach smart 1, or in the game's
+--     Keybindings screen. It will not cut off a spell you are channeling.
 --
 -- This is the same mechanism a /castsequence macro uses: one press, one action.
 local _, ns = ...
@@ -23,7 +23,6 @@ ns.Smart = Smart
 local NAME = "ClassCoachSmartButton"
 Smart.NAME = NAME
 local BIND = { next = "CLICK " .. NAME .. ":LeftButton" }
-local CLICKS = { next = "LeftButton" }
 
 -- Names shown in the game's Keybindings screen
 BINDING_HEADER_CLASSCOACH = "ClassCoach"
@@ -44,15 +43,7 @@ local ON_CLICK = [[
     self:SetAttribute("type", nil)
     return
   end
-  local gate = self:GetAttribute("cc-gate")
-  if gate and SecureCmdOptionParse(gate) == "hold" then
-    self:SetAttribute("type", "macro")
-    self:SetAttribute("macrotext", nil)
-    self:SetAttribute("macro", self:GetAttribute("cc-gate-macro"))
-    return
-  end
   self:SetAttribute("type", "macro")
-  self:SetAttribute("macro", nil)
   self:SetAttribute("macrotext", text)
 ]]
 
@@ -75,32 +66,25 @@ function Smart.create()
 end
 
 -- built = { entries = { { key, label, text } }, sequence, macrotext } (Engine.smartSteps)
--- gate  = { when = "[pet:Voidwalker,nocombat]", macro = "CC Send" }: while `when`
---         holds, a press runs that macro instead.
 -- Out of combat only; returns true when the button now holds this sequence.
-function Smart.load(built, gate)
+function Smart.load(built)
   local b = Smart.button
   if not b or inCombat() then return false end
   local text = built and built.macrotext
-  local sig = (text or "") .. "#" .. (gate and (gate.when .. gate.macro) or "")
+  local sig = text or ""
   if sig == Smart.signature then return true end
   local done = pcall(function()
     b:SetAttribute("cc-text", text)
-    b:SetAttribute("cc-gate", gate and (gate.when .. " hold; go") or nil)
-    b:SetAttribute("cc-gate-macro", gate and gate.macro or nil)
   end)
   if not done then return false end
   Smart.signature, Smart.steps, Smart.sequence, Smart.combat = sig, built.entries or {}, built.sequence, built.combat
   return true
 end
 
--- The game starts the sequence over by itself (a new target, the end of a fight).
-function Smart.restart() return true end
-
 local function shortKey(key) return ns.API.shortKey(key) end
 
 -- Where the key is right now: readable at any time, also in combat.
--- { ready, count, step, nextLabel, firstLabel, keys = { next } }
+-- { ready, count, step, nextLabel, nextText, keys = { next } }
 local keyCache, keysAt = {}, -100
 function Smart.status()
   local b, steps = Smart.button, Smart.steps
@@ -119,9 +103,7 @@ function Smart.status()
   local out = { ready = b ~= nil and (walks or Smart.combat ~= nil), count = steps and #steps or 0, keys = keys }
   if out.ready and Smart.combat and inCombat() then
     -- a key that walks the pull plan only out of a fight: in a fight it casts one spell
-    out.fightOnly = true
-    out.nextLabel, out.nextText = Smart.combat.label, Smart.combat.text
-    out.firstLabel = steps[1] and steps[1].label or Smart.combat.label
+    out.nextLabel, out.nextText, out.nextWith = Smart.combat.label, Smart.combat.text, Smart.combat.with
   elseif out.ready and not walks then
     out.ready = false   -- out of a fight this key does nothing: the coach shows each spell's own key
   elseif out.ready then
@@ -130,21 +112,122 @@ function Smart.status()
     if fine and type(index) == "number" and steps[index] then
       out.step = index
       out.nextLabel, out.nextText = steps[index].label, steps[index].text
-      out.firstLabel = steps[1].label
     end
   end
   return out
 end
 
--- Binds a key without the Keybindings screen: /coach smart 1
-function Smart.bind(what, key)
-  if not CLICKS[what] or not Smart.button or inCombat() then return false end
-  local ok = pcall(function()
-    SetBindingClick(key, NAME, CLICKS[what])
+-- "SHIFT-2" as a player says it: "Shift+2".
+function Smart.pretty(key)
+  return (key:gsub("(%u+)%-", function(m) return m:sub(1, 1) .. m:sub(2):lower() .. "+" end))
+end
+-- The key as the player says it, or nil when none is picked.
+function Smart.key()
+  local key = ns.API.plain(ns.API.try(GetBindingKey, BIND.next))
+  return type(key) == "string" and Smart.pretty(key) or nil
+end
+
+-- What each key did before the smart key took it: { [key] = action, or false for nothing }. Kept
+-- with the bindings it belongs to: set 1 is shared by the whole account, set 2 is this character's.
+local ACCOUNT_SET = 1
+local function taken()
+  local db = GetCurrentBindingSet() == ACCOUNT_SET and ClassCoachDB or ClassCoachCharDB
+  if type(db.smartKeyTook) ~= "table" then db.smartKeyTook = {} end
+  return db.smartKeyTook
+end
+-- Every answer about keys goes through `plain`: they are table keys below, which a hidden value may not be.
+local function actionOf(key) return ns.API.plain(ns.API.try(GetBindingAction, key)) end
+local function smartKeys()
+  local keys = {}
+  for _, k in ipairs({ ns.API.try(GetBindingKey, BIND.next) }) do if ns.API.plain(k) then keys[#keys + 1] = k end end
+  return keys
+end
+local function isSmart(action) return type(action) == "string" and action:find(NAME, 1, true) ~= nil end
+-- What the key did before; nil when nobody wrote it down, as for every key taken before 1.0.
+local BAR_KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" }
+local function before(key)
+  local did = taken()[key]
+  -- a character's own set starts as a copy of the account's, with the smart key already in it
+  if did == nil and type(ClassCoachDB.smartKeyTook) == "table" then did = ClassCoachDB.smartKeyTook[key] end
+  if did ~= nil then return did end
+  for i, k in ipairs(BAR_KEYS) do
+    local button = "ACTIONBUTTON" .. i
+    -- the game's own use of the key, and nearly always what was lost: only while no other key does it
+    if k == key and ns.API.plain((ns.API.try(GetBindingKey, button))) == nil then return button end
+  end
+end
+-- Without this a player who tried 1, 2 and 3 was left with two dead buttons on his bar. A key that
+-- does something else by now was changed by the player: it stays his. Returns false when the key is
+-- left without a use that nobody remembers: the player has to hear that.
+local function giveBack(key)
+  local known = true
+  if isSmart(actionOf(key)) then
+    local did = before(key)
+    if did then SetBinding(key, did) else SetBinding(key) end
+    known = did ~= nil
+  end
+  taken()[key] = nil
+  return known
+end
+
+-- Without these keys the character cannot walk, the mouse cannot click, or the menu cannot open:
+-- one wrong press on the setup page may not cost a beginner that.
+local NEEDED = { MOVEFORWARD = true, MOVEBACKWARD = true, TURNLEFT = true, TURNRIGHT = true, STRAFELEFT = true, STRAFERIGHT = true,
+  JUMP = true, TOGGLEGAMEMENU = true, CAMERAORSELECTORMOVE = true, TURNORACTION = true }
+function Smart.mayTake(action) return not NEEDED[ns.API.plain(action) or ""] end
+
+-- Puts the smart key on a key ("1", "SHIFT-2") and takes it off the one it had, or two keys
+-- would go on casting. Returns true when the game took it: a word that is no key ("banana")
+-- raises no error, so the binding is read back. Also returns the old keys that do nothing now.
+function Smart.bind(key)
+  if not Smart.button or inCombat() then return false end
+  local dead = {}
+  local ok, took = pcall(function()
+    local old, action = smartKeys(), actionOf(key)
+    if not Smart.mayTake(action) then return false end
+    SetBindingClick(key, NAME, "LeftButton")
+    local now = {}
+    for _, k in ipairs(smartKeys()) do now[k] = true end
+    if not now[key] then return false end
+    if not isSmart(action) then taken()[key] = type(action) == "string" and action ~= "" and action end
+    for _, k in ipairs(old) do if k ~= key and not giveBack(k) then dead[#dead + 1] = k end end
     SaveBindings(GetCurrentBindingSet())
+    return true
   end)
   keysAt = -100   -- read the keys again
-  return ok
+  return ok and took, dead
+end
+
+-- The smart key is switched off: its keys do again what they did before, and the button holds
+-- nothing. Asked for at every look, not only at the switch: that can be flipped in a fight, and a
+-- login finds the binding of the session before. Returns the keys that do again what they did, and
+-- the ones that do nothing now.
+function Smart.release()
+  local freed, dead = {}, {}
+  if inCombat() then return freed, dead end
+  pcall(function()
+    if Smart.button and Smart.signature then
+      Smart.button:SetAttribute("cc-text", nil)
+      Smart.signature, Smart.steps, Smart.sequence, Smart.combat = nil, nil, nil, nil
+    end
+    for _, k in ipairs(smartKeys()) do
+      local list = giveBack(k) and freed or dead
+      -- a key the game does not let go of is not told as freed, or it was said again at every look
+      if not isSmart(actionOf(k)) then list[#list + 1] = k end
+    end
+    if #freed + #dead > 0 then SaveBindings(GetCurrentBindingSet()) end
+  end)
+  if #freed + #dead > 0 then keysAt = -100 end
+  return freed, dead
+end
+
+-- For the chat: keys that lost their use, and where to give them one.
+function Smart.deadKeys(dead)
+  if #dead == 0 then return "" end
+  local names = {}
+  for i, k in ipairs(dead) do names[i] = Smart.pretty(k) end
+  return (" %s %s nothing now, because it was not remembered what %s did before: pick a use in the game's Keybindings screen (Esc, Options)."):format(
+    table.concat(names, " and "), #dead == 1 and "does" or "do", #dead == 1 and "it" or "they")
 end
 
 function Smart.describe()
@@ -153,6 +236,6 @@ function Smart.describe()
     local last = i == #Smart.steps
     lines[#lines + 1] = ("%d %s%s"):format(i, st.label, last and (Smart.combat and " (before the fight)" or " (then it starts over)") or "")
   end
-  if Smart.combat then lines[#lines + 1] = "In a fight: " .. Smart.combat.label .. " when it is ready" end
+  if Smart.combat then lines[#lines + 1] = "In a fight: " .. (Smart.combat.with and Smart.combat.with .. " and " or "") .. Smart.combat.label .. " when ready" end
   return lines
 end

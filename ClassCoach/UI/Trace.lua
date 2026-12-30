@@ -1,6 +1,8 @@
 -- The debug trace: an opt-in record of what the coach saw and decided, kept on
 -- this computer. It works the way QuestieTrace does (Questie's recorder):
---   * it asks first, once, with its own pop-up; "No" means nothing is ever recorded
+--   * it is off until you switch it on (settings window, "Share and report", which says
+--     what it records). It used to ask at the first login, before the player had seen
+--     what the addon does, on top of the setup page
 --   * every play session is recorded into the addon's own saved file, which the
 --     game writes to disk at /reload, logout and quit
 --     (WTF\Account\<account>\SavedVariables\ClassCoach.lua)
@@ -8,6 +10,7 @@
 --     or share that file yourself
 --   * player names, realm names and player ids are never recorded
 -- The idea is QuestieTrace's; none of its code is used here.
+-- The window to copy from also shows the report of /coach debug.
 local _, ns = ...
 
 local Trace = {}
@@ -34,7 +37,7 @@ end
 local function say(text) if ns.say then ns.say(text) end end
 local function now() return GetTime and GetTime() or 0 end
 
--- true, false (declined) or nil (not asked yet)
+-- true, false (you said no) or nil (you never switched it on)
 function Trace.consent() return store().settings.consent end
 function Trace.recording() return Trace.session ~= nil end
 
@@ -53,10 +56,14 @@ local function ownNames()
   return out
 end
 
+function Trace.anonymous(text)
+  text = tostring(text):gsub("Player%-[%w%-]+", "player")
+  Trace.names = Trace.names or ownNames()
+  for _, n in ipairs(Trace.names) do text = text:gsub(escape(n), "<you>") end
+  return text
+end
 function Trace.clean(text)
-  text = tostring(text)
-  text = text:gsub("Player%-[%w%-]+", "player")
-  for _, n in ipairs(Trace.names or {}) do text = text:gsub(escape(n), "<you>") end
+  text = Trace.anonymous(text)
   if #text > MAX_LINE then text = text:sub(1, MAX_LINE) .. "..." end
   return text
 end
@@ -65,10 +72,8 @@ end
 -- In a fight the game may hide names: then the name read when you picked it.
 local known = {}
 function Trace.unit(unit)
-  local okE, exists = pcall(UnitExists, unit)
-  if not okE or exists ~= true then return "nothing" end
-  local okP, isPlayer = pcall(UnitIsPlayer, unit)
-  if okP and isPlayer == true then known[unit] = "a player" return "a player" end
+  if ns.API.plain(ns.API.try(UnitExists, unit)) ~= true then return "nothing" end
+  if ns.API.plain(ns.API.try(UnitIsPlayer, unit)) == true then known[unit] = "a player" return "a player" end
   local okN, name = pcall(UnitName, unit)
   local okL, level = pcall(UnitLevel, unit)
   name = okN and type(name) == "string" and not (issecretvalue and issecretvalue(name)) and name or nil
@@ -158,116 +163,129 @@ function Trace.status()
   for _, s in ipairs(sessions) do lines = lines + #(s.events or {}) end
   local c = Trace.consent()
   return ("trace: %s; %d sessions, %d lines kept on this computer"):format(
-    c == true and (Trace.session and "recording" or "allowed, not recording") or c == false and "off (you said no)" or "not asked yet",
+    c == true and (Trace.session and "recording" or "allowed, not recording") or "off",
     #sessions, lines)
 end
 
 ---------------------------------------------------------------------------
--- The pop-up and the export window (our own frames: the game's shared
--- pop-up list can carry addon taint into other game windows)
+-- Yes or no, and at login
 ---------------------------------------------------------------------------
 
-local function panel(name, w, h)
+function Trace.answer(yes)
+  store().settings.consent = yes == true
+  if yes then
+    say("Thank you! ClassCoach now records a debug trace on this computer. /coach trace export shows it.")
+    Trace.start(Trace.info)
+  else
+    Trace.stop()
+    say("The debug trace is off. What was recorded stays on this computer until you type /coach trace clear.")
+  end
+end
+
+-- At login: record when you said yes before, and say nothing. A line at every login, for ever,
+-- also after "no", was the thing players would remember of it.
+function Trace.onLogin(info)
+  Trace.info = info
+  Trace.start(info)
+end
+
+---------------------------------------------------------------------------
+-- The window to copy from
+---------------------------------------------------------------------------
+
+local W, H, PAD = 560, 400, 16
+
+-- A dark field with text to copy. It gives the text back when something is typed into it.
+local function field(f, parent, multi)
+  local S = ns.Style
+  local plate = f:CreateTexture(nil, "BORDER")
+  plate:SetColorTexture(1, 1, 1, 0.06)
+  local e = CreateFrame("EditBox", nil, parent)
+  e:SetMultiLine(multi)
+  e:SetAutoFocus(false)
+  e:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
+  S.on(e, "OnEscapePressed", function(self) self:ClearFocus(); f:Hide() end)
+  S.on(e, "OnEditFocusGained", function(self) self:HighlightText() end)
+  S.on(e, "OnTextChanged", function(self, typed) if typed then self:SetText(self.full or ""); self:HighlightText() end end)
+  e.plate = plate
+  return e
+end
+
+local function makeWindow()
   local S, C = ns.Style, ns.Style.COLORS
-  local f = CreateFrame("Frame", name, UIParent)
-  f:SetSize(w, h)
+  local f = CreateFrame("Frame", "ClassCoachExport", UIParent)
+  f:SetSize(W, H)
   f:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
   f:SetFrameStrata("DIALOG")
   f:SetFrameLevel(50)
   f:EnableMouse(true)
   f.bg = f:CreateTexture(nil, "BACKGROUND")
   f.bg:SetAllPoints()
-  f.bg:SetColorTexture(C.dark[1], C.dark[2], C.dark[3], 0.96)
+  f.bg:SetColorTexture(C.dark[1], C.dark[2], C.dark[3], 0.97)
   f.edges = S.edges(f, "BORDER", 1, C.accent)
   f.title = S.text(f, "bold", 14, C.ink)
-  f.title:SetPoint("TOPLEFT", 16, -14)
+  f.title:SetPoint("TOPLEFT", PAD, -14)
+  f.help = S.text(f, "body", 11, C.muted)
+  f.help:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -6)
+  f.help:SetWidth(W - 2 * PAD)
+  f.help:SetWordWrap(true)
+  f.address = field(f, f, false)
+  f.address:SetPoint("TOPLEFT", f.help, "BOTTOMLEFT", 6, -8)
+  f.address:SetSize(W - 2 * PAD - 12, 20)
+  f.address.plate:SetPoint("TOPLEFT", f.address, -6, 0)
+  f.address.plate:SetPoint("BOTTOMRIGHT", f.address, 6, 0)
+  -- the long text scrolls inside its own frame; laid straight on the window it ran out of it
+  f.scroll = CreateFrame("ScrollFrame", nil, f)
+  f.box = field(f, f.scroll, true)
+  f.box:SetWidth(W - 2 * PAD - 12)
+  f.scroll:SetScrollChild(f.box)
+  f.box.plate:SetPoint("TOPLEFT", f.scroll, -6, 6)
+  f.box.plate:SetPoint("BOTTOMRIGHT", f.scroll, 6, -6)
+  f.scroll:EnableMouseWheel(true)
+  S.on(f.scroll, "OnMouseWheel", function(self, delta)
+    local most = self:GetVerticalScrollRange()
+    self:SetVerticalScroll(math.max(0, math.min(type(most) == "number" and most or 0, self:GetVerticalScroll() - delta * 48)))
+  end)
+  f.close = S.button(f, "Close", 120)
+  f.close:SetPoint("BOTTOMRIGHT", -PAD, 14)
+  S.on(f.close, "OnClick", function() f:Hide() end)
+  f.save = S.button(f, "Save to disk", 140)
+  f.save:SetPoint("RIGHT", f.close, "LEFT", -10, 0)
+  S.on(f.save, "OnClick", function()
+    if InCombatLockdown() then say("After the fight: saving reloads your interface.") return end
+    C_UI.Reload()
+  end)
   f:Hide()
   return f
 end
 
-function Trace.prompt()
-  local f = Trace.promptFrame
-  if not f then
-    local S, C = ns.Style, ns.Style.COLORS
-    f = panel("ClassCoachTraceConsent", 400, 170)
-    S.set(f.title, "Help fix ClassCoach")
-    f.text = S.text(f, "body", 12, C.ink)
-    f.text:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -8)
-    f.text:SetWidth(368)
-    f.text:SetWordWrap(true)
-    S.set(f.text, "May ClassCoach record what it sees and decides in your fights (your spells, their timers, your mana, its advice) on this computer? "
-      .. "It stays here unless you export it or share the file. Player names are never recorded. You can change your mind with /coach trace consent.")
-    f.yes = S.button(f, "Yes, record", 150)
-    f.yes:SetPoint("BOTTOMLEFT", 16, 14)
-    f.no = S.button(f, "No", 150)
-    f.no:SetPoint("BOTTOMRIGHT", -16, 14)
-    f.yes:SetScript("OnClick", S.guard(function() f:Hide(); Trace.answer(true) end))
-    f.no:SetScript("OnClick", S.guard(function() f:Hide(); Trace.answer(false) end))
-    Trace.promptFrame = f
-  end
+-- what = { title, help, text, address = where to paste it (its own line to copy), save = true for "Save to disk" }
+function Trace.window(what)
+  local S = ns.Style
+  local f = Trace.exportFrame or makeWindow()
+  Trace.exportFrame = f
+  S.set(f.title, what.title)
+  S.set(f.help, what.help)
+  f.address:SetShown(what.address ~= nil)
+  f.address.plate:SetShown(what.address ~= nil)
+  f.address.full = what.address
+  f.address:SetText(what.address or "")
+  f.save:SetShown(what.save == true)
+  f.scroll:ClearAllPoints()
+  f.scroll:SetPoint("TOPLEFT", f.help, "BOTTOMLEFT", 6, what.address and -42 or -14)
+  f.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -PAD - 6, 54)
+  f.scroll:SetVerticalScroll(0)
+  f.box.full = what.text
+  f.box:SetText(what.text)
   f:Show()
+  -- a text field with the focus takes every key: never in a fight
+  if not InCombatLockdown() then f.box:SetFocus(); f.box:HighlightText() end
   return f
-end
-
-function Trace.answer(yes)
-  store().settings.consent = yes == true
-  if yes then
-    say("Thank you! ClassCoach now records a debug trace on this computer. /coach trace shows it.")
-    Trace.start(Trace.info)
-  else
-    Trace.stop()
-    say("No trace is recorded. If you change your mind: /coach trace consent")
-  end
-end
-
--- At login: ask once; otherwise start recording or say it is off.
-function Trace.onLogin(info)
-  Trace.info = info
-  local c = Trace.consent()
-  if c == nil then
-    Trace.prompt()
-  elseif c == true then
-    say("A debug trace is being recorded on this computer (/coach trace).")
-    Trace.start(info)
-  else
-    say("Debug trace is off (you said no). /coach trace consent to change that.")
-  end
 end
 
 function Trace.export(all)
-  local f = Trace.exportFrame
-  if not f then
-    local S, C = ns.Style, ns.Style.COLORS
-    f = panel("ClassCoachTraceExport", 560, 380)
-    S.set(f.title, "ClassCoach trace")
-    f.help = S.text(f, "body", 11, C.muted)
-    f.help:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
-    f.help:SetWidth(528)
-    f.help:SetWordWrap(true)
-    S.set(f.help, "Ctrl+A, then Ctrl+C to copy, and paste it where you want it. Or press Save to disk: the game writes it into ClassCoach's saved file (it reloads your interface).")
-    f.box = CreateFrame("EditBox", nil, f)
-    f.box:SetMultiLine(true)
-    f.box:SetAutoFocus(false)
-    f.box:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
-    f.box:SetPoint("TOPLEFT", 16, -64)
-    f.box:SetPoint("BOTTOMRIGHT", -16, 50)
-    f.box:SetScript("OnEscapePressed", function(self) self:ClearFocus(); f:Hide() end)
-    f.close = S.button(f, "Close", 120)
-    f.close:SetPoint("BOTTOMRIGHT", -16, 14)
-    f.close:SetScript("OnClick", S.guard(function() f:Hide() end))
-    f.save = S.button(f, "Save to disk", 140)
-    f.save:SetPoint("RIGHT", f.close, "LEFT", -10, 0)
-    f.save:SetScript("OnClick", S.guard(function()
-      if InCombatLockdown and InCombatLockdown() then say("After the fight: saving reloads your interface.") return end
-      if C_UI and C_UI.Reload then C_UI.Reload() end
-    end))
-    Trace.exportFrame = f
-  end
-  f.box:SetText(Trace.text(all))
-  f:Show()
-  f.box:SetFocus()
-  f.box:HighlightText()
-  return f
+  return Trace.window({ title = "ClassCoach trace", save = true, text = Trace.text(all),
+    help = "Press Ctrl+C to copy it, and paste it where you want it. Or press Save to disk: the game then writes it into ClassCoach's saved file (this reloads your interface)." })
 end
 
 -- /coach trace [status | consent | export [all] | clear]
@@ -275,7 +293,8 @@ function Trace.command(arg)
   local what, rest = (arg or ""):match("^(%S*)%s*(.-)$")
   what = (what or ""):lower()
   if what == "consent" then
-    Trace.prompt()
+    ns.Window.show("share")
+    ns.Window.scrollBy(9999)   -- its switch is at the foot of the page
   elseif what == "export" then
     Trace.export(rest == "all")
   elseif what == "clear" then
@@ -285,6 +304,6 @@ function Trace.command(arg)
     say(Trace.status())
     print("  /coach trace export - show it, to copy; Save to disk writes it into ClassCoach's saved file")
     print("  /coach trace export all - every kept session;  /coach trace clear - forget them")
-    print("  /coach trace consent - change your answer")
+    print("  /coach trace consent - switch it on or off")
   end
 end

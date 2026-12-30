@@ -5,11 +5,13 @@
 -- racial is in your spellbook only when it is yours.
 --
 -- WoW Forever's own racials, from Icy Veins' Forever database
--- (db.icy-veins.com/wow-forever/spells/racial/, read 30 November 2026). Forever
--- has nine races: Human, Dwarf, Night Elf, Gnome, Skyborne, Orc, Undead,
--- Tauren and Troll. Passive racials (Touch of the Grave, Wind Blessed, The
--- Human Spirit, Plainsrunning, ...) need no button and are left out, and so is
--- Perception (Human: stealth detection only).
+-- (db.icy-veins.com/wow-forever/spells/racial/) and Warcraft Tavern's page per
+-- race, read again 27 December 2026; the times and amounts are the client's own
+-- (its spell tables, same day). Forever has nine races: Human, Dwarf, Night Elf,
+-- Gnome, Skyborne, Orc, Undead, Tauren and Troll. Passive racials (Touch of the
+-- Grave, Wind Blessed, The Human Spirit, Plainsrunning, ...) need no button and are
+-- left out, and so are Perception (Human: stealth detection only) and Cultivation
+-- (Tauren: doubles a herb you stand at, every 15 minutes).
 local _, ns = ...
 
 -- Cooldowns of the fight racials, in seconds (for counting them in a fight).
@@ -30,16 +32,16 @@ ns.Racials = {
     "Escape Artist",     -- Gnome: breaks slows and roots (2 min)
     "Stoneform",         -- Dwarf: removes bleeds, poisons and diseases, 10% less physical damage for 8 s (3 min)
     "Shatter Curse",     -- Orc: removes curses and banes, 5% less magic damage for 8 s (3 min)
-    "War Stomp",         -- Tauren: stuns up to 5 enemies near you for 2 s (30 s)
-    "Shadowmeld",        -- Night Elf: hide while standing still
+    "War Stomp",         -- Tauren: stuns up to 5 enemies near you for 2 s (90 s)
+    "Shadowmeld",        -- Night Elf: hide while standing still, and lower threat in a fight
   },
   -- between fights: rest and travel
   prep = {
     "Rapid Regeneration", -- Troll: half your health back over 6 s, out of a fight (3 min)
     "Cannibalize",       -- Undead: health and mana back from a corpse (2 min)
-    "Read Leyline",      -- Skyborne: 50% faster health and mana regen for 15 s near a leyline (2 min)
-    "Skysight",          -- Skyborne: faster movement from an elemental convergence (2 min)
-    "Walk on Air",       -- Skyborne: glide down for 10 s (30 s)
+    "Read Leyline",      -- Skyborne of the Alliance: 50% faster health and mana regen for 15 s, anywhere (2 min)
+    "Skysight",          -- Skyborne of the Horde: 15% faster on foot and mounted for 30 s, anywhere (2 min)
+    "Walk on Air",       -- Skyborne: glide down for 10 s (90 s)
     "Find Treasure",     -- Dwarf: treasure on the minimap
   },
 }

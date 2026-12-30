@@ -1,13 +1,13 @@
--- Start-up, events, the update loop and the /coach commands.
+-- Start-up, events and the update loop. The bars, the demo and /coach are in Game/.
 -- This file glues the game (API) to the engine and the panel.
 local ADDON, ns = ...
 local API, Mana, Tracker, Engine, Profiles = ns.API, ns.Mana, ns.Tracker, ns.Engine, ns.Profiles
 
--- Every option and its default lives in UI/Options.lua (the settings screen).
+-- Every option and its default lives in UI/Options.lua.
 local KILL_SAMPLES = 5   -- fights needed before the "enemy nearly dead" guess is used
 local KILL_KEEP = 7      -- the usual kill time is the middle one of your last this many
 
-local C = { dropped = {} }   -- runtime state
+local C = { totemTimes = {} }   -- runtime state
 ns.C = C
 
 local function say(text) print("|cff8fc7ffClassCoach:|r " .. text) end
@@ -53,13 +53,29 @@ ns.safely = safely
 -- Profile and spell scanning
 ---------------------------------------------------------------------------
 
+local buildsFor   -- below, with the talents
+
 local function chooseProfile()
   local class = API.classToken() or "ANY"
+  C.class = class
   local choice = ClassCoachCharDB.specChoice
   C.specSeen = choice
-  local profile, why = Profiles.choose(class, API.talentPoints(), choice ~= "auto" and choice or nil)
+  local have = API.talents()
+  for _, t in ipairs(have and have.list or {}) do t.rank = t.bought end   -- not a point you clicked and may undo
+  -- After a respec every spec ties, and the old one would win it at the moment you pick your new points.
+  if have and have.spent == 0 then ClassCoachCharDB.specUsed = nil end
+  local profile, why = Profiles.choose(class, choice ~= "auto" and choice or nil,
+    have and function(p) return Engine.pointsOutside(buildsFor(p), have) end, ClassCoachCharDB.specUsed)
   if profile ~= C.profile then C.manaLevel = nil end
-  C.profile, C.profileWhy, C.class = profile, why, class
+  C.profile, C.profileWhy = profile, why
+  C.weaponSpells = {}   -- the spells of the choices about your weapons
+  for _, family in ipairs(profile.choices) do
+    if family.kind == "weapon" or family.kind == "offhand" then
+      for _, key in ipairs(family.of) do C.weaponSpells[key] = true end
+    end
+  end
+  C.talentsUnread = have == nil and #Profiles.forClass(class) > 1
+  if why == "talents" then ClassCoachCharDB.specUsed = profile.spec end
 end
 
 -- Shows each spell with the picture the game shows for it (see API.iconFor).
@@ -70,7 +86,7 @@ local function refreshIcons()
 end
 
 local function rescan()
-  if API.inCombat() then C.rescanDue = true return end
+  if API.inCombat() and C.spells then C.rescanDue = true return end   -- the first scan only reads: also after a /reload in a fight
   C.rescanDue = false
   local profile = C.profile
   local book = API.scanSpellbook()
@@ -79,7 +95,7 @@ local function rescan()
     for _, id in ipairs(spec.ids or {}) do idToKey[id] = key end
     local sp = API.resolveSpell(spec, book)
     if sp then
-      if spec.debuff then sp.duration = API.dotDuration(sp.id) or spec.debuff end
+      if type(spec.debuff) == "number" then sp.duration = API.dotDuration(sp.id) or spec.debuff end
       spells[key] = sp
       idToKey[sp.id] = key
       idToKey[sp.lowest] = key
@@ -99,13 +115,21 @@ local function rescan()
   end
   table.sort(probes, function(a, b) return a.cost < b.cost end)
   C.spells, C.idToKey, C.costById, C.probes, C.book = spells, idToKey, costById, probes, book
+  C.totemTimes = {}   -- the longest a totem of each element stands, of those you know
+  for key in pairs(spells) do
+    local meta = profile.spells[key]
+    if meta.totem and meta.totem ~= "all" then C.totemTimes[meta.totem] = math.max(C.totemTimes[meta.totem] or 0, meta.lasts or 60) end
+  end
   C.keys = API.scanKeys()
   C.slots = API.barSlots or {}
   C.lendMacroKeys()   -- also when the macros are not rewritten now (automatic updates off, or just done)
   refreshIcons()
   safely("talents", C.refreshTalents)
   C.talentsStale = false
-  C.hasWand = API.equipped(18)
+  local main, twoHand = API.weapon(16)
+  local off, ranged = API.weapon(17), API.weapon(18)
+  C.weapons = { mainHand = main, twoHand = twoHand, offHand = off == "shield" and off or off and "weapon", offHandType = off, ranged = ranged }
+  C.hasWand = ranged == "wand" or ranged == nil and API.equipped(18)
   -- The weapon's own speed: the slowest reading for this weapon. A haste buff (a Paladin's
   -- Seal of the Crusader: 40% faster) only makes a reading faster, never slower.
   local speed, weapon = API.weaponSpeed()
@@ -115,6 +139,7 @@ local function rescan()
   end
   C.usesMana = API.usesMana()
   C.syncMacros(true)
+  if C.entered then C.inWorld = true end   -- from here on C.keys is what your buttons really hold (see tick)
   C.barPending = true   -- newly learned spells may want their place on your bars (see tick)
 end
 
@@ -152,33 +177,30 @@ local function rescanSoon(keysOnly)
   rescanQueued = queued and now or nil
 end
 local function rescanKeysSoon() rescanSoon(true) end
+C.chooseProfile, C.rescanSoon, C.rescanKeysSoon = chooseProfile, rescanSoon, rescanKeysSoon
 
 ---------------------------------------------------------------------------
 -- Talents: the build you follow and where you are in it
 ---------------------------------------------------------------------------
 
--- The builds this character can follow: the profile's own list first, then the
--- guide links the profile names. Read once per profile.
-local function buildsFor(profile)
-  if C.buildList and C.buildListFor == profile then return C.buildList end
+-- The builds of a profile, read once. The first is the one a new character follows.
+local buildLists = {}
+function buildsFor(profile)
+  if buildLists[profile] then return buildLists[profile] end
   local list = {}
-  if profile.talents and #profile.talents > 0 then
-    list[#list + 1] = { name = profile.talentsName or (profile.spec .. " leveling"), order = Engine.talentOrder(profile.talents) }
-  end
-  for _, b in ipairs(profile.builds or {}) do
-    local order, problem = Engine.decodeBuild(b.link, C.class, ns.TalentLinks)
+  for _, b in ipairs(profile.builds) do
+    local order, problem
+    if b.points then order = Engine.talentOrder(b.points)
+    else order, problem = Engine.decodeBuild(b.link, profile.class, ns.TalentLinks) end
     if order then
-      -- a build marked `first` goes before the profile's own: it is the default
-      table.insert(list, b.first and 1 or #list + 1, { name = b.name, link = b.link, order = order })
+      list[#list + 1] = { name = b.name, link = b.link, order = order }
     else
       log("build %s: %s", tostring(b.name), tostring(problem))
     end
   end
-  C.buildList, C.buildListFor = list, profile
+  buildLists[profile] = list
   return list
 end
-C.buildsFor = buildsFor
-
 -- The build from a link you pasted with /coach build <link>, or nil.
 local function customBuild()
   local link = ClassCoachCharDB.buildLink
@@ -190,12 +212,15 @@ local function customBuild()
   return C.customBuild
 end
 
+C.buildsFor, C.pastedBuild = buildsFor, customBuild
+
 -- Reads your talents and works out the next point of your build. Cheap enough
 -- to run while the talent window is open; otherwise it runs when talents change.
 function C.refreshTalents()
   local profile = C.profile
   if not profile then return end
   local have = API.talents()
+  C.talents = have
   local build, how = Engine.pickBuild(buildsFor(profile), customBuild(), have, ClassCoachCharDB.build)
   if not build then C.talentState = nil return end
   local unspent = API.unspentTalents()
@@ -214,11 +239,13 @@ local function currentTarget()
   if t.exists then
     if not C.targetKey then
       C.targetKey, C.targetMode = API.targetKey()
-      C.targetKind = nil   -- a new enemy
+      C.targetKind, C.targetName, C.targetLevel = nil, nil, nil   -- a new enemy
     end
     t.key = C.targetKey
     -- the enemy's type (Undead, Demon...) may be hidden in a fight: keep what was read before it
     if t.kind then C.targetKind = t.kind else t.kind = C.targetKind end
+    -- The same for who it is, for the report. Never a player: his name is not ours to keep.
+    if t.hostile and not t.player then C.targetName, C.targetLevel = t.name or C.targetName, t.level or C.targetLevel end
   end
   return t
 end
@@ -251,19 +278,37 @@ function C.lendMacroKeys()
     local name = type(k) == "string" and k:match("^macro:(.+)$")
     if name then onBars[name] = true end
   end
+  local macros = {}
   for name in pairs(onBars) do
     local body = API.macroBody(name) or (C.macroBodies and C.macroBodies[name])
     local key = C.keys and C.keys["macro:" .. name]
     local slot = C.slots and C.slots["macro:" .. name]
     if body and (key or slot) then
-      local casts = Engine.macroCasts(body)
-      -- kept per scan of the keys, so /coach bar still gives a spell with a lent key its own button
-      if C.lentFor ~= C.keys then C.lent, C.lentFor = {}, C.keys end
-      for _, sp in pairs(C.spells or {}) do
-        if casts[sp.name] then
-          if key and C.keys[sp.name] == nil then C.keys[sp.name], C.lent[sp.name] = key, true end
-          if slot and C.slots[sp.name] == nil then C.slots[sp.name] = slot end
-        end
+      macros[#macros + 1] = { name = name, key = key, slot = slot, casts = Engine.macroCasts(body),
+        tip = body:match("#showtooltip[ \t]+([^\r\n]+)"), mouse = body:find("mouseover", 1, true) ~= nil }
+    end
+  end
+  -- kept per scan of the keys, so /coach bar still gives a spell with a lent key its own button
+  if #macros > 0 and C.lentFor ~= C.keys then C.lent, C.lentFor = {}, C.keys end
+  for _, sp in pairs(C.spells or {}) do
+    -- More than one macro may cast it. The key of the plainest: a Paladin's pull was lit on the taunt,
+    -- which goes to the enemy under the mouse first.
+    local function costs(m)
+      return (m.casts[sp.name] == 1 and 4 or 0) + (m.mouse and 2 or 0) + (m.tip == sp.name and 0 or 1), tonumber(m.slot) or math.huge
+    end
+    table.sort(macros, function(a, b)
+      local x, atX = costs(a)
+      local y, atY = costs(b)
+      if x ~= y then return x < y end
+      if atX ~= atY then return atX < atY end
+      return a.name < b.name
+    end)
+    for _, m in ipairs(macros) do
+      local how = m.casts[sp.name]
+      -- a macro at rank 1 is the button for a step at rank 1 (Engine.step), and for the spell itself the last choice
+      for _, as in ipairs(how == 1 and { sp.name .. "(Rank 1)", sp.name } or how and { sp.name } or {}) do
+        if m.key and C.keys[as] == nil then C.keys[as], C.lent[as] = m.key, true end
+        if m.slot and C.slots[as] == nil then C.slots[as] = m.slot end
       end
     end
   end
@@ -271,7 +316,7 @@ end
 
 -- The fight plan as one line ("Bane of Agony>Corruption>Shoot>..."), to notice when it changes.
 local function planLine(s)
-  local names = {}
+  local names = { Engine.pullsHere(C.profile, s) and "alone" or "group" }   -- the key waits for the fight in a group
   for _, st in ipairs(Engine.timeline(C.profile, s)) do names[#names + 1] = st.key end
   return table.concat(names, ">")
 end
@@ -287,7 +332,10 @@ local autoEdits, autoEditsSince = 0, 0
 function C.syncMacros(onlyExisting)
   local s = C.lastState
   if not s or API.inCombat() then return {} end
-  if onlyExisting and (ClassCoachDB.autoMacros == false or C.macrosPaused) then return {} end
+  if onlyExisting and (ClassCoachDB.autoMacros == false or C.macrosPaused) then
+    C.loadPlan(s)   -- the setting is about macros: the smart key stayed dead after a login with it off
+    return {}
+  end
   local now = GetTime()
   if onlyExisting then
     if C.macrosAt and now - C.macrosAt < (C.macroGap or 1.5) then return {} end   -- just done
@@ -302,7 +350,7 @@ function C.syncMacros(onlyExisting)
     -- addon calls no DeleteMacro (not in NEEDS), and a deleted macro empties its button.
     local result = API.saveMacro(m.name, m.body, onlyExisting or m.keepOnly)
     if not (m.keepOnly and result == nil) then
-      results[#results + 1] = { name = m.name, result = result, about = m.about, smart = m.smart }
+      results[#results + 1] = { name = m.name, result = result, about = m.about }
     end
     if result == "created" or result == "updated" or result == "same" then C.macroBodies[m.name] = m.body end
     if onlyExisting and result == "updated" then
@@ -315,9 +363,22 @@ function C.syncMacros(onlyExisting)
     end
   end
   C.lendMacroKeys()
-  C.syncSmart()
-  if s then C.planSeen, C.planNext = planLine(s), nil end   -- what the key now holds
+  C.loadPlan(s)
   return results
+end
+
+-- Loads the smart key and notes which plan it holds. Nothing is noted when that failed or there is
+-- no key yet: tick then tries again, and a key bound in the game's own menu comes to life too.
+-- Not while your pull is on its way: loaded anew the key is back at its first step, and the fight that
+-- begins now locks it there. (A Hunter's key went back to the mark during his Sniper Shot.)
+local PULL_KEEPS = 60
+local function pulling(s)
+  local t = s.target
+  return s.casting ~= nil or t.exists and not t.dead and #C.tracker:recent(t.key, 1, s.now, PULL_KEEPS) > 0
+end
+function C.loadPlan(s)
+  if ns.Smart.signature and pulling(s) then C.planSeen = nil return end
+  C.planSeen, C.planNext = C.syncSmart() and planLine(s) or nil, nil
 end
 
 -- Loads the coach's current pull plan into the smart key (out of combat only).
@@ -327,337 +388,24 @@ function C.syncSmart()
   -- The secure button is only made once you use it: a key bound to it, or /coach smart.
   if not ns.Smart.button and not C.smartWanted and not ns.Smart.status().keys.next then return false end
   if not ns.Smart.create() then return false end
-  local built, gate = Engine.smartSteps(C.profile, s, { macro = API.macroExists, shoot = API.shootText() })
-  return ns.Smart.load(built, gate)
-end
-
--- What the coach would put on your three bars right now.
-function C.barPlan(s)
-  local supplies = s.journey and s.journey.supplies
-  return Engine.bars(C.profile, s, {
-    macro = API.macroExists,
-    book = function(name) local entry = C.book and C.book[name]; return entry and entry.ids[#entry.ids] or nil end,
-    item = function(kind) return supplies and supplies.best[kind] end,
-  }, ClassCoachDB.barFixed)
-end
-
-local function sameAction(a, b)
-  return a ~= nil and b ~= nil and ((a.spell ~= nil and a.spell == b.spell) or (a.macro ~= nil and a.macro == b.macro) or (a.item ~= nil and a.item == b.item))
-end
-
--- Lays out the profile's suggested bars: the fight on your main bar, reactions
--- on Action Bar 2, preparation on Action Bar 3. mode:
---   nil        fill only empty buttons; a taken spot sends the entry to the
---              next free button of the same bar, so nothing you use moves,
---              and a full bar to the first free button of another shown coach bar
---   "replace"  put every entry on its own button, overwriting what is there,
---              and take away the copy it leaves on another button of that bar
---   "preview"  only say what would go where
-local BAR_OF = { fight = 1, react = 2, prep = 3 }
-local BAR_TITLE = { fight = "Fight", react = "React", prep = "Prepare" }
-local autoBarRuns, autoBarSince = 0, 0
-function C.setupBar(mode, quiet)
-  if quiet then
-    -- the automatic pass: at most three a minute, then it stops for the session
-    local now = GetTime()
-    if C.barPaused then return 0 end
-    if now - autoBarSince > 60 then autoBarRuns, autoBarSince = 0, now end
-    autoBarRuns = autoBarRuns + 1
-    if autoBarRuns > 3 then
-      C.barPaused = true
-      log("the action bars were being filled too often: automatic filling paused until /reload")
-      return 0
-    end
-  end
-  local s = C.lastState
-  local report = quiet and function() end or say
-  if not (C.profile.bars or C.profile.bar) then report("No bar layout for " .. C.profile.spec .. " yet.") return end
-  if not s then report("Still loading: try again in a moment.") return end
-  if API.inCombat() then report("The action bars can only be changed out of combat.") return end
-  if mode ~= "preview" and not quiet then C.syncMacros(false) end   -- the layout uses the CC macros
-  local supplies = s.journey and s.journey.supplies
-  local fixed = ClassCoachDB.barFixed
-  -- The button of an item entry that may be refreshed: one on this bar holding
-  -- a weaker item of the same kind (old water, a smaller bandage), or the
-  -- entry's own button when what is on it is used up.
-  local function weaker(info, e)
-    if not e.item then return nil end
-    for i = 1, 12 do
-      local old = API.slotItem(info.first + i - 1)
-      if old and old ~= e.item and supplies and supplies.kindOf[old] == e.kindOfItem then return i end
-    end
-  end
-  local function stale(info, e)
-    if not e.item then return nil end
-    local button = weaker(info, e)
-    if button then return button end
-    if not e.index then return nil end
-    local old = API.slotItem(info.first + e.index - 1)
-    return old and old ~= e.item and API.itemCount(old) == 0 and e.index or nil
-  end
-  local plan = C.barPlan(s)
-  local total, off, unsorted = 0, {}, false
-  local shown, results, homeless, filled = {}, {}, {}, {}
-  local function put(info, e, button, list)
-    if not API.placeAction(info.first + button - 1, e) then return false end
-    filled[info.first + button - 1] = true
-    list[#list + 1] = ("%d %s"):format(button, e.label)
-    unsorted = unsorted or button ~= e.index
-    return true
-  end
-  local function firstFree(info)
-    for i = 1, 12 do
-      if API.slotEmpty(info.first + i - 1) then return i end
-    end
-  end
-  for _, group in ipairs(Engine.BAR_GROUPS) do
-    local entries, bar = plan[group], BAR_OF[group]
-    local info = API.barInfo(bar)
-    shown[group] = API.barShown(bar) ~= false
-    if #entries > 0 and not shown[group] then
-      off[#off + 1] = ("%s (%d buttons for %s)"):format(info.name, #entries, BAR_TITLE[group]:lower())
-    elseif #entries > 0 then
-      local r = { info = info, placed = {}, moved = {}, already = {}, full = {}, spilled = {} }
-      results[group], homeless[group] = r, {}
-      if mode == "preview" then
-        for _, e in ipairs(entries) do
-          if e.index then r.placed[#r.placed + 1] = ("%d %s"):format(e.index, e.label) else r.full[#r.full + 1] = e.label end
-        end
-      else
-        local waiting = {}
-        for _, e in ipairs(entries) do
-          local keyName = e.item and ("item:" .. e.item) or e.macro and ("macro:" .. e.macro) or e.label
-          local onBar = C.keys and C.keys[keyName] ~= nil and not (C.lentFor == C.keys and C.lent[keyName])
-          if mode == "replace" and e.index then
-            put(info, e, e.index, r.placed)
-          elseif onBar then
-            r.already[#r.already + 1] = e.label
-          else
-            -- with fixed buttons an entry goes to its own button when that is free
-            local button = stale(info, e) or (fixed and e.index and API.slotEmpty(info.first + e.index - 1) and e.index)
-            if button then put(info, e, button, r.placed) else waiting[#waiting + 1] = e end
-          end
-        end
-        -- the rest, in the layout's order: the first free button of the bar, so
-        -- a gap is filled first and nothing you already use has to move
-        for _, e in ipairs(waiting) do
-          local free = firstFree(info)
-          if not (free and put(info, e, free, fixed and r.moved or r.placed)) then homeless[group][#homeless[group] + 1] = e end
-        end
-        if mode == "replace" then
-          -- an entry that came from another button of this bar would now be on it twice;
-          -- a button this run filled (an entry past the twelfth has no own button) stays
-          local own = {}
-          for _, e in ipairs(entries) do if e.index then own[e.index] = true end end
-          for i = 1, 12 do
-            local had = not own[i] and not filled[info.first + i - 1] and API.slotContent(info.first + i - 1)
-            for _, e in ipairs(had and entries or {}) do
-              if sameAction(had, e) then API.clearAction(info.first + i - 1) break end
-            end
-          end
-        end
-      end
-    end
-  end
-  -- Only after every bar has its own entries: a spell with no room on its own bar
-  -- takes a free button on another coach bar (fight, react, prep order) rather
-  -- than not being on any bar. The key then means a different kind of thing,
-  -- which is the lesser harm; /coach bar reset sorts it out. Replace mode keeps
-  -- its own bars exact and does not spill.
-  for _, group in ipairs(Engine.BAR_GROUPS) do
-    local r = results[group]
-    for _, e in ipairs(homeless[group] or {}) do
-      local done = false
-      if mode == nil then
-        for _, other in ipairs(Engine.BAR_GROUPS) do
-          local info = API.barInfo(BAR_OF[other])
-          -- an item that spilled before is upgraded where it is, or each upgrade
-          -- would take one more button
-          local free = other ~= group and shown[other] and (weaker(info, e) or firstFree(info))
-          if free and API.placeAction(info.first + free - 1, e) then
-            r.spilled[info.name] = r.spilled[info.name] or {}
-            table.insert(r.spilled[info.name], e.label)
-            unsorted, done = true, true
-            break
-          end
-        end
-      end
-      if not done then r.full[#r.full + 1] = e.label end
-    end
-  end
-  for _, group in ipairs(Engine.BAR_GROUPS) do
-    local r = results[group]
-    if r then
-      local spilled = 0
-      local parts = {}
-      if #r.placed > 0 then parts[#parts + 1] = table.concat(r.placed, ", ") end
-      if #r.moved > 0 then parts[#parts + 1] = "moved to a free button: " .. table.concat(r.moved, ", ") end
-      for _, other in ipairs(Engine.BAR_GROUPS) do
-        local name = API.barInfo(BAR_OF[other]).name
-        local labels = r.spilled[name]
-        if labels then
-          spilled = spilled + #labels
-          parts[#parts + 1] = ("moved to a free button on %s: %s"):format(name, table.concat(labels, ", "))
-        end
-      end
-      if #r.already > 0 then parts[#parts + 1] = "already on your bars: " .. table.concat(r.already, ", ") end
-      if #r.full > 0 then parts[#parts + 1] = "no room for: " .. table.concat(r.full, ", ") end
-      if mode ~= "preview" then total = total + #r.placed + #r.moved + spilled end
-      if #parts > 0 then report(("%s, %s: %s."):format(BAR_TITLE[group], r.info.name, table.concat(parts, "; "))) end
-      -- the automatic fill is silent in chat, but what it left out must be findable (/coach errors)
-      if quiet and #r.full > 0 then log("automatic bar fill: %s, %s: no room for %s", BAR_TITLE[group], r.info.name, table.concat(r.full, ", ")) end
-    end
-  end
-  if #off > 0 then
-    report("Switched off: " .. table.concat(off, "; ") .. ". Turn it on in Esc > Options > Action Bars, then run /coach bar again.")
-    if quiet then log("automatic bar fill: switched off, so left out: %s", table.concat(off, "; ")) end
-  end
-  if mode == "preview" then report("That is the plan. /coach bar fills empty buttons; /coach bar reset makes your bars exactly this.")
-  elseif total == 0 and #off == 0 then report("Your bars already have everything.")
-  elseif unsorted then report("Nothing you already use was moved, so the order is not the coach's. /coach bar reset sorts all three bars.") end
-  if mode ~= "preview" and total > 0 then rescanKeysSoon() end
-  return total
-end
-
--- /coach bar reset: makes the three bars exactly the coach's layout: what you
--- can use right now, side by side from button 1 (or each on its fixed button,
--- with the "fixed buttons" setting). Every other button of those bars is emptied. What the bars
--- held before is remembered, so /coach bar undo puts it back. Nothing is lost
--- for good either way: a spell stays in your spellbook, a macro in /macro, an
--- item in your bags.
-function C.resetBars()
-  local s = C.lastState
-  if not (C.profile.bars or C.profile.bar) then say("No bar layout for " .. C.profile.spec .. " yet.") return false end
-  if not s then say("Still loading: try again in a moment.") return false end
-  if API.inCombat() then say("The action bars can only be changed out of combat.") return false end
-  C.syncMacros(false)   -- the layout uses the CC macros
-  local plan = C.barPlan(s)
-  local backup = { slots = {} }
-  local off, lost, failed = {}, 0, {}
-  for _, group in ipairs(Engine.BAR_GROUPS) do
-    local entries, bar = plan[group], BAR_OF[group]
-    local info = API.barInfo(bar)
-    if #entries > 0 and API.barShown(bar) == false then
-      off[#off + 1] = info.name
-    elseif #entries > 0 then
-      local wanted = {}
-      for _, e in ipairs(entries) do
-        if e.index then wanted[e.index] = e else failed[#failed + 1] = e.label end
-      end
-      local set, kept, cleared = 0, 0, 0
-      for i = 1, 12 do
-        local slot = info.first + i - 1
-        local had = API.slotContent(slot)
-        backup.slots[slot] = had or false
-        local e = wanted[i]
-        if e and sameAction(had, e) then
-          kept = kept + 1
-        elseif e then
-          if had and had.other then lost = lost + 1 end
-          if API.placeAction(slot, e) then set = set + 1 else failed[#failed + 1] = e.label end
-        elseif had then
-          if had.other then lost = lost + 1 end
-          if API.clearAction(slot) then cleared = cleared + 1 end
-        end
-      end
-      say(("%s, %s: %d set, %d already right, %d emptied."):format(BAR_TITLE[group], info.name, set, kept, cleared))
-    end
-  end
-  if next(backup.slots) then ClassCoachCharDB.barBackup = backup end
-  if #failed > 0 then say("Could not be placed: " .. table.concat(failed, ", ") .. ".") end
-  if #off > 0 then say("Switched off, so left alone: " .. table.concat(off, ", ") .. ". Turn it on in Esc > Options > Action Bars, then run this again.") end
-  if lost > 0 then
-    say(("%d button%s held something undo cannot put back (for example a mount): drag %s onto a bar again yourself."):format(lost,
-      lost == 1 and "" or "s", lost == 1 and "it" or "those"))
-  end
-  say("Your bars are now the coach's layout. Changed your mind? /coach bar undo puts back what was there.")
-  rescanKeysSoon()
+  local built = Engine.smartSteps(C.profile, s, { shoot = API.shootText() })
+  if not ns.Smart.load(built) then return false end
+  C.smartWaits = built.waits
   return true
-end
-
-function C.undoBars()
-  local backup = ClassCoachCharDB.barBackup
-  if type(backup) ~= "table" or type(backup.slots) ~= "table" or not next(backup.slots) then say("There is no bar reset to undo.") return false end
-  if API.inCombat() then say("The action bars can only be changed out of combat.") return false end
-  local restored, failed = 0, 0
-  for slot, had in pairs(backup.slots) do
-    if type(slot) == "number" and slot >= 1 and slot <= 180 then
-      local now = API.slotContent(slot)
-      if had == false then
-        if now and API.clearAction(slot) then restored = restored + 1 end
-      elseif type(had) == "table" and not had.other and not sameAction(now, had) then
-        if API.placeAction(slot, had) then restored = restored + 1 else failed = failed + 1 end
-      end
-    end
-  end
-  ClassCoachCharDB.barBackup = nil
-  say(("Put back: %d button%s as before the reset.%s"):format(restored, restored == 1 and "" or "s",
-    failed > 0 and (" %d could not be put back (a deleted macro, or an item you no longer carry)."):format(failed) or ""))
-  rescanKeysSoon()
-  return true
-end
-
----------------------------------------------------------------------------
--- The game's action bars: watched, never touched
----------------------------------------------------------------------------
--- ClassCoach does not hide, move or resize the game's bars. When they vanish
--- anyway (another addon, or the game blocking its own interface after an
--- addon interfered), this notices the moment, keeps what it could see, and
--- says so once, with what the game blamed.
-local function barLines(state)
-  local lines = {}
-  for _, b in ipairs(state.bars) do
-    lines[#lines + 1] = ("%s: %s"):format(b.name, not b.there and "not found on this client" or b.visible and "on screen" or ("NOT on screen: " .. b.why))
-  end
-  lines[#lines + 1] = ("in combat %s; main bar page %s; special bar: %s"):format(tostring(state.combat), tostring(state.page),
-    #state.flags > 0 and table.concat(state.flags, ", ") or "none")
-  local blocked = C.blocked or {}
-  lines[#lines + 1] = "the game blocked: " .. (#blocked > 0 and table.concat(blocked, "; ") or "nothing this session")
-  return lines
-end
-
-function C.watchBars(now)
-  if now < (C.nextBarLook or 0) then return end
-  C.nextBarLook = now + 1
-  if API.plain(API.try(UIParent.IsShown, UIParent)) == false then return end   -- you hid the whole interface yourself (Alt+Z)
-  local state = API.barState()
-  local main = state.bars[1]
-  if not main.there then return end
-  if main.visible then
-    C.barsSeen = true
-    if C.barsGone then
-      C.barsGone = nil
-      log("action bars back on screen")
-    end
-  elseif C.barsSeen and not C.barsGone and #state.flags == 0 then
-    -- they were there and now are not, and the game shows no special bar (vehicle and the like) in their place
-    C.barsGone = state
-    C.barsLost = (C.barsLost or 0) + 1
-    for _, line in ipairs(barLines(state)) do log("bars gone: %s", line) end
-    if not C.barsSaid then
-      C.barsSaid = true
-      local blamed = C.blocked and C.blocked[#C.blocked]
-      say(("Your action bars left the screen (%s). ClassCoach did not do that: it never hides or moves them. %s /reload brings them back. Type /coach bars and send me the lines."):format(
-        main.why, blamed and ("The game last blocked: " .. blamed .. ".") or "The game has not blamed any addon yet."))
-    end
-  end
 end
 
 ---------------------------------------------------------------------------
 -- Mana
 ---------------------------------------------------------------------------
 
-local RANK = { low = 1, medium = 2, high = 3 }   -- mana levels in order
-
 -- Exact when the game lets us read it; otherwise ClassCoach's own count (Core/Mana.lua).
 -- Returns a percentage (or nil) and whether it is exact.
 local DRINKS = { ["Drink"] = true, ["Refreshment"] = true, ["Food & Drink"] = true }
-local function readMana(now, inCombat)
+local function readMana(now, inCombat, channelling)
   local L = C.ledger
   local cur, max = API.mana()
   if max then C.manaMax = max end
   if cur and C.manaMax and C.manaMax > 0 then
-    C.lastMana = cur
     Mana.set(L, now, cur, C.manaMax)
     return math.max(0, math.min(100, cur / C.manaMax * 100)), true
   end
@@ -668,17 +416,24 @@ local function readMana(now, inCombat)
   end
   if C.manaAt and now - C.manaAt < 0.25 then return C.manaPct, false end
   C.manaAt = now
-  L.max = L.max or C.manaMax
-  local idle, casting = API.powerRegen()
-  local drinking = false
-  if not inCombat and C.buffs then
-    for name in pairs(DRINKS) do if C.buffs[name] then drinking = true end end
+  L.max = C.manaMax or L.max
+  local drink
+  for name in pairs(not inCombat and C.buffs and DRINKS or {}) do
+    local b = C.buffs[name]
+    if b then drink = API.drinkRate(b.id) or true end
   end
-  Mana.tick(L, now, { idle = idle, casting = casting, drinking = drinking })
+  -- The game hides your regen in a fight: go on with the last rate it gave. Not one read while
+  -- you drink: it may hold the drink, and would fill the count in ten seconds of the next fight.
+  local idle, casting = API.manaRegen()
+  if idle and C.buffs and not drink then C.regen = { idle = idle, casting = casting } end
+  local known = C.regen or (not drink and { idle = idle, casting = casting }) or {}
+  Mana.tick(L, now, { idle = known.idle, casting = known.casting, drink = drink, channelling = channelling })
   local probes = {}
   for _, p in ipairs(C.probes or {}) do
-    local _, short = API.usable(p.id)
-    if short ~= nil then probes[#probes + 1] = { cost = p.cost, affordable = not short } end
+    -- "No, and not for lack of mana" (a resurrection in a fight, no reagent) says nothing about your
+    -- mana: read as "you can pay for it", it kept the count high to the end of a long fight.
+    local can, short = API.usable(p.id)
+    if short == true or can == true then probes[#probes + 1] = { cost = p.cost, affordable = short ~= true } end
   end
   Mana.fence(L, Mana.bracket(probes))
   C.manaPct = Mana.pct(L)
@@ -689,10 +444,34 @@ end
 -- The update loop
 ---------------------------------------------------------------------------
 
--- Pet presence is readable out of combat; in combat we keep what it was at the pull.
-local function petState(inCombat)
-  if inCombat then return C.petAtPull end
-  return API.hasPet()
+-- Your Legacy points, as the game says them. They change a few times in a character's life and an event says so:
+-- between those the last reading stands, for half a minute in case an event was missed. After a login the
+-- game may not have them yet; then they are asked for again sooner. Never read in a fight.
+function C.legacyNow(now)
+  local l = C.legacy
+  if API.inCombat() then return l end
+  if l and not C.legacyStale and now - C.legacyAt < (C.legacyWhole and 30 or 10) then return l end
+  l = API.legacy(ns.LegacyData)
+  C.legacyWhole = l.free ~= nil
+  for _, perk in pairs(l.perks) do if not perk.rank then C.legacyWhole = false end end
+  C.legacy, C.legacyAt, C.legacyStale = l, now, false
+  return l
+end
+
+-- Your bags, read again while the game cannot name everything in them: after a cold start of the
+-- client that comes later, and the first reading stayed ("No healing potion" with five in the bag).
+-- Not for ever: an item can stay without a name.
+local BAG_TRIES = 15
+local function readSupplies()
+  local before = C.suppliesCache
+  local sup = API.supplies(C.level or API.level(), C.knownSupplies)
+  C.suppliesCache, C.suppliesStale = sup, false
+  if not sup or sup.unnamed == 0 then
+    if before and before.unnamed > 0 then C.bagsChanged = true end   -- CC Rest and the item buttons follow
+    return
+  end
+  C.suppliesTries = (C.suppliesTries or 0) + 1
+  if C.suppliesTries < BAG_TRIES then C.suppliesStale = true else sup.unnamed = 0 end
 end
 
 -- Slow-changing things for the journey panel: read every couple of seconds, never in combat.
@@ -707,90 +486,171 @@ function C.journeyData(now)
       for _, row in ipairs(ns.JourneyData and ns.JourneyData.foods or {}) do k.foods[row[2]] = true end
       C.knownSupplies = k
     end
-    C.suppliesCache, C.suppliesStale = API.supplies(C.level or API.level(), C.knownSupplies), false
+    readSupplies()
   end
   local talents = C.talentState
   j = { at = now, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(),
     talentsSpent = talents and talents.have and talents.have.spent or nil, professions = API.professions(),
-    freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
-    atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false }
+    race = API.race(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
+    legacy = C.legacyNow(now), atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false }
   C.journey = j
   return j
 end
 
+local castKey   -- below, with the events of your casts
+
+-- The plan asks about the same spell in every step it looks ahead: the game is asked once a refresh.
+local function once(ask)
+  local answers = {}
+  return function(id)
+    local a = answers[id]
+    if not a then a = { ask(id) } answers[id] = a end
+    return a[1], a[2]
+  end
+end
+
+-- The form a spell brings, for API.form. Not stealth: that is asked for by itself, and a Rogue's
+-- sits among the forms.
+local function formOf(id)
+  local meta = C.profile.spells[castKey(id)]
+  return meta and meta.isForm ~= "stealth" and meta.isForm or nil
+end
+
+-- The player of your side you target, and your group: for the buffs you give (Core/Choices.lua).
+local function currentFriend(target, inCombat)
+  if not (target.exists and target.friend) or target.dead then return nil end
+  local who = API.person("target", not inCombat and API.aurasReadable(false))
+  if who and not who.you then who.key = target.key return who end
+end
+local function currentParty(now, inCombat)
+  if inCombat or not API.inGroup() then return nil end
+  if not C.party or now - C.partyAt > 2 then C.party, C.partyAt = API.party(), now end
+  return C.party
+end
+
+local function currentGroup(now)
+  if not API.inGroup() then C.group = nil return nil end
+  if not C.group or now - C.groupAt > 2 then C.group, C.groupAt = API.groupKinds(), now end
+  return C.group
+end
+
+-- What is on your weapons, main hand (0) and off hand (1). The game gives an enchant a number, not a
+-- spell: which spell that is, is learned from your own casts, and kept.
+C.enchants = { [0] = {}, [1] = {} }
+function C.readWeapons()
+  for hand = 0, 1 do
+    local on, id, left = API.weaponBuff(hand)
+    local was = C.enchants[hand]
+    left = tonumber(left) or 0
+    if id and was.left and (id ~= was.id or left > was.left) then C.newEnchant = { id = id, at = GetTime() } end
+    C.enchants[hand] = { on = on, id = id, left = left }
+  end
+  C.learnImbue()
+end
+-- The cast and the enchant come as two events, in an order nobody wrote down.
+function C.learnImbue()
+  local cast, new = C.imbueCast, C.newEnchant
+  if not (cast and new) or math.abs(cast.at - new.at) > 0.7 then return end
+  ClassCoachCharDB.imbues = ClassCoachCharDB.imbues or {}
+  ClassCoachCharDB.imbues[new.id] = cast.key
+  C.imbueCast, C.newEnchant = nil, nil
+end
+
 local function buildState(now)
+  local profile = C.profile
+  local casting = API.casting(now)
+  if casting then
+    casting.key = castKey(casting.id) or casting.name
+    if C.castStart and C.castStart.id == casting.id then casting.target = C.castStart.key end
+  end
   local inCombat = API.inCombat() or C.tracker.fight ~= nil
-  local manaPct, exact = readMana(now, inCombat)
-  C.manaLevel = Mana.level(manaPct, C.profile.mana, C.manaLevel)
-  -- In a fight the estimate only goes down: the ledger adds regen between casts,
-  -- and a level climbing back over a line made a dropped spell come back (the
-  -- ring went back and forth). An exact reading from the game still counts.
-  local fight = C.tracker.fight
-  if fight ~= C.fightManaFor then C.fightMana, C.fightManaFor = nil, fight end   -- a new fight starts afresh
-  if inCombat and not exact then
-    if C.fightMana and RANK[C.manaLevel] and RANK[C.fightMana] and RANK[C.manaLevel] > RANK[C.fightMana] then
-      C.manaLevel = C.fightMana
+  if not inCombat and (not C.buffsAt or now - C.buffsAt > 1 or C.aurasDirty) then
+    C.buffsAt, C.aurasDirty = now, false
+    C.buffs = API.aurasReadable(false) and API.buffs("player") or nil
+    C.readWeapons()
+    for element in pairs(API.TOTEM_SLOT) do
+      local up, left = API.totemUp(element)
+      C.tracker:setTotem(element, up, now, left, C.totemTimes[element])
     end
-    C.fightMana = C.manaLevel
-  else
-    C.fightMana = inCombat and C.manaLevel or nil
   end
-  local buffs, mainHand
-  if not inCombat then
-    if not C.buffsAt or now - C.buffsAt > 1 or C.aurasDirty then
-      C.buffsAt, C.aurasDirty = now, false
-      if API.aurasReadable(false) then
-        C.buffs, C.buffIds = API.playerBuffs()
-      else
-        C.buffs, C.buffIds = nil, nil
-      end
-      C.mainHand = API.mainHandBuff()
-      for element in pairs(API.TOTEM_SLOT) do C.tracker:setTotem(element, API.totemUp(element), now) end
-    end
-    buffs, mainHand = C.buffs, C.mainHand
-  end
-  local hasPet = petState(inCombat)
+  local manaPct, exact = readMana(now, inCombat, casting ~= nil and casting.channel == true)   -- after the buffs: a drink counts from its first second
+  local manaPad = inCombat and not exact and Mana.FIGHT_PAD or Mana.PAD
+  C.manaLevel = Mana.level(manaPct, profile.mana, C.manaLevel, manaPad)
+  local hasPet = API.hasPet()
   local demon
   if inCombat then demon = C.demonAtPull else demon = currentDemon(hasPet) end
   local kill = ClassCoachCharDB.kill
+  local target, inGroup, group = currentTarget(), API.inGroup(), currentGroup(now)
+  local enemy = target.exists and target.hostile
+  local points, targetCasting, tanking
+  if enemy then points, targetCasting, tanking = API.comboPoints(), API.targetCasting(), API.tanking() end
+  local power, maxPower, powerKind = API.power(profile.power)
+  local weapons, imbues = C.weapons or {}, ClassCoachCharDB.imbues or {}
+  local onMain, onOff = C.enchants[0], C.enchants[1]
+  local form, stealthed = API.form(formOf, profile.forms), API.stealthed()
+  local _, swapped = API.mainBar()
+  local lists = profile.bars and profile.bars.forms or {}
   return Engine.newState({
-    meta = C.profile.spells, demon = demon,
-    killTime = ClassCoachDB.smartDots ~= false and kill and kill.n >= KILL_SAMPLES and kill.avg or nil,
-    now = now, level = C.level or API.level(), inCombat = inCombat, inGroup = API.inGroup(),
-    usesMana = C.usesMana, manaPct = manaPct, manaExact = exact, manaLevel = C.manaLevel, manaMax = C.manaMax,
-    healthPct = (not inCombat) and API.healthPct() or nil, hasPet = hasPet,
-    target = currentTarget(), hasWand = C.hasWand, swingSpeed = C.swingSpeed, dropped = C.dropped,
-    inMelee = API.inMeleeRange(), buffs = buffs, mainHandBuff = mainHand,
+    meta = profile.spells, forms = profile.forms, role = profile.role, demon = demon,
+    killTime = kill and kill.n >= KILL_SAMPLES and kill.avg or nil,
+    now = now, level = C.level or API.level(), inCombat = inCombat, inGroup = inGroup,
+    -- a Druid who fights as a bear or a cat has mana, but only thinks of it between fights
+    usesMana = C.usesMana and (profile.power == "mana" or not inCombat), manaPct = manaPct, manaExact = exact, manaLevel = C.manaLevel, manaMax = C.manaMax,
+    manaPad = manaPad, manaRegen = C.regen and C.regen.idle,
+    power = power, maxPower = maxPower, powerKind = powerKind, points = points,
+    form = form, stealthed = stealthed, barForm = swapped and (stealthed and lists.stealth and "stealth" or form) or nil,
+    atVendor = C.atVendor == true, dead = API.dead(), flying = API.flying(),
+    healthPct = (not inCombat) and API.healthPct() or nil, pet = API.pet(), hasPet = hasPet,
+    casting = casting, target = target, targetCasting = targetCasting, tanking = tanking,
+    fighting = inCombat and API.enemiesFighting() or 0, friend = currentFriend(target, inCombat), party = currentParty(now, inCombat),
+    group = group, groupTank = group and group.tank,
+    hasWand = C.hasWand, mainHand = weapons.mainHand, twoHand = weapons.twoHand, offHand = weapons.offHand, offHandType = weapons.offHandType, ranged = weapons.ranged,
+    swingSpeed = C.swingSpeed, lastFight = C.tracker.last,
+    inMelee = API.inMeleeRange(), buffs = C.buffs, buffsAt = C.buffsAt, buffsNow = not inCombat, mainHandBuff = onMain.on, offHandBuff = onOff.on,
+    mainHandImbue = onMain.id and imbues[onMain.id], offHandImbue = onOff.id and imbues[onOff.id],
     keys = C.keys, spells = C.spells, bookReady = next(C.spells) ~= nil, tracker = C.tracker, fightTime = C.tracker:fightTime(now),
-    check = { ready = API.ready, usable = API.usable, repeating = API.repeating }, barPage = API.barPage(),
+    check = { ready = once(API.ready), usable = once(API.usable), inRange = API.inRange, repeating = API.repeating,
+      queued = API.queued, lit = API.lit, texture = API.texture }, barPage = API.barPage(),
     itemCount = API.itemCount, equipped = API.equipped, faction = C.faction, journey = (not inCombat) and C.journeyData(now) or nil,
-    talent = C.talentState,
+    talentState = C.talentState, talents = C.talents,
   })
 end
 
--- What the engine needs to know to talk about professions: the data, your class, and your settings.
-function C.professionOptions()
-  return { professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks, class = C.class, goal = ClassCoachDB.professionGoal,
+-- What the engine needs to know for the journey list and the professions: the data, your class, and your settings.
+function C.journeyOptions()
+  return { data = ns.JourneyData, professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks, class = C.class, faction = C.faction, goal = ClassCoachDB.professionGoal,
     first = ClassCoachCharDB.professionA, second = ClassCoachCharDB.professionB, secondary = ClassCoachDB.remindSecondary,
-    readable = API.professionsReadable }
+    readable = API.professionsReadable, legacyData = ns.LegacyData, legacyGoal = ClassCoachCharDB.legacyGoal }
 end
-function C.withOptions(options, more)
-  for k, v in pairs(more) do options[k] = v end
-  return options
+
+-- After a /reload in a fight no event says that a fight is on: start it when the game has been
+-- locked for a full second without one. (The other combat flag can stay on for a moment after
+-- a fight; starting on that one made a fight that never ended.)
+local handlers = {}
+local function unseenFight(now)
+  if C.tracker.fight or not API.locked() then C.lockedSince = nil return end
+  C.lockedSince = C.lockedSince or now
+  if now - C.lockedSince >= 1 then handlers.PLAYER_REGEN_DISABLED() end
 end
 
 local function tick()
   local now = GetTime()
-  -- the profile was changed on the settings screen
-  if C.specSeen ~= ClassCoachCharDB.specChoice then
+  unseenFight(now)
+  -- The profile was changed on the settings screen, or your talents can be read at last: after a
+  -- login that takes a while, and no event says so.
+  local look = C.talentsUnread and now >= (C.talentsLookAt or 0) and not API.inCombat()
+  if look then C.talentsLookAt = now + 2 end
+  if look or C.specSeen ~= ClassCoachCharDB.specChoice then
+    local before = C.profile
     chooseProfile()
-    rescanSoon()
+    if C.profile ~= before then rescanSoon() end
   end
   local profile = C.profile
   local s = buildState(now)
   C.lastState = s
+  if s.inCombat then C.tracker:crowd(s:enemies()) end
+  if s.target.dead and not Engine.fallenFriend(s.target) then C.tracker:enemyDied(s.target.key, now) end
   local view = {
-    title = ("%s · %s · level %d"):format(profile.spec, profile.class == "ANY" and (C.class or "") or profile.class:sub(1, 1) .. profile.class:sub(2):lower(), s.level),
     usesMana = s.usesMana, manaPct = s.manaPct, manaExact = s.manaExact, manaLevel = s.manaLevel,
     inCombat = s.inCombat,
   }
@@ -801,7 +661,10 @@ local function tick()
     safely("macros after a bag change", C.syncMacros, true)
     C.barPending = true
   end
-  if C.barPending and not s.inCombat then
+  -- The automatic fill waits for a scan made in the world: while the addon loads, the game may not
+  -- tell yet what is on your buttons, and everything would be put on them a second time. It also
+  -- waits while you drag something: that would fall off your mouse.
+  if C.barPending and not s.inCombat and not (ClassCoachDB.autoBar and (not C.inWorld or API.cursorBusy())) then
     C.barPending = false
     if ClassCoachDB.autoBar then safely("automatic bar fill", C.setupBar, nil, true) end
   end
@@ -811,23 +674,29 @@ local function tick()
   -- from fight to fight, and the player could not learn it.
   if not s.inCombat and now >= (C.planCheckAt or 0) then
     C.planCheckAt = now + 2
+    if ClassCoachDB.smartKey == false then
+      local freed, dead = ns.Smart.release()
+      if #freed + #dead > 0 then
+        for i, k in ipairs(freed) do freed[i] = ns.Smart.pretty(k) end
+        say("The smart key is off." .. (#freed > 0 and (" What %s did before works again."):format(table.concat(freed, " and ")) or "") .. ns.Smart.deadKeys(dead))
+      end
+    end
     local plan = planLine(s)
-    if not C.planSeen then
-      C.planSeen = plan
-    elseif plan ~= C.planSeen and plan == C.planNext then   -- the same new plan two checks running
-      safely("plan follows mana", C.syncSmart)
-      C.planSeen = plan
+    if not C.planSeen or plan ~= C.planSeen and plan == C.planNext then   -- the same new plan two checks running
+      safely("plan follows mana", C.loadPlan, s)
     end
     C.planNext = plan
   end
-  view.next = Engine.next(profile, s)
+  local away = not s.inCombat and (s.dead or s.flying)   -- no key does anything now: show the plan, quietly
+  view.next = not away and Engine.next(profile, s) or nil
   local before, after = ns.Panel.steps(ClassCoachDB)
-  view.chain = Engine.chain(profile, s, 1 + after, nil, view.next)
   view.planning = view.next == nil
+  view.chain = view.planning and Engine.plan(profile, s, 1 + after) or Engine.chain(profile, s, 1 + after, nil, view.next)
   -- The smart key: while you use it, the coach shows the key's own steps
   -- (Engine.followKey), so the two never disagree; it only takes over, with
   -- another key, when the key's step cannot be right.
   local smart = ClassCoachDB.smartKey ~= false and view.chain[1] and ns.Smart.status() or nil
+  if C.smartWaits and not s.inCombat then smart = nil end   -- it does nothing yet: show each spell's own key
   local tkey = s.target and s.target.exists and s.target.key
   local fresh = not tkey or (#C.tracker:dotsOn(tkey, now) == 0 and #C.tracker:recent(tkey, 1, now, 60) == 0)
   if smart and smart.ready and smart.keys.next and smart.step then
@@ -837,14 +706,14 @@ local function tick()
   local now1 = view.chain[1]
   -- A wand that already fires is left alone: written plain "Shoot", a press would switch it off.
   local stopsWand = now1 and now1.running and smart and smart.nextText and smart.nextText:sub(1, 1) ~= "!"
-  if smart and smart.ready and smart.keys.next and smart.nextLabel == now1.label and not stopsWand then
-    now1.keybind, now1.viaSmart = smart.keys.next, "next"
+  if smart and smart.ready and smart.keys.next and (smart.nextLabel == now1.label or smart.nextWith == now1.label) and not stopsWand then
+    now1.keybind = smart.keys.next
   end
   view.drawMana = API.drawMana
   -- What you already did to this enemy, and what is still ticking on it.
   local key = s.target and s.target.key
   view.done, view.dots = {}, {}
-  if key then
+  if key and not s.target.dead then
     local recent = before > 0 and C.tracker:recent(key, before + 1, now, 30) or {}
     -- a wand that is still firing is not done yet: it moves to the left once you cast something else
     local last = recent[#recent]
@@ -864,27 +733,34 @@ local function tick()
     table.sort(view.dots, function(a, b) return a.start < b.start end)
   end
   view.otherDotted = C.tracker:otherDotted(key or "none", now)
-  if ns.Trace.recording() then safely("trace", C.traceView, view, s, smart) end
   if s.inCombat then
     view.status = Engine.advice(profile, s)
     view.statusKind = (s.manaLevel == "low" or (s.barPage and s.barPage ~= 1)) and "warn" or nil
   else
-    local missing = Engine.checklist(profile, s, { drinkAt = ClassCoachDB.drinkAt, threat = ClassCoachDB.threat })
+    local missing = Engine.checklist(profile, s, { drinkAt = ClassCoachDB.drinkAt })
     view.missing = missing
-    if #missing > 0 then
+    if s.dead then
+      view.status = "You are dead: walk to your body."
+    elseif s.flying then
+      view.status, view.statusKind = "Ready to pull.", "ok"
+    elseif #missing > 0 then
       -- the panel shows each as the icon of what fixes it; the line under them explains the first
       view.status = missing[1].hint
-      view.statusKind = "warn"
+      view.statusKind = not missing[1].soft and "warn" or nil   -- the soft ones come last
+    elseif s.usesMana and not s.manaPct then
+      view.status = "Is your mana bar full? I can't read it yet. Then pull."
     else
       view.status = "Ready to pull."
       view.statusKind = "ok"
     end
+    -- the ring is about a friend: a line about your own Blessing right under it reads as his
+    if view.next and view.next.friend then view.status, view.statusKind = nil, nil end
     -- The journey panel is a separate thing: if it ever fails, the coach panel still draws.
-    safely("journey panel", function()
-      local db = ClassCoachDB
-      local journey = Engine.journey(profile, s, C.withOptions({ food = db.food, rested = db.remindRested, train = db.remindTrain, gear = db.remindGear,
-        supplies = db.remindSupplies, roadmap = db.roadmap, data = ns.JourneyData,
-        professions = db.remindProfessions }, C.professionOptions()))
+    -- Its list is only built when its data was read again (every two seconds, or at once after
+    -- C.journey = nil): the same list, five times over, was a quarter of the garbage of a refresh.
+    if s.journey ~= C.journeyDrawn then safely("journey panel", function()
+      C.journeyDrawn = s.journey
+      local journey = Engine.journey(profile, s, C.journeyOptions())
       journey.title = ("Level %d"):format(s.level)
       for _, line in ipairs(journey.lines) do
         if type(line.icon) == "table" then   -- { spell = key }: that spell's own icon, learned or not
@@ -894,13 +770,17 @@ local function tick()
       end
       C.lastJourney = journey
       ns.Journey.render(journey)
-    end)
+    end) end
   end
-  if s.inCombat then safely("journey panel", ns.Journey.render, { inCombat = true }) end
+  if s.inCombat then
+    C.journeyDrawn = nil   -- draw it again after the fight
+    safely("journey panel", ns.Journey.render, { inCombat = true })
+  end
   -- A step that is on none of your bars: say where to get it, once nothing more pressing is being said.
   -- (On a bar without a key is fine: its button is lit and can be clicked.)
-  local slot = now1 and C.slots and C.slots[now1.label] or nil
+  local slot = now1 and C.slots and C.slots[now1.text or now1.label] or nil
   local missingSpell = now1 and not now1.keybind and not slot and not now1.melee and now1.label or nil
+  if missingSpell and now1.rank and C.slots and C.slots[missingSpell] then missingSpell = nil end   -- only its rank 1 has no button
   -- ...and it lights up in your spellbook when that is open, ready to drag onto a bar
   local _, book = safely("spellbook", ns.Spellbook.update, ClassCoachDB.showCoach ~= false and missingSpell or nil, ClassCoachDB, s.inCombat)
   if missingSpell and not view.planning and (view.status == nil or view.statusKind == "ok") then
@@ -923,6 +803,7 @@ local function tick()
     safely("fonts", ns.Style.dress, ownFonts)
   end
   C.lastView = view
+  if ns.Trace.recording() then safely("trace", C.traceView, view, s, smart) end   -- here: the line under the ring is part of it
   if C.demo then
     C.playDemo(now, view)
   else
@@ -930,9 +811,15 @@ local function tick()
     ns.Panel.render(view)
     -- Before a fight the icons can be clicked; the buttons for that are only touched out of combat.
     safely("click to cast", ns.Click.update, ns.Panel.frame, shown and ns.Panel.clicks or {}, ClassCoachDB)
-    -- The button to press now, lit up on your action bars. Not while it is only a plan, and not
-    -- for a wand that is already firing: there is nothing to press then.
-    safely("bar highlight", ns.BarGlow.update, slot and shown and not view.planning and not now1.running and slot or nil, ClassCoachDB)
+    -- The button to press now, lit up on your action bars. Not for a wand or a channel that is
+    -- running, or while the tank has yet to pull: there is nothing to press then. While it is only
+    -- a plan, the spell to cast before you pull.
+    local lit = slot and not now1.running and not now1.wait and slot or nil
+    if view.planning then
+      lit = nil
+      for _, item in ipairs(view.missing or {}) do lit = lit or item.spell and C.slots[item.spell] end
+    end
+    safely("bar highlight", ns.BarGlow.update, shown and lit or nil, ClassCoachDB)
   end
   -- The game's talent window: while it is open, keep the mark on the next talent of your build.
   safely("talent marks", function()
@@ -944,95 +831,6 @@ local function tick()
     ns.Talents.update(C.talentState, ClassCoachDB, C.level)
     if ns.Trace.recording() then ns.Trace.change("talents", "%s", ns.Talents.describe()) end
   end)
-end
-
--- /coach demo: plays the coach's states with your own spells, out of combat,
--- so you can see and place it without fighting. It stops by itself when a
--- fight starts.
-local function demoViews(real)
-  local s = C.lastState
-  local plan = s and Engine.plan(C.profile, s, 6) or {}
-  local step, wait = {}, nil
-  for _, st in ipairs(plan) do
-    if st.filler then wait = wait or st elseif #step < 3 then step[#step + 1] = st end
-  end
-  local a = step[1] or wait
-  if not a then return {} end
-  local b, c = step[2] or a, step[3] or step[2] or a
-  wait = wait or { key = "attack", label = "Attack", icon = "Interface\\Icons\\INV_Sword_04", filler = true, melee = true, why = "Auto attack costs no mana." }
-  local function with(st, extra)
-    local out = {}
-    for k, v in pairs(st) do out[k] = v end
-    for k, v in pairs(extra or {}) do out[k] = v end
-    return out
-  end
-  local function did(st, left, missed) return { label = st.label, icon = st.icon, left = left, missed = missed } end
-  -- a spell ticking on the enemy, for the icons above the ring
-  local function ticking(st, left, lasts) return { label = st.label, icon = st.icon, left = left, duration = lasts, start = GetTime() + left - lasts } end
-  local base = { usesMana = real.usesMana, drawMana = false, manaExact = true }
-  local function view(fields)
-    local v = {}
-    for k, v0 in pairs(base) do v[k] = v0 end
-    for k, v0 in pairs(fields) do v[k] = v0 end
-    return v
-  end
-  local drink = { text = "Mana 35%", hint = "Drink before the next pull.", icon = "Interface\\Icons\\INV_Drink_07", badge = "35" }
-  return {
-    { "Before a fight: what to fix first", view({ chain = { a, b, c }, planning = true, manaPct = 35, manaLevel = "medium",
-      missing = { drink }, status = drink.hint, statusKind = "warn" }) },
-    { "An enemy targeted: how to pull", view({ chain = { with(a, { why = a.why or "Pull with this." }), b, c }, manaPct = 100, manaLevel = "high" }) },
-    { "In the fight: next step", view({ inCombat = true, chain = { b, c, wait }, done = { did(a, 22) }, manaPct = 86, manaLevel = "high" }) },
-    { "The steady part of a fight", view({ inCombat = true, chain = { wait, with(b, { inSeconds = 6 }) }, done = { did(a, 14), did(b, 6), did(c, 9) },
-      dots = { ticking(a, 14, 24), ticking(b, 6, 12), ticking(c, 9, 15) },
-      manaPct = 62, manaLevel = "high" }) },
-    { "A spell ran out: the ring pulses", view({ inCombat = true, chain = { with(b, { why = b.label .. " ran out: cast it again." }), wait },
-      done = { did(a, 8), did(b, 0), did(c, 3) }, manaPct = 48, manaLevel = "medium" }) },
-    { "A spell was resisted", view({ inCombat = true, chain = { with(c, { retry = true, why = c.label .. " was resisted. Cast it again." }), wait },
-      done = { did(a, 5), did(b, 12), did(c, nil, "miss") }, manaPct = 40, manaLevel = "medium" }) },
-    { "Low mana: the advice changes", view({ inCombat = true, chain = { wait }, done = { did(b, 9), did(c, 4) }, manaPct = 14, manaLevel = "low",
-      status = "Mana is low: stop casting and finish with " .. wait.label .. ".", statusKind = "warn" }) },
-  }
-end
-
-function C.toggleDemo()
-  if C.demo then
-    C.demo = nil
-    ns.Panel.showHint(false)
-    say("Demo stopped.")
-    return false
-  end
-  if API.inCombat() then say("The demo only plays out of combat.") return false end
-  C.demo = { step = 0, untilTime = 0 }
-  say("Demo: the coach plays its states with your own spells. Type /coach demo again to stop.")
-  return true
-end
-
--- One refresh of the demo. Leaves the bar highlight and the click buttons alone: nothing in it is real.
-function C.playDemo(now, real)
-  local demo = C.demo
-  if real.inCombat then
-    C.demo = nil
-    ns.Panel.showHint(false)
-    ns.Panel.render(real)
-    return
-  end
-  if now >= demo.untilTime then
-    demo.views = demo.views or demoViews(real)
-    if #demo.views == 0 then
-      C.demo = nil
-      ns.Panel.showHint(false)
-      say("Demo: no spells to show yet.")
-      ns.Panel.render(real)
-      return
-    end
-    demo.step = demo.step % #demo.views + 1
-    demo.untilTime = now + 3.5
-    ns.Panel.flash({ ("Demo %d of %d: %s"):format(demo.step, #demo.views, demo.views[demo.step][1]) }, 3.4)
-  end
-  ns.BarGlow.hide()
-  safely("click to cast", ns.Click.update, ns.Panel.frame, {}, ClassCoachDB)
-  ns.Panel.showHint(true)
-  ns.Panel.render(demo.views[demo.step][2])
 end
 
 -- The update loop protects the game from the addon:
@@ -1091,9 +889,7 @@ end
 -- Events
 ---------------------------------------------------------------------------
 
-local handlers = {}
-
-local function castKey(id)
+function castKey(id)
   local key = C.idToKey[id]
   if key then return key end
   local name = API.spellName(id)
@@ -1104,13 +900,16 @@ local function castKey(id)
   return name
 end
 
+-- Whom a cast on your target is booked under: a friend, or nobody, is not an enemy.
+local function castOn(t) return t.exists and not t.friend and t.key or Tracker.SELF end
+
 -- A spell with a cast time lands on the enemy it was started on, also when you
 -- pick another one before it lands: remember who that was.
 function handlers.UNIT_SPELLCAST_START(unit, _, spellID)
   if API.plain(unit) ~= "player" then return end
   local id = API.plain(spellID)
   if not id then return end
-  C.castStart = { id = id, key = currentTarget().key, at = GetTime() }
+  C.castStart = { id = id, key = castOn(currentTarget()), at = GetTime() }
   API.noteCast(GetTime())
   ns.Trace.add("start", "%s on %s", tostring(castKey(id)), ns.Trace.unit("target"))
 end
@@ -1127,57 +926,105 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
   local meta = C.profile.spells[key]
   if meta and meta.summons then ClassCoachCharDB.demon = meta.summons end
   local t = currentTarget()
-  local onKey = t.key
+  local onKey = castOn(t)
   local started = C.castStart
   if started and started.id == id and GetTime() - started.at < 10 then onKey = started.key end
   C.castStart = nil
   -- A buff, a heal, a totem or a demon is not cast on the enemy, also with one targeted
   -- (seen in game: Lightning Shield under "already cast" with "You cast it on this enemy").
-  if meta and (meta.self or meta.totem or meta.summons or meta.restores) then onKey = Tracker.SELF end
+  if meta and (meta.self or meta.totem or meta.summons or meta.restores or meta.hot) then onKey = Tracker.SELF end
   local sp = C.spells[key]
-  -- Out of combat the next exact reading may come after combat starts: keep our own count right.
-  if not C.tracker.fight and C.lastMana and cost and cost > 0 then C.lastMana = math.max(0, C.lastMana - cost) end
-  Mana.spend(C.ledger, GetTime(), cost or 0, meta and meta.restores and C.manaMax and meta.restores * C.manaMax or 0)
-  C.tracker:cast(GetTime(), key, cost or 0, meta, onKey, sp and sp.duration)
-  ns.Trace.add("cast", "%s on %s%s, cost %s, recorded on %s", key, ns.Trace.unit("target"), onKey ~= t.key and " (started on the one before)" or "",
-    tostring(cost), onKey == Tracker.SELF and "not an enemy (a buff, heal, totem or demon)" or onKey and (onKey == t.key and "this enemy" or "the enemy it started on") or "no enemy")
+  local gives = meta and meta.restores and C.manaMax and meta.restores * C.manaMax
+  if gives and meta.channel then
+    Mana.pour(C.ledger, GetTime(), gives, meta.channel)
+    gives = 0
+  end
+  Mana.spend(C.ledger, GetTime(), cost or 0, gives or API.manaGift(id) or 0)
+  C.manaAt = nil   -- count again at the next refresh: on the old number the ring went back a step for a moment
+  -- With yourself targeted a heal is on you, which is where State:hotLeft looks for it.
+  local friend = t.exists and t.friend and not t.you and t.key or nil
+  local given = friend ~= nil and C.profile.gives[key] == true
+  if C.weaponSpells[key] then
+    C.imbueCast = { key = key, at = GetTime() }
+    C.learnImbue()
+  end
+  local o = { friend = friend, given = given, enemy = castOn(t), totems = C.totemTimes }
+  -- as the last picture has it: this cast may have spent the points that decide how long it lasts
+  local s = C.lastState
+  if s and meta then
+    o.lasts, o.builds = s:duration(key), s:builds(key)
+    o.shortens, o.seconds = s:shortens(key)
+  end
+  C.tracker:cast(GetTime(), key, cost or 0, meta, onKey, o)
+  C.party = nil   -- it may have been for somebody of your group
+  -- In a fight nobody reads your buffs again: a recast starts the time read before it anew.
+  local buff = C.buffs and C.buffs[sp and sp.name or key]
+  if buff and buff.lasts and not given then buff.ends = GetTime() + buff.lasts end
+  ns.Trace.add("cast", "%s on %s%s, cost %s, recorded on %s", key, ns.Trace.unit("target"), onKey ~= t.key and onKey ~= Tracker.SELF and " (started on the one before)" or "",
+    tostring(cost), onKey == Tracker.SELF and "not an enemy (a buff, heal, totem, demon or friend)" or onKey == t.key and "this enemy" or "the enemy it started on")
 end
 
 -- The game reports "something was resisted on your target" without saying
 -- what. Right after one of your harmful casts it is that cast: undo it, so the
 -- coach asks for it again (or skips it on an immune enemy).
 local SPELL_FAILS = { RESIST = "resist", IMMUNE = "immune", EVADE = "resist", REFLECT = "resist", DEFLECT = "resist" }
+-- A swing misses as well, and the game does not say whose attack it was, or which. So only alone,
+-- without a pet, and when no swing of yours came with it. In doubt the timer stays: it is right
+-- far more often.
+local STRIKE_FAILS = { MISS = "missed", DODGE = "was dodged", PARRY = "was parried" }
+local function strikeMissed(how)
+  if API.inGroup() or API.hasPet() ~= false then return end
+  local at, key = GetTime(), currentTarget().key
+  C_Timer.After(0.1, function()   -- the swing may be told after the miss
+    if C.swungAt and math.abs(C.swungAt - at) <= 0.1 then return end
+    local ok, c = safely("a missed strike", C.tracker.castMissed, C.tracker, at, false, key, how)
+    if ok and c then ns.Trace.add("miss", "%s %s", c.name, how) end
+  end)
+end
 function handlers.UNIT_COMBAT(unit, action)
   if API.plain(unit) ~= "target" then return end
-  local kind = SPELL_FAILS[API.plain(action) or ""]
-  if not kind then return end
-  local c = C.tracker:castMissed(GetTime(), kind == "immune", currentTarget().key)
+  action = API.plain(action) or ""
+  if STRIKE_FAILS[action] then return strikeMissed(STRIKE_FAILS[action]) end
+  local kind = SPELL_FAILS[action]
+  -- The game does not say whose spell it was. In a group it is mostly somebody else's: there the
+  -- timer stays. With only a pet it is mostly yours (see Tracker:castMissed).
+  if not kind or API.inGroup() then return end
+  local c = C.tracker:castMissed(GetTime(), kind == "immune", currentTarget().key, nil, API.hasPet() ~= false)
   ns.Trace.add("miss", "%s: %s", kind, c and c.name or "no cast of yours matched")
   C.stats = C.stats or { resists = 0, unmatched = 0 }
   if c then C.stats.resists = C.stats.resists + 1 else C.stats.unmatched = C.stats.unmatched + 1 end
+end
+
+function handlers.PLAYER_TOTEM_UPDATE(slot)
+  slot = API.plain(slot)
+  for element, its in pairs(API.TOTEM_SLOT) do
+    if its == slot then C.tracker:totemChanged(element, GetTime()) end
+  end
 end
 
 function handlers.PLAYER_TARGET_CHANGED()
   API.targetChanged()
   C.targetKey = nil
   ns.Trace.add("target", "%s", ns.Trace.unit("target"))
-  -- a new target between fights: the smart key starts from the beginning
-  if not API.inCombat() then safely("smart key", ns.Smart.restart) end
 end
 -- Enemies told apart by nameplate: keep your target's key while it stays your
 -- target, so a plate that hides and comes back never forgets its timers. Only a
--- key from the fallback count is looked at again (its plate may just have appeared).
+-- key from the fallback count is looked at again: the plate that appears may be your
+-- target's. The target did not change then, so it is the same enemy under a better key.
 function handlers.NAME_PLATE_UNIT_ADDED(token)
   API.plateAdded(token)
-  if C.targetMode == "count" then C.targetKey = nil end
-end
-function handlers.NAME_PLATE_UNIT_REMOVED()
-  if C.targetMode == "count" then C.targetKey = nil end
+  if C.targetMode ~= "count" or not C.targetKey then return end
+  local key, mode = API.targetKey()
+  if mode == "count" then return end
+  C.tracker:rename(C.targetKey, key)
+  if C.castStart and C.castStart.key == C.targetKey then C.castStart.key = key end
+  C.targetKey, C.targetMode = key, mode
 end
 
 -- Forever's swing timer: (seconds to the next swing, which hand). Only main-hand
 -- melee swings are timed (an unreadable hand is not); every swing counts for the fight report.
 function handlers.PLAYER_SWING(duration, swingType)
+  C.swungAt = GetTime()
   local hand = API.plain(swingType)
   local main = Enum and Enum.PlayerSwingType and Enum.PlayerSwingType.MainHand or 0
   if hand == main then
@@ -1189,12 +1036,13 @@ end
 
 function handlers.PLAYER_REGEN_DISABLED()
   safely("settings window", ns.Window.combat, true)
-  local t = API.target()
+  local t = currentTarget()
+  C.levelNoteUntil = nil   -- the ring clears its messages for a fight, so the next report has the place
   C.petAtPull = C.lastState and C.lastState.hasPet
   C.demonAtPull = C.lastState and C.lastState.demon
   C.tracker:startFight(GetTime(), {
-    target = t.hostile and t.name or nil, targetLevel = t.level, elite = t.elite,
-    manaStart = C.lastMana, manaMax = C.manaMax, hasPet = C.petAtPull, demon = C.demonAtPull,
+    target = t.hostile and (t.name or C.targetName) or nil, targetLevel = t.level or C.targetLevel, elite = t.elite,
+    manaStart = C.ledger.known and C.ledger.mana or nil, manaMax = C.manaMax, hasPet = C.petAtPull, demon = C.demonAtPull,
   })
   local pct = C.lastState and tonumber(C.lastState.manaPct)
   ns.Trace.add("fight", "started on %s, mana %s, demon %s", ns.Trace.unit("target"), pct and ("%.0f%%"):format(pct) or "?", tostring(C.demonAtPull))
@@ -1216,6 +1064,7 @@ end
 function C.traceView(view, s, smart)
   local function step(st)
     if not st then return "-" end
+    if st.friend then return "a spell for a friend" end   -- nothing about other players is written down
     return st.label .. (st.inSeconds and (" in %.0fs"):format(st.inSeconds) or "") .. (st.running and " (firing)" or "")
   end
   local nexts = {}
@@ -1229,17 +1078,17 @@ function C.traceView(view, s, smart)
   ns.Trace.change("ring", "%s %s | next %s | %s | mana %s %s | on enemy: %s | %s",
     view.inCombat and "fight" or (view.planning and "plan" or "pull"), step(view.chain and view.chain[1]), table.concat(nexts, " > "), keyText,
     s.manaPct and ("%.0f%%"):format(s.manaPct) or "?", tostring(s.manaLevel), #dots > 0 and table.concat(dots, ", ") or "nothing",
-    tostring(view.status or ""))
+    view.missing and view.missing[1] and view.missing[1].group and "a line about your group" or tostring(view.status or ""))
 end
 
-local function finishFight()
-  local cur, max = API.mana()
-  local summary = C.tracker:endFight(GetTime(), cur, max)
+local function finishFight(summary)
+  local cur, max = API.mana()   -- the true number, if the game shows it now and it is still the end of this fight
+  if summary and cur and not C.tracker.fight then summary.manaEnd, summary.endPct = cur, cur / max * 100 end
   ns.Trace.add("fight", "ended%s", summary and (", %.0fs, %d casts"):format(tonumber(summary.duration) or 0, type(summary.casts) == "table" and #summary.casts or 0) or "")
   if not summary or summary.duration < 3 then return end
   -- Learn how long your kills take: it decides when a new damage-over-time spell is wasted.
   -- Only fights against one enemy: with more, the time per enemy comes out far too short.
-  if not summary.elite and not API.inGroup() and summary.duration < 120 and summary.targets == 1 then
+  if summary.killed and not summary.elite and not API.inGroup() and summary.duration < 120 and summary.targets == 1 and summary.most == 1 then
     local kill = ClassCoachCharDB.kill or { avg = 0, n = 0, v = 2 }
     -- the middle one of your last few kills: one odd fight (a runner, a mob someone
     -- else hit first) moves it little
@@ -1254,7 +1103,8 @@ local function finishFight()
     kill.n = (kill.n or 0) + 1
     ClassCoachCharDB.kill = kill
   end
-  local s = C.lastState or buildState(GetTime())
+  local s = buildState(GetTime())   -- not the last picture of the fight: the next plan would start from it
+  C.lastState = s
   C.syncMacros(true)
   local report = Engine.report(C.profile, summary, s)
   C.lastReport = report
@@ -1264,19 +1114,30 @@ local function finishFight()
   if report.goal then lines[#lines + 1] = "Next fight: " .. report.goal end
   local more = #report.tips - (report.note and 1 or 0) - (report.goal and 1 or 0)
   if more > 0 then lines[#lines + 1] = ("(%d more: /coach last)"):format(more) end
-  ns.Panel.flash(lines, 15)
-  if ClassCoachDB.chat and (report.goal or report.note) then
-    say(report.headline)
-    if report.note then say(report.note) end
-    if report.goal then say("Next fight: " .. report.goal) end
-  end
+  -- Most levels come from a kill: the report, a moment later, took the place of what to train and
+  -- which talent to take. It waits in /coach last instead.
+  if GetTime() >= (C.levelNoteUntil or 0) then ns.Panel.flash(lines, 15) end
 end
 
+function handlers.SPELL_UPDATE_COOLDOWN()
+  if not C.profile then return end
+  local ids = {}
+  for key, sp in pairs(C.spells or {}) do
+    local meta = C.profile.spells[key]   -- nil: the profile just changed, and its spells are read soon
+    if meta and meta.cd then ids[#ids + 1] = sp.id end
+  end
+  API.noteCooldowns(ids)
+end
+
+-- The fight is closed here, not with the report: what you cast from now on belongs to the next
+-- one. (It was closed 0.3 seconds later, and took the timers of a quick pull with it.)
 function handlers.PLAYER_REGEN_ENABLED()
   safely("settings window", ns.Window.combat, false)
-  safely("smart key", ns.Smart.restart)   -- the next pull starts from the beginning
-  C_Timer.After(0.3, function()
-    safely("fight report", finishFight)
+  local t = currentTarget()
+  if t.dead and not Engine.fallenFriend(t) then C.tracker:enemyDied(t.key, GetTime()) end   -- it died since the last refresh: a kill all the same
+  local summary = C.tracker:endFight(GetTime(), C.ledger.known and C.ledger.mana or nil, C.manaMax)
+  C_Timer.After(0.3, function()   -- by then the game shows its numbers again
+    safely("fight report", finishFight, summary)
     if C.rescanDue then rescanSoon() end
   end)
 end
@@ -1292,7 +1153,7 @@ local function blocked(kind, addon, func)
     log("%s", line)
     if not C.blockedSaid then
       C.blockedSaid = true
-      say("The game blocked an action and blames this addon (" .. func .. "). Type /coach check and send the result, please.")
+      say("The game blocked an action and blames this addon (" .. func .. "). Type /coach debug: it makes a report and says where to send it.")
     end
   end
 end
@@ -1301,25 +1162,68 @@ function handlers.ADDON_ACTION_FORBIDDEN(addon, func) blocked("forbidden", addon
 
 -- Bags changed (bought water, used the last bandage): the rest macro and the
 -- item buttons follow on the next refresh out of combat.
-function handlers.BAG_UPDATE_DELAYED() C.bagsChanged = true; C.suppliesStale = true end
+function handlers.BAG_UPDATE_DELAYED() C.bagsChanged = true; C.suppliesStale = true; C.suppliesTries = 0 end
 
 -- At a vendor the journey panel checks your supplies.
 function handlers.MERCHANT_SHOW() C.atVendor = true; C.journey = nil end
 function handlers.MERCHANT_CLOSED() C.atVendor = false; C.journey = nil end
 
+-- What you cast, in real time: a power that lasts two hours (Demonic Sacrifice) was forgotten at a
+-- /reload, and the coach asked for the demon that was given up for it.
+local CASTS_KEEP = 7200
+local function saveCasts()
+  local casts = {}
+  for key, at in pairs(C.tracker.lastCast) do casts[key] = time() - (GetTime() - at) end
+  ClassCoachCharDB.casts = casts
+end
+local function savedCasts()
+  for key, at in pairs(type(ClassCoachCharDB.casts) == "table" and ClassCoachCharDB.casts or {}) do
+    local ago = type(at) == "number" and time() - at or math.huge
+    if ago > -2 and ago <= CASTS_KEEP then C.tracker.lastCast[key] = GetTime() - math.max(0, ago) end   -- time() has whole seconds
+  end
+end
+-- Also at /reload: the count of your mana goes on there. Later than that it says nothing any more.
+local MANA_KEEPS = 600
+function handlers.PLAYER_LOGOUT()
+  ClassCoachCharDB.mana = C.ledger.known and { mana = C.ledger.mana, at = time() } or nil
+  saveCasts()
+end
+local function savedMana()
+  local saved = ClassCoachCharDB.mana
+  if type(saved) ~= "table" or type(saved.mana) ~= "number" or type(saved.at) ~= "number" then return end
+  if math.abs(time() - saved.at) <= MANA_KEEPS then Mana.set(C.ledger, GetTime(), saved.mana) end
+end
+
+-- Back to life. PLAYER_ALIVE only counts after a death that was seen: other versions of the game also
+-- send it at login, where it would throw away the count kept over a /reload.
+local function backToLife()
+  C.wasDead = nil
+  Mana.forget(C.ledger, GetTime())
+  C.manaLevel = nil
+end
+function handlers.PLAYER_DEAD() C.wasDead = true end
+function handlers.PLAYER_ALIVE() if C.wasDead then backToLife() end end
+handlers.PLAYER_UNGHOST = backToLife
+
+local LEVEL_NOTE = 25
 function handlers.PLAYER_LEVEL_UP(level)
   level = API.plain(level)
   if type(level) ~= "number" then return end
   C.level = level
+  if C.usesMana then Mana.fill(C.ledger, GetTime()) end
   C.suppliesStale = true   -- what you can use changes with your level
   safely("talents", C.refreshTalents)
   local state = C.talentState
-  local lines = Engine.levelUp(C.profile, level, state and state.plan.readable and Engine.nextTalent(state.plan) or nil)
-  ns.Panel.flash(lines, 25)
+  local plan = state and state.plan
+  local legacy = C.legacyNow(GetTime())
+  local early = legacy and legacy.perks.talented and legacy.perks.talented.rank or 0
+  local lines = Engine.levelUp(C.profile, level, plan and plan.readable and Engine.nextTalent(plan) or Engine.talentFor(plan, level + early), early)
+  ns.Panel.flash(lines, LEVEL_NOTE)
+  C.levelNoteUntil = GetTime() + LEVEL_NOTE
   for _, l in ipairs(lines) do say(l) end
   -- the talent to take, as a card at the top of the screen
-  if state and state.plan.readable then
-    -- the point may not be counted yet when the level-up arrives: a level-up from 10 on brings one
+  if state and state.plan.readable and Engine.bringsTalent(level, early) then
+    -- the point may not be counted yet when the level-up arrives
     local unspent = API.unspentTalents()
     unspent = math.max(type(unspent) == "number" and unspent or 1, 1)
     safely("talent toast", ns.Talents.toast, Engine.talentSchedule(state.plan, level, 1, unspent)[1], ClassCoachDB, level)
@@ -1337,32 +1241,55 @@ ns.Talents.onLearn = function(result, why)
   C.talentsStale = true
 end
 
--- Out of a fight the buffs are read whole (C.buffIds: aura id -> name). In a fight
--- Forever hides them, but an update may still name the ids that were removed:
--- a buff of yours that falls off (a Seal running out) is noted in C.dropped.
-function handlers.UNIT_AURA(unit, info)
-  if API.plain(unit) ~= "player" then return end
-  C.aurasDirty = true
-  if not (API.inCombat() and C.buffIds) then return end
-  for _, id in ipairs(API.removedAuras(info) or {}) do
-    local name = C.buffIds[id]
-    if name then
-      C.dropped[name] = GetTime()
-      C.buffIds[id] = nil
-      C.dropsSeen = (C.dropsSeen or 0) + 1
-    end
-  end
+-- In a fight this event says nothing: the game hides who and what (its documentation, and why
+-- "a buff fell off" was taken out again). Out of a fight it means: read them now.
+function handlers.UNIT_AURA() C.aurasDirty = true end
+
+-- Your stance, form or stealth changed: the ring answers at once, and the main bar holds other spells.
+function C.refreshNow() elapsed = 10 end
+handlers.UPDATE_SHAPESHIFT_FORM, handlers.UPDATE_STEALTH = C.refreshNow, C.refreshNow
+local function mainBarChanged()
+  C.keys = API.keysNow()
+  C.slots = API.barSlots
+  refreshIcons()
+  C.lendMacroKeys()
+  C.barPending = true
+  C.refreshNow()
+end
+handlers.UPDATE_BONUS_ACTIONBAR, handlers.ACTIONBAR_PAGE_CHANGED = mainBarChanged, mainBarChanged
+function handlers.GROUP_ROSTER_UPDATE()
+  C.party, C.group = nil, nil
+  ns.Journey.makeRoom()
+end
+
+-- A weapon buff ran out or went on. Readable in a fight too, so this keeps it right there.
+handlers.WEAPON_ENCHANT_CHANGED = C.readWeapons
+
+local function legacyChanged()
+  C.legacyStale = true
+  C.journey = nil
+end
+handlers.TRAIT_TREE_CURRENCY_INFO_UPDATED = legacyChanged
+-- the game counts an account's Legacy points as the level of a faction
+function handlers.MAJOR_FACTION_RENOWN_LEVEL_CHANGED(faction)
+  if API.plain(faction) == ns.LegacyData.account then legacyChanged() end
 end
 
 local function talentsChanged()
+  C.legacyStale = true   -- TRAIT_CONFIG_UPDATED is also how applied Legacy points are told
   chooseProfile()
   C.talentsStale = true
   C.journey = nil
   rescanSoon()
 end
 
-for _, e in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_ENTERING_WORLD" }) do
+for _, e in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_EQUIPMENT_CHANGED" }) do
   handlers[e] = function() rescanSoon() end
+end
+function handlers.PLAYER_ENTERING_WORLD()
+  C.entered = true
+  ns.Journey.makeRoom()
+  rescanSoon()
 end
 -- These fire in bursts (every step of a sequence macro changes a button): keys only.
 for _, e in ipairs({ "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS", "UPDATE_MACROS" }) do
@@ -1375,6 +1302,8 @@ end
 -- Saved settings of older versions, brought up to date in order. Each table
 -- remembers how far it got (`schema`), so a step runs once. A change to the
 -- saved settings adds a step at the end; a step is never changed or removed.
+-- What a step has to tell the player goes into `news`, and is said once, a few seconds after login.
+local news = {}
 local UPGRADES = {   -- ClassCoachDB, for every character
   function(db)   -- before 0.19: the steps that start() used to run every login
     if db.hidden ~= nil then db.showCoach = not db.hidden; db.hidden = nil end
@@ -1389,6 +1318,16 @@ local UPGRADES = {   -- ClassCoachDB, for every character
     end
     db.gameFont = nil   -- 0.13.0's setting; the game's font is now the default
   end,
+  function(db)   -- 1.0: settings with one good answer are gone; what they switched is always on now
+    if next(db) ~= nil then   -- not for somebody who never had them
+      news[#news + 1] = "ClassCoach is simpler now. The mana bar, the soft light, the talent card and the reminders are always on: they have no switch any more, also if you had one off."
+      news[#news + 1] = "/coach shows what you can still change. \"Guide me in the talent window\" and \"Show the journey list\" switch off the most."
+    end
+    for _, key in ipairs({ "showMana", "readyAlpha", "lantern", "threat", "smartDots", "spellbookGlow", "chat",
+      "talentGlow", "talentDim", "talentList", "talentToast",
+      "food", "remindRested", "remindTrain", "remindGear", "remindSupplies", "remindProfessions", "roadmap",
+      "welcomed" }) do db[key] = nil end   -- welcomed: the setup is per character now (below)
+  end,
 }
 local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character
   function(char)   -- before 0.19
@@ -1397,6 +1336,26 @@ local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character
     -- dropped Immolate from the pull. Start over.
     if type(char.kill) == "table" and char.kill.v ~= 2 then char.kill = nil end
     if char.spec ~= nil then char.specChoice = char.spec; char.spec = nil end
+  end,
+  function(char)   -- 1.0: the setup page opens once per character. One that played before has seen it, or done without.
+    -- A brand new character runs these steps too, with an empty table: that one must see it.
+    if next(char) ~= nil then char.welcomed = true end
+    -- A build was kept as its place in a list, and the lists are others now: the same number would
+    -- lead a leveling Shaman through a build for level 60. Which list it meant was never kept.
+    if type(char.build) == "number" then
+      char.build = "auto"
+      news[#news + 1] = "Your talent build is picked automatically again, from the talents you have. /coach build shows the list, to pick one yourself."
+    end
+  end,
+  function(char)   -- 1.0: places are saved in the units of the screen, the ring's by its middle (UI/Style.lua, Style.put)
+    local HALF = 42   -- of the ring then
+    local function corner(point, low, high) return point:find(low) and HALF or point:find(high) and -HALF or 0 end
+    local ring, list = char.focusPos, char.journeyPos
+    local size, listSize = tonumber(ClassCoachDB.scale) or 1, tonumber(ClassCoachDB.journeyScale) or 1
+    if type(ring) == "table" then
+      char.focusPos = { "CENTER", ring[2], (ring[3] + corner(ring[1], "LEFT", "RIGHT")) * size, (ring[4] + corner(ring[1], "BOTTOM", "TOP")) * size }
+    end
+    if type(list) == "table" then char.journeyPos = { list[1], list[2], list[3] * listSize, list[4] * listSize } end
   end,
 }
 local function upgrade(saved, steps, what)
@@ -1426,20 +1385,14 @@ local function start()
   chooseProfile()
   local ok, err = pcall(rescan)
   if not ok then log("first scan error: %s", tostring(err)) end
-  local mana, max = API.mana()
-  C.lastMana, C.manaMax = mana, max
+  savedMana()
+  savedCasts()
   C.fontsFrom = GetTime() + 3   -- ClassCoach's typefaces go on a few seconds after login, never while the addon loads
   ns.Panel.classTint = { API.classColor() }   -- the lantern light under the coach takes your class colour
   ns.Panel.create(ClassCoachCharDB, ClassCoachDB)
   ns.Journey.create(ClassCoachCharDB, ClassCoachDB)
-  C.optionsReady = ns.Options.build(ClassCoachDB, ClassCoachCharDB, {
-    macros = function() C.run("macros") end,
-    reset = function() C.run("reset") end,
-    bar = function() C.run("bar") end,
-    barReset = function() C.run("bar reset") end,
-    window = function() safely("settings window", ns.Window.show, "Coach") end,
-  })
-  -- The debug trace: asks once, then records on this computer if you said yes (UI/Trace.lua).
+  ns.Options.register(function() safely("settings window", ns.Window.show, "Coach") end)
+  -- The debug trace records on this computer if you said yes to it (UI/Trace.lua).
   -- Ten seconds in (the typefaces are on by then) it notes what /coach check says, and the
   -- texts on screen that do not fit; then every minute the texts again (each problem once).
   C_Timer.After(4, function()
@@ -1448,11 +1401,15 @@ local function start()
   end)
   C_Timer.After(10, function() if ns.Trace.recording() and C.check then safely("trace", C.check, true) end end)
   C_Timer.NewTicker(60, function() if ns.Trace.recording() then safely("trace", C.noteLayout, "on screen") end end)
-  -- The first time: the setup page of the settings window, once, out of combat.
-  if not db.welcomed then
+  if #news > 0 then
+    C_Timer.After(5, function() for _, line in ipairs(news) do say(line) end end)
+  end
+  -- A character's first time: the setup page of the settings window, once, out of combat.
+  local char = ClassCoachCharDB
+  if not char.welcomed then
     C_Timer.After(6, function()
-      if db.welcomed or API.inCombat() then return end
-      db.welcomed = true
+      if char.welcomed or API.inCombat() or ns.Window.isOpen() then return end   -- never over a page you opened yourself: next time then
+      char.welcomed = true
       safely("settings window", ns.Window.show, "start")
     end)
   end
@@ -1493,389 +1450,3 @@ frame:SetScript("OnEvent", function(self, event, ...)
   if not h or not C.profile then return end
   safely(event, h, ...)
 end)
-
----------------------------------------------------------------------------
--- /coach
----------------------------------------------------------------------------
-
-local function describe(v)
-  if issecretvalue and issecretvalue(v) then return "SECRET" end
-  return tostring(v)
-end
-
--- quiet = true: only into the trace (no chat), for the snapshot after login
-local function check(quiet)
-  local out = {}
-  local function add(fmt, ...) out[#out + 1] = fmt:format(...) end
-  local _, build, _, interface = API.try(GetBuildInfo)
-  add("client build %s interface %s, project %s; WoW Forever: %s", describe(build), describe(interface), describe(WOW_PROJECT_ID),
-    API.forever and "yes" or "NO")
-  local gone = API.missing()
-  add("Forever functions missing on this client: %s", #gone > 0 and table.concat(gone, ", ") or "none")
-  add("class %s, level %s, profile %s %s (%s)", tostring(C.class), tostring(C.level), C.profile.class, C.profile.spec, tostring(C.profileWhy))
-  local pts = API.talentPoints()
-  add("talent points %s", pts and table.concat({ pts[1] or 0, pts[2] or 0, pts[3] or 0 }, "/") or "unreadable")
-  add("%s", ns.Talents.describe())
-  local have = API.talents()
-  add("talents read by name: %s; talent window found: %s; build: %s", have and (#have.list .. " (" .. have.spent .. " points spent)") or "none",
-    tostring(ns.Talents.window() ~= nil), C.talentState and C.talentState.build.name or "none")
-  local profs = {}
-  for _, p in ipairs(API.professions() or {}) do profs[#profs + 1] = ("%s %s/%s"):format(p.name, tostring(p.skill), tostring(p.max)) end
-  add("professions: %s", #profs > 0 and table.concat(profs, ", ") or "none read")
-  add("mana now %s / %s (combat %s)", describe(API.try(UnitPower, "player", 0)), describe(API.try(UnitPowerMax, "player", 0)), tostring(API.inCombat()))
-  local restricted, secrecy = API.manaSecrecy()
-  add("the game hides values: %s; mana secrecy level %s", tostring(restricted), tostring(secrecy))
-  local names = {}
-  for key, sp in pairs(C.spells) do
-    local usable, short = API.usable(sp.id)
-    names[#names + 1] = ("%s id %s cost %s ready %s usable %s short %s key %s"):format(key, tostring(sp.id), tostring(sp.cost),
-      tostring(API.ready(sp.id)), tostring(usable), tostring(short), tostring(C.keys[sp.name]))
-    local own, book, bar = API.texture(sp.id), API.bookIcons[sp.name], API.barIcons[sp.name]
-    if (book and book ~= own) or (bar and bar ~= own) then
-      names[#names] = names[#names] .. (" | icon: id %s, spellbook %s, bar %s"):format(tostring(own), tostring(book), tostring(bar))
-    end
-  end
-  table.sort(names)
-  for _, l in ipairs(names) do add("%s", l) end
-  local costs = {}
-  for _, p in ipairs(C.probes) do costs[#costs + 1] = p.cost end
-  add("mana probes: %s", table.concat(costs, " "))
-  local _, mode = API.targetKey()
-  add("enemies told apart by: %s; pet family %s; saved demon %s", tostring(mode), tostring(API.petFamily()), tostring(ClassCoachCharDB.demon))
-  local kill = ClassCoachCharDB.kill
-  add("average kill time: %s (%s fights)", kill and ("%.1fs"):format(kill.avg) or "-", kill and kill.n or 0)
-  local durations = {}
-  for key, sp in pairs(C.spells or {}) do if sp.duration then durations[#durations + 1] = key .. " " .. sp.duration .. "s" end end
-  table.sort(durations)
-  add("damage over time: %s", table.concat(durations, ", "))
-  add("built-in rotation assistant on this client: %s", tostring(C_AssistedCombat ~= nil))
-  local st = ns.Smart.status()
-  add("smart key: button %s, %s steps, at step %s (%s), key %s, wand written as %s", tostring(ns.Smart.button ~= nil), st.count,
-    tostring(st.step), tostring(st.nextLabel), tostring(st.keys.next), tostring(API.shootText()))
-  add("global cooldown readable: %s", tostring(API.gcdReadable()))
-  for _, line in ipairs(barLines(API.barState())) do add("bars: %s", line) end
-  add("bars seen to leave the screen this session: %d", C.barsLost or 0)
-  local clicks = ns.Click.describe()
-  add("click to cast: buttons made %s%s; clickable now: %s", tostring(ns.Click.holder ~= nil), ns.Click.error and (" (" .. ns.Click.error .. ")") or "",
-    #clicks > 0 and table.concat(clicks, ", ") or "nothing")
-  add("bar highlight: style %s, on slot %s; cues played %s", tostring(ClassCoachDB.barGlow), tostring(ns.BarGlow.slot), tostring(ns.Panel.cues or 0))
-  add("fonts: %s", not ns.Style.ownFonts and "the game's own (ClassCoach's typefaces are off: /coach set ownFonts on)"
-    or ("ClassCoach's own on %d texts, the game's on %d; last refused: %s; put back because they drew nothing: %d"):format(ns.Style.dressed or 0,
-      ns.Style.plain or 0, tostring(ns.Style.fontMissing or "none"), ns.Style.healed or 0))
-  local pf, jf = ns.Panel.frame, ns.Journey.frame
-  if pf and jf then
-    for _, t in ipairs({ { "name", pf.name }, { "why", pf.why }, { "next key", pf.upcoming[1].key.text }, { "list line", jf.rows[1].label }, { "list hint", jf.hint } }) do
-      add("  text %s: %s", t[1], ns.Style.describe(t[2]))
-    end
-  end
-  add("main bar page %s; Shift+1..6 switch pages: %s", tostring(API.barPage()),
-    tostring(API.plain(API.try(GetBindingAction, "SHIFT-2")) == "ACTIONPAGE2"))
-  add("actions the game blocked this session: %s", C.blocked and table.concat(C.blocked, " | ") or "none")
-  add("resists seen: %s matched to a cast, %s not", C.stats and C.stats.resists or 0, C.stats and C.stats.unmatched or 0)
-  add("mana bar drawn by the game: %s; percent function %s, readable %s", tostring(not ns.Panel.manaRefused),
-    tostring(UnitPowerPercent ~= nil), tostring(API.manaPct() ~= nil))
-  add("buffs readable %s, weapon buff %s, wand %s", tostring(C.buffs ~= nil), tostring(API.mainHandBuff()), tostring(C.hasWand))
-  -- the two Forever reads a melee profile leans on: are they there in a real fight?
-  local swings = C.tracker.swingTimes
-  add("swings timed %d (last %s s apart), in melee range %s, buffs seen falling off in a fight %d",
-    #swings, swings[2] and ("%.1f"):format(swings[#swings] - swings[#swings - 1]) or "?", tostring(API.inMeleeRange()), C.dropsSeen or 0)
-  add("events refused: %s", #C.refused > 0 and table.concat(C.refused, " ") or "none")
-  add("errors logged: %d (see ClassCoachDB.log after /reload)", ClassCoachDB.log and #ClassCoachDB.log or 0)
-  -- everything above also goes into the debug trace, so /coach trace export carries it
-  for _, l in ipairs(out) do ns.Trace.add("check", "%s", l) end
-  for _, l in ipairs(ns.Style.layoutCheck()) do ns.Trace.add("layout", "%s", l) end
-  if quiet then return end
-  for _, l in ipairs(out) do print("|cff9aa0a8" .. l .. "|r") end
-  ClassCoachDB.report = out
-end
-C.check = check
-
-local HELP = {
-  "/coach — the settings window (/coach setup: the first-time setup; /coach share: your settings as one line)",
-  "/coach set — change a setting from chat",
-  "/coach pages — stop Shift+number from switching your main bar to an empty page",
-  "/coach macros — create or refresh this class's helper macros (out of combat)",
-  "/coach bar — lay out three bars by purpose: fight (main bar), react (Action Bar 2), prepare (Action Bar 3). Empty buttons only; \"preview\" just lists, \"replace\" overwrites",
-  "/coach bar reset — make those three bars exactly the coach's layout: what you can use, side by side without gaps, and every other button emptied. /coach bar undo puts back what was there",
-  "/coach bars — what ClassCoach can see of the game's action bars, for when they vanish",
-  "/coach tips — ten preparation habits from Forever guides",
-  "/coach build — the talent build you follow; paste an Icy Veins or Warcraft Tavern calculator link after it to follow that one",
-  "/coach professions — which two professions suit your class and goal, and what to do next in each",
-  "/coach fonts — a test card for ClassCoach's own typefaces: which sizes and uses this client draws",
-  "/coach demo — play the coach's states with your own spells, out of combat, to see and place it",
-  "/coach smart — the smart key: one key that walks the coach's plan (shows its steps and keys)",
-  "/coach last — repeat the last fight report",
-  "/coach reset — put both panels back where they started",
-  "/coach hide | show — the coach panel",
-  "/coach errors — problems the addon caught itself (for bug reports)",
-  "/coach check — what the addon can read on this client (for bug reports)",
-  "/coach trace — the debug trace kept on this computer, if you allowed it (export, clear, consent)",
-  "/coach layout — asks the game which ClassCoach texts on screen do not fit (cut short, not drawn, over each other)",
-}
-
--- The settings are ClassCoach's own window (UI/Window.lua). The addon never
--- opens the game's Settings window itself: an addon showing one of the game's
--- panels is a known way to make protected frames (action bars, the pet bar)
--- misbehave in combat. The game's page (Esc > Options > AddOns) is there too.
-local function openSettings(page)
-  safely("settings window", ns.Window.toggle, page)
-end
-
--- The minimap's addon menu (the client looks these up by name)
-function ClassCoach_OnAddonCompartmentClick() safely("addon menu", openSettings) end
-function ClassCoach_OnAddonCompartmentEnter(_, button)
-  safely("addon menu", function()
-    if not GameTooltip or not button then return end
-    GameTooltip:SetOwner(button, "ANCHOR_LEFT")
-    GameTooltip:SetText("ClassCoach", 1, 0.82, 0.2)
-    GameTooltip:AddLine("Click for the settings. /coach help lists the commands.", 0.9, 0.9, 0.9)
-    GameTooltip:Show()
-  end)
-end
-function ClassCoach_OnAddonCompartmentLeave() safely("addon menu", function() if GameTooltip then GameTooltip:Hide() end end) end
-
-SLASH_CLASSCOACH1, SLASH_CLASSCOACH2 = "/coach", "/classcoach"
-local function command(msg)
-  if not C.profile or type(ClassCoachDB) ~= "table" then say("Still loading: try again in a moment.") return end
-  local cmd, arg = tostring(msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
-  cmd, arg = (cmd or ""):lower(), arg or ""
-  local db = ClassCoachDB
-  if cmd == "" or cmd == "options" or cmd == "config" or cmd == "settings" then
-    openSettings()
-  elseif cmd == "help" or cmd == "?" then
-    for _, l in ipairs(HELP) do print("  " .. l) end
-  elseif cmd == "setup" or cmd == "start" then
-    safely("settings window", ns.Window.show, "start")
-  elseif cmd == "share" then
-    safely("settings window", ns.Window.show, "share")
-  elseif cmd == "set" then
-    -- /coach set compact on     /coach set opacity 40     /coach set (lists them)
-    local key, value = arg:match("^(%S+)%s*(.*)$")
-    local option = key and ns.Options.find(key)
-    if not option then
-      say("Options: " .. table.concat(ns.Options.keys(), ", ") .. ". Example: /coach set compact on")
-    else
-      local store = option.perChar and ClassCoachCharDB or db
-      local v = value:lower()
-      if option.kind == "check" then
-        if v == "" then store[option.key] = not store[option.key] else store[option.key] = (v == "on" or v == "1" or v == "true" or v == "yes") end
-      elseif option.kind == "slider" then
-        local n = tonumber(v)
-        if n then store[option.key] = math.max(option.min, math.min(option.max, n)) end
-      elseif value ~= "" then
-        -- a setting with a list: take the value or its name, whatever the capitals
-        local picked, names = nil, {}
-        for _, choice in ipairs(option.choices()) do
-          names[#names + 1] = choice[1]
-          if choice[1]:lower() == v or choice[2]:lower() == v then picked = choice[1] end
-        end
-        if picked then store[option.key] = picked else say("Choose one of: " .. table.concat(names, ", ") .. ".") end
-      end
-      say(("%s = %s"):format(option.name, tostring(store[option.key])))
-      safely("settings window", ns.Window.refresh)
-    end
-  elseif cmd == "layout" then
-    -- asks the game which of ClassCoach's texts on screen do not fit
-    local issues = ns.Style.layoutCheck()
-    if #issues == 0 then say("Every ClassCoach text on screen fits.")
-    else
-      say(("%d texts on screen do not fit:"):format(#issues))
-      for i = 1, math.min(#issues, 15) do print("  " .. issues[i]) end
-    end
-    for _, line in ipairs(issues) do ns.Trace.add("layout", "%s", line) end
-  elseif cmd == "trace" then
-    ns.Trace.command(arg)
-  elseif cmd == "talents" then
-    -- what the marks on the talent window found, and anything that went wrong drawing them
-    say(ns.Talents.describe())
-    for _, line in ipairs(ClassCoachDB.log or {}) do
-      if line:lower():find("talent", 1, true) then print("  " .. line) end
-    end
-  elseif cmd == "errors" then
-    -- "/coach errors on": let the game show Lua errors, with the addon's name on each
-    if arg:lower() == "on" or arg:lower() == "off" then
-      local shown = arg:lower() == "on"
-      local now = API.showErrors(shown)
-      if now ~= shown then
-        say("The game did not accept that. Type this instead: /console scriptErrors " .. (shown and "1" or "0"))
-      elseif shown then
-        say("The game will now show errors as they happen. The window names the addon and the line: a screenshot of the first one is all I need.")
-      else
-        say("The game no longer shows error windows.")
-      end
-      return
-    end
-    -- what the addon itself caught, for a screenshot
-    local list = db.log or {}
-    say(("%d problem(s) recorded by the addon%s."):format(#list, #list > 0 and "; the latest" or ""))
-    for i = math.max(1, #list - 7), #list do print("  " .. tostring(list[i])) end
-    if C.lastError then print("  last refresh error: " .. tostring(C.lastError)) end
-    if C.refused and #C.refused > 0 then print("  events the game refused: " .. table.concat(C.refused, ", ")) end
-    if C.blocked then print("  blocked actions: " .. table.concat(C.blocked, " | ")) end
-    if ns.Smart.error then print("  smart key: " .. tostring(ns.Smart.error)) end
-    if C.macrosPaused then print("  automatic macro updates are paused until /reload") end
-    if C.barPaused then print("  automatic bar filling is paused until /reload") end
-    print("  To see errors from any addon as they happen: /coach errors on")
-  elseif cmd == "pages" then
-    if API.inCombat() then say("Key bindings can only be changed out of combat.") return end
-    local freed = API.freePageKeys()
-    if #freed > 0 then say("Shift+number no longer switches bar pages (" .. table.concat(freed, ", ") .. "), and your main bar is back on page 1.")
-    else say("Shift+number was not switching pages (or you already changed those keys). Main bar set to page 1.") end
-  elseif cmd == "lock" then db.locked = true; say("Panels locked.")
-  elseif cmd == "unlock" then db.locked = false; say("Panels unlocked: drag each where you like.")
-  elseif cmd == "scale" and tonumber(arg) then db.scale = math.max(0.6, math.min(1.6, tonumber(arg)))
-  elseif cmd == "hide" then db.showCoach = false
-  elseif cmd == "show" then db.showCoach = true
-  elseif cmd == "reset" then ns.Panel.resetPosition(); ns.Journey.reset(); say("Both panels are back where they started.")
-  elseif cmd == "journey" then
-    if arg == "reset" then ns.Journey.reset() else db.journey = arg ~= "off" end
-  elseif cmd == "build" then
-    -- which talent build to follow: a number from the list, "auto", or a calculator link
-    local list = buildsFor(C.profile)
-    local wanted = arg:lower()
-    if arg:find("://", 1, true) or arg:find("talent%-calculator") then
-      local order, site = Engine.decodeBuild(arg, C.class, ns.TalentLinks)
-      if not order then say(site) return end
-      ClassCoachCharDB.buildLink, ClassCoachCharDB.build = arg, "custom"
-      C.customBuild = nil
-      say(("Following your %s link: %d talent points."):format(site, #order))
-    elseif wanted == "auto" then
-      ClassCoachCharDB.build = "auto"
-    elseif wanted == "mine" or wanted == "custom" then
-      if not customBuild() then say("You have not pasted a link yet. Type /coach build and the link.") return end
-      ClassCoachCharDB.build = "custom"
-    elseif tonumber(wanted) then
-      if not list[tonumber(wanted)] then say("There is no build number " .. wanted .. ". Type /coach build to see the list.") return end
-      ClassCoachCharDB.build = tonumber(wanted)
-    elseif wanted ~= "" then
-      say("Type /coach build to see the list, /coach build 2 to pick one, /coach build auto, or /coach build and a calculator link.")
-      return
-    end
-    C.journey = nil
-    local state = C.refreshTalents()
-    if not state then
-      say("No talent build for this class yet. Paste one: /coach build and an Icy Veins or Warcraft Tavern talent calculator link.")
-      return
-    end
-    for i, b in ipairs(list) do
-      print(("  %d. %s%s"):format(i, b.name, b == state.build and "   <- you follow this one" or ""))
-    end
-    local mine = customBuild()
-    if mine then print(("  mine. %s%s"):format(mine.name, mine == state.build and "   <- you follow this one" or "")) end
-    local plan = state.plan
-    if state.how == "auto" then print("  Picked automatically: the build that fits the talents you already have.") end
-    if not plan.readable then
-      print("  The game did not give your talents, so I cannot tell where you are in it.")
-    else
-      local nextUp = Engine.nextTalent(plan)
-      print(("  %d of %d points taken. %s"):format(plan.taken, #plan.steps, nextUp and ("Next: " .. nextUp .. ".") or "The build is complete."))
-      if plan.extra > 0 then
-        local names = {}
-        for _, off in ipairs(plan.offPlan) do names[#names + 1] = ("%s x%d"):format(off.name, off.extra) end
-        print(("  Outside this build: %s."):format(table.concat(names, ", ")))
-      end
-      if plan.ahead > 0 then print(("  %d point%s you took earlier than this build does."):format(plan.ahead, plan.ahead == 1 and "" or "s")) end
-      if #plan.unknown > 0 then print("  Not in your talent window: " .. table.concat(plan.unknown, ", ") .. ".") end
-    end
-    print("  Open your talents (N): the next talent has a gold frame.")
-  elseif cmd == "spec" then
-    local wanted = arg:lower()
-    local choice = (wanted == "" or wanted == "auto") and "auto" or nil
-    for _, p in ipairs(Profiles.forClass(C.class)) do
-      if p.spec:lower() == wanted then choice = p.spec end
-    end
-    if not choice then
-      local specs = {}
-      for _, p in ipairs(Profiles.forClass(C.class)) do specs[#specs + 1] = p.spec end
-      say("No profile called \"" .. arg .. "\". Available: auto" .. (#specs > 0 and (", " .. table.concat(specs, ", ")) or ""))
-    else
-      ClassCoachCharDB.specChoice = choice
-      chooseProfile(); rescanSoon()
-      say("Profile: " .. C.profile.spec .. " (" .. tostring(C.profileWhy) .. ")")
-    end
-  elseif cmd == "last" then
-    local r = C.lastReport
-    if not r then say("No fight yet.") return end
-    say(r.headline)
-    if r.casts then say(r.casts) end
-    for _, tip in ipairs(r.tips) do say("• " .. tip) end
-  elseif cmd == "macros" then
-    if not C.profile.macros then say("No macros for " .. C.profile.spec .. " yet.") return end
-    if API.inCombat() then say("Macros can only be made out of combat. Try again after the fight.") return end
-    local results = C.syncMacros(false)
-    if #results == 0 then say("Nothing to make yet: you don't know the spells for them.") return end
-    local WORDS = { created = "created", updated = "updated", same = "already up to date",
-      full = "not made: your character macro list is full", combat = "not made: in combat" }
-    for _, r in ipairs(results) do
-      say(("%s: %s.%s"):format(r.name, WORDS[r.result] or "could not be made", r.about and (" " .. r.about) or ""))
-    end
-    say("Open /macro, pick your character's tab and drag them onto your action bar. They update themselves when you learn new spells.")
-    rescanSoon()
-  elseif cmd == "bar" then
-    local mode = arg:lower()
-    if mode == "reset" then C.resetBars()
-    elseif mode == "undo" then C.undoBars()
-    else C.setupBar((mode == "replace" or mode == "preview") and mode or nil) end
-  elseif cmd == "bars" then
-    say("The game's action bars, as ClassCoach sees them (it only looks, it never changes them):")
-    for _, line in ipairs(barLines(API.barState())) do print("  " .. line) end
-    print(("  seen to leave the screen this session: %d time%s"):format(C.barsLost or 0, (C.barsLost or 0) == 1 and "" or "s"))
-    if C.barsGone then for _, line in ipairs(barLines(C.barsGone)) do print("  when they went: " .. line) end end
-  elseif cmd == "tips" then
-    say("Habits that Forever guides agree on:")
-    for i, tip in ipairs(ns.JourneyData.tips or {}) do print(("  %d. %s"):format(i, tip)) end
-  elseif cmd == "smart" then
-    local what, key = arg:match("^(%S+)%s+(%S+)$")
-    if not what and arg:match("^%S+$") then what, key = "next", arg end   -- /coach smart 1
-    if API.inCombat() then say("The smart key can only be set up out of combat.") return end
-    C.smartWanted = true
-    C.syncMacros(false)   -- it uses a few CC macros (wand, demon, attack)
-    if not C.syncSmart() then say("The smart key could not be set up on this client. /coach check shows why.") return end
-    if what then
-      -- a key can do one thing: say what it did before, so a bar button losing its key is no surprise
-      local before = API.plain(API.try(GetBindingAction, key:upper()))
-      if ns.Smart.bind(what:lower(), key:upper()) then
-        say(("Smart key: %s is now on %s."):format(what:lower(), key:upper()))
-        if type(before) == "string" and before ~= "" and not before:find("ClassCoachSmartButton", 1, true) then
-          say(("%s used to be \"%s\". That no longer has this key; give it another under Esc > Options > Keybindings."):format(key:upper(), before))
-        end
-      else say("Use: /coach smart 1   (the key you want)") end
-    end
-    local st = ns.Smart.status()
-    local steps = ns.Smart.describe()
-    if #steps == 0 then
-      say("There is no plan to put on the smart key yet for this class and level.")
-      return
-    end
-    say("Smart key steps: " .. table.concat(steps, ", ") .. ".")
-    say("It only moves on when a spell really went off: out of range or not ready, press it again. It starts over on a new target and after a fight.")
-    say(("Key: %s."):format(st.keys.next or "not bound"))
-    if not st.keys.next then
-      say("Bind it in Esc > Options > Keybindings > AddOns > ClassCoach, or type /coach smart 1.")
-    end
-  elseif cmd == "professions" or cmd == "profession" or cmd == "prof" then
-    local who = C.profile.class == "ANY" and (C.class or "character") or (C.profile.spec .. " " .. C.profile.class:sub(1, 1) .. C.profile.class:sub(2):lower())
-    local lines = Engine.professionReport(API.professions(), who, C.professionOptions())
-    say(lines[1])
-    for i = 2, #lines do print(lines[i]) end
-  elseif cmd == "fonts" then
-    local lines = ns.Style.probe()
-    if #lines > 0 then say("Font test card shown at the top of the screen. Its results:") end
-    for _, line in ipairs(lines) do print("  " .. line) end
-  elseif cmd == "demo" then C.toggleDemo()
-  elseif cmd == "check" then check()
-  else
-    say("Coach for " .. C.profile.spec .. ". Commands:")
-    for _, l in ipairs(HELP) do print("  " .. l) end
-  end
-end
-
--- A command can never raise an error into the game either. The settings window's
--- buttons run the same commands through C.run, so a button and its /coach command
--- can never do two different things.
-function C.run(msg)
-  if not API.forever then print(API.NOT_FOREVER) return end
-  local ok = safely("command /coach " .. tostring(msg), command, msg)
-  if not ok then say("That command hit a problem. Type /coach errors to see it.") end
-end
-SlashCmdList.CLASSCOACH = C.run

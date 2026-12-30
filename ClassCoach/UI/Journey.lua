@@ -1,13 +1,14 @@
 -- The journey panel: everything outside the fight. Your level, XP and rested
--- XP, then two short lists: what to do now and what is coming (food buff,
--- trainer, talent points, repairs, bags, milestones). In combat it is not redrawn: it
--- stays as it was before the pull, or hides if you turned that option off.
+-- XP, where to be, then two short lists: what to do now and what is coming (food
+-- buff, trainer, talent points, repairs, bags, milestones). The engine picks the few
+-- lines shown; "+N more" holds the others. In combat it is not redrawn: it stays as
+-- it was before the pull, or hides if you turned that option off.
 local _, ns = ...
 
 local Journey = {}
 ns.Journey = Journey
 
-local WIDTH, MAX_LINES, ICON_SIZE, PAD = 244, 9, 20, 10
+local WIDTH, ROWS, ICON_SIZE, PAD = 244, 5, 20, 10
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 -- One to-do: an icon like a spell button, its text, and the full advice on mouse-over.
@@ -23,7 +24,9 @@ local function row(parent)
   local label = S.text(r, "body", 12, S.COLORS.ink)
   label:SetPoint("LEFT", icon, "RIGHT", 9, 0)
   label:SetWidth(WIDTH - 2 * PAD - ICON_SIZE - 9)
-  label:SetWordWrap(false)
+  -- two lines of this size fit the space between two rows: a long zone name is not cut
+  label:SetWordWrap(true)
+  label:SetMaxLines(2)
   r.label = label
   -- the row to do now carries a gold stripe on its left; any row lights up under the mouse
   local stripe = r:CreateTexture(nil, "ARTWORK")
@@ -67,13 +70,7 @@ function Journey.create(charDB, db)
   f:SetScript("OnDragStart", S.guard(function(self) if not db.locked then self:StartMoving() end end))
   f:SetScript("OnDragStop", S.guard(function(self)
     self:StopMovingOrSizing()
-    local pinned = S.pin(self)
-    if pinned then
-      charDB.journeyPos = pinned
-    else
-      local point, _, relPoint, x, y = self:GetPoint()
-      charDB.journeyPos = { point, relPoint, x, y }
-    end
+    charDB.journeyPos = S.pin(self) or charDB.journeyPos
   end))
 
   -- "Level 11" on the left, "79% · rested 4%" on the right, a thin XP bar under both
@@ -100,13 +97,19 @@ function Journey.create(charDB, db)
   barText:SetJustifyH("RIGHT")
   f.bar, f.barText = bar, barText
 
-  -- Two short lists: what to do now, and what is coming
+  -- Where to be, then two short lists: what to do now, and what is coming
   f.doHead = S.text(f, "bold", 11, C.accent)
   f.doHead:SetText("Do now")
   f.laterHead = S.text(f, "bold", 11, C.muted)
   f.laterHead:SetText("Coming up")
   f.rows = {}
-  for i = 1, MAX_LINES do f.rows[i] = row(f) end
+  for i = 1, ROWS do f.rows[i] = row(f) end
+  f.more = row(f)
+  f.more:SetHeight(14)
+  f.more.icon:Hide()
+  f.more.label:SetPoint("LEFT", 0, 0)
+  f.more.label:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
+  f.more.title = "Also on your list"
   f.allSet = S.text(f, "body", 12, C.ok)
   f.hint = S.text(f, "body", 11, C.muted)
   f.hint:SetWidth(WIDTH - 2 * PAD)
@@ -117,20 +120,26 @@ function Journey.create(charDB, db)
 end
 
 -- Its own spot on screen: it never follows the coach panel. Drag it anywhere.
+local ALONE, GROUPED = 30, 160   -- how far from the left; the game's party frames stand at 22 to 142
 function Journey.place()
   local f = Journey.frame
   if not f then return end
-  f:ClearAllPoints()
   local pos = Journey.charDB.journeyPos
   Journey.repin = ns.Style.unpinned(pos)
-  if pos then
-    f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
-  else
-    f:SetPoint("TOPLEFT", UIParent, "LEFT", 30, 120)
-  end
+  Journey.grouped = ns.API.inGroup()
+  -- high enough that a full list ends above the game's default chat window (its top edge is at 315 of 768)
+  ns.Style.put(f, pos or { "TOPLEFT", "LEFT", Journey.grouped and GROUPED or ALONE, 240 })
 end
 
--- view = { title, inCombat, xp = { pct, restedPct, resting }, lines = { { kind, text, hint, icon } } }
+-- In a group the list would lie over your group's health, and take the clicks on them. Not beside
+-- them all the time: there it is under the settings window, which a player alone opens far more
+-- often. A list you dragged stays where you put it.
+function Journey.makeRoom()
+  if Journey.frame and Journey.charDB.journeyPos == nil and ns.API.inGroup() ~= Journey.grouped then Journey.place() end
+end
+
+-- view = { title, inCombat, xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon } } }
+-- lines as Engine.journey orders them: "where", then "do", then the rest; those after `shown` go behind "+N more".
 function Journey.render(view)
   local f = Journey.frame
   if not f then return end
@@ -148,7 +157,9 @@ function Journey.render(view)
     return
   end
   if Journey.visible ~= true then f:Show(); Journey.visible = true end
+  local scale = f.skinScale
   ns.Style.apply(f, Journey.db, Journey.db.journeyScale)
+  if f.skinScale ~= scale then Journey.place() end
   if Journey.repin then
     local pinned = ns.Style.pin(f)
     if pinned then Journey.charDB.journeyPos = pinned; Journey.repin = false end
@@ -182,50 +193,56 @@ function Journey.render(view)
     f.barText:SetText("")
   end
 
-  -- "Do now" first, then what is coming; the order inside each list is the engine's.
-  local lines, firstHint = {}, nil
-  for _, item in ipairs(view.lines or {}) do if item.kind == "do" and #lines < MAX_LINES then lines[#lines + 1] = item end end
-  local doing = #lines
-  for _, item in ipairs(view.lines or {}) do if item.kind ~= "do" and #lines < MAX_LINES then lines[#lines + 1] = item end end
-  local function head(fs, shown)
-    fs:ClearAllPoints()
-    if shown then
-      fs:SetPoint("TOPLEFT", PAD, y)
-      fs:Show()
-      y = y - 11 - 8
-    else
-      fs:Hide()
-    end
-  end
-  head(f.doHead, doing > 0)
-  for i = 1, MAX_LINES do
-    local r, item = f.rows[i], lines[i]
+  local lines = view.lines or {}
+  local shown = math.min(ROWS, view.shown or #lines, #lines)
+  local firstHint, busy
+  local heads = { ["do"] = f.doHead, info = f.laterHead }
+  for _, head in pairs(heads) do head:ClearAllPoints(); head:Hide() end
+  for i, r in ipairs(f.rows) do
+    local item = i <= shown and lines[i] or nil
     r:ClearAllPoints()
-    if i == doing + 1 then head(f.laterHead, item ~= nil) end
     if item then
-      local now = item.kind == "do"
-      local c = now and C.ink or C.muted
+      local now, coming = item.kind == "do", item.kind == "info"
+      local head = heads[item.kind]
+      if head and not head:IsShown() then
+        head:SetPoint("TOPLEFT", PAD, y)
+        head:Show()
+        y = y - 11 - 8
+      end
+      busy = busy or now or coming
+      local c = coming and C.muted or C.ink
       r.icon:SetTexture(item.icon or QUESTION)
       -- what comes later is quieter, not grey: grey reads as "you cannot do this"
       r.icon:SetDesaturated(false)
-      r.icon:SetAlpha(now and 1 or 0.6)
-      r.stripe:SetShown(now and i == 1)
+      r.icon:SetAlpha(coming and 0.6 or 1)
+      r.stripe:SetShown(now and firstHint == nil)
       r.label:SetTextColor(c[1], c[2], c[3])
       ns.Style.set(r.label, item.text)
       r.title, r.hint = item.text, item.hint
       r:SetPoint("TOPLEFT", PAD, y)
       r:Show()
       y = y - ICON_SIZE - 8
-      if not firstHint and now and item.hint then firstHint = item.hint end
+      if now and firstHint == nil then firstHint = item.hint or false end
     else
       r.label:SetText("")
       r.title, r.hint = nil, nil
       r:Hide()
     end
   end
-  if doing == MAX_LINES then head(f.laterHead, false) end
+  f.more:ClearAllPoints()
+  if #lines > shown then
+    local rest = {}
+    for i = shown + 1, #lines do rest[#rest + 1] = lines[i].text end
+    ns.Style.set(f.more.label, ("+%d more"):format(#rest))
+    f.more.hint = table.concat(rest, "\n")
+    f.more:SetPoint("TOPLEFT", PAD, y)
+    f.more:Show()
+    y = y - 14 - 4
+  else
+    f.more:Hide()
+  end
   f.allSet:ClearAllPoints()
-  if #lines == 0 then
+  if not busy then
     f.allSet:SetText("All set. Go quest.")
     f.allSet:SetPoint("TOPLEFT", PAD, y)
     f.allSet:Show()

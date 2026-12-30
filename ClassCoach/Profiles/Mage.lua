@@ -1,467 +1,791 @@
--- Mage profiles for WoW Forever. Spell ids are each rank's, lowest first; a
--- spell Forever added (Arcane Blast and Arcane Wrath are Forever talents) is
--- found by its English name instead.
+-- The Mage in World of Warcraft: Forever, up to date with the patch of 23 December 2026: Frost (the
+-- default), Arcane and Fire. Numbers and levels are the client's own (foreverchanges.pro); what to press
+-- comes from the guides in SOURCES. "One source" and "judgement" mark what two guides do not both say.
 --
--- Source: Icy Veins' Forever Arcane Mage guide by Farmerfarms, read in full on
--- 30 November 2026 (introduction of 23 Nov, leveling of 19 Nov, talents of
--- 4 Nov, rotation of 10 Nov, class quests of 17 Nov):
---   https://www.icy-veins.com/wow-forever/arcane-mage-ranged-dps-pve-guide
--- Every rank id, trainer level, cost and cooldown below was checked in Icy
--- Veins' Forever database (db.icy-veins.com/wow-forever) the same day.
---
--- What the coach CANNOT see: Forever hides your buffs in a fight, so Missile
--- Barrage, Clearcasting, Heating Up and the Arcane Blast stacks are invisible
--- to the addon. The plan below is counted from your own casts instead (three
--- Arcane Blasts, then Arcane Missiles; two Fire Blasts, then Pyroblast), and
--- the texts tell you which glow to watch for. Area damage (Arcane Explosion,
--- Flamestrike) is not on the ring: the coach cannot count the enemies around
--- you. It is on your bars and in the milestones.
+-- What the coach cannot see: Forever hides your buffs and the enemy's effects in a fight. So nobody can
+-- read that an enemy is frozen, that Arcane Missiles is free, or how hot Pyroblast is. Each step below
+-- therefore goes by your own casts, or by the light the game puts on the button (s:lit). That light is in
+-- the client but nobody has seen it work here, so no step depends on it alone.
 local _, ns = ...
 
-local function n(f, key) return f.castCount[key] or 0 end
+local Kit = ns.Kit
+local n, tough = Kit.count, Kit.tough
+local took = Kit.took
 
-local MAGE_SPELLS = {
-  ["Fireball"]         = { ids = { 133, 143, 145, 3140, 8400, 8401, 8402, 10148, 10149, 10150, 10151, 25306 }, harm = true, travel = true },
-  ["Frostbolt"]        = { ids = { 116, 205, 837, 7322, 8406, 8407, 8408, 10179, 10180, 10181, 25304 }, harm = true, travel = true, learn = 4 },
-  ["Fire Blast"]       = { ids = { 2136, 2137, 2138, 8412, 8413, 10197, 10199 }, cd = true, cdTime = 8, harm = true, learn = 6 },
-  ["Arcane Missiles"]  = { ids = { 5143, 5144, 5145, 8416, 8417, 10211, 10212, 25345 }, harm = true, learn = 8 },
-  ["Frost Nova"]       = { ids = { 122, 865, 6131, 10230 }, cd = true, cdTime = 25, harm = true, learn = 10 },
-  -- Forever talents (Arcane): by name. Arcane Blast at 20, Arcane Wrath (3.5 s cast, 6 s cooldown) at 27 in the build
+---------------------------------------------------------------------------
+-- What all three specs share
+---------------------------------------------------------------------------
+
+local function fireBlastEvery(s) return 8 - (s:talent("Improved Fire Blast") or 0) end
+local SPELLS = {
+  ["Fireball"]         = { core = true, harm = true, travel = true },
+  ["Frostbolt"]        = { core = true, harm = true, travel = true },
+  ["Fire Blast"]       = { harm = true, cdTime = fireBlastEvery },
+  ["Frost Nova"]       = { harm = true, cdTime = function(s) return 25 - 2 * (s:talent("Improved Frost Nova") or 0) end },
+  ["Cone of Cold"]     = { harm = true },
   ["Arcane Blast"]     = { core = true, harm = true },
-  ["Arcane Wrath"]     = { cd = true, cdTime = 6, harm = true, travel = true },
-  ["Arcane Power"]     = { self = true, ids = { 12042 }, cd = true, cdTime = 180 },       -- talent, 42 in the build
-  -- talent, 57 in the build. Not `debuff`: its 12 seconds of burning are a small part of it
-  ["Pyroblast"]        = { ids = { 11366, 12505, 12522, 12523, 12524, 12525, 12526, 18809 }, harm = true, travel = true },
-  -- Mana back. Evocation speeds your regen 1500% for 8 s ("most of your mana", the guide): the share is a guess.
-  ["Evocation"]        = { ids = { 12051 }, cd = true, cdTime = 480, restores = 0.5, learn = 20 },
-  -- Forever's one spell for every mana gem you carry (2 minute cooldown). Agate gives about a third of your mana at 28.
-  -- No `learn`: no source says the trainer teaches it or that it sits in your spellbook.
-  ["Mana Gems"]        = { ids = { 1318827 }, cd = true, cdTime = 120, restores = 0.25 },
-  ["Conjure Mana Agate"]   = { ids = { 759 }, learn = 28 },
-  ["Conjure Mana Jade"]    = { ids = { 3552 }, learn = 38 },
-  ["Conjure Mana Citrine"] = { ids = { 10053 }, learn = 48 },
-  ["Conjure Mana Ruby"]    = { ids = { 10054 }, learn = 58 },
-  ["Conjure Water"]    = { ids = { 5504, 5505, 5506, 6127, 10138, 10139, 10140 }, learn = 4 },
-  ["Conjure Food"]     = { ids = { 587, 597, 990, 6129, 10144, 10145, 28612 }, learn = 6 },
-  ["Frost Armor"]      = { self = true, ids = { 168, 7300, 7301 } },
-  ["Ice Armor"]        = { self = true, ids = { 7302, 7320, 10219, 10220 }, learn = 30 },
-  ["Mage Armor"]       = { self = true, ids = { 6117, 22782, 22783 }, learn = 34 },
-  ["Arcane Intellect"] = { self = true, ids = { 1459, 1460, 1461, 10156, 10157 } },
-  ["Shoot"]            = { ids = { 5019 }, core = true, auto = true },
+  ["Arcane Missiles"]  = { harm = true, channel = 5 },
+  ["Pyroblast"]        = { harm = true, travel = true },   -- its burn is a small part of it: no `debuff`
+  ["Ice Lance"]        = { harm = true },
+  ["Ice Block"]        = { self = true },
+  -- `core`: against many enemies the ring asks for these again and again, so nobody used them too much
+  ["Arcane Explosion"] = { core = true, harm = true },
+  ["Flamestrike"]      = { core = true, harm = true },
+  ["Polymorph"]        = { harm = true },
+  ["Counterspell"]     = { harm = true, interrupt = true, offGcd = true },
+  -- 15 times your normal mana regeneration for 8 seconds, "most of your mana": the share is a guess
+  ["Evocation"]        = { restores = 0.6, channel = 8 },
+  -- One spell for every mana gem you carry. Only Icy Veins' database names it (one source), so nothing
+  -- needs it: a player whose spellbook lacks it never sees this step.
+  ["Mana Gems"]        = { ids = { 1318827 }, cdTime = 120, restores = 0.25 },
+  ["Conjure Mana Agate"] = {}, ["Conjure Mana Jade"] = {}, ["Conjure Mana Citrine"] = {}, ["Conjure Mana Ruby"] = {},
+  ["Conjure Water"]    = {},
+  ["Conjure Food"]     = {},
+  ["Frost Armor"]      = { buff = 1800, one = "armor" },
+  ["Ice Armor"]        = { buff = 1800, one = "armor" },
+  ["Mage Armor"]       = { buff = 1800, one = "armor" },
+  ["Arcane Intellect"]  = { buff = 3600 },
+  ["Arcane Brilliance"] = { buff = 3600 },
+  ["Shoot"]            = { ids = { 5019 }, core = true, auto = true },   -- no class spell, so not in Data/Spells.lua
 }
 
--- The mana gems you can carry (items), best last.
-local GEM_ITEMS = { 5514, 5513, 8007, 8008 }   -- Mana Agate, Jade, Citrine, Ruby
+local function weapon(s) return s.hasWand and "wand" or "weapon" end
+
+-- "Nearly dead". An enemy's health is hidden, so this goes by how long your kills usually take. An enemy
+-- that is still up long after that is a strong one: then the full round again.
+local function late(s, part)
+  if tough(s) or not s.killTime then return false end
+  local t = s:timeOnTarget()
+  return t >= part * s.killTime and t < 1.3 * s.killTime
+end
+local WAND_FROM = 0.85   -- judgement, like the numbers of casts below: the guides only say "low on health"
+
+-- Without a wand, or on a strong enemy, the main spell goes on. Else some casts, and the free wand does the rest.
+local function castMore(s, key, high, medium)
+  if not s.hasWand or tough(s) then return true end
+  if late(s, WAND_FROM) then return false end
+  return s:castsOnTarget(key) < (s.manaLevel == "high" and high or medium)
+end
+
+-- At the end of the fight. While your usual kill time is unknown: after three casts of the main spell.
+local function finisher(s, main)
+  if s.killTime and not tough(s) then return late(s, 0.6) end
+  return s:castsOnTarget(main) >= 3
+end
+
+local GEM_ITEMS = { 5514, 5513, 8007, 8008 }
 local GEM_SPELLS = { "Conjure Mana Ruby", "Conjure Mana Citrine", "Conjure Mana Jade", "Conjure Mana Agate" }
-
--- What Forever's trainer teaches at each level (Icy Veins' database and its
--- leveling milestones; Forever's levels match the original game's for a Mage).
-local TRAINER = {
-  [1] = "Fireball, Frost Armor, Arcane Intellect",
-  [4] = "Frostbolt, Conjure Water",
-  [6] = "Fire Blast, Conjure Food",
-  [8] = "Arcane Missiles, Polymorph",
-  [10] = "Frost Nova",
-  [12] = "Slow Fall, Dampen Magic",
-  [14] = "Arcane Explosion",
-  [16] = "Flamestrike",
-  [18] = "Remove Lesser Curse, Amplify Magic",
-  [20] = "Blink, Evocation, Mana Shield, Blizzard, Fire Ward, and your first city teleports",
-  [22] = "Scorch",
-  [24] = "Counterspell",
-  [26] = "Cone of Cold",
-  [28] = "Conjure Mana Agate",
-  [30] = "Ice Armor and more city teleports",
-  [34] = "Mage Armor",
-  [38] = "Conjure Mana Jade",
-  [40] = "Frostfire Bolt, city portals, riding and Dual Specialization",
-  [48] = "Conjure Mana Citrine",
-  [58] = "Conjure Mana Ruby",
-}
-
-local function wandOrMelee(s) return s.hasWand and "wand" or "melee" end
-
--- A fight worth your big cooldown: an elite, or a group.
-local function tough(s) return s.inGroup or (s.target and s.target.elite) end
-
--- Level 58 brings Heating Up (the build's 58th point): Fire Blast feeds Pyroblast from then on.
-local function heating(s) return s.level >= 58 and s:known("Pyroblast") end
-
--- The level 60 dungeon and raid rotation ("Arcane Fire"): hold four Arcane
--- Blast stacks, Fire Blast and Arcane Wrath on cooldown, Pyroblast at three
--- Heating Up stacks, Missiles only when Missile Barrage lights them up.
--- Alone, the leveling rotation stays: its mana lasts.
-local function endgame(s) return heating(s) and tough(s) end
-
--- The leveling cycle: Arcane Blast up to three times, then Arcane Missiles, then
--- let the stacks drop. Each Blast in a row costs double, and the stacks last 18
--- seconds from the first one, so the next round waits until they are gone
--- (about 15 seconds after the last Blast). Counted per enemy from your casts.
-local function blasts(s) return s:castsOnTarget("Arcane Blast"), s:castsOnTarget("Arcane Missiles") end
-local function missilesDue(s)
-  local ab, am = blasts(s)
-  return ab >= 3 * (am + 1)
-end
-local function blastDue(s)
-  local ab, am = blasts(s)
-  if ab >= 3 * (am + 1) then return false end
-  -- a new enemy: not while the stacks from the last one are still up (the next Blast would cost four times as much)
-  if ab == 0 and am == 0 then return s:sinceCast("Arcane Blast") >= 15 end
-  if am == 0 then return true end
-  -- after a round of Missiles: wait for the stacks to drop, unless the new round has begun
-  return s:sinceCast("Arcane Blast") < s:sinceCast("Arcane Missiles") or s:sinceCast("Arcane Blast") >= 15
-end
-
--- A mana gem in your bags: true / false, nil when the game won't say.
+-- true / false, nil when the game won't say
 local function hasGem(s)
-  if not s.itemCount then return nil end
   for _, id in ipairs(GEM_ITEMS) do
-    local count = s.itemCount(id)
+    local count = s.itemCount and s.itemCount(id)
     if count == nil then return nil end
     if count > 0 then return true end
   end
   return false
 end
-
--- The best mana gem spell you know.
 local function bestGemSpell(s)
   for _, key in ipairs(GEM_SPELLS) do if s:known(key) then return key end end
 end
 
--- The armor to wear: Mage Armor from 34 (half your mana regen keeps going while
--- you cast; with Arcane Meditation the guide counts 100%), else Ice Armor, else Frost Armor.
-local function bestArmor(s)
-  return s:known("Mage Armor") and "Mage Armor" or s:known("Ice Armor") and "Ice Armor" or "Frost Armor"
+local GEM = { spell = "Mana Gems", when = function(s) return hasGem(s) ~= false and (s.manaLevel == "low" or tough(s) and s.manaLevel == "medium") end,
+  why = "Mana back at once, every 2 minutes." }
+-- Alone against a normal enemy the wand ends the fight: Evocation (8 minutes) is then better used after it.
+local function longFight(s) return tough(s) or not s.hasWand end
+
+local ICE = 8   -- seconds Frost Nova holds; any damage ends it earlier
+local BREAKS_ICE = { "Frostbolt", "Fireball", "Frostfire Bolt", "Scorch", "Fire Blast", "Ice Lance", "Cone of Cold", "Pyroblast",
+  "Arcane Blast", "Arcane Missiles", "Arcane Wrath", "Shoot" }
+-- Frozen by your Frost Nova, and nothing of yours has hit it since. A cast that ended in the same moment came before the ice.
+local function inIce(s)
+  local since = s:sinceCast("Frost Nova")
+  if since >= ICE then return false end
+  for _, key in ipairs(BREAKS_ICE) do if s:sinceCast(key) < since then return false end end
+  return true
+end
+-- "make sure you'll be able to channel it all the way to full mana without interruption" (Icy Veins, one source)
+local EVOCATION = { spell = "Evocation",
+  when = function(s) return s.manaLevel == "low" and longFight(s) and (s.inGroup or s.inMelee ~= true or inIce(s)) end,
+  why = function(s)
+    if s.inMelee and inIce(s) then return "It is stuck in the ice: walk back a few steps, then stand still for 8 seconds. Most of your mana comes back." end
+    return "Almost no mana: when nothing is hitting you, stand still for 8 seconds and most of it comes back."
+  end }
+
+-- Never in a group: a frozen enemy that cannot reach the tank hits whoever is next to it (Icy Veins, one source).
+-- At low mana only to make room for Evocation: else the wand comes next, and its first shot breaks the ice.
+-- When the game does not say whether it reached you, the coach asks you to look; not in a plan, where nobody can look.
+local function novaDue(s)
+  if s.inGroup or late(s, WAND_FROM) or s:sinceCast("Frost Nova") < ICE then return false end
+  if s.manaLevel == "low" and not (longFight(s) and s:known("Evocation") and s:ready("Evocation") ~= false) then return false end
+  if s.inMelee == nil then return not s.planned and s:timeOnTarget() > 4 and s:castsOnTarget("Frost Nova") == 0 end
+  return s.inMelee
+end
+local function nova(after)
+  return { spell = "Frost Nova", when = novaDue, why = function(s)
+    return (s.inMelee and "It reached you: freeze it" or "Is it next to you? Freeze it") .. ", walk back a few steps, "
+      .. (s.manaLevel == "low" and "then cast Evocation" or after and after(s) or "then cast again") .. "."
+  end }
+end
+-- Without this the wand could come right after Frost Nova.
+local function castOnIce(spell) return { spell = spell, when = inIce, why = "It is stuck in the ice: walk back a few steps, then cast." } end
+-- Its slow gets you away once Frost Nova is used up.
+local CONE_AWAY = { spell = "Cone of Cold", mana = "medium",
+  when = function(s) return not s.inGroup and s.inMelee == true and not late(s, WAND_FROM) and s:castsOnTarget("Cone of Cold") == 0 end,
+  why = "It is next to you again: this slows it, so you can walk away." }
+
+local function restHint(s)
+  if s:known("Evocation") and s:ready("Evocation") ~= false then return "Evocation if it is ready (every 8 minutes), else drink your own water." end
+  return s:known("Conjure Water") and "Drink your own water before the next pull." or "Drink before the next pull."
+end
+local function lowMana(s)
+  local back = {}
+  if hasGem(s) then back[1] = "use your mana gem" end
+  if s:known("Evocation") and s:ready("Evocation") ~= false and tough(s) then back[#back + 1] = "cast Evocation" end
+  if #back > 0 then return "Mana low: " .. table.concat(back, " or ") .. "." end
+  return Kit.lowMana(s)
+end
+-- A line and no step: only the player can pick the enemy it is for. In a fight the game hides what kind an enemy is,
+-- so the line names what it works on.
+local SHEEP = { Beast = true, Humanoid = true, Critter = true }
+local function sheep(s)
+  if s.inGroup or not s:known("Polymorph") or s:enemies() < 2 then return nil end
+  if s:sinceCast("Polymorph") <= s.fightTime + 10 then
+    return s:castsOnTarget("Polymorph") > 0 and "Press Tab for the other enemy: any damage wakes the sheep." or nil
+  end
+  local kind = s.target and s.target.kind
+  if kind and not SHEEP[kind] or s:usable("Polymorph") == false then return nil end
+  return "Two enemies? Press Tab and cast Polymorph on the other, if it is an animal or a person."
+end
+-- medium: the line of the spec at half mana
+local function advice(medium)
+  return { high = sheep, medium = function(s) return sheep(s) or medium(s) end, low = function(s) return sheep(s) or lowMana(s) end }
 end
 
--- The pull, in the opener's order. Frost Nova never: it only works with the enemy next to you.
-local function pullSpell(s)
-  for _, key in ipairs({ "Pyroblast", "Frostbolt", "Fireball" }) do
-    if s:known(key) then return key end
+-- alone: the armor of this spec while nobody else takes the hits
+local function armor(alone)
+  local regen = alone == "Mage Armor"
+  return { id = "armor", name = "armor", of = { "Frost Armor", "Ice Armor", "Mage Armor" },
+    pick = function(s)
+      if s:known("Mage Armor") and (regen or s.inGroup) then
+        return "Mage Armor", s.inGroup and "Others take the hits: more mana comes back while you cast." or "Your mana keeps coming back while you cast."
+      end
+      return s:known("Ice Armor") and "Ice Armor" or "Frost Armor", "Enemies that hit you get slower."
+    end,
+    -- Warcraft Tavern keeps the cold armor on alone, Icy Veins does not: both are fine
+    also = function(s) return regen and not s.inGroup and "Ice Armor" or nil end,
+    rows = {
+      { "Frost Armor", "Until you learn Ice Armor at level 30: enemies that hit you get slower." },
+      { "Ice Armor", regen and "Alone, when you are hit a lot: enemies that hit you get slower." or "Alone, from level 30: enemies that hit you get slower." },
+      { "Mage Armor", regen and "From level 34, alone and in a group: your mana keeps coming back while you cast."
+        or "In a group, from level 34: others take the hits, and more of your mana comes back." },
+    },
+    note = "One armor at a time, for 30 minutes. A new one replaces it." }
+end
+
+-- "info", with a line in the checklist below: as a normal choice, Arcane Brilliance from another Mage read as
+-- "No Arcane Intellect", since a buff of somebody else only counts when it is the picked spell itself.
+local NO_MANA = { WARRIOR = true, ROGUE = true }
+local INTELLECT = { id = "intellect", name = "Arcane Intellect", kind = "info", of = { "Arcane Intellect", "Arcane Brilliance" },
+  pick = function() return "Arcane Intellect", "More mana for every fight." end,
+  rows = {
+    { "Arcane Intellect", "Always, on yourself and on every friend who has mana." },
+    { "Arcane Brilliance", "From level 56, for your whole group at once. It costs Arcane Powder." },
+  },
+  friend = function(_, who)
+    if NO_MANA[who.class] or who.taken["Arcane Intellect"] or who.taken["Arcane Brilliance"] then return nil end
+    return "Arcane Intellect", "More mana for them, for an hour."
+  end,
+  note = "Target a friend out of a fight: the ring says when he lacks it." }
+
+local CHECKLIST = {
+  { buff = { "Arcane Intellect", "Arcane Brilliance" }, needs = "Arcane Intellect", fix = "Arcane Intellect", label = "No Arcane Intellect",
+    hint = "Cast it on yourself: more mana for an hour." },
+  Kit.wandTip("Get a wand (Lesser Magic Wand, level 5): free damage, and at low levels it beats many of your spells."),
+  { tip = true, label = "No mana gem", fix = bestGemSpell, check = function(s) return bestGemSpell(s) ~= nil and hasGem(s) == false end,
+    hint = function(s) return "Cast " .. s.spells[bestGemSpell(s)].name .. " between fights: use the gem when your mana runs low." end },
+}
+
+local WAND_WHY = "Your wand is free: let it finish the enemy while your mana comes back."
+
+-- Your own cast is stopped first: whether Forever asks for that is unconfirmed, and it never hurts here.
+local function stopThen(key, name, about)
+  return { name = name, about = about, body = function(s)
+    local spell = s.spells[key]
+    return spell and ("#showtooltip %s\n/stopcasting\n/cast %s"):format(spell.name, spell.name) or nil
+  end }
+end
+-- pulls: the spells to start a fight with, best first. One fixed spell: a key that does something else
+-- from fight to fight cannot be learned.
+local function macros(pulls)
+  local function pull(s)
+    for _, key in ipairs(pulls) do if s:known(key) then return s.spells[key].name end end
+  end
+  return {
+    { name = "CC Pull", about = function(s) return ("Casts %s, from as far away as you can."):format(pull(s) or "your first spell") end,
+      body = function(s) return pull(s) and "#showtooltip\n/cast " .. pull(s) or nil end },
+    Kit.wandMacro(),
+    stopThen("Counterspell", "CC Stop", "Stops your own cast, then the enemy's."),
+    stopThen("Ice Block", "CC Block", "Stops your cast and hides you in ice: nothing can hurt you for 10 seconds."),
+    -- Retired: with Shift it cast Arcane Intellect, and a player who binds Shift+1 never got the armor.
+    { name = "CC Armor", keepOnly = true, about = "Casts your armor against enemies that hit you.",
+      body = function(s)
+        local spell = s.spells["Ice Armor"] or s.spells["Frost Armor"]
+        return spell and "#showtooltip\n/cast " .. spell.name or nil
+      end },
+  }
+end
+
+-- one: the first two buttons
+local function prepBar(one, two)
+  return { one, two, { "Arcane Intellect" }, { "Conjure Water" }, { "Conjure Food" }, GEM_SPELLS, { "racial:prep" },
+    { "book:Remove Lesser Curse" }, { "book:Slow Fall" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } }
+end
+
+-- The tips. Each may only blame a player for what the ring did ask of him: it is his goal for the next fight.
+local function strong(f, s) return f.elite or s.inGroup end
+local function area(f) return n(f, "Blizzard") + n(f, "Arcane Explosion") + n(f, "Flamestrike") + n(f, "Blast Wave") > 0 end
+-- Was it off cooldown when the fight began?
+local function wasReady(f, s, key, cooldown) return s:known(key) and n(f, key) == 0 and s:sinceCast(key) > cooldown + f.duration end
+
+local function novaTip(f, s)
+  if s:known("Frost Nova") and not s.inGroup and n(f, "Frost Nova") == 0 and f.duration > 15 then
+    return "Did the enemy reach you? Freeze it with Frost Nova, walk back and cast again."
+  end
+end
+local function sheepTip(f, s)
+  if s:known("Polymorph") and not s.inGroup and f.most >= 2 and n(f, "Polymorph") == 0 and not area(f) then
+    return "Two enemies at once? Cast Polymorph on one and kill the other first. It works on animals and people."
+  end
+end
+local function dryTip(f, s)
+  if (f.endPct or 100) >= 20 or f.duration <= 30 or not wasReady(f, s, "Evocation", 480) or not (strong(f, s) or not s.hasWand) then return nil end
+  return s.inGroup and "You ran out of mana: Evocation (every 8 minutes) brings most of it back."
+    or "You ran out of mana: freeze the enemy, walk back and cast Evocation (every 8 minutes)."
+end
+local function wandTip(f, s)
+  if s.hasWand and n(f, "Shoot") == 0 and not strong(f, s) and f.duration > 10 and Kit.wentLow(f, 25) then
+    return "You ran low on mana: let your wand finish the enemy, it costs nothing."
   end
 end
 
--- The spells that give mana back in a fight, named when you know them.
-local function manaBack(s) return s:have({ "Mana Gems", "Evocation" }) end
+local MILESTONES = {
+  Kit.wandMilestone(),
+  { level = 4, text = "Your own water", icon = "Interface\\Icons\\INV_Drink_07", hint = "Conjure Water before you go out, and food from level 6: a Mage never has to buy them." },
+  { level = 8, text = "Polymorph", hint = "Two enemies? Turn one into a sheep and kill the other. Works on animals and people, not on the undead. Any damage wakes it." },
+  { level = 10, text = "Frost Nova", hint = "It freezes enemies next to you. Then walk back first, and cast after that." },
+  { level = 20, text = "Blink, Evocation and teleports", icon = "Interface\\Icons\\Spell_Arcane_Blink",
+    hint = "Blink gets you away. The portal trainer teaches teleports: set your hearthstone to a town you cannot teleport to." },
+  { level = 24, text = "Counterspell", hint = "It stops an enemy's cast. Put it on an easy key: the ring says when." },
+  { level = 28, text = "Mana gems", icon = "Interface\\Icons\\INV_Misc_Gem_Emerald_01", hint = "Make one between fights and always carry it: mana back in the middle of a fight." },
+  { level = 35, text = "Quest for a better wand", icon = "Interface\\Icons\\INV_Wand_07",
+    hint = "Journey to the Marsh, from a Mage trainer in a city (level 30). Enemies are level 36 and up, one step is in Scarlet Monastery." },
+  { level = 40, text = "Quest for the Celestial Orb", icon = "Interface\\Icons\\INV_Misc_Orb_03",
+    hint = "Return to the Marsh, from a Mage trainer in a city. Two steps need help. The orb gives you mana back." },
+  { level = 50, text = "Quest: Destroy Morphaz", hint = "Start with Magecraft, from a Mage trainer in a city. It ends in Sunken Temple, with a reward for your spec." },
+  { level = 60, text = "The best water", icon = "Interface\\Icons\\INV_Drink_18", hint = "The quest Arcane Refreshment in Dire Maul teaches it. You need a group." },
+}
+-- A talent spell that not every build has at that level: named to who has it, and to who can still plan for it.
+local function named(key, level, else_)
+  return function(s) return (s.level < level or s:known(key)) and key .. " (talent)" or else_ end
+end
+local function milestones(own)
+  local all = {}
+  for level = 1, 60 do
+    for _, list in ipairs({ own, MILESTONES }) do for _, m in ipairs(list) do if m.level == level then all[#all + 1] = m end end end
+  end
+  return all
+end
 
-local function missilesHint(s)
-  return s:known("Arcane Missiles") and s.level >= 15
-    and " If Arcane Missiles lights up (Missile Barrage), cast it: free and fast." or ""
+local WT = "https://www.warcrafttavern.com/forever/guides/"
+local IV = "https://www.icy-veins.com/wow-forever/"
+local IV_BUILD = IV .. "mage-talent-calculator#tc-"
+local function guide(site, for_, url, updated) return { site = site, for_ = for_, url = url, updated = updated, read = "2026-12-27" } end
+local SOURCES = {
+  guide("foreverchanges.pro", "spells, levels and talents", "https://foreverchanges.pro/spellbook/mage", "2026-12-23"),
+  guide("Warcraft Tavern", "leveling", WT .. "mage-leveling/"),
+  guide("Icy Veins", "class quests", IV .. "mage-class-quests", "2026-11-17"),
+  guide("Maxroll", "level 60", "https://maxroll.gg/wow-forever/class-guides/mage-endgame-guide", "2026-12-22"),
+}
+local function sources(...)
+  local all = { ... }
+  for _, src in ipairs(SOURCES) do all[#all + 1] = src end
+  return all
+end
+
+local SUPPLIES = { { item = 17020, name = "Arcane Powder", needs = "Arcane Brilliance", low = 5 } }
+
+---------------------------------------------------------------------------
+-- Frost: Frostbolt, and a big Ice Lance on a frozen enemy
+--   1-3    Fireball
+--   4-9    Frostbolt, then the wand; Fire Blast to finish from 6
+--   10-19  the same, with Frost Nova when the enemy reaches you
+--   20-39  Frost Nova, Frostbolt, Ice Lance; Cone of Cold from 26
+--   40+    Ice Barrier before a pull; from 42 five Frostbolts, then Cone of Cold
+---------------------------------------------------------------------------
+
+local FROST_SPELLS = {
+  ["Ice Barrier"] = { buff = 60 },
+  ["Blizzard"]    = { core = true, harm = true, channel = 8 },
+}
+
+-- Ice Lance breaks the ice, so it goes with the Frostbolt: pressed as that one leaves your hands, both hit the
+-- ice (Icy Veins, Method). A Frostbolt flies about a second.
+local function lanceNow(s)
+  if s:lit("Ice Lance") == true then return true end
+  local since, bolt = s:sinceCast("Frost Nova"), s:sinceCast("Frostbolt")
+  return since < ICE + 1 and bolt < since and bolt <= 1.5 and s:sinceCast("Ice Lance") > since
+end
+-- Frostbolts it takes for five layers of Winter's Chill: each rank of the talent adds 20% chance.
+local function chillCasts(s)
+  local rank = s:talent("Winter's Chill")
+  if rank == nil then rank = math.min(5, s.level - 41) end
+  return rank > 0 and math.ceil(25 / rank) or nil
+end
+local function chilled(s)
+  local need = chillCasts(s)
+  return need and s:castsOnTarget("Frostbolt") >= need * (s:castsOnTarget("Cone of Cold") + 1)
+end
+
+ns.RegisterProfile({
+  class = "MAGE", spec = "Frost", role = "damage", default = true,
+  freeDamage = "your wand",
+  mana = { low = 25, medium = 50 },
+  restFix = "Evocation", restHint = restHint,
+  conjure = { drink = "Conjure Water", food = "Conjure Food" },
+  sources = sources(
+    guide("Icy Veins", "Frost leveling", IV .. "frost-mage-leveling", "2026-11-17"),
+    guide("Icy Veins", "Frost at level 60", IV .. "frost-mage-ranged-dps-pve-rotation-cooldowns-abilities", "2026-11-09"),
+    guide("Method", "Frost at level 60", "https://www.method.gg/wow-forever/class-guides/frost-mage/rotation-and-playstyle", "2026-12-02"),
+    guide("Warcraft Tavern", "Frost", WT .. "frost-mage/")),
+  spells = Kit.spells(SPELLS, FROST_SPELLS),
+
+  opener = {
+    { spell = "Ice Barrier", mana = "medium", when = function(s) return (s:buffLeft("Ice Barrier") or 0) < 20 end,
+      why = "A shield, and more Frost damage for a minute." },
+    { spell = "Frostbolt", why = "From as far away as you can: it slows the enemy, so you get more casts in." },
+    { spell = "Fireball", why = "From as far away as you can." },
+  },
+  priority = {
+    GEM,
+    nova(function(s) return s:known("Ice Lance") and "then Frostbolt and Ice Lance" or "then cast again" end),
+    EVOCATION,
+    { spell = "Ice Lance", when = lanceNow, why = "Frozen: it hits four times as hard. Press it just as your Frostbolt leaves." },
+    castOnIce("Frostbolt"),
+    -- Method: only when the fight goes on for more than 25 seconds, so not in the middle of a normal one. In a group
+    -- nobody hits you, and at half mana two more Frostbolts are worth more than the bonus.
+    { spell = "Ice Barrier", mana = "medium",
+      when = function(s) return tough(s) and (not s.inGroup or s.manaLevel == "high") and (s:buffLeft("Ice Barrier") or 0) < 3 end,
+      why = "Again every minute: a shield, and more Frost damage." },
+    { spell = "Cone of Cold", mana = "medium", when = chilled,
+      why = "Your Frostbolts made it brittle: step close, this now hits up to twice as hard." },
+    { spell = "Cone of Cold", mana = "medium", enemies = 3, when = function(s) return s.inGroup or s.inMelee == true end,
+      why = "Three or more enemies: step close, it hits all in front of you." },
+    { spell = "Blizzard", mana = "medium", enemies = 3, when = function(s) return s.inGroup and s.tanking ~= true end,
+      why = "Three or more enemies: aim it at the middle of them." },
+    CONE_AWAY,
+    { spell = "Fire Blast", mana = "medium",
+      -- on a strong enemy a Frostbolt is worth more, once you have the talents
+      when = function(s) return finisher(s, "Frostbolt") and (not tough(s) or s.level < 20) end,
+      why = function(s) return tough(s) and "Damage at once, without a cast." or "Is it nearly dead? This hits at once." end },
+    { spell = "Frostbolt", mana = "medium",
+      when = function(s) return castMore(s, "Frostbolt", s.level < 10 and 3 or s.level < 20 and 4 or math.huge, s.level < 20 and 2 or 4) end,
+      why = function(s)
+        if not s:known("Ice Lance") or s:ready("Ice Lance") == false then return "Your main spell: it hurts, and it slows the enemy." end
+        if took(s, "Fingers of Frost", 30) then return "Your main spell. Fingers of Frost on you, or the enemy stuck in ice? Press Ice Lance." end
+        return "Your main spell. Is the enemy stuck in ice? Then press Ice Lance."
+      end },
+    { spell = "Fireball", mana = "medium", when = function(s) return not s:known("Frostbolt") end, why = "Your main spell for now." },
+  },
+  filler = Kit.wandFiller("Frostbolt", WAND_WHY),
+
+  choices = { armor("Ice Armor"), INTELLECT },
+  checklist = CHECKLIST,
+  advice = advice(function(s)
+    return ("Mana half: a few more casts of %s, then your %s."):format(s:known("Frostbolt") and "Frostbolt" or "Fireball", weapon(s))
+  end),
+  tips = {
+    function(f, s)
+      if s:known("Ice Lance") and n(f, "Ice Lance") >= 3 and n(f, "Ice Lance") >= n(f, "Frostbolt") then
+        return "Ice Lance is weak on an enemy that is not frozen. Cast Frostbolt until it freezes, then Ice Lance."
+      end
+    end,
+    function(f, s)
+      -- the enemy may have died in the ice before a cast was possible
+      if s:known("Ice Lance") and n(f, "Frost Nova") > 0 and n(f, "Ice Lance") == 0 and s:sinceCast("Frost Nova") > 6 then
+        return "You froze it but did not use Ice Lance: on a frozen enemy it hits four times as hard."
+      end
+    end,
+    novaTip,
+    function(f, s)
+      if s:known("Cone of Cold") and chillCasts(s) == 5 and n(f, "Frostbolt") >= 8 and n(f, "Cone of Cold") == 0 then
+        return "After five Frostbolts step close and use Cone of Cold: it hits up to twice as hard."
+      end
+    end,
+    sheepTip, dryTip, wandTip,
+  },
+
+  macros = macros({ "Frostbolt", "Fireball" }),
+  -- Each of these is right only at its own moment, and a list of casts would stand still on it.
+  smart = { skip = { ["Frost Nova"] = true, ["Ice Lance"] = true, ["Cone of Cold"] = true, ["Ice Barrier"] = true, ["Blizzard"] = true } },
+  bars = {
+    fight = { { "macro:CC Pull", "Frostbolt", "Fireball" }, { "macro:CC Wand", "Shoot" }, { "Ice Lance" }, { "Fire Blast" }, { "Cone of Cold" },
+      { "Blizzard" }, { "Arcane Explosion" }, { "Flamestrike" }, { "book:Cold Snap" }, { "racial:fight" } },
+    react = { { "Frost Nova" }, { "Ice Barrier" }, { "book:Blink" }, { "macro:CC Stop", "Counterspell" }, { "Polymorph" }, { "macro:CC Block", "Ice Block" },
+      { "Mana Gems" }, { "Evocation" }, { "item:healingpotion" }, { "item:manapotion" }, { "book:Mana Shield" }, { "racial:react" } },
+    prep = prepBar({ "Ice Armor", "Frost Armor" }, { "Mage Armor" }),
+  },
+  supplies = SUPPLIES,
+  milestones = milestones({
+    { level = 10, text = "Your first talent points", hint = "/coach build marks each one. Frost is slow at first and very safe from 20 on." },
+    { level = 20, text = named("Ice Lance", 20, "Soon: an attack for frozen enemies"), hint = "Only for frozen enemies: Frost Nova, walk back, Frostbolt, and Ice Lance right behind it." },
+    { level = 26, text = "Cone of Cold", hint = "It slows all enemies in front of you. Use it to walk away when Frost Nova is not ready." },
+    { level = 30, text = "Fingers of Frost (talent)",
+      hint = "Sometimes a Frostbolt gives you this buff: your next spells hit as if the enemy is frozen. Then press Ice Lance." },
+    { level = 34, text = "Mage Armor", icon = "Interface\\Icons\\Spell_MageArmor", hint = "Wear it in a group: more mana. Alone keep Ice Armor." },
+    { level = 40, text = named("Ice Barrier", 40, "Soon: a shield from your talents"), hint = "Cast it before each pull: a shield, and more Frost damage for a minute." },
+    { level = 46, text = "Winter's Chill is full (talent)",
+      hint = "On a long fight: five Frostbolts, then step close for Cone of Cold." },
+  }),
+  builds = {
+    { name = "Icy Veins: Frost leveling (7/0/44)", link = IV_BUILD .. "CCBBBEEEBBJDDDDMMMDLPPONNNHHHIRCQQQQQKKGGIIA3330044~70888-0650090c" },
+    -- Their link takes two talents before the game allows it. The same 51 points, in an order that works.
+    { name = "Icy Veins: Frost at 60, dungeons and raids (18/0/33)", points = {
+      { 10, 14, "Improved Frostbolt" }, { 15, 17, "Precision" }, { 18, 19, "Ice Shards" }, { 20, 20, "Ice Lance" }, { 21, 23, "Ice Shards" },
+      { 24, 24, "Improved Blizzard" }, { 25, 27, "Shatter" }, { 28, 28, "Ice Block" }, { 29, 29, "Arctic Reach" }, { 30, 31, "Fingers of Frost" },
+      { 32, 32, "Cold Snap" }, { 33, 35, "Improved Cone of Cold" }, { 36, 40, "Winter's Chill" }, { 41, 41, "Ice Barrier" }, { 42, 42, "Arctic Reach" },
+      { 43, 44, "Wand Specialization" }, { 45, 47, "Arcane Resilience" }, { 48, 52, "Arcane Concentration" }, { 53, 54, "Arcane Subtlety" },
+      { 55, 56, "Magic Absorption" }, { 57, 57, "Arcane Geometry" }, { 58, 60, "Arcane Meditation" },
+    } },
+    { name = "Icy Veins: Frost at 60, many enemies (18/0/33)", link = IV_BUILD .. "AACCCGGGFFDDDDDJIIIHHHMMMPPNNNOR333006666644999dddL~70888-0650090c" },
+  },
+})
+
+---------------------------------------------------------------------------
+-- What Arcane and Fire share. Icy Veins' Fire build spends levels 10 to 29 in Arcane.
+---------------------------------------------------------------------------
+
+-- Rounds: a few Arcane Blasts, Arcane Missiles, then the stacks must run out, or each Blast costs far more.
+-- They last 18 seconds from the FIRST Blast of a round; counted here as 15 from the last one. Per enemy, so
+-- that a round is not begun again on a new enemy while the stacks of the last one are still on you.
+local STACKS_GONE = 15
+local function blasts(s) return s:castsOnTarget("Arcane Blast"), s:castsOnTarget("Arcane Missiles") end
+local function missilesDue(s, size)
+  local blast, missiles = blasts(s)
+  return s:known("Arcane Blast") and blast >= size * (missiles + 1)
+end
+local function blastDue(s, size)
+  local blast, missiles = blasts(s)
+  if blast >= size * (missiles + 1) then return false end
+  if blast == 0 and missiles == 0 then return s:sinceCast("Arcane Blast") >= STACKS_GONE end
+  if missiles == 0 then return true end
+  return s:sinceCast("Arcane Blast") < s:sinceCast("Arcane Missiles") or s:sinceCast("Arcane Blast") >= STACKS_GONE
+end
+local function nth(s, size)
+  local blast, missiles = blasts(s)
+  return math.max(1, math.min(size, blast - size * missiles + 1))
+end
+
+local MISSILES_LIT = { spell = "Arcane Missiles", when = function(s) return s:lit("Arcane Missiles") == true end,
+  why = "Its button lights up: now it is free and twice as fast." }
+-- The coach cannot see the buff, the player can.
+local function missilesWhy(s)
+  if not took(s, "Missile Barrage", 15) then return "Your Arcane Blasts made it stronger." end
+  return "Free and faster while you have the buff Missile Barrage. No buff? Use your " .. weapon(s) .. " instead."
+end
+
+-- In a group the fight has begun as soon as the tank has the enemy: these keep what the opener promised.
+local GROUP_PYRO = { spell = "Pyroblast", mana = "medium",
+  when = function(s) return s.inGroup and s.fightTime < 10 and s:timeOnTarget() == 0 and s:sinceCast("Pyroblast") > 10 end,
+  why = "The tank has it: start with your slow, big spell." }
+local GROUP_BLAST = { spell = "Arcane Blast", mana = "medium", when = function(s) return s.inGroup and blastDue(s, 1) end,
+  why = "Each one makes all your spells stronger." }
+
+-- Heating Up: Fire Blast always heats Pyroblast once, twice when it crits; three times makes it four times as
+-- fast, and all guides wait for the third. Nobody counts Fire Blasts since the last Pyroblast, so this goes by
+-- time: two of its cooldowns, in which nothing kept you from pressing it. Right behind a Pyroblast a second one
+-- is slow again (Blizzard, 1 December).
+local RESTARTS = { ["Pyroblast"] = 1, ["Shoot"] = 1, ["Evocation"] = 9 }   -- seconds until Fire Blasts go on after it
+local function pyroHot(s)
+  if s:lit("Pyroblast") == true then return true end
+  local fire = s:sinceCast("Fire Blast")
+  if s:castsOnTarget("Fire Blast") < 3 or fire >= 20 then return false end
+  for key, wait in pairs(RESTARTS) do if s:sinceCast(key) - fire < wait + 2 * fireBlastEvery(s) then return false end end
+  return true
+end
+local function hotPyro(heating)
+  return { spell = "Pyroblast", mana = "medium", when = function(s) return heating(s) and pyroHot(s) end,
+    why = "Your Fire Blasts heated it up: now it is four times as fast." }
+end
+local HEAT_WHY = "It heats up your next Pyroblast. Is the buff Heating Up at 3? Then cast Pyroblast first."
+local HEAT_MILESTONE = "Fire Blast makes your next Pyroblast faster. After three it is four times as fast."
+-- Four: the ring asks for Pyroblast after the third, and the enemy may die just then.
+local function pyroTip(f, s)
+  if s:known("Pyroblast") and (s:talent("Heating Up") or 0) > 0 and (f.targets or 1) == 1 and n(f, "Fire Blast") >= 4 and n(f, "Pyroblast") == 0 then
+    return "Fire Blast heats up Pyroblast. After three of them, cast it."
+  end
 end
 
 ---------------------------------------------------------------------------
--- Arcane: Arcane Blast and Arcane Missiles, Arcane Wrath, then Fire talents
---   1-3    Fireball, then melee (a wand from 5)
---   4-19   Frostbolt to pull (it slows), Fire Blast when ready, a Fireball or
---          two, then wand. (The Arcane guide starts at 20; this band follows
---          its opener and Icy Veins' Fire leveling guide: "Fireball if you
---          haven't learned" the others.)
---   20+    Arcane Blast x3, Arcane Missiles, Frost Nova if it reached you,
---          Fire Blast, wand to finish (Icy Veins' leveling rotation)
---   27+    Arcane Wrath every time it is ready
---   57+    pull with Pyroblast; from 58 Fire Blast on cooldown feeds Pyroblast
---   60     in groups and on elites: the "Arcane Fire" rotation (4 stacks)
+-- Arcane: Arcane Blast three times, then Arcane Missiles
+--   4-19   Frostbolt, then the wand
+--   20-57  the round of Arcane Blast and Arcane Missiles; Arcane Wrath from 27
+--   58+    Fire Blast heats up Pyroblast; in groups at 60 Arcane Blast never stops
 ---------------------------------------------------------------------------
+
+local ARCANE_SPELLS = {
+  ["Arcane Wrath"]     = { harm = true, travel = true },
+  ["Presence of Mind"] = { self = true },
+  ["Arcane Power"]     = { self = true },
+}
+
+local function arcaneHeat(s) return s:known("Pyroblast") and took(s, "Heating Up", 58) end
+-- Where four stacks are worth their mana. Alone it is three (Icy Veins; Maxroll goes to four).
+local function round(s) return tough(s) and 4 or 3 end
+local function holdStacks(s) return tough(s) and arcaneHeat(s) end
+local function stacked(s) return not s:known("Arcane Blast") or nth(s, 4) >= 4 or not blastDue(s, 4) end
+
 ns.RegisterProfile({
-  class = "MAGE", spec = "Arcane", tab = 1, default = true,
+  class = "MAGE", spec = "Arcane", role = "damage",
   freeDamage = "your wand",
   mana = { low = 25, medium = 50 },
-  restFix = "Evocation",
-  restHint = function(s)
-    if s:known("Evocation") then return "Evocation if it is ready (every 8 minutes), else drink your conjured water." end
-    if s:known("Conjure Water") then return "Drink your conjured water before the next pull." end
-    return "Drink before the next pull."
-  end,
-  -- the journey panel says "cast this" instead of "buy some" when you run out
+  restFix = "Evocation", restHint = restHint,
   conjure = { drink = "Conjure Water", food = "Conjure Food" },
-  spells = MAGE_SPELLS,
-
-  priority = {
-    { spell = "Arcane Power", mana = "medium", when = tough,
-      why = "A tough fight: Arcane Power now. 15 seconds of harder hits; your spells cost more meanwhile." },
-    -- mana back: the gem first (2 minutes), Evocation after (8 minutes)
-    { spell = "Mana Gems", when = function(s) return s.manaLevel == "low" and hasGem(s) ~= false end,
-      why = "Mana low: use a mana gem. It is instant." },
-    { spell = "Evocation", when = function(s) return s.manaLevel == "low" end,
-      why = function(s)
-        return "Mana low: channel Evocation (8 seconds) to get most of it back."
-          .. (s:known("Frost Nova") and " Frost Nova first if the enemy is next to you: hits slow it down." or "")
-      end },
-    -- 58+: Fire Blast gives Heating Up (2 stacks when it crits); Pyroblast at 3 stacks casts fast
-    { spell = "Pyroblast", mana = "medium", minLevel = 58,
-      -- counted from your casts: two Fire Blasts on this enemy, one of them since the last Pyroblast, which was
-      -- at least 9 seconds ago (Fire Blast's 8 second cooldown: about two since then)
-      when = function(s)
-        return heating(s) and s:castsOnTarget("Fire Blast") >= 2 and s:sinceCast("Pyroblast") > 9
-          and s:sinceCast("Fire Blast") < s:sinceCast("Pyroblast")
-      end,
-      why = "Pyroblast once Heating Up shows 3 stacks: then it casts fast. Not yet 3? One more Fire Blast first." },
-    { spell = "Arcane Wrath", mana = "medium",
-      why = "Arcane Wrath every time it is ready (every 6 seconds): your biggest hit." },
-    { spell = "Fire Blast", mana = "medium", when = heating,
-      why = "Fire Blast on cooldown: each one builds Heating Up for Pyroblast." },
-    -- the guide's leveling step: after Missiles, freeze the enemy that reached you and step back
-    { spell = "Frost Nova",
-      when = function(s)
-        return not s.inGroup and s:castsOnTarget("Frost Nova") == 0 and s:sinceCast("Arcane Missiles") < 8
-      end,
-      why = "If the enemy is next to you: Frost Nova freezes it. Step back, then keep casting." },
-    -- level 60, groups and elites: hold four stacks, Missiles only on the glow
-    { spell = "Arcane Blast", mana = "medium", again = true, when = endgame,
-      why = function(s)
-        return "Arcane Blast: keep 4 stacks up (they last 18 seconds)."
-          .. (s:known("Arcane Missiles") and " Arcane Missiles first whenever Missile Barrage lights it up." or "")
-      end },
-    -- leveling: three Blasts, then Missiles, then let the stacks drop
-    { spell = "Arcane Missiles", mana = "medium", when = function(s) return not endgame(s) and s:known("Arcane Blast") and missilesDue(s) end,
-      why = "Arcane Missiles now. With Missile Barrage it is free and twice as fast." },
-    { spell = "Arcane Blast", mana = "medium", again = true, when = function(s) return not endgame(s) and blastDue(s) end,
-      why = function(s)
-        local ab, am = blasts(s)
-        local nth = ab - 3 * am + 1
-        if nth < 1 or nth > 3 then nth = 1 end
-        return ("Arcane Blast (%d of 3). Each one in a row costs double."):format(nth)
-          .. (s:known("Arcane Missiles") and " If Arcane Missiles lights up, cast it now instead." or "")
-      end },
-    -- the guide's leveling order: Fire Blast after the round of Blasts and Missiles, while the stacks drop
-    -- (before Arcane Blast: every time it is ready)
-    { spell = "Fire Blast", mana = "medium", when = function(s) return not heating(s) end,
-      why = function(s)
-        if s:known("Arcane Blast") then return "Fire Blast while your Arcane Blast stacks drop: instant damage." end
-        return "Fire Blast: instant damage, every 8 seconds." .. missilesHint(s)
-      end },
-    -- before Arcane Blast, with a wand: a Fireball or two, then the free wand
-    { spell = "Fireball", mana = "high",
-      when = function(s) return s.hasWand and not s:known("Arcane Blast") and s:castsOnTarget("Fireball") < 2 end,
-      why = function(s) return "Spare mana: a Fireball or two, then wand." .. missilesHint(s) end },
-  },
-  filler = {
-    { spell = "Shoot", when = function(s) return s.hasWand end,
-      why = "Wand: free damage. Finish low enemies with it instead of a big spell." },
-    { spell = "Fireball", mana = "medium", when = function(s) return not s.hasWand end,
-      why = function(s) return "No wand yet: Fireball while you have mana." .. missilesHint(s) end },
-    { label = "Melee", why = function(s)
-        if s.hasWand then return "Hit it with your weapon." end
-        return s.level >= 5 and "Mana low and no wand: melee it down. Buy a Lesser Magic Wand."
-          or "Mana low: finish it in melee."
-      end },
-  },
+  sources = sources(
+    guide("Icy Veins", "Arcane leveling", IV .. "arcane-mage-leveling", "2026-11-19"),
+    guide("Icy Veins", "Arcane at level 60", IV .. "arcane-mage-ranged-dps-pve-rotation-cooldowns-abilities", "2026-11-10"),
+    guide("Method", "Arcane at level 60", "https://www.method.gg/wow-forever/class-guides/arcane-mage/rotation-and-playstyle", "2026-12-02"),
+    guide("Warcraft Tavern", "Arcane", WT .. "arcane-mage/")),
+  spells = Kit.spells(SPELLS, ARCANE_SPELLS),
 
   opener = {
-    { spell = "Pyroblast", mana = "medium",
-      why = "Open with Pyroblast from max range: it lands before the enemy reaches you." },
-    { spell = "Frostbolt", mana = "medium",
-      why = "Open with Frostbolt from max range: it slows the enemy, so you get more casts in." },
-    { spell = "Fireball", why = "Open with Fireball from max range." },
+    { spell = "Pyroblast", mana = "medium", why = "From as far away as you can: a slow cast, so do it before the fight." },
+    GROUP_BLAST,
+    { spell = "Frostbolt", why = "From as far away as you can: it slows the enemy, so you get more casts in." },
+    { spell = "Fireball", why = "From as far away as you can." },
   },
-
-  checklist = {
-    { buff = { "Mage Armor", "Ice Armor", "Frost Armor" }, label = "No armor", fix = bestArmor,
-      hint = function(s)
-        if s:known("Mage Armor") then return "Cast Mage Armor: your mana keeps coming back while you cast." end
-        return "Cast " .. bestArmor(s) .. ": it lasts 30 minutes."
-      end },
-    { buff = "Arcane Intellect", label = "No Arcane Intellect", hint = "Cast Arcane Intellect: more mana for every fight." },
-    { tip = true, slot = 18, needs = "Shoot", minLevel = 5, label = "No wand", icon = "Interface\\Icons\\INV_Wand_01",
-      hint = "Get a wand as soon as you can (Lesser Magic Wand, level 5): at low levels it often beats your spells, and costs no mana." },
-    -- a gem in the bag before a long fight (2 minute cooldown, so the journey panel, not every pull)
-    { tip = true, label = "No mana gem", fix = bestGemSpell,
-      check = function(s) return bestGemSpell(s) ~= nil and hasGem(s) == false end,
-      hint = function(s)
-        local key = bestGemSpell(s)
-        return "Cast " .. (key and s.spells[key].name or "your gem spell") .. " between fights: it gives you mana back in an emergency."
-      end },
+  priority = {
+    GEM,
+    nova(),
+    EVOCATION,
+    -- "all you need to do is stand near the tank and press Arcane Explosion"; for three or fewer it is a waste (Icy Veins)
+    { spell = "Arcane Explosion", mana = "medium", enemies = 4, when = function(s) return s.inGroup and s.tanking ~= true end,
+      why = "Four or more enemies: stand near the tank and hit them all." },
+    GROUP_PYRO,
+    { spell = "Arcane Power", mana = "medium", when = function(s) return tough(s) and stacked(s) end,
+      why = "A strong enemy: 15 seconds of much more damage." },
+    hotPyro(arcaneHeat),
+    { spell = "Fire Blast", mana = "medium", when = arcaneHeat, why = HEAT_WHY },
+    -- Missiles before Arcane Wrath: Maxroll and Method, against Icy Veins. The free cast runs out, Arcane Wrath does not.
+    MISSILES_LIT,
+    { spell = "Presence of Mind", mana = "medium", when = function(s) return tough(s) and stacked(s) and s:ready("Arcane Wrath") ~= false and s:known("Arcane Wrath") end,
+      why = "Your next spell needs no cast time: use it for Arcane Wrath." },
+    -- on a strong enemy only on top of your stacks (Warcraft Tavern, Method); alone every time (Icy Veins, Maxroll)
+    { spell = "Arcane Wrath", mana = "medium", when = function(s) return not tough(s) or stacked(s) end,
+      why = "Your biggest hit: every time it is ready." },
+    { spell = "Arcane Blast", mana = "medium", again = true, when = holdStacks, why = "Keep casting it: each one makes all your spells stronger, up to four." },
+    { spell = "Arcane Missiles", mana = "medium", when = function(s) return missilesDue(s, round(s)) end,
+      why = missilesWhy },
+    { spell = "Arcane Blast", mana = "medium", again = true, when = function(s) return not late(s, WAND_FROM) and blastDue(s, round(s)) end,
+      why = function(s) return ("Number %d of %d: your spells get stronger, and the next one costs more."):format(nth(s, round(s)), round(s)) end },
+    { spell = "Fire Blast", mana = "medium", when = function(s) return s:known("Arcane Blast") or finisher(s, "Frostbolt") end,
+      why = "Damage at once." },
+    CONE_AWAY,
+    { spell = "Frostbolt", mana = "medium", when = function(s) return not s:known("Arcane Blast") and castMore(s, "Frostbolt", 4, 2) end,
+      why = "Your main spell for now: it hurts, and it slows the enemy." },
+    -- between two rounds on a strong enemy; else the wand, so that mana comes back (Warcraft Tavern, one source)
+    { spell = "Frostbolt", mana = "high", when = function(s) return s:known("Arcane Blast") and tough(s) end, why = "While your Arcane Blast stacks run out." },
+    { spell = "Fireball", mana = "medium", when = function(s) return not s:known("Frostbolt") end, why = "Your main spell for now." },
+    castOnIce("Frostbolt"),
   },
+  filler = Kit.wandFiller("Frostbolt", WAND_WHY),
 
-  advice = {
-    low = function(s)
-      local back = manaBack(s)
-      return "Mana low: " .. (back and (back .. " if ready, then ") or "") .. wandOrMelee(s) .. "."
-    end,
-    medium = function(s)
-      if s:known("Arcane Blast") then
-        return "Mana half: one round of Arcane Blast at most, then Arcane Missiles and your " .. wandOrMelee(s) .. "."
-      end
-      return "Mana half: " .. (s:known("Fire Blast") and "Fire Blast to finish, then " or "") .. wandOrMelee(s) .. "."
-    end,
-  },
-
+  choices = { armor("Mage Armor"), INTELLECT },
+  checklist = CHECKLIST,
+  advice = advice(function(s)
+    return ("Mana half: %s, then your %s."):format(s:known("Arcane Blast") and "one more round of Arcane Blast at most" or "a cast or two more", weapon(s))
+  end),
   tips = {
     function(f, s)
-      if s:known("Arcane Blast") and n(f, "Arcane Blast") >= 3 * (n(f, "Arcane Missiles") + 1) + 2 and (f.endPct or 100) < 40 then
-        return ("Arcane Blast ×%d cost %d mana: each one in a row costs double. Cast 1 to 3, then Arcane Missiles, and let the stacks drop.")
-          :format(n(f, "Arcane Blast"), f.spentBy["Arcane Blast"] or 0)
+      local size = strong(f, s) and 4 or 3
+      if size == 4 and arcaneHeat(s) then return nil end   -- there the ring never stops them
+      if s:known("Arcane Blast") and n(f, "Arcane Blast") >= size * (n(f, "Arcane Missiles") + 1) + 2 and (f.endPct or 100) < 40 then
+        return "Too many Arcane Blasts in a row: each one costs more. Cast " .. (size == 4 and "four" or "three") .. ", then Arcane Missiles, then wait for the stacks to end."
       end
     end,
     function(f, s)
-      if s:known("Arcane Wrath") and n(f, "Arcane Wrath") == 0 and f.duration > 8 then
-        return "Arcane Wrath wasn't used. Cast it every time it is ready (every 6 seconds): it is your biggest hit."
-      end
+      if strong(f, s) and n(f, "Arcane Blast") < 4 then return nil end   -- there the ring keeps it for your stacks
+      if s:known("Arcane Wrath") and n(f, "Arcane Wrath") == 0 and f.duration > 8 then return "You did not use Arcane Wrath: your biggest hit, every 6 seconds." end
     end,
+    pyroTip,
     function(f, s)
-      if s.hasWand and n(f, "Shoot") == 0 and f.duration > 10 and (f.endPct or 100) < 50 then
-        return "Avoid overkill: finish a nearly dead enemy with your wand, not a big spell."
+      if strong(f, s) and f.duration > 20 and wasReady(f, s, "Arcane Power", 180) then
+        return "Use Arcane Power on a strong enemy: 15 seconds of 30% more damage."
       end
     end,
-    function(f, s)
-      if s:known("Evocation") and (f.endPct or 100) < 20 and n(f, "Evocation") == 0 then
-        return "Out of mana after the fight: Evocation (every 8 minutes) refills most of it, faster than drinking."
-      end
-    end,
-    function(f, s)
-      if s:known("Frost Nova") and not s.inGroup and n(f, "Frost Nova") == 0 and f.duration > 15 then
-        return "A long fight: when the enemy reaches you, Frost Nova freezes it. Step back and keep casting."
-      end
-    end,
+    sheepTip, dryTip, wandTip,
   },
-
-  -- /coach macros builds these from the spells you know.
-  macros = {
-    -- One fixed spell, not the pull plan as a /castsequence: a sequence that followed
-    -- mana and cooldowns cast something different from fight to fight, and stalled on
-    -- Fire Blast's cooldown. The name stays so the copy already on the bar is rewritten.
-    { name = "CC Pull",
-      about = function(s)
-        local key = pullSpell(s)
-        if not key then return nil end
-        return "Casts " .. s.spells[key].name .. " to start the fight, the same spell on every press."
-          .. (s:known("Shoot") and " Then use CC Wand." or "")
-      end,
-      body = function(s)
-        local key = pullSpell(s)
-        if not key then return nil end
-        return "#showtooltip\n/cast " .. s.spells[key].name
-      end },
-    { name = "CC Wand", about = "Starts your wand; pressing it again won't stop it.",
-      body = function(s)
-        if not s:known("Shoot") then return nil end
-        local shoot = s.spells["Shoot"].name
-        return "#showtooltip " .. shoot .. "\n/cast !" .. shoot
-      end },
-    -- Retired: with Shift it cast Arcane Intellect, and a player who binds Shift+1
-    -- never got the armor. A copy still on a bar is rewritten to the armor alone;
-    -- the prep bar has plain armor and Arcane Intellect buttons instead.
-    { name = "CC Armor", keepOnly = true, about = "Casts your best armor.",
-      body = function(s)
-        local key = bestArmor(s)
-        if not s:known(key) then return nil end
-        return "#showtooltip\n/cast " .. s.spells[key].name
-      end },
-  },
-
-  trainer = TRAINER,
-
-  -- The smart key is one fixed /castsequence: Frost Nova is only right when the enemy
-  -- is next to you, so it keeps its own key (react bar) and the coach shows when.
-  -- Pyroblast stays on the key from 58: the guide casts it after Fire Blasts.
-  smart = { skip = { ["Frost Nova"] = true } },
-
-  -- /coach bar: three bars by purpose, the entries in the order they belong on the bar, best candidate first.
-  -- An entry you cannot use yet takes no button (or leaves a gap, with the "fixed buttons" setting).
+  macros = macros({ "Pyroblast", "Frostbolt", "Fireball" }),
+  smart = { skip = { ["Frost Nova"] = true, ["Cone of Cold"] = true, ["Arcane Power"] = true, ["Presence of Mind"] = true, ["Arcane Explosion"] = true } },
   bars = {
-    -- Pyroblast only as CC Pull's stand-in: from 57 CC Pull casts it, and without
-    -- the macro (the automatic fill makes none) Pyroblast still gets a button.
-    fight = {
-      { "macro:CC Pull", "Pyroblast" },
-      { "macro:CC Wand", "Shoot" },
-      { "Arcane Blast" },
-      { "Arcane Missiles" },
-      { "Arcane Wrath" },
-      { "Fire Blast" },
-      { "Fireball" },
-      { "Frostbolt" },
-      { "Arcane Power" },
-      { "book:Presence of Mind" },
-      { "book:Arcane Explosion" },
-      { "racial:fight" },   -- your race's damage cooldown (Data/Racials.lua)
-    },
-    -- Left out for room: Ice Block (a Frost talent the build never takes), Blizzard
-    -- (Arcane Explosion and Flamestrike cover groups of enemies) and Frostfire Bolt
-    -- (not in the rotation).
-    react = {
-      { "Frost Nova" },
-      { "book:Blink" },
-      { "book:Counterspell" },
-      { "book:Polymorph" },
-      { "Mana Gems" },
-      { "Evocation" },
-      { "item:healingpotion" },
-      { "book:Mana Shield" },
-      { "item:manapotion" },
-      { "book:Cone of Cold" },
-      { "book:Flamestrike" },
-      { "racial:react" },
-    },
-    -- Left out for room: Dampen Magic and Amplify Magic, rarely pressed while leveling.
-    prep = {
-      { "Mage Armor", "Ice Armor", "Frost Armor" },
-      { "Arcane Intellect" },
-      { "Conjure Water" },
-      { "Conjure Food" },
-      { "Conjure Mana Ruby", "Conjure Mana Citrine", "Conjure Mana Jade", "Conjure Mana Agate" },
-      { "racial:prep" },
-      { "book:Remove Lesser Curse" },
-      { "book:Slow Fall" },
-      { "book:Fire Ward" },
-      { "macro:CC Rest" },
-      { "item:bandage" },
-      { "item:hearth" },
-    },
+    fight = { { "macro:CC Pull", "Pyroblast", "Fireball" }, { "macro:CC Wand", "Shoot" }, { "Arcane Blast" }, { "Arcane Missiles" }, { "Arcane Wrath" }, { "Fire Blast" },
+      { "Frostbolt" }, { "Arcane Power" }, { "Presence of Mind" }, { "Arcane Explosion" }, { "racial:fight" } },
+    react = { { "Frost Nova" }, { "book:Blink" }, { "macro:CC Stop", "Counterspell" }, { "Polymorph" }, { "Cone of Cold" }, { "Mana Gems" }, { "Evocation" },
+      { "item:healingpotion" }, { "item:manapotion" }, { "book:Mana Shield" }, { "Flamestrike" }, { "racial:react" } },
+    prep = prepBar({ "Mage Armor", "Ice Armor", "Frost Armor" }, { "Arcane Brilliance" }),
   },
-
-  -- From the guide's leveling milestones and class quest page. Levels of talent
-  -- spells follow the build's link (Arcane Blast 20, Arcane Wrath 27, Arcane
-  -- Power 42, Pyroblast 57, Heating Up 58). The guide's own table says 25 for
-  -- Missile Barrage; its link takes it at 15 and 16.
-  milestones = {
-    { level = 5, text = "Get a wand", hint = "A Lesser Magic Wand (level 5) from an enchanter or the auction house: free damage while leveling.",
-      icon = "Interface\\Icons\\INV_Wand_01", done = function(s) return s.hasWand end },
-    { level = 4, text = "Conjure your own water", icon = "Interface\\Icons\\INV_Drink_07",
-      hint = "Make food and water when you log in, and share some: Mages never need to buy them." },
-    { level = 14, text = "Arcane Explosion", icon = "Interface\\Icons\\Spell_Nature_WispSplode",
-      hint = "Against 4 or more enemies on you: Frost Nova, then Arcane Explosion. Against 3 or fewer it is not worth the mana." },
-    { level = 20, text = "Arcane Blast, Blink and Evocation", icon = "Interface\\Icons\\Spell_Arcane_Blast",
-      hint = "Arcane Blast 1 to 3 times, then Arcane Missiles, then let the stacks drop. Blink gets you out of trouble; city teleports save travel time." },
-    { level = 27, text = "Arcane Wrath",
-      hint = "Your build's next big talent: cast it every time it is ready (every 6 seconds)." },
-    { level = 28, text = "Mana gems", icon = "Interface\\Icons\\INV_Misc_Gem_Emerald_01",
-      hint = "Conjure a gem between fights; use it when your mana runs low in a long fight." },
-    { level = 30, text = "Mage's Wand quest chain", icon = "Interface\\Icons\\INV_Wand_07",
-      hint = "From any city's Mage trainer. A long chain with level 36+ enemies and Scarlet Monastery: take the Nether Force Wand." },
-    { level = 34, text = "Mage Armor", icon = "Interface\\Icons\\Spell_MageArmor",
-      hint = "Wear it from now on: with Arcane Meditation your mana keeps coming back while you cast." },
-    { level = 35, text = "Celestial Power quest chain", icon = "Interface\\Icons\\INV_Misc_Orb_03",
-      hint = "From any city's Mage trainer; every step is level 40, two need a group. Take the Celestial Orb: its mana refill stays useful." },
-    { level = 42, text = "Arcane Power", icon = "Interface\\Icons\\Spell_Nature_Lightning",
-      hint = "Your burst: use it on elites and in groups. The coach shows it on tough fights." },
-    { level = 50, text = "Destroy Morphaz quest chain",
-      hint = "From any city's Mage trainer; it ends in Sunken Temple. The Arcane Crystal Pendant lasts you to 60." },
-    { level = 57, text = "Pyroblast and Heating Up", icon = "Interface\\Icons\\Spell_Fire_Fireball02",
-      hint = "Pull with Pyroblast. From 58: Fire Blast on cooldown, and Pyroblast when Heating Up shows 3 stacks." },
-    { level = 60, text = "Arcane Refreshment", icon = "Interface\\Icons\\INV_Drink_18",
-      hint = "A Dire Maul quest (Lorekeeper Lydros, Dire Maul North) teaches the best Conjure Water. Needs a group." },
-  },
-
-  -- Builds you can follow (/coach build). The first is the default; with points
-  -- already spent, the one that fits them best is followed.
-  talentsName = "Icy Veins: Arcane leveling (31/17/3)",
+  supplies = SUPPLIES,
+  milestones = milestones({
+    { level = 15, text = "Missile Barrage (talent)", hint = "Sometimes your spells make Arcane Missiles free and fast. See that buff? Cast it." },
+    { level = 20, text = named("Arcane Blast", 20, "Soon: Arcane's main spell"), icon = "Interface\\Icons\\Spell_Arcane_Blast", hint = "Three times, then Arcane Missiles, then let the stacks run out: each one in a row costs more." },
+    { level = 27, text = named("Arcane Wrath", 27, "Soon: your biggest hit"), hint = "Your biggest hit. Cast it every time it is ready, every 6 seconds." },
+    { level = 34, text = "Mage Armor", icon = "Interface\\Icons\\Spell_MageArmor", hint = "Wear it from now on: your mana keeps coming back while you cast." },
+    { level = 42, text = named("Arcane Power", 42, "Soon: a talent for strong enemies"), icon = "Interface\\Icons\\Spell_Nature_Lightning", hint = "Keep it for strong enemies and groups. The ring says when." },
+    { level = 58, text = "Heating Up (talent)", icon = "Interface\\Icons\\Spell_Fire_Fireball02", hint = HEAT_MILESTONE },
+  }),
   builds = {
-    -- the leveling page's calculator: one symbol per point, levels 10 to 60 in order
-    { name = "Icy Veins: Arcane leveling (31/17/3)", first = true,
-      link = "https://www.icy-veins.com/wow-forever/mage-talent-calculator#tc-0022277666aCC2266eddd4fggggghhh4ikkkkkllllljjmmrumC~70755-d1899b7d" },
-    -- the level 60 dungeon and raid build ("Arcane Fire")
-    { name = "Icy Veins: Arcane Fire (32/16/3)",
-      link = "https://www.icy-veins.com/wow-forever/mage-talent-calculator#tc-22222446666677999adddegggggfhhhillkkkkCCCmmmmmkrjju~70755-d1899b7d" },
+    { name = "Icy Veins: Arcane leveling (31/17/3)", link = IV_BUILD .. "0022277666aCC2266eddd4fggggghhh4ikkkkkllllljjmmrumC~70755-d1899b7d" },
+    { name = "Icy Veins: Arcane at 60 (32/16/3)", link = IV_BUILD .. "22222446666677999adddegggggfhhhillkkkkCCCmmmmmkrjju~70755-d1899b7d" },
   },
-  -- The same leveling build as level ranges, for the level-up line when the game won't list your talents.
-  talents = {
-    { 10, 11, "Wand Specialization" }, { 12, 14, "Improved Channeling" }, { 15, 16, "Missile Barrage" },
-    { 17, 19, "Arcane Concentration" }, { 20, 20, "Arcane Blast" }, { 21, 22, "Precision (Frost)" },
-    { 23, 24, "Improved Channeling" }, { 25, 26, "Arcane Concentration" }, { 27, 27, "Arcane Wrath" },
-    { 28, 30, "Arcane Meditation" }, { 31, 31, "Arcane Subtlety" }, { 32, 32, "Presence of Mind" },
-    { 33, 37, "Arcane Mind" }, { 38, 40, "Arcane Instability" }, { 41, 41, "Arcane Subtlety" },
-    { 42, 42, "Arcane Power" }, { 43, 47, "Incineration (Fire)" }, { 48, 52, "Accelerant (Fire)" },
-    { 53, 54, "Improved Fire Blast (Fire)" }, { 55, 56, "Ignite (Fire)" }, { 57, 57, "Pyroblast (Fire)" },
-    { 58, 58, "Heating Up (Fire)" }, { 59, 59, "Ignite (Fire)" }, { 60, 60, "Precision (Frost)" },
+})
+
+---------------------------------------------------------------------------
+-- Fire: Fire Blast heats up Pyroblast
+--   1-19   Fireball, then the wand
+--   20-43  one or two Arcane Blasts, Arcane Missiles, Fire Blast; Scorch when it is close
+--   44+    Pyroblast and Heating Up; at 60 five Scorches first on a strong enemy
+-- Fireball from level 1 on, also where Frost and Arcane pull with Frostbolt: Icy Veins' Fire guide and Maxroll
+-- do it that way, and the key stays the same.
+---------------------------------------------------------------------------
+
+local function fireHeat(s) return s:known("Pyroblast") and took(s, "Heating Up", 45) end
+-- Each rank gives Scorch a third of a chance: only with all three can five casts be counted as five stacks.
+local function scorchCounts(s)
+  local rank = s:talent("Improved Scorch")
+  if rank == nil then return s.level >= 58 end
+  return rank >= 3
+end
+local FIRE_SPELLS = {
+  ["Scorch"]         = { core = true, harm = true, stacks = 5, mark = function(s) return scorchCounts(s) and 30 or nil end },
+  ["Frostfire Bolt"] = { core = true, harm = true, travel = true },
+  ["Blast Wave"]     = { harm = true },
+  ["Combustion"]     = { self = true },
+}
+
+local function burned(s) return not scorchCounts(s) or s:stacks("Scorch") >= 5 end
+-- the build that mixes Fire with Frost (Icy Veins, Method, Warcraft Tavern)
+local function frostfire(s) return (s:talent("Fingers of Frost") or 0) > 0 and s:known("Frostfire Bolt") end
+local function oneBlast(s) return tough(s) and fireHeat(s) end   -- then only for the stronger spells, once every 18 seconds
+
+ns.RegisterProfile({
+  class = "MAGE", spec = "Fire", role = "damage",
+  freeDamage = "your wand",
+  mana = { low = 25, medium = 50 },
+  restFix = "Evocation", restHint = restHint,
+  conjure = { drink = "Conjure Water", food = "Conjure Food" },
+  sources = sources(
+    guide("Icy Veins", "Fire leveling", IV .. "fire-mage-leveling", "2026-11-19"),
+    guide("Icy Veins", "Fire at level 60", IV .. "fire-mage-ranged-dps-pve-rotation-cooldowns-abilities", "2026-12-13"),
+    guide("Method", "Fire at level 60", "https://www.method.gg/wow-forever/class-guides/fire-mage/rotation-and-playstyle", "2026-12-02"),
+    guide("Warcraft Tavern", "Fire", WT .. "fire-mage/")),
+  spells = Kit.spells(SPELLS, FIRE_SPELLS),
+
+  opener = {
+    -- six seconds of casting: a normal enemy dies sooner with two faster spells (judgement; Warcraft Tavern keeps it for bosses)
+    { spell = "Pyroblast", mana = "medium", when = tough, why = "From as far away as you can: a slow cast, so do it before the fight." },
+    GROUP_BLAST,
+    { spell = "Frostfire Bolt", why = "From as far away as you can: it slows the enemy, so you get more casts in." },
+    { spell = "Fireball", why = "From as far away as you can: it is slow, so cast it while the enemy walks." },
+  },
+  priority = {
+    GEM,
+    nova(),
+    EVOCATION,
+    -- the fire on the ground burns for 8 seconds, and a second one replaces it
+    { spell = "Flamestrike", mana = "medium", enemies = 3, when = function(s) return s.inGroup and s.tanking ~= true and s:sinceCast("Flamestrike") >= 8 end,
+      why = "Three or more enemies: aim it at the middle of them." },
+    { spell = "Blast Wave", mana = "medium", enemies = 3, when = function(s) return s.inGroup and s.tanking ~= true or s.inMelee == true end,
+      why = "Three or more enemies: stand next to them, it hits and slows all." },
+    { spell = "Cone of Cold", mana = "medium", enemies = 3, when = function(s) return s.inGroup and s.tanking ~= true end,   -- Icy Veins, one source
+      why = "Three or more enemies: step close, it hits all in front of you." },
+    { spell = "Arcane Explosion", mana = "medium", enemies = 3, when = function(s) return s.inGroup and s.tanking ~= true end,
+      why = "While the ground burns: stand near the tank and hit them all." },
+    GROUP_PYRO,
+    -- while leveling Icy Veins starts with these: they make everything after them stronger
+    { spell = "Arcane Missiles", mana = "medium", when = function(s) return not oneBlast(s) and missilesDue(s, 2) end,
+      why = missilesWhy },
+    { spell = "Arcane Blast", mana = "medium", again = true, when = function(s) return not oneBlast(s) and not late(s, WAND_FROM) and blastDue(s, 2) end,
+      why = function(s) return nth(s, 2) == 1 and "All your spells hit harder for 18 seconds." or "Once more: now they hit harder still." end },
+    hotPyro(fireHeat),
+    { spell = "Scorch", mana = "medium", when = function(s) return tough(s) and scorchCounts(s) and (s:stacks("Scorch") < 5 or s:debuffLeft("Scorch") < 5) end,
+      why = function(s)
+        if s:stacks("Scorch") >= 5 then return "Refresh it: your fire keeps hitting 15% harder." end
+        return ("Number %d of 5: each one makes your fire hit harder."):format(s:stacks("Scorch") + 1)
+      end },
+    { spell = "Combustion", mana = "medium", when = function(s) return tough(s) and burned(s) end, why = "A strong enemy: your fire crits more and more." },
+    { spell = "Fire Blast", mana = "medium", when = function(s) return fireHeat(s) or s:known("Arcane Blast") or finisher(s, "Fireball") end,
+      why = function(s) return fireHeat(s) and HEAT_WHY or "Damage at once." end },
+    MISSILES_LIT,
+    { spell = "Arcane Blast", mana = "medium", when = function(s) return oneBlast(s) and s:sinceCast("Arcane Blast") >= 18 end,
+      why = "One is enough: all your spells hit harder for 18 seconds." },
+    CONE_AWAY,
+    { spell = "Frostfire Bolt", mana = "medium", when = function(s) return frostfire(s) and castMore(s, "Frostfire Bolt", math.huge, 4) end,
+      -- Fire Blast: Icy Veins and Method. Ice Lance: Warcraft Tavern, for when Fire Blast is not ready.
+      why = function(s)
+        local now = s:ready("Fire Blast") ~= false and "Fire Blast" or s:known("Ice Lance") and s:ready("Ice Lance") ~= false and "Ice Lance"
+        return "Your main spell." .. (now and " Is the buff Fingers of Frost on you? Then press " .. now .. "." or " It also slows the enemy.")
+      end },
+    { spell = "Fireball", mana = "medium", when = function(s)
+        if not s:known("Scorch") then return castMore(s, "Fireball", 3, 2) end
+        return tough(s) or s.inMelee == false
+      end,
+      why = function(s) return s:known("Scorch") and s.inMelee == false and "Your main spell while the enemy is far away." or "Your main spell: a big hit that burns on for a moment." end },
+    { spell = "Scorch", mana = "medium", when = function(s) return castMore(s, "Scorch", math.huge, 3) end, why = "Fast and cheap: right when the enemy is close." },
+    castOnIce("Fireball"),
+  },
+  filler = Kit.wandFiller("Fireball", WAND_WHY),
+
+  choices = { armor("Mage Armor"), INTELLECT },
+  checklist = CHECKLIST,
+  advice = advice(function(s) return "Mana half: a cast or two more, then your " .. weapon(s) .. "." end),
+  tips = {
+    pyroTip,
+    function(f, s)
+      if strong(f, s) and (f.targets or 1) == 1 and s:known("Scorch") and scorchCounts(s) and n(f, "Scorch") < 5 and f.duration > 25 then
+        return "On a strong enemy cast Scorch five times first: all your fire then hits 15% harder."
+      end
+    end,
+    function(f, s)
+      if (s:known("Arcane Blast") or fireHeat(s)) and n(f, "Fire Blast") == 0 and f.duration > 16 and (f.endPct or 100) >= 40 and not area(f) then
+        return "You did not use Fire Blast: damage at once, every few seconds."
+      end
+    end,
+    novaTip,
+    sheepTip, dryTip, wandTip,
+  },
+  macros = macros({ "Frostfire Bolt", "Fireball" }),
+  smart = { skip = { ["Frost Nova"] = true, ["Cone of Cold"] = true, ["Pyroblast"] = true, ["Combustion"] = true, ["Blast Wave"] = true, ["Flamestrike"] = true, ["Arcane Explosion"] = true } },
+  bars = {
+    fight = { { "macro:CC Pull", "Frostfire Bolt" }, { "macro:CC Wand", "Shoot" }, { "Fireball" }, { "Fire Blast" }, { "Pyroblast" }, { "Scorch" }, { "Arcane Blast", "Ice Lance" },
+      { "Arcane Missiles" }, { "Blast Wave" }, { "Flamestrike" }, { "Combustion" }, { "racial:fight" } },
+    react = { { "Frost Nova" }, { "book:Blink" }, { "macro:CC Stop", "Counterspell" }, { "Polymorph" }, { "Cone of Cold" }, { "Arcane Explosion" }, { "Mana Gems" },
+      { "Evocation" }, { "item:healingpotion" }, { "item:manapotion" }, { "macro:CC Block", "Ice Block", "book:Mana Shield" }, { "racial:react" } },
+    prep = prepBar({ "Mage Armor", "Ice Armor", "Frost Armor" }, { "Arcane Brilliance" }),
+  },
+  supplies = SUPPLIES,
+  milestones = milestones({
+    { level = 10, text = "Choose your spec", hint = "Up to level 45 this build plays like Arcane, and it drinks a lot. Tell the coach with /coach spec Fire." },
+    { level = 20, text = named("Arcane Blast", 20, "Soon: Arcane's main spell"), icon = "Interface\\Icons\\Spell_Arcane_Blast", hint = "Once or twice at the start of a fight: all your spells hit harder for 18 seconds." },
+    { level = 22, text = "Scorch", hint = "Fast and cheap. Use it when the enemy is close, and Fireball while it is far away." },
+    { level = 34, text = "Mage Armor", icon = "Interface\\Icons\\Spell_MageArmor", hint = "Wear it from now on: your mana keeps coming back while you cast." },
+    { level = 40, text = "Frostfire Bolt", hint = "Your new first spell: it burns and slows." },
+    { level = 45, text = "Heating Up (talent)", icon = "Interface\\Icons\\Spell_Fire_Fireball02", hint = HEAT_MILESTONE },
+    { level = 60, text = named("Combustion", 60, "Soon: your last Fire talent"), hint = "For strong enemies, after five times Scorch." },
+  }),
+  builds = {
+    { name = "Icy Veins: Fire leveling (18/31/2)", link = IV_BUILD .. "0022277666aCC2266dddkkkkkllllljjmmrummmsxwwwsyyysvz~70755-d1899b7d" },
+    { name = "Warcraft Tavern: Fire from level 10 (13/35/3)",
+      link = "https://www.warcrafttavern.com/forever/tools/talent-calculator/mage#?t=C222B2222244444a8881e1111hhhbbmmmccpcA111117766666BfffA4" },
+    { name = "Icy Veins: Fire at 60 (16/32/3)", link = IV_BUILD .. "22222446666677adkkkkklllllmmmmmrjjvvvussswwwyyyzCCC~70755-d1899b7d" },
+    { name = "Icy Veins: Frostfire at 60 (0/29/22)", link = IV_BUILD .. "CCCAADDDDDFHHHJMMMLEPPlllllkkkkkmmmmmrjjuvssswwwyyy~70755-d1899b7d" },
   },
 })
