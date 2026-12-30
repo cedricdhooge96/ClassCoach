@@ -84,7 +84,7 @@ for group, first in pairs({ fight = 1, react = 61, prep = 49 }) do
   end
 end
 check("button for button, the three bars are the plan and nothing else", exact)
-local backup = ClassCoachCharDB.barBackup
+local backup = ClassCoachCharDB.barBackup[1]
 check("what was there is remembered for undo", backup and backup.slots[1].spell == 980 and backup.slots[9].macro == "MyOwn" and backup.slots[12].other == "summonmount"
   and backup.slots[2] == false and backup.slots[25] == nil)
 SlashCmdList.CLASSCOACH("bar reset")
@@ -115,7 +115,7 @@ check("undo gives your own buttons back, not the coach's first layout", mine() =
 check("and what you dragged there in between", A[11] == 5782, tostring(A[11]))
 A[11] = nil
 -- a memory from an older version does not say what the coach put where
-SlashCmdList.CLASSCOACH("bar reset"); ClassCoachCharDB.barBackup.placed = nil
+SlashCmdList.CLASSCOACH("bar reset"); ClassCoachCharDB.barBackup[1].placed = nil
 SlashCmdList.CLASSCOACH("bar reset"); SlashCmdList.CLASSCOACH("bar undo")
 check("also with a memory of an older version", mine() == own, mine() .. " not " .. own)
 for _, id in ipairs({ 689, 707 }) do M.P.spells[id], M.P.knownIds[id] = nil, nil; table.remove(M.P.book) end
@@ -128,7 +128,7 @@ SlashCmdList.CLASSCOACH("bar reset"); SlashCmdList.CLASSCOACH("bar undo")
 check("in a fight the bars are left alone", on(1) == before and ClassCoachCharDB.barBackup == nil and errors() == 0)
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1); tick(ns)
 ClassCoachCharDB.barBackup = "junk"; SlashCmdList.CLASSCOACH("bar undo")
-ClassCoachCharDB.barBackup = { slots = { [999] = { spell = 1 }, junk = true, [3] = "x" } }; SlashCmdList.CLASSCOACH("bar undo")
+ClassCoachCharDB.barBackup = { { slots = { [999] = { spell = 1 }, junk = true, [3] = "x" } } }; SlashCmdList.CLASSCOACH("bar undo")
 check("a damaged memory of the old bars does no harm", errors() == 0 and A[3] == 172)
 M.P.bars = { false, true }
 A[61] = 348
@@ -197,7 +197,7 @@ M.fire("SPELLS_CHANGED"); M.advance(3); tick(ns); M.advance(3); tick(ns)
 SlashCmdList.CLASSCOACH("bar")
 check("fixed buttons: a new spell fills its own gap", barRow(1) == "CC Pull CC Wand 686 980 1454 689 1120 172 348", barRow(1))
 M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
--- back to the default from a layout with gaps: replace leaves nothing on a bar twice
+-- back to the default from a layout with gaps ("replace" is an old name of reset)
 ClassCoachDB.barFixed = false
 SlashCmdList.CLASSCOACH("bar replace")
 check("/coach bar replace from a layout with gaps: closed up, nothing twice", barRow(61) == "5782 item:858" and barRow(49):find("^687 688 ") ~= nil and not barRow(49):find("-", 1, true),
@@ -401,7 +401,7 @@ check("...and no frame of the game was changed", #M.violations == violationsBefo
 
 -- 11. A bar has 12 buttons: an entry past the twelfth gets none of its own
 local long = { fight = {} }
-for i = 1, 14 do long.fight[i] = "book:Spell " .. i end
+for i = 1, 14 do long.fight[i], M.P.spells[900000 + i] = "book:Spell " .. i, { name = "Spell " .. i, cost = 0 } end
 local hasAll = { macro = function() return false end, item = function() return nil end, book = function(name) return 900000 + tonumber(name:match("%d+")) end }
 for _, fixedMode in ipairs({ false, true }) do
   local b = ns.Engine.bars({ bars = long, spells = {} }, ns.C.lastState, hasAll, fixedMode)
@@ -417,21 +417,21 @@ for _, fixedMode in ipairs({ false, true }) do
   A[3] = 686
   M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
   M.printed = {}
-  for _, command in ipairs({ "bar preview", "bar", "bar replace", "bar reset" }) do SlashCmdList.CLASSCOACH("bar undo"); SlashCmdList.CLASSCOACH(command) end
+  for _, command in ipairs({ "bar preview", "bar", "bar reset" }) do SlashCmdList.CLASSCOACH("bar undo"); SlashCmdList.CLASSCOACH(command) end
   local said14 = table.concat(M.printed, " | ")
-  check("14 entries on one bar: preview, fill, replace and reset run without an error (" .. (fixedMode and "fixed" or "packed") .. ")",
+  check("14 entries on one bar: preview, fill and reset run without an error (" .. (fixedMode and "fixed" or "packed") .. ")",
     errors() == 0 and ns.C.lastError == nil and A[12] == 900012 and A[13] ~= 900013, (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. said14)
 end
--- replace with fixed buttons: an entry past the twelfth fills a gap and stays there
+-- fixed buttons: an entry past the twelfth fills a gap
 local hasGap = { macro = function() return false end, item = function() return nil end,
   book = function(name) local n = tonumber(name:match("%d+")); return n ~= 5 and 900000 + n or nil end }
 ns.C.barPlan = function(s) return ns.Engine.bars({ bars = long, spells = {} }, s, hasGap, ClassCoachDB.barFixed) end
 ClassCoachDB.barFixed = true
-for i = 1, 12 do A[i] = nil end
+for i = 1, 72 do if i <= 12 or (tonumber(A[i]) or 0) > 900000 then A[i] = nil end end
 M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(3); tick(ns)
 M.printed = {}
-SlashCmdList.CLASSCOACH("bar replace")
-check("replace, fixed: the entry put on the free button 5 is still there afterwards", A[5] == 900013,
+SlashCmdList.CLASSCOACH("bar")
+check("fixed buttons: an entry without a button of its own takes the free button 5", A[5] == 900013,
   tostring(A[5]) .. " | " .. table.concat(M.printed, " | "))
 ns.C.barPlan, ClassCoachDB.barFixed = realPlan, false
 -- an item that spilled to another bar is upgraded where it is, not copied again

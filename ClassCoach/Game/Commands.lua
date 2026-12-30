@@ -277,9 +277,9 @@ COMMANDS = {
     help = "/coach bar - puts your spells on empty buttons of your action bars",
     run = function(arg)
       local mode = arg:lower()
-      if mode == "reset" then C.resetBars()
+      if mode == "reset" or mode == "replace" then C.resetBars()   -- "replace" (0.25) overwrote without a way back
       elseif mode == "undo" then C.undoBars()
-      else C.setupBar((mode == "replace" or mode == "preview") and mode or nil) end
+      else C.setupBar(mode == "preview" and mode or nil) end
     end },
   { "build",
     help = "/coach build - your talent build. Put a link of Icy Veins' or Warcraft Tavern's talent calculator behind it to follow that one",

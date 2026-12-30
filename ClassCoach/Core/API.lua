@@ -37,6 +37,7 @@ local C_Spell, C_SpellBook, C_Item, C_Container = group("C_Spell"), group("C_Spe
 local C_ActionBar, C_UnitAuras, C_Secrets = group("C_ActionBar"), group("C_UnitAuras"), group("C_Secrets")
 local C_ClassTalents, C_Traits, C_CVar = group("C_ClassTalents"), group("C_Traits"), group("C_CVar")
 local C_PetInfo, C_SpellActivationOverlay = group("C_PetInfo"), group("C_SpellActivationOverlay")
+local C_SpecializationInfo = group("C_SpecializationInfo")
 
 local issecret = issecretvalue or function() return true end   -- never on Forever; elsewhere the addon is off
 
@@ -213,7 +214,8 @@ local NEEDS = {
   "GetBindingName", "IsKeyPressIgnoredForBinding", "CreateKeyChordStringUsingMetaKeyState",
   "C_Traits.GetConfigInfo", "C_Traits.GetDefinitionInfo", "C_Traits.GetEntryInfo", "C_Traits.GetNodeInfo",
   "C_Traits.GetTreeCurrencyInfo", "C_Traits.GetTreeNodes",
-  "C_UnitAuras.GetAuraDataByIndex", "PlayerUtil.GetCurrentSpecID",
+  "C_UnitAuras.GetAuraDataByIndex", "PlayerUtil.GetCurrentSpecID", "C_SpecializationInfo.GetActiveSpecGroup",
+  "GetCursorInfo",
 }
 function API.missing()
   local out = {}
@@ -1096,8 +1098,33 @@ function API.slotEmpty(slot)
   return plain((try(GetActionInfo, slot))) == nil
 end
 
+-- Something hangs on your mouse: a spell you are dragging to another button. Putting anything on a
+-- bar now would drop it, and its old button is empty already.
+function API.cursorBusy() return plain((try(GetCursorInfo))) ~= nil end
+
+-- Which of your two talent sets is on (1 or 2); 1 when the game won't say.
+function API.talentSet()
+  local set = plain(try(C_SpecializationInfo.GetActiveSpecGroup))
+  return set == 2 and 2 or 1
+end
+
+local function macroOn(slot, id)
+  local name = plain(try(C_ActionBar.GetActionText, slot))
+  if not name and id then name = plain(try(GetMacroInfo, id)) end
+  return type(name) == "string" and name ~= "" and name or nil
+end
+-- A spell counts by its name too: the game may put another rank on the button than was asked for.
+local function holds(slot, what)
+  local kind, id = try(GetActionInfo, slot)
+  kind, id = plain(kind), plain(id)
+  if what.item then return kind == "item" and id == what.item end
+  if what.macro then return kind == "macro" and macroOn(slot, id) == what.macro end
+  return kind == "spell" and id ~= nil and (id == what.spell or API.spellName(id) ~= nil and API.spellName(id) == API.spellName(what.spell))
+end
+
 -- Puts a spell (by id) or a macro (by name) on an action button.
--- Whatever was there is removed. Returns true when the button now holds something.
+-- Whatever was there is removed. Returns true when the button holds it now: a spell of other
+-- talents or a deleted macro can not be picked up, and the button then keeps what it had.
 function API.placeAction(slot, what)
   if API.inCombat() then return false end
   try(ClearCursor)
@@ -1110,7 +1137,7 @@ function API.placeAction(slot, what)
   end
   try(PlaceAction, slot)
   try(ClearCursor)
-  return not API.slotEmpty(slot)
+  return holds(slot, what)
 end
 
 -- Empties an action button. Returns true when it is empty afterwards.
@@ -1122,8 +1149,20 @@ function API.clearAction(slot)
   return API.slotEmpty(slot)
 end
 
+-- Players name macros " " to keep their buttons clean. A macro can only be picked up by its name or
+-- by its number, and the number changes when a macro is made or deleted: of two with one name,
+-- nobody can say later which one it was.
+local function oneOfSeveral(name)
+  local account, own = try(GetNumMacros)
+  local ownFrom = upTo(field(Constants and Constants.MacroConsts, "MAX_ACCOUNT_MACROS"), 1000)
+  local n = 0
+  for i = 1, upTo(account, 1000) do if plain(try(GetMacroInfo, i)) == name then n = n + 1 end end
+  for i = ownFrom + 1, ownFrom + upTo(own, 1000) do if plain(try(GetMacroInfo, i)) == name then n = n + 1 end end
+  return n > 1
+end
+
 -- What an action button holds, in the form API.placeAction takes: { spell = id },
--- { macro = name } or { item = id }. Anything else (a mount, an equipment set)
+-- { macro = name } or { item = id }. Anything else (a mount, one of two macros with the same name)
 -- comes back as { other = kind }: it can be seen and cleared, not put back.
 -- nil for an empty button.
 function API.slotContent(slot)
@@ -1133,9 +1172,8 @@ function API.slotContent(slot)
   if kind == "spell" and id then return { spell = id } end
   if kind == "item" and id then return { item = id } end
   if kind == "macro" then
-    local name = plain(try(C_ActionBar.GetActionText, slot))
-    if not name and id then name = plain(try(GetMacroInfo, id)) end
-    if type(name) == "string" and name ~= "" then return { macro = name } end
+    local name = macroOn(slot, id)
+    if name and not oneOfSeveral(name) then return { macro = name } end
   end
   return { other = tostring(kind) }
 end

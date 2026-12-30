@@ -1,0 +1,108 @@
+-- The player's own buttons: a reset can always be undone, and filling never takes one.
+local T = ...
+local M = T.M
+local check, load, tick, barRow = T.check, T.frozen, T.tick, T.barRow
+
+local A   -- the buttons
+local function wait(ns, seconds) for _ = 1, seconds * 2 do M.advance(0.5); tick(ns) end end
+local function login(actions, more)
+  local p = { class = "WARLOCK", className = "Warlock", level = 13, mana = 300, maxMana = 300,
+    spells = { [686] = { name = "Shadow Bolt", cost = 25 }, [172] = { name = "Corruption", cost = 35 }, [980] = { name = "Bane of Agony", cost = 25 },
+      [5782] = { name = "Fear", cost = 30 }, [687] = { name = "Demon Skin", cost = 50 }, [5019] = { name = "Shoot", cost = 0 } },
+    book = { 686, 172, 980, 5782, 687, 5019 }, equipped = { [18] = 11287 }, actions = actions }
+  M.player(p)
+  for k, v in pairs(more or {}) do M.P[k] = v end
+  M.frames, M.timers, M.macros, M.cursor = {}, {}, {}, nil
+  A = M.P.actions
+  ClassCoachDB, ClassCoachCharDB = nil, { welcomed = true }
+end
+local function start() local ns = load(); wait(ns, 3); return ns end
+local said
+local function coach(command) M.printed = {}; SlashCmdList.CLASSCOACH(command); said = table.concat(M.printed, " | ") end
+local function own(name, body) CreateMacro(name, "INV_MISC_QUESTIONMARK", body or "/dance") end
+local function macro(slot) return type(A[slot]) == "table" and A[slot].macro or nil end
+
+-- 1. What cannot be put back now stays remembered
+login({ [1] = { macro = "Mine" }, [2] = 99, [3] = 172 }); own("Mine")
+M.P.spells[99] = { name = "Old Talent", cost = 1 }
+local ns = start()
+coach("bar reset"); wait(ns, 3)
+M.P.spells[99] = nil; local mine = table.remove(M.macros, 1)
+coach("bar undo")
+check("a spell and a macro that are gone: counted as failed, not as put back", said:find("2 could not be put back now", 1, true) ~= nil and A[3] == 172, said)
+check("...and still remembered, only those", ClassCoachCharDB.barBackup[1].slots[2].spell == 99 and ClassCoachCharDB.barBackup[1].slots[3] == nil)
+M.P.spells[99] = { name = "Old Talent", cost = 1 }; table.insert(M.macros, mine)
+coach("bar undo")
+check("when you have them again, undo finishes", A[2] == 99 and macro(1) == "Mine" and ClassCoachCharDB.barBackup == nil, barRow(1))
+
+-- 2. Two macros with one name
+login({ [1] = { macro = " " }, [5] = { macro = " " }, [6] = { macro = "One" } }); own(" ", "/dance"); own(" ", "/wave"); own("One")
+ns = start(); coach("bar reset")
+check("of two macros with the same name the coach says undo cannot put them back", said:find("2 buttons held something undo cannot put back", 1, true) ~= nil, said)
+coach("bar undo")
+check("...and never puts the wrong one there; the other macro comes back", macro(1) ~= " " and macro(5) ~= " " and macro(6) == "One", barRow(1))
+
+-- 3. The old command that overwrote can be undone too
+login({ [1] = 5782, [2] = { macro = "Mine" } }); own("Mine")
+ns = start(); coach("bar replace")
+check("bar replace makes the coach's layout", macro(1) == "CC Pull", barRow(1))
+coach("bar undo")
+check("...and undo gives your buttons back", A[1] == 5782 and macro(2) == "Mine", barRow(1))
+
+-- 4. A memory of version 0.25: from another level, so from another layout
+login({ [51] = { macro = "CC Pull" }, [52] = { macro = "New one" }, [1] = 686, [2] = 687 }); own("Mount"); own("New one"); own("CC Pull")
+ClassCoachCharDB = { welcomed = true, schema = 1, barBackup = { slots = { [51] = { macro = "Mount" }, [52] = false, [2] = { macro = "Mount" } } } }
+ns = start()
+check("it is kept under the talent set that is on", ClassCoachCharDB.barBackup[1] ~= nil and ClassCoachCharDB.barBackup.slots == nil)
+coach("bar reset"); wait(ns, 3); coach("bar undo")
+check("reset again in this version, then undo: your macro is back", macro(51) == "Mount" and macro(2) == "Mount", barRow(1) .. " / " .. barRow(49))
+check("and so is one you placed after the old reset", macro(52) == "New one", barRow(49))
+
+-- 5. Two talent sets, in a game that gives each its own buttons
+login({ [1] = 980, [2] = 172 }); ns = start()
+coach("bar reset"); wait(ns, 3)
+M.P.talentSet = 2; for k in pairs(A) do A[k] = nil end; A[1], A[8] = 5782, 687
+M.fire("ACTIVE_TALENT_GROUP_CHANGED"); wait(ns, 3)
+coach("bar undo")
+check("in the other set undo changes nothing and says where to do it", barRow(1) == "5782 - - - - - - 687" and said:find("other talent set", 1, true) ~= nil, barRow(1) .. said)
+coach("bar reset"); wait(ns, 3); coach("bar undo")
+check("each set has its own undo", barRow(1) == "5782 - - - - - - 687", barRow(1))
+M.P.talentSet = 1; for k in pairs(A) do A[k] = nil end
+coach("bar undo")
+check("and the first set still has its own", barRow(1) == "980 172", barRow(1))
+
+-- 6. Filling takes no item of yours
+local bandage = { id = 1251, count = 6, class = 0, sub = 7, name = "Linen Bandage", min = 1 }
+login({}, { bag = { bandage } }); ns = start()
+local at
+for i, e in ipairs(ns.C.barPlan(ns.C.lastState).prep) do if e.item == 1251 then at = 48 + (e.index or i) end end
+A[at] = { item = 5555 }; M.fire("ACTIONBAR_SLOT_CHANGED", at); wait(ns, 3)
+coach("bar"); wait(ns, 3)
+local function where(item) for slot, a in pairs(A) do if type(a) == "table" and a.item == item then return slot end end end
+check("your used-up elixir stays, and the bandage goes to a free button", A[at].item == 5555 and where(1251) ~= nil and where(1251) ~= at, barRow(49))
+local spot = where(1251)
+M.P.bag = { { id = 3530, count = 6, class = 0, sub = 7, name = "Wool Bandage", min = 1 } }; M.fire("BAG_UPDATE_DELAYED"); wait(ns, 3)
+coach("bar")
+check("the coach's own bandage, used up, makes room for the next kind", A[spot].item == 3530 and where(1251) == nil, barRow(49))
+
+-- 7. The automatic fill
+login({ [7] = 5782 }); ns = start(); ClassCoachDB.autoBar = true
+PickupAction(7); M.fire("SPELLS_CHANGED"); M.fire("BAG_UPDATE_DELAYED"); wait(ns, 4)
+check("you are dragging a spell: it waits", M.cursor ~= nil and M.cursor.spell == 5782 and A[7] == nil and barRow(1) == "", barRow(1))
+coach("bar"); local typed = said
+coach("bar reset")
+check("your own command says to put it down first", typed:find("on your mouse", 1, true) ~= nil and said == typed and M.cursor ~= nil, said)
+PlaceAction(8); M.cursor = nil; wait(ns, 2)
+check("put down: now it fills", A[8] == 5782 and barRow(1):find("980", 1, true) ~= nil, barRow(1))
+login({ [5] = { macro = "CC Pull" }, [7] = 686, [8] = 172, [9] = 980, [10] = 5019, [61] = 5782, [49] = 687 }); own("CC Pull"); own("CC Wand"); A[11] = { macro = "CC Wand" }
+ClassCoachDB = { autoBar = true, simplerSaid = true }
+local before, real, late = barRow(1), GetActionInfo, false
+GetActionInfo = function(slot) if late then return real(slot) end end
+local unhooked = M.fire
+M.fire = function(event, ...) if event == "PLAYER_ENTERING_WORLD" then late = true; local d = ClassCoachDB and M.addon; if d then d() end end return unhooked(event, ...) end
+M.addon = function() M.advance(0.4); for _, f in ipairs(M.frames) do if f.scripts.OnUpdate and f.scripts.OnEvent then f.scripts.OnUpdate(f, 1) end end end
+ns = start()
+check("buttons the game did not tell while the addon loaded are not filled a second time", barRow(1) == before, barRow(1) .. " not " .. before)
+M.fire, GetActionInfo, M.addon = unhooked, real, nil
+
+check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

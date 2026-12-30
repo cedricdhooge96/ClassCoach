@@ -132,6 +132,7 @@ local function rescan()
   end
   C.usesMana = API.usesMana()
   C.syncMacros(true)
+  if C.entered then C.inWorld = true end   -- from here on C.keys is what your buttons really hold (see tick)
   C.barPending = true   -- newly learned spells may want their place on your bars (see tick)
 end
 
@@ -578,7 +579,10 @@ local function tick()
     safely("macros after a bag change", C.syncMacros, true)
     C.barPending = true
   end
-  if C.barPending and not s.inCombat then
+  -- The automatic fill waits for a scan made in the world: while the addon loads, the game may not
+  -- tell yet what is on your buttons, and everything would be put on them a second time. It also
+  -- waits while you drag something: that would fall off your mouse.
+  if C.barPending and not s.inCombat and not (ClassCoachDB.autoBar and (not C.inWorld or API.cursorBusy())) then
     C.barPending = false
     if ClassCoachDB.autoBar then safely("automatic bar fill", C.setupBar, nil, true) end
   end
@@ -1126,8 +1130,12 @@ local function talentsChanged()
   rescanSoon()
 end
 
-for _, e in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_ENTERING_WORLD" }) do
+for _, e in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_EQUIPMENT_CHANGED" }) do
   handlers[e] = function() rescanSoon() end
+end
+function handlers.PLAYER_ENTERING_WORLD()
+  C.entered = true
+  rescanSoon()
 end
 -- These fire in bursts (every step of a sequence macro changes a button): keys only.
 for _, e in ipairs({ "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS", "UPDATE_MACROS" }) do
@@ -1172,6 +1180,9 @@ local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character
   function(char)   -- 1.0: the setup page opens once per character. One that played before has seen it, or done without.
     -- A brand new character runs these steps too, with an empty table: that one must see it.
     if next(char) ~= nil then char.welcomed = true end
+    -- the memory of a bar reset is kept per talent set now (Game/Bars.lua)
+    local backup = char.barBackup
+    if type(backup) == "table" and backup.slots then char.barBackup = { [API.talentSet()] = backup } end
   end,
 }
 local function upgrade(saved, steps, what)

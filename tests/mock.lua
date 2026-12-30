@@ -231,9 +231,12 @@ function UnitIsUnit(a, b) return unitOf(a) ~= nil and rawequal(unitOf(a), unitOf
 
 -- Macros
 M.macros = {}
+-- Your own macros are numbered from 121 on, after the account's; M.macros counts from 1, and the tests use that.
+local OWN_FROM = 120
+local function macroAt(i) return M.macros[i > OWN_FROM and i - OWN_FROM or i] end
 function GetMacroIndexByName(name) for i, m in ipairs(M.macros) do if m.name == name then return i end end return 0 end
-function GetMacroBody(i) return M.macros[i] and M.macros[i].body end
-function GetMacroInfo(i) return M.macros[i] and M.macros[i].name end
+function GetMacroBody(i) return macroAt(i) and macroAt(i).body end
+function GetMacroInfo(i) return macroAt(i) and macroAt(i).name end
 function GetNumMacros() return 0, #M.macros end
 function CreateMacro(name, icon, body, perChar)
   assert(not P.combat, "macros cannot be made in combat")
@@ -318,7 +321,7 @@ C_Spell = {
     if P.target and P.target.yards and s and s.range then return P.target.yards <= s.range end
   end,
   IsAutoRepeatSpell = function(id) return P.repeating == id end,
-  PickupSpell = function(id) M.cursor = { spell = id } end,
+  PickupSpell = function(id) M.cursor = P.spells[id] and { spell = id } or M.cursor end,   -- not a spell you do not have
   GetSpellDescription = function(id) return P.spells[id] and P.spells[id].text end,
   GetSpellName = function(id) return P.spells[id] and P.spells[id].name or M.names[id] end,
   GetSpellIDForSpellIdentifier = function(text)
@@ -470,7 +473,13 @@ function SetBinding(key, action)
   if action and P.bindings[action] then P.moreKeys[key] = action elseif action then P.bindings[action] = key end
   return true
 end
-function PickupMacro(name) M.cursor = { macro = name } end
+function PickupMacro(name) if GetMacroIndexByName(name) > 0 then M.cursor = { macro = name } end end
+function GetCursorInfo()
+  local held = M.cursor
+  if held then return held.spell and "spell" or held.item and "item" or held.macro and "macro" or "other" end
+end
+-- The second set of talents: P.talentSet = 2
+C_SpecializationInfo = { GetActiveSpecGroup = function() return P.talentSet or 1 end }
 function PickupAction(slot)
   assert(not P.combat, "the action bar cannot change in combat")
   local a = P.actions[slot]
