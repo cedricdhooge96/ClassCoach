@@ -289,7 +289,9 @@ local function whichBars(page, y)
     page.places[i] = { head = head, place = place }
     y = y - h - 2 - h2 - 8
   end
-  local _, h = para(page, 0, y, ("Is one switched off? Esc > %s > %s."):format(ns.API.word("options"), ns.API.word("bars")), 11, C.muted)
+  local addon = ns.API.barAddon()
+  local _, h = para(page, 0, y, addon and ("%s draws your bars: turn bars on or off there."):format(addon)
+    or ("Is one switched off? Esc > %s > %s."):format(ns.API.word("options"), ns.API.word("bars")), 11, C.muted)
   return y - h - 18
 end
 local TROUBLE = { off = " (switched off)", hidden = " (hidden by %s)" }

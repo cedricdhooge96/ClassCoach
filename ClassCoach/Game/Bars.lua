@@ -179,6 +179,11 @@ local function aroundYours(entries, info)
   end
   return wanted, yours, left
 end
+-- Which bars such an addon shows cannot be told for sure (an empty button may be hidden), so this only asks.
+local function addonLine()
+  local addon = API.barAddon()
+  return addon and ("%s draws your bars. Do you miss the emergencies or the buffs on your screen? Turn on one more bar in %s for each."):format(addon, addon)
+end
 local function fewButtons(info)
   return info.size < 12 and ("%s shows %d buttons. For more: Esc > %s, click the bar, %s."):format(info.name:gsub("^%l", string.upper), info.size, API.word("editMode"), API.word("icons")) or nil
 end
@@ -318,6 +323,7 @@ function C.setupBar(mode, quiet)
     if #parts > 0 then report(("%s, %s: %s."):format(t.title, t.info.name, table.concat(parts, "; "))) end
     if quiet and #t.full > 0 then noteOnce(("automatic bar fill: %s, %s: no room for %s"):format(t.title, t.info.name, table.concat(t.full, ", "))) end
   end
+  if total > 0 and addonLine() then report(addonLine()) end
   if #off > 0 then
     report(C.barsMissing(off) .. " Then do this again.")
     if quiet then noteOnce("automatic bar fill: not on screen, so left out: " .. table.concat(off, ", ")) end
@@ -390,6 +396,7 @@ function C.resetBars()
   if next(backup.slots) then remember(backup) end
   if #failed > 0 then say("Could not be placed: " .. table.concat(failed, ", ") .. ".") end
   if few[1] then say(few[1]) end
+  if addonLine() then say(addonLine()) end
   if #off > 0 then say(C.barsMissing(off) .. " Then do this again.") end
   if lost > 0 then
     say(("%d button%s held something undo cannot put back (for example a mount, or one of two macros with the same name): drag %s onto a bar again yourself."):format(lost,
@@ -475,6 +482,7 @@ function C.barLines(state)
   end
   lines[#lines + 1] = ("in combat %s; main bar page %s; special bar: %s"):format(tostring(state.combat), tostring(state.page),
     #state.flags > 0 and table.concat(state.flags, ", ") or "none")
+  if API.barAddon() then lines[#lines + 1] = "drawn by " .. API.barAddon() .. ", which hides the game's own" end
   local blocked = C.blocked or {}
   lines[#lines + 1] = "the game blocked: " .. (#blocked > 0 and table.concat(blocked, "; ") or "nothing this session")
   return lines
@@ -483,6 +491,7 @@ end
 function C.watchBars(now)
   if now < (C.nextBarLook or 0) then return end
   C.nextBarLook = now + 1
+  if API.barAddon() then return end   -- it hides the game's bars on purpose, a moment after the login
   if API.plain(API.try(UIParent.IsShown, UIParent)) == false then return end   -- you hid the whole interface yourself (Alt+Z)
   local state = API.barState()
   local main = state.bars[1]

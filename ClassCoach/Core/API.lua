@@ -37,7 +37,7 @@ local C_Spell, C_SpellBook, C_Item, C_Container = group("C_Spell"), group("C_Spe
 local C_ActionBar, C_UnitAuras, C_Secrets = group("C_ActionBar"), group("C_UnitAuras"), group("C_Secrets")
 local C_ClassTalents, C_Traits, C_CVar = group("C_ClassTalents"), group("C_Traits"), group("C_CVar")
 local C_PetInfo, C_SpellActivationOverlay = group("C_PetInfo"), group("C_SpellActivationOverlay")
-local C_MajorFactions = group("C_MajorFactions")
+local C_MajorFactions, C_AddOns = group("C_MajorFactions"), group("C_AddOns")
 local C_SpecializationInfo = group("C_SpecializationInfo")
 
 local issecret = issecretvalue or function() return true end   -- never on Forever; elsewhere the addon is off
@@ -194,7 +194,7 @@ local NEEDS = {
   "GetBindingKey", "GetBindingAction", "SetBinding", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
   "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
   "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsDeadOrGhost", "UnitOnTaxi", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
-  "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata",
+  "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata", "C_AddOns.IsAddOnLoaded",
   "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetManaRegen", "GetComboPoints", "IsStealthed", "GetNumShapeshiftForms", "GetShapeshiftFormInfo",
   "UnitThreatSituation", "UnitGroupRolesAssigned", "UnitIsConnected", "UnitIsVisible", "C_PetInfo.GetPetHappiness", "C_SpellActivationOverlay.IsSpellOverlayed",
   "C_ActionBar.GetActionBarPage", "C_ActionBar.SetActionBarPage", "C_ActionBar.HasOverrideActionBar", "C_ActionBar.HasVehicleActionBar",
@@ -466,7 +466,7 @@ end
 
 -- ClassCoach's version, from its .toc.
 function API.addonVersion()
-  local v = plain(try(C_AddOns and C_AddOns.GetAddOnMetadata, "ClassCoach", "Version"))
+  local v = plain(try(C_AddOns.GetAddOnMetadata, "ClassCoach", "Version"))
   return type(v) == "string" and v or "?"
 end
 
@@ -1107,7 +1107,7 @@ function API.formBar(form) return form == "none" and 1 or FORM_BAR[form] and (5 
 -- One bar: its first slot, its name, and how many buttons it draws (Edit Mode can take that down to
 -- six; nobody sees a spell on a button after those).
 function API.barInfo(bar)
-  local size = plain(field(_G[BARS[bar].frame], "numButtonsShowable"))
+  local size = not API.barAddon() and plain(field(_G[BARS[bar].frame], "numButtonsShowable"))
   return {
     first = BARS[bar].first or (API.mainBar()),
     name = bar == 1 and "your main bar" or (API.word("bar"):gsub("%%[%d$]*d", tostring(bar))),
@@ -1120,10 +1120,43 @@ end
 -- it, and it says yes for a hidden bar.
 function API.barTrouble(bar)
   if bar == 1 then return nil, true end
+  if API.barAddon() then return nil end   -- the switch is of a bar that the addon hid
   local on = plain((select(bar - 1, try(GetActionBarToggles))))
   if on == false then return "off", false end
   if plain(field(_G[BARS[bar].frame], "visibility")) == "Hidden" then return "hidden", false end
   return nil, on == true
+end
+
+-- The addons that draw the bars themselves and hide the game's own: Bartender4, Dominos, ElvUI. All three keep the
+-- game's slots and the names of its key bindings. button: the name of their button number i, of 180 at most.
+local DRAWN_BY = {
+  { name = "Bartender4", button = function(i) return "BT4Button" .. i end },
+  { name = "Dominos", button = function(i) return "DominosActionButton" .. i end },
+  { name = "ElvUI", button = function(i) return ("ElvUI_Bar%dButton%d"):format(math.ceil(i / 12), (i - 1) % 12 + 1) end },
+}
+local function drawnBy()
+  for _, addon in ipairs(DRAWN_BY) do if plain((try(C_AddOns.IsAddOnLoaded, addon.name))) == true then return addon end end
+end
+function API.barAddon() local addon = drawnBy(); return addon and addon.name end
+-- The slot such a button shows now, when it is on screen.
+local function slotOf(button)
+  if not API.onScreen(button) then return nil end
+  local kind, slot = plain(try(button.GetAttribute, button, "type")), plain(try(button.GetAttribute, button, "action"))
+  return (kind == nil or kind == "action") and tonumber(slot) or nil
+end
+-- Their button for a slot. A change of stance gives their buttons other slots: then all are read again, once a second at most.
+local others, othersAt = {}, -math.huge
+local function otherButton(slot)
+  if slotOf(others[slot]) == slot then return others[slot] end
+  local addon, now = drawnBy(), plain(try(GetTime)) or 0
+  if not addon or now - othersAt < 1 then return nil end
+  others, othersAt = {}, now
+  for i = 1, 180 do
+    local button = _G[addon.button(i)]
+    local shows = slotOf(button)
+    if shows then others[shows] = button end
+  end
+  return others[slot]
 end
 
 -- Which page your main bar shows (1 is the normal one). Shift+number and the
@@ -1566,15 +1599,15 @@ end
 
 function API.onScreen(frame) return type(frame) == "table" and plain(try(frame.IsVisible, frame)) == true end
 
--- The game's own button for an action slot, when it is on screen right now.
--- Only the game's standard bars are known; another bar addon's buttons are not.
+-- The button for an action slot, when it is on screen right now: the game's own, or one of a bar addon.
 function API.barButton(slot)
   if type(slot) == "string" then return API.onScreen(_G[slot]) and _G[slot] or nil end   -- of the stance bar
   if type(slot) ~= "number" then return nil end
   local bar, i = barOf(slot, (API.mainBar()))
   local button = bar and _G[bar.button .. i]
   -- the main bar shows another page's buttons while it is switched away from page 1
-  if not API.onScreen(button) or slot <= 12 and (API.barPage() or 1) ~= 1 then return nil end
+  if not API.onScreen(button) then return otherButton(slot) end
+  if slot <= 12 and (API.barPage() or 1) ~= 1 then return nil end
   -- a last look at the button itself: only light one that really shows this slot
   local showing = plain(button.action)
   if type(showing) == "number" and showing ~= slot then return nil end

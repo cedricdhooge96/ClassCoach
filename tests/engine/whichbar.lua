@@ -1,4 +1,5 @@
--- Which bar holds what, and can the player see it: a bar that is off, hidden or short, in the game's own words.
+-- Which bar holds what, and can the player see it: a bar that is off, hidden or short, its keys, every stance,
+-- Action Bar 4, and the addons that draw the bars themselves.
 local T = ...
 local M = T.M
 local check, load, tick, barRow = T.check, T.load, T.tick, T.barRow
@@ -212,5 +213,39 @@ edit("MultiBarBottomRight", "visibility", "Hidden"); page:update()
 check("...and whether you can see it", heads() == "Your main bar: the fight | Action Bar 2: emergencies (switched off) | Action Bar 3: buffs (hidden by Edit Mode) | Action Bar 4: travel and supplies (switched off)", heads())
 edit("MultiBarBottomRight", "visibility", "Always")
 ns.Window.close()
+
+-- 9. An addon that draws the bars and hides the game's
+login("MAGE", 30, MAGE, { bindings = { MULTIACTIONBAR1BUTTON1 = "R" } })
+GetActionBarToggles = function() return false, false, false end
+M.P.addons = { Bartender4 = true }
+for _, name in ipairs({ "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight" }) do M.gameFrames[name].shown = false end
+for i = 1, 180 do M.gameFrame("BT4Button" .. i, "UIParent", { shown = i <= 24 or i >= 61 and i <= 72, attributes = { type = "action", action = i } }) end
+M.gameFrames.BT4Button3.attributes.type = "macro"   -- the slot beside it is an old one then
+coach("bar"); wait()
+check("nothing is called switched off, and the bars are filled", not has("Turn on Action Bar") and not has("Options") and barRow(61) ~= "" and barRow(49) ~= "" and ns.C.barsMissing() == nil, said)
+check("...one line asks whether you see them", has("Bartender4 draws your bars."), said)
+check("its button for a slot gets the light", ns.API.barButton(61) == BT4Button61 and ns.API.barButton(1) == BT4Button1, tostring(ns.API.barButton(61)))
+check("...not one that is hidden, or does something else", ns.API.barButton(49) == nil and ns.API.barButton(3) == nil)
+M.gameFrames.BT4Button1.attributes.action, M.gameFrames.BT4Button2.attributes.action = 73, 1   -- its main bar shows another page
+check("a button is looked at again before it is lit", ns.API.barButton(1) == nil)
+M.advance(1.1)
+check("...and the right one is found", ns.API.barButton(1) == BT4Button2 and ns.API.barButton(73) == BT4Button1)
+T.target({ name = "Boar", level = 30, hostile = true, guid = "Creature-900" }); wait(1)
+local lit = ns.BarGlow.button
+check("on the ring's step", lit ~= nil and lit == ns.API.barButton(ns.BarGlow.slot), tostring(ns.BarGlow.slot))
+T.target(nil)
+coach("pages")
+check("Shift+1 to 6 work there too: the names of the bindings are the game's", does("SHIFT-2") == "MULTIACTIONBAR1BUTTON2", does("SHIFT-2"))
+page = ns.Window.show("Action bars"); page:update()
+check("the settings page claims nothing either", not heads():find("switched off", 1, true), heads())
+ns.Window.close()
+ns.C.barsSeen = true; wait(2)
+check("the game's bars are gone on purpose: no alarm", ns.C.barsGone == nil and (ns.C.barsLost or 0) == 0)
+M.P.addons = { ElvUI = true }; M.advance(2)
+for i = 1, 180 do M.gameFrames["BT4Button" .. i].shown = false end
+for bar = 1, 15 do for i = 1, 12 do M.gameFrame(("ElvUI_Bar%dButton%d"):format(bar, i), "UIParent", { attributes = { type = "action", action = (bar - 1) * 12 + i } }) end end
+check("ElvUI has other names", ns.API.barButton(62) == ElvUI_Bar6Button2)
+M.P.addons = nil
+for _, name in ipairs({ "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight" }) do M.gameFrames[name].shown = true end
 
 check("no errors", T.errors() == 0 and ns.C.lastError == nil, (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. tostring(ns.C.lastError))

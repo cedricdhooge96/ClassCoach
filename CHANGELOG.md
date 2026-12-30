@@ -2,17 +2,19 @@
 
 ## 1.3.0
 
-**Shift+1 to 6 for your emergencies.** The game gives Action Bar 2 no keys, and an emergency that has to be clicked comes too late. One button (page Action bars, or `/coach setup`) lets Shift with a number press the button right above that number. A key you use for something else is left alone, and the same button undoes it. It replaces "Stop Shift+number from changing my main bar".
+**Shift+1 to 6 for your emergencies.** The game gives Action Bar 2 no keys, and in an emergency a click comes too late. One button (`/coach setup`, or the page Action bars) lets Shift with a number press the button above that number. A key you use for something else is left alone, and the same button undoes it. It replaces "Stop Shift+number from changing my main bar".
 
-**The same emergency on the same button for every class.** Action Bar 2 now starts with what stops an enemy's cast, then your defence, what holds an enemy, what gets you away, your strongest save, and the healing potion. **A Holy Priest** finds the heals on the main bar, as the other healers do. Your own bars do not move: `/coach bar reset` gives you the new order, and `/coach bar undo` takes it back.
+**The same emergency on the same button for every class.** Action Bar 2 starts with what stops a cast, then your defence, what holds an enemy, what gets you away, your strongest save and the healing potion. **A Holy Priest** finds the heals on the main bar. Your own bars do not move: `/coach bar reset` gives the new order, `/coach bar undo` takes it back.
 
-**Every stance and form at once.** `/coach bar` and `/coach bar reset` now also fill the main bar of the stances and forms you are not in. A Warrior, Druid or Rogue types it once. Undo gives all of them back.
+**Every stance and form at once.** A Warrior, Druid or Rogue types `/coach bar` once: it also fills the main bar of the stances and forms you are not in.
 
-**A bar for travel and supplies, if you want it.** Turn on Action Bar 4 as well, and your hearthstone, food, mount spells and the like go there with `/coach bar reset`. What you already have on that bar stays. Without that bar nothing changes. The page Action bars now says which spells go on which bar, and why.
+**A bar for travel and supplies, if you want it.** Turn on Action Bar 4 as well, and `/coach bar reset` puts your hearthstone, food and travel spells there, around what you already have on it. Without that bar they stand behind the buffs, as before.
 
-**Less nagging.** Do you cast a spell in a fight that is on no bar, with an addon like OPie, BindPad or Clique? Then the coach no longer says that it is missing.
+**You see what goes where.** The page Action bars says which spells belong on which bar, and why. Is a bar switched off, hidden or too short? Then the coach says so and where to change it, in the words of your own game. It never switches a bar on for you: on Forever that can make your main bar disappear in fights.
 
-**The coach says which bar is missing, and why.** "Turn on Action Bar 2 (emergencies): Esc > Options > Action Bars", in the words of your own game. It also sees a bar that Edit Mode hides or makes shorter. It never switches a bar on for you: on Forever an addon that does that can make your main bar disappear in fights.
+**Bartender4, Dominos and ElvUI.** The button to press lights up on their bars too.
+
+**Less nagging.** A spell that you cast in fights with an addon like OPie, BindPad or Clique is no longer called missing.
 
 ## 1.2.0
 

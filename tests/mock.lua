@@ -178,6 +178,8 @@ end
 function UnitIsPlayer(u) local who = unitOf(u); return who ~= nil and (who == P or who.player == true or isMember(who)) end
 C_UI = { Reload = function() M.reloaded = (M.reloaded or 0) + 1 end }
 C_AddOns = C_AddOns or {}
+-- Other addons this player has: P.addons = { Bartender4 = true }
+C_AddOns.IsAddOnLoaded = function(name) local on = P.addons ~= nil and P.addons[name] == true; return on, on end
 C_AddOns.GetAddOnMetadata = function(addon, field) if addon == "ClassCoach" and field == "Version" then return "test" end end
 function UnitGUID(u)
   local who = unitOf(u)
@@ -856,7 +858,7 @@ STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 -- M.violations and raises an error, in every scenario.
 M.gameFrames = {}
 local LOOKS = { IsShown = true, IsVisible = true, GetWidth = true, GetHeight = true, GetFrameStrata = true, GetFrameLevel = true,
-  GetName = true, GetParent = true, GetAlpha = true, GetNumPoints = true, GetScale = true, GetEffectiveScale = true, GetCenter = true }
+  GetName = true, GetParent = true, GetAlpha = true, GetNumPoints = true, GetScale = true, GetEffectiveScale = true, GetCenter = true, GetAttribute = true }
 local function violation(text)
   M.violations[#M.violations + 1] = text
   error(text, 3)
@@ -880,6 +882,7 @@ function M.gameFrame(name, parent, more)
     GetName = function() return state.name end, GetParent = function() return state.parent and _G[state.parent] or nil end,
     GetAlpha = function() return state.alpha end, GetNumPoints = function() return state.points end,
     GetScale = function() return 1 end, GetEffectiveScale = function() return 1 end, GetCenter = function() return 683, 384 end,
+    GetAttribute = function(_, name) return state.attributes and state.attributes[name] end,
   }
   proxy = setmetatable({}, {
     __index = function(_, k)
