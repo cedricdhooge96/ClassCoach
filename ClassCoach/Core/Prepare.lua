@@ -554,7 +554,7 @@ end
 
 local function weaponHint(weapon, made, s, j, data)
   local carried = carriedWeapon(weapon, s, j)
-  if carried then return ("You carry a better one: %s. Right-click it to put it on."):format(carried.name) end
+  if carried then return ("You carry a better one: %s. In your bags, right-click it to put it on, but close any shop first: there a right-click sells it."):format(carried.name) end
   local list = j.gearQuest and "Type /gq log: GearQuest lists the best ones for you."
   if weapon.kind == "wand" then
     local where = list or "An enchanter makes them; look in the auction house too."
@@ -566,7 +566,7 @@ local function weaponHint(weapon, made, s, j, data)
   if list then return "A new one helps more than any other item. " .. list end
   local dungeon = dungeonsFor(data.dungeons and data.dungeons[s.faction or ""], s.level)[1]
   return "A new one helps more than any other item: from a quest, a weapon vendor in a city, "
-    .. (dungeon and ("the auction house, or %s."):format(dungeon:gsub("[,(].*", ""):gsub("%s+$", "")) or "or the auction house.")
+    .. (dungeon and ("the auction house, or the dungeon %s."):format(dungeon:gsub("[,(].*", ""):gsub("%s+$", "")) or "or the auction house.")
 end
 
 local WORD = { wand = "Wand", bow = "Bow", gun = "Gun", crossbow = "Crossbow" }

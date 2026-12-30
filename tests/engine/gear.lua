@@ -65,7 +65,7 @@ for _, case in ipairs({ { 11, 5, false }, { 12, 13, true }, { 12, 14, false }, {
   check(("level %d, item level %d"):format(case[1], case[2]), gear() == expected, gear())
 end
 at(20); item(100, SWORD, 17)
-check("where a new one comes from, with the dungeon of your level", hint():find("a weapon vendor in a city, the auction house, or The Deadmines.", 1, true) ~= nil, hint())
+check("where a new one comes from, with the dungeon of your level", hint():find("a weapon vendor in a city, the auction house, or the dungeon The Deadmines.", 1, true) ~= nil, hint())
 check("...in a few lines", #hint() <= 150, #hint())
 M.P.equipped[16] = 102; item(102, SWORD, 40, { min = 40 }); at(47)
 check("what the item itself asks for counts too: a level 40 quest reward is not made for 35", gear() == "", gear())
@@ -84,7 +84,8 @@ M.P.broken = nil
 -- a better one in your bags
 item(200, SWORD, 22, { name = "Fine Sword", min = 17 })
 bag({ id = 200, count = 1 })
-check("a better one in your bags is named", hint() == "You carry a better one: Fine Sword. Right-click it to put it on.", hint())
+check("a better one in your bags is named", hint():find("You carry a better one: Fine Sword.", 1, true) ~= nil, hint())
+check("...and the click that puts it on is not the one that sells it", hint():find("close any shop first", 1, true) ~= nil, hint())
 item(201, SWORD, 27, { name = "Finer Sword", min = 20 }); item(202, SWORD, 40, { name = "Later Sword", min = 35 }); item(203, AXE, 40, { name = "Some Axe" })
 item(204, { 2, 8 }, 40, { name = "Two-Hander" })
 bag({ id = 200, count = 1 }, { id = 201, count = 1 }, { id = 202, count = 1 }, { id = 203, count = 1 }, { id = 204, count = 1 })
