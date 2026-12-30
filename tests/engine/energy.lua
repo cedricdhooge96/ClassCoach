@@ -67,6 +67,14 @@ check("a proc", ring() == "Riposte", ring())
 M.P.unusable = { [id["Riposte"]] = true }
 M.readable.power, M.readable.points = nil, nil
 
+-- The smart key's swings: one from hiding shows you to the enemy
+local function key(smart)
+  return ns.Engine.smartSteps(setmetatable({ smart = smart }, { __index = ns.C.profile }), s(), {}).macrotext or ""
+end
+check("the smart key does not swing from hiding", key({ attack = true }):find("/startattack [nostealth,@target,harm,nodead]", 1, true) ~= nil, key({ attack = true }))
+check("...nor the one that only pulls", key({ attack = true, pull = true, combat = "Sinister Strike" }):find("/startattack [nostealth,@target,harm,nodead]", 1, true) ~= nil,
+  key({ attack = true, pull = true, combat = "Sinister Strike" }))
+
 -- Another enemy has no points on it
 M.P.target.points = 0
 target(enemy()); look(ns)

@@ -468,9 +468,8 @@ ns.RegisterProfile({
   end },
   tips = join(CAT_TIPS, BEAR_TIPS),
   macros = { FERAL_PULL, HEAL, TRAVEL, INNERVATE_GIVE },
-  -- One fixed list cannot walk through three forms: out of a fight the key pulls, in it it claws. No `attack`:
-  -- a swing from hiding shows you to the enemy, and the first hit that needs stealth is lost.
-  smart = { pull = true, combat = "Claw" },
+  -- One fixed list cannot walk through three forms: out of a fight the key pulls, in it it claws.
+  smart = { attack = true, pull = true, combat = "Claw" },
   bars = FERAL_BARS,
   milestones = FERAL_MILESTONES,
   builds = {

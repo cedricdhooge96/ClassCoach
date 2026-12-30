@@ -334,7 +334,7 @@ The smart key is one key for a whole fight: a list of casts, made from the plan.
 
 - `skip` holds spells with their own key: what is right only sometimes, and what works only outside a fight (`Charge`).
 - `pull = true, combat = "Sinister Strike"`: before the fight the key walks the pull, in the fight it casts that one spell. The right form for melee classes.
-- `pet = true` sends the pet with every press, `attack = true` starts your swings.
+- `pet = true` sends the pet with every press, `attack = true` starts your swings (not from stealth).
 
 Forms, stealth and strikes from stealth are left out by the engine.
 

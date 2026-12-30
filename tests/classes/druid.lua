@@ -263,7 +263,7 @@ M.readable.mana = true
 login("Feral", 40)
 local key = ns.Engine.smartSteps(ns.C.profile, s(), {})
 check("the smart key: from hiding Ravage, then Claw, and no swing that shows you", key.macrotext:find("Ravage", 1, true) ~= nil
-  and key.macrotext:find("/cast [combat] Claw", 1, true) ~= nil and not key.macrotext:find("startattack", 1, true), key.macrotext)
+  and key.macrotext:find("/cast [combat] Claw", 1, true) ~= nil and key.macrotext:find("/startattack [nostealth,", 1, true) ~= nil, key.macrotext)
 
 -- Cat or bear
 login("Feral", 40)

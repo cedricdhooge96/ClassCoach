@@ -112,6 +112,15 @@ local function pullPart(profile, plan, s)
 end
 Engine.pullPart = pullPart
 
+-- The line that starts your swings. A swing from hiding shows you to the enemy, and the strike that
+-- needs stealth is lost.
+local function swings(profile, s, when)
+  for _, key in ipairs(profile.forms and profile.forms.stealth or {}) do
+    if s:known(key) then when = when .. "nostealth," break end
+  end
+  return "/startattack [" .. when .. "@target,harm,nodead]"
+end
+
 -- `smart.pull` (a melee spec whose fight has more choices than one list can hold):
 -- out of a fight the key walks the pull plan (shield, totems, the pull spell);
 -- in a fight it only casts `smart.combat`, a spell that is always right to press
@@ -143,7 +152,7 @@ local function pullSmartSteps(profile, s, smart)
   if #entries == 0 and not combat then return { entries = {} } end
   local lines = {}
   -- out of a fight in a group, a swing would pull as surely as a spell
-  if smart.attack then lines[#lines + 1] = ("/startattack [%s@target,harm,nodead]"):format(alone and "" or "combat,") end
+  if smart.attack then lines[#lines + 1] = swings(profile, s, alone and "" or "combat,") end
   local sequence
   if #entries > 0 then
     local texts = {}
@@ -197,7 +206,7 @@ function Engine.smartSteps(profile, s, has)
   local gate = grouped and "combat," or ""
   local lines = {}
   if smart.pet then lines[#lines + 1] = "/petattack [" .. gate .. "pet,@target,harm,nodead]" end
-  if smart.attack then lines[#lines + 1] = "/startattack [" .. gate .. "@target,harm,nodead]" end
+  if smart.attack then lines[#lines + 1] = swings(profile, s, gate) end
   local function build()
     local texts = {}
     for i, e in ipairs(entries) do texts[i] = e.text end
