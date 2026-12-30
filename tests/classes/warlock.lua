@@ -776,6 +776,11 @@ demon("...in a group", "Affliction", 45, { pet = "Felhunter", group = true, tale
 play("Affliction", 45, { pet = "Felhunter", talents = { ["Demonic Sacrifice"] = 1 } })
 check("...the Felhunter is out: give it up", ns.C.lastView.missing[1].spell == "Demonic Sacrifice", missing(ns))
 
+local function onPrep(name)
+  for _, e in ipairs(ns.Engine.bars(ns.C.profile, ns.C.lastState, { macro = function() end, book = function() end, item = function() end }).prep) do if e.label == name then return true end end
+end
+check("both have a button", onPrep("Summon Felhunter") and onPrep("Demonic Sacrifice"))
+
 -- Demonic Pact: the Imp's power and another demon
 BRAND["Demonic Pact"] = 0
 demon("Demonology before Demonic Pact: nothing to give up", "Demonology", 35, { pet = "Succubus", talents = BRAND }, nil, "Summon Succubus", true)

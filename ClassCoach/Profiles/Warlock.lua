@@ -501,14 +501,14 @@ local MILESTONES = {
 }
 local function milestones(own) return Kit.join(own, MILESTONES) end
 
--- What every spec keeps on the prepare bar. The demon you give up needs a button; from then on the
--- Felhunter is the one that is missed least.
+-- What every spec keeps on the prepare bar. The Felhunter has a place of its own: alone he is the demon to give up.
+-- A bar has twelve, so the ability of your race, if it has one for here, takes the place of the bandage.
 local function prep(stone)
   return {
     { "Demon Armor", "Demon Skin" }, { "Summon Voidwalker" }, { "Summon Imp" }, { "Summon Succubus", "Summon Incubus" },
-    { "Demonic Sacrifice", "Summon Felhunter" },
+    { "Demonic Sacrifice" }, { "Summon Felhunter" },
     { "book:Create Healthstone" }, { "book:Create Soulstone" }, { stone, "Create Firestone" }, { "book:Ritual of Summoning" },
-    { "racial:prep" }, { "item:bandage" }, { "item:hearth" },
+    { "racial:prep", "item:bandage" }, { "item:hearth" },
   }
 end
 
