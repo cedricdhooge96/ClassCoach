@@ -83,10 +83,12 @@ function Mana.tick(L, now, rates)
   if rates.drink then gain = gain + dt * (type(rates.drink) == "number" and rates.drink or L.max / DRINK_SECONDS) end
   local pour = L.pour
   if pour then
-    -- The channel is gone before its time: you moved or were stopped. A moment before is its normal end.
-    local cut = not rates.channelling and now < pour.ends - 0.5
+    -- The channel is gone before its time: you moved or were stopped. Half a second before is its normal
+    -- end, and in its first half second the game may not call it a channel yet.
+    local on = rates.channelling or now < pour.from + 0.5
+    local cut = not on and now < pour.ends - 0.5
     if not cut then gain = gain + math.max(0, math.min(now, pour.ends) - math.max(from, pour.from)) * pour.rate end
-    if cut or now >= pour.ends or not rates.channelling then L.pour = nil end
+    if not on or now >= pour.ends then L.pour = nil end
   end
   L.mana = math.min(L.max, L.mana + gain)
   if L.mana == L.max then L.known = true end

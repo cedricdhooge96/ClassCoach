@@ -178,5 +178,7 @@ M.P.mana = 1200; for _ = 1, 30 do D.look(ns, 0.1) end
 check("done: all of it, once", pct() > 55 and pct() < 65, pct())
 begin(); D.look(ns, 1); M.P.channel, M.P.mana = nil, 450; for _ = 1, 10 do D.look(ns, 0.4) end
 check("cut short: only what it gave", pct() < 30, pct())
+begin(); local channel = M.P.channel; M.P.channel = nil; D.look(ns, 0.3); M.P.channel = channel; M.P.mana = 1200; for _ = 1, 50 do D.look(ns, 0.1) end
+check("the game calls it a channel a moment late: all of it", pct() > 50, pct())
 
 check("no errors logged", T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
