@@ -148,6 +148,7 @@ function UnitAffectingCombat(u)
   return who ~= nil and (who.fighting == true or (u == "target" and P.combat))
 end
 function InCombatLockdown() return P.combat end
+function IsInRaid() return P.raid == true end
 function IsInGroup() return P.group == true or P.party ~= nil end
 function UnitExists(u) return unitOf(u) ~= nil end
 function UnitHealth(u)

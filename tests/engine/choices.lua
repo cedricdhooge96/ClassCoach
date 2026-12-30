@@ -198,6 +198,19 @@ check("he has one, and who is away is not counted", missing(ns) == "", missing(n
 warrior.away = nil; warrior.buffs["Blessing of Might"] = { left = 100, from = "party1" }; look(ns, 3)
 check("one left", ns.C.lastView.missing[1] and ns.C.lastView.missing[1].hint == "1 in your group has no Blessing: target that player, the ring says which.", tostring(ns.C.lastView.status))
 
+-- Who they are is still known in a fight, though their buffs are not
+warrior.role, priest.role = nil, "HEALER"; look(ns, 3); T.duel.pull(); look(ns, 3)
+local with_ = ns.C.lastState
+check("the classes in your group", with_.party == nil and with_:groupHas("WARRIOR") == true and with_:groupHas("MAGE") == false)
+check("somebody chose no role: nobody knows whether there is a tank", with_.groupTank == nil)
+warrior.role = "TANK"; M.fire("GROUP_ROSTER_UPDATE"); look(ns)
+check("...there is", ns.C.lastState.groupTank == true)
+warrior.role = "DAMAGER"; M.fire("GROUP_ROSTER_UPDATE"); look(ns)
+check("...there is none", ns.C.lastState.groupTank == false)
+M.P.raid = true; M.fire("GROUP_ROSTER_UPDATE"); look(ns)
+check("a raid is more than you can see", ns.C.lastState:groupHas("MAGE") == nil and ns.C.lastState:groupHas("WARRIOR") == true and ns.C.lastState.groupTank == nil)
+M.P.raid = nil; T.duel.leave(); look(ns, 3)
+
 -- The trace says nothing about them
 ns.Trace.answer(true); look(ns)
 priest.buffs = {}; look(ns, 3); target(priest); look(ns); T.cast(ID["Blessing of Wisdom"]); look(ns)

@@ -202,6 +202,24 @@ check("in a group it casts and looks at the tank: Gouge needs its face", ring() 
 go("Kidney Shot"); look(ns, 1)
 check("...with no points left: Gouge, and where to stand", ring() == "Gouge" and why():find("in front of it", 1, true) ~= nil, ringWhy())
 M.P.target.casts = nil; done()
+-- The group chose its roles
+local friend = { class = "WARRIOR", role = "TANK", level = 32, friend = true, guid = "Player-1", buffs = {} }
+login("Combat", 32); M.P.party = { friend }
+target(enemy({ level = 32, elite = true, inMelee = true, threat = 3, fighting = true })); pull(); go("Sinister Strike"); look(ns)
+check("a tank is with you: Feint at once", s().groupTank == true and ring() == "Feint", ring()); done()
+friend.role = "HEALER"; login("Combat", 32); M.P.party = { friend }
+target(enemy({ level = 32, elite = true, inMelee = true, threat = 3, fighting = true })); pull(); go("Sinister Strike"); pass(5); look(ns)
+check("nobody is the tank: no Feint", s().groupTank == false and ring() ~= "Feint", ring()); done()
+-- Expose Armor on a boss, when no Warrior does it
+for class, wants in pairs({ PRIEST = "Expose Armor", WARRIOR = "Eviscerate" }) do
+  friend.class = class; login("Combat", 42); M.P.party = { friend }
+  target(enemy({ level = -1, elite = true, inMelee = true, threat = 0, fighting = true })); pull(); look(ns)
+  for _ = 1, 3 do go("Sinister Strike"); pass(5) end
+  go("Slice and Dice"); pass(1); ns.C.tracker.points, M.P.target.points = { [s().target.key] = 5 }, 5
+  for _, key in ipairs({ "Blade Flurry", "Adrenaline Rush", "Shank" }) do if id[key] then M.P.cooldowns[id[key]] = M.now + 60 end end
+  M.P.power[3] = 100; look(ns)
+  check("a boss, with a " .. class .. " in the group: " .. wants, ring() == wants, ring()); done()
+end
 login("Combat", 32); M.P.group = true
 target(enemy({ level = 32, inMelee = true, threat = 3, fighting = true })); pull(); go("Sinister Strike"); pass(5); go("Feint"); look(ns, 1)
 check("two friends, an enemy like any other: no Evasion", ring() ~= "Evasion", ring()); done()

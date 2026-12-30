@@ -138,6 +138,7 @@ Known, ready and affordable are checked for you. So are these, so do not write t
 | `s.mainHand`, `s.twoHand`, `s.offHand`, `s.offHandType`, `s.ranged`, `s.hasWand` | `"dagger"`, `"sword"`, `"axe"`...; both hands; `"shield"` or `"weapon"`; which weapon that is, as for the main hand; `"bow"`, `"gun"`, `"wand"`... |
 | `s.mainHandBuff`, `s.offHandBuff` | a buff on that weapon |
 | `s.party` | out of a fight, your group: `{ unit, class, role, level, has = { [spell name] = "you" or "other" } }`. Never show who |
+| `s:groupHas("WARRIOR")`, `s.groupTank` | is somebody else of that class in your group; has somebody else the role of tank. Also in a fight. `nil` when unknown: many groups choose no roles, and of a raid only your own part can be read |
 | `s.lastFight` | the summary of the last fight (as in `tips`) |
 | `s.itemCount(id)` | how many you carry |
 

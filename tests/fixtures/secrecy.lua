@@ -110,6 +110,7 @@ return { build = "1.60.1.71619", flags = {
   ["GetXPExhaustion"] = "",
   ["InCombatLockdown"] = "",
   ["IsInGroup"] = false,
+  ["IsInRaid"] = false,
   ["IsKeyPressIgnoredForBinding"] = false,
   ["IsMouseButtonDown"] = "",
   ["IsResting"] = "",

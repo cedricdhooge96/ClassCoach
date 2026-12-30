@@ -261,6 +261,15 @@ function State:taken(key)
   if b.mine ~= nil then return not b.mine end
 end
 
+-- Is somebody else of this class ("WARRIOR") in your group? true / false / nil when not everybody could be read.
+function State:groupHas(class)
+  if not self.inGroup then return false end
+  local group = self.group
+  if not group then return nil end
+  if group.classes[class] then return true end
+  if group.whole then return false end
+end
+
 -- The names of the spells in `keys` you know, e.g. "Corruption and Immolate".
 function State:have(keys)
   local names = {}

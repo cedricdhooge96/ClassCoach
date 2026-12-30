@@ -142,9 +142,12 @@ end
 -- (foreverchanges): in a group that is seldom yours, so there it comes last.
 local function mustStop(s) return s.targetCasting == true and s:ready("Kick") ~= true end
 local function facesAway(s) return s.inGroup and s.tanking ~= true end
--- Many groups are two friends without a tank, and in a fight the game does not say who is one. So not at
--- once, and not again soon when it did not help: it costs a fifth of what you have.
-local function feintMayHelp(s) return s.inGroup and s.tanking == true and s:timeOnTarget() > 4 and s:sinceCast("Feint") > 30 end
+-- Without a tank there is nobody it should turn to. Many groups never choose roles, and then nobody knows: so not
+-- at once, and not again soon when it did not help. It costs a fifth of what you have.
+local function feintMayHelp(s)
+  if not s.inGroup or s.tanking ~= true or s.groupTank == false then return false end
+  return s:sinceCast("Feint") > 30 and (s.groupTank == true or s:timeOnTarget() > 4)
+end
 local SAFETY = {
   { spell = "Gouge", when = function(s) return mustStop(s) and not facesAway(s) end, why = "It is casting: this stops it." },
   { spell = "Kidney Shot", points = 1, when = mustStop, why = "It is casting: this stops it." },
@@ -177,6 +180,12 @@ local SLICE = { spell = "Slice and Dice", why = "You swing faster, also on the n
   when = function(s)
     local least = (mutilates(s) or keepsSlice(s) and tough(s)) and 1 or 2
     return not s:known("Hemorrhage") and facing(s) and s:comboPoints() >= least and sliceDue(s) and lives(s, 12)
+  end }
+-- A Warrior's Sunder Armor does the same and does not stack with it. A skull for a level is the only sign that an
+-- enemy lives long enough (Icy Veins, Maxroll, Warcraft Tavern: on a boss).
+local EXPOSE = { spell = "Expose Armor", points = 5, why = "A boss and no Warrior with you: your whole group hits it harder.",
+  when = function(s)
+    return s.target ~= nil and type(s.target.level) == "number" and s.target.level < 0 and s:groupHas("WARRIOR") == false and s.inGroup and s:debuffLeft("Expose Armor") < 3
   end }
 local COLD_BLOOD_WHY = "Your next hit is sure to be a critical one: use it for the big one."
 local EVISCERATE = { spell = "Eviscerate", points = 5, why = "Five combo points is the most: spend them on this big hit." }
@@ -437,7 +446,7 @@ ns.RegisterProfile({
     -- not at the first press: with a full bar the extra energy is lost, and in a group the tank needs a moment
     { spell = "Adrenaline Rush", when = function(s) return bigFight(s) and s.fightTime > 3 and (not s.power or s.power < 60) end,
       why = "Your energy comes back twice as fast. Keep it for hard fights." },
-    SLICE, SHANK,
+    SLICE, SHANK, EXPOSE,
     { spell = "Cold Blood", points = 5, when = function(s) return facing(s) and tough(s) end, why = COLD_BLOOD_WHY },
     -- one source: Icy Veins, for its build with a dagger. Its Backstab may give a second point.
     { spell = "Eviscerate", points = 4, when = backstabs, why = "Four combo points: spend them, Backstab can give two at once." },

@@ -188,7 +188,7 @@ function API.locked() return plain(try(InCombatLockdown)) == true end
 -- Every Forever function ClassCoach calls. /coach check lists the ones this
 -- client does not have, so a change in a Forever patch shows up by name.
 local NEEDS = {
-  "issecretvalue", "GetTime", "time", "GetBuildInfo", "PlaySound", "GetProfessions", "GetProfessionInfo", "InCombatLockdown", "IsInGroup", "IsResting", "GetXPExhaustion", "GetTotemInfo",
+  "issecretvalue", "GetTime", "time", "GetBuildInfo", "PlaySound", "GetProfessions", "GetProfessionInfo", "InCombatLockdown", "IsInGroup", "IsInRaid", "IsResting", "GetXPExhaustion", "GetTotemInfo",
   "GetInventoryItemID", "GetInventoryItemDurability", "CanMerchantRepair", "GetActionInfo", "GetActionBarToggles", "PlaceAction", "PickupAction",
   "PickupMacro", "ClearCursor", "CreateMacro", "EditMacro", "GetMacroBody", "GetMacroIndexByName", "GetMacroInfo", "GetNumMacros",
   "GetBindingKey", "GetBindingAction", "SetBinding", "SetBindingClick", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
@@ -317,6 +317,25 @@ function API.person(unit, look)
     you = plain(try(UnitIsUnit, unit, "player")) == true, isPlayer = true, has = look and {} or nil }
   for name, buff in pairs(look and API.buffs(unit) or {}) do who.has[name] = buff.mine == false and "other" or "you" end
   return who
+end
+-- Which classes the others in your group are and whether one of them has the role of tank; the game tells both
+-- in a fight too: { classes = { WARRIOR = true }, tank = true / false / nil, whole = nobody is missing }. In a
+-- raid only your own part of it can be read.
+function API.groupKinds()
+  local out = { classes = {} }
+  -- in a group and nobody there: the game has not loaded them yet
+  if plain(try(IsInRaid)) == false and plain(try(UnitExists, "party1")) == true then out.whole, out.tank = true, false end
+  for i = 1, 4 do
+    local unit = "party" .. i
+    if plain(try(UnitExists, unit)) == true then
+      local _, class = try(UnitClass, unit)
+      class = plain(class)
+      if type(class) == "string" then out.classes[class] = true else out.whole = false end
+      local role = ROLE[plain(try(UnitGroupRolesAssigned, unit)) or ""]
+      if role == "tank" then out.tank = true elseif not role and not out.tank then out.tank = nil end
+    end
+  end
+  return out
 end
 -- The people in your group (in a raid: in your part of it), each with their `unit`.
 function API.party()

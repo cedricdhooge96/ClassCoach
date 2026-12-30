@@ -528,6 +528,12 @@ local function currentParty(now, inCombat)
   return C.party
 end
 
+local function currentGroup(now)
+  if not API.inGroup() then C.group = nil return nil end
+  if not C.group or now - C.groupAt > 2 then C.group, C.groupAt = API.groupKinds(), now end
+  return C.group
+end
+
 -- What is on your weapons, main hand (0) and off hand (1). The game gives an enchant a number, not a
 -- spell: which spell that is, is learned from your own casts, and kept.
 C.enchants = { [0] = {}, [1] = {} }
@@ -574,7 +580,7 @@ local function buildState(now)
   local demon
   if inCombat then demon = C.demonAtPull else demon = currentDemon(hasPet) end
   local kill = ClassCoachCharDB.kill
-  local target, inGroup = currentTarget(), API.inGroup()
+  local target, inGroup, group = currentTarget(), API.inGroup(), currentGroup(now)
   local enemy = target.exists and target.hostile
   local points, targetCasting, tanking
   if enemy then points, targetCasting, tanking = API.comboPoints(), API.targetCasting(), API.tanking() end
@@ -597,6 +603,7 @@ local function buildState(now)
     healthPct = (not inCombat) and API.healthPct() or nil, pet = API.pet(), hasPet = hasPet,
     casting = casting, target = target, targetCasting = targetCasting, tanking = tanking,
     fighting = inCombat and API.enemiesFighting() or 0, friend = currentFriend(target, inCombat), party = currentParty(now, inCombat),
+    group = group, groupTank = group and group.tank,
     hasWand = C.hasWand, mainHand = weapons.mainHand, twoHand = weapons.twoHand, offHand = weapons.offHand, offHandType = weapons.offHandType, ranged = weapons.ranged,
     swingSpeed = C.swingSpeed, lastFight = C.tracker.last,
     inMelee = API.inMeleeRange(), buffs = C.buffs, buffsAt = C.buffsAt, buffsNow = not inCombat, mainHandBuff = onMain.on, offHandBuff = onOff.on,
@@ -1251,7 +1258,7 @@ local function mainBarChanged()
 end
 handlers.UPDATE_BONUS_ACTIONBAR, handlers.ACTIONBAR_PAGE_CHANGED = mainBarChanged, mainBarChanged
 function handlers.GROUP_ROSTER_UPDATE()
-  C.party = nil
+  C.party, C.group = nil, nil
   ns.Journey.makeRoom()
 end
 
