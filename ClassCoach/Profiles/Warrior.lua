@@ -108,6 +108,8 @@ end
 local function spare(mains, enough)
   local function when(s)
     if s.planned then return false end
+    -- One of the two waits for your next swing already. The other would only push it out, over and over.
+    if s:queued("Cleave") or s:queued("Heroic Strike") then return false end
     local has = s:powerAtLeast(enough(s))
     if has ~= nil or s:usable("Heroic Strike") ~= true or saving(s, mains) then return has end
     -- The number is hidden. A tank in a group wants Sunder Armor first: only what is left right after one is to spare.
@@ -398,7 +400,7 @@ ns.RegisterProfile({
       if s:known("Thunder Clap") and f.most >= 3 and n(f, "Thunder Clap") == 0 then return "Several enemies: Thunder Clap first. It hits up to four and slows them." end
     end,
     function(f, s)
-      if s:known("Revenge") and dumps(f) >= 3 and dumps(f) > n(f, "Revenge") then
+      if s:known("Revenge") and dumps(f) >= 4 and dumps(f) > 2 * n(f, "Revenge") then
         return "Heroic Strike takes the rage of your next swing. Revenge first, and only then the spare rage."
       end
     end,
@@ -541,11 +543,6 @@ ns.RegisterProfile({
       end
     end,
     function(f, s)
-      if s:known("Overpower") and f.duration > 20 and n(f, "Rend") > 0 and n(f, "Overpower") == 0 and took(s, "Bloodthrill", 31) then
-        return "Watch for Overpower lighting up: the chance is gone after 5 seconds."
-      end
-    end,
-    function(f, s)
       if s:known("Spearing Strike") and f.duration > 35 and n(f, "Spearing Strike") < 2 then return "Spearing Strike gives 15 rage: use it every time it is back." end
     end,
     function(f, s)
@@ -619,11 +616,11 @@ ns.RegisterProfile({
     ["Spearing Strike"] = { form = "battle", melee = true, harm = true },
   }),
 
-  opener = join(BEFORE, { CHARGE, START }),
+  opener = join(BEFORE, { CHARGE, { spell = "Rend", when = function(s) return not whirls(s) and START.when(s) end, why = START.why } }),
   priority = join({
     JOIN,
     { spell = "Berserker Stance", when = function(s) return whirls(s) and not shield(s) and fighting(s) end,
-      why = "Right after your Charge: Whirlwind only works here, and you hit harder." },
+      why = "Whirlwind only works in this stance, and you hit harder." },
     RUSH, SHOUT,
     { spell = "Execute", why = "Nearly dead: this finishes it, with all your rage." },
     { spell = "Death Wish", when = function(s) return fighting(s) and (tough(s) or s:enemies() >= 2) and noneRunning(s) end, why = "A hard fight: 20% more damage for 30 seconds." },
@@ -674,7 +671,7 @@ ns.RegisterProfile({
       end
     end,
     function(f, s)
-      if whirls(s) and dumps(f) >= 2 and dumps(f) > n(f, "Whirlwind") + n(f, "Bloodthirst") then
+      if whirls(s) and dumps(f) >= 2 and dumps(f) > n(f, "Whirlwind") + n(f, "Bloodthirst") and n(f, "Whirlwind") < f.duration / 14 then
         return "Heroic Strike took the rage for " .. (s:have({ "Whirlwind", "Bloodthirst" }) or "your big hits") .. ". Use it only with rage to spare."
       end
     end,

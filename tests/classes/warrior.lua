@@ -236,7 +236,8 @@ check("...not when four hit you", ring(ns) ~= "Reckless Swings" and ring(ns) ~= 
 reset()
 says("tip: block", goal(ns, { ["Charge"] = 1 }), "Shield Block")
 says("tip: several enemies", goal(ns, { ["Shield Block"] = 2 }, { targets = 3 }), "Thunder Clap")
-says("tip: rage on Heroic Strike", goal(ns, { ["Shield Block"] = 2, ["Heroic Strike"] = 3, ["Revenge"] = 1 }), "Revenge first")
+says("tip: rage on Heroic Strike", goal(ns, { ["Shield Block"] = 2, ["Heroic Strike"] = 4, ["Revenge"] = 1 }), "Revenge first")
+check("...not when Revenge kept up with it", not goal(ns, { ["Shield Block"] = 2, ["Heroic Strike"] = 4, ["Revenge"] = 2 }):find("Revenge first"))
 says("tip: Shield Slam", goal(ns, { ["Shield Block"] = 2, ["Revenge"] = 3 }), "every 6 seconds")
 check("...not for an elite, which gets the other effects first", not goal(ns, { ["Shield Block"] = 2, ["Revenge"] = 3 }, { elite = true }):find("Shield Slam"))
 says("tip: Charge", goal(ns, { ["Shield Block"] = 2, ["Revenge"] = 3, ["Shield Slam"] = 3 }), "Charge")
@@ -338,6 +339,22 @@ reset()
 check("Fury 40: Battle Stance to start", pick(ns, "stance") == "Battle Stance")
 says("tip: Whirlwind", goal(ns, { ["Charge"] = 1 }), "Whirlwind is your hardest hit")
 says("the pull macro leaves the other stances first, but not in a fight", macro(ns, "CC Pull"), "/cast [nocombat,stance:2/3] Battle Stance")
+
+check("tip: no word about Heroic Strike when Whirlwind came every time", goal(ns, { ["Charge"] = 1, ["Heroic Strike"] = 4, ["Whirlwind"] = 2 }) == "",
+  goal(ns, { ["Charge"] = 1, ["Heroic Strike"] = 4, ["Whirlwind"] = 2 }))
+target(enemy({ yards = 3 })); rage(12)
+check("Fury 40, next to the enemy: no Rend, which the report would call a waste", ring(ns) ~= "Rend", ring(ns))
+reset()
+-- Both change the same next swing: asked in turn, each press threw the other one out
+for spec, level in pairs({ Arms = 24, Fury = 30, Protection = 48 }) do
+  ns = login(spec, level, spec == "Protection" and "defensive" or "battle"); shouted(); pull(); pack(3); rage(100)
+  for _, name in ipairs({ "Cleave", "Heroic Strike" }) do
+    M.P.queued = id[name]; M.advance(0.3)
+    local now = ring(ns)
+    check(("%s %d: %s waits for your swing, no other one"):format(spec, level, name), now ~= "Cleave" and now ~= "Heroic Strike", now)
+  end
+  M.P.queued = nil; reset()
+end
 
 -- Level 36 comes before the trainer, and for many before the quest of level 30.
 for _, missing in ipairs({ "Whirlwind", "Berserker Stance" }) do
