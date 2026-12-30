@@ -940,9 +940,14 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
     C.imbueCast = { key = key, at = GetTime() }
     C.learnImbue()
   end
-  -- how long it lasts as the last picture has it: this cast may have spent the points that decide it
-  C.tracker:cast(GetTime(), key, cost or 0, meta, onKey, { lasts = C.lastState and meta and C.lastState:duration(key), builds = C.lastState and C.lastState:builds(key),
-    friend = friend, given = given, enemy = castOn(t), totems = C.totemTimes })
+  local o = { friend = friend, given = given, enemy = castOn(t), totems = C.totemTimes }
+  -- as the last picture has it: this cast may have spent the points that decide how long it lasts
+  local s = C.lastState
+  if s and meta then
+    o.lasts, o.builds = s:duration(key), s:builds(key)
+    o.shortens, o.seconds = s:shortens(key)
+  end
+  C.tracker:cast(GetTime(), key, cost or 0, meta, onKey, o)
   C.party = nil   -- it may have been for somebody of your group
   -- In a fight nobody reads your buffs again: a recast starts the time read before it anew.
   local buff = C.buffs and C.buffs[sp and sp.name or key]

@@ -95,6 +95,7 @@ end
 --   given   it went to a friend: it is not on you
 --   enemy   the key of the enemy in front of you, whose combo points it builds or spends
 --   builds  how many combo points it brings (State:builds); 1 when nobody knows
+--   shortens, seconds   the timer on the same friend that it brings nearer (State:shortens)
 --   totems  { [element] = seconds }, for a cast that plants one of each
 function Tracker:cast(now, name, cost, meta, targetKey, o)
   self.lastCast[name] = now
@@ -124,6 +125,8 @@ function Tracker:cast(now, name, cost, meta, targetKey, o)
       if not self.fight then self.immune, self.suspect = {}, {} end
     end
   end
+  local waits = o.shortens and self.dots[(o.friend or Tracker.SELF) .. "|" .. o.shortens]
+  if waits then waits.expires = waits.expires - (o.seconds or 0) end
   if (meta.buff or meta.one) and not o.given then
     local was = self.buffs[name]
     self.buffs[name] = { at = now, ends = now + (meta.buff and o.lasts or math.huge),

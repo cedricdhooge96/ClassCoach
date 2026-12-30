@@ -54,6 +54,7 @@ What the trainer teaches at each level, whether to buy mana potions, and which L
 | `buff = 30` | a timed buff on you: `s:buffLeft(key)` |
 | `one = "seal"` | one of the group on you: another one ends it |
 | `hot = 12` | a heal over time: `s:hotLeft(key)` |
+| `shortens` | `{ spell = "Power Word: Shield", by = 3 }`: this heal takes so many seconds off that timer on the same friend. `by` may be a `function(s)` for a talent |
 | `self = true` | on yourself, and no reason to pull. Implied by `buff` and `isForm` |
 | `isForm = "bear"` | brings that form. Names: `battle`, `defensive`, `berserker`, `bear`, `cat`, `travel`, `aquatic`, `moonkin`, `tree`, `shadow`, and `stealth` for Stealth and Prowl |
 | `form = "bear"` or a list | only works in that form. In another one the ring shows the first form of the list you can take, with "Then ...". `"none"`: also without a form; the game takes you out of another one by itself |

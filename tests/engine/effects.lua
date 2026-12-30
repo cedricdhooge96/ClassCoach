@@ -62,6 +62,20 @@ target({ name = "G", player = true, hostile = false, class = "PRIEST", level = 4
 check("...another one has none", s():hotLeft("Rejuvenation") == 0 and ring() == "Rejuvenation", ring())
 target(friend); look(ns)
 check("...and it was not forgotten on the first", s():hotLeft("Rejuvenation") > 10)
+-- A heal that takes seconds off another timer on the same friend
+ns.C.profile.spells["Wrath"].shortens = { spell = "Rejuvenation", by = function(st) return st.level >= 40 and 3 or 0 end }
+local left = s():hotLeft("Rejuvenation")
+T.cast(id["Wrath"]); look(ns)
+check("a heal shortens the wait on the friend it goes to", math.abs(left - s():hotLeft("Rejuvenation") - 3.1) < 0.01, left .. " -> " .. s():hotLeft("Rejuvenation"))
+ns.C.tracker.dots[s().friend.key .. "|Rejuvenation"].expires = M.now + 4; look(ns)
+check("(four seconds left: not yet)", ring() == "Heal", ring())
+M.P.cast = { id = id["Wrath"], from = M.now, ends = M.now + 1 }; look(ns)
+check("...while it is being cast the ring counts on that", ring() == "Rejuvenation", ring())
+M.P.cast = nil
+for _ = 1, 4 do T.cast(id["Wrath"]) end
+look(ns)
+check("...never below nothing", s():hotLeft("Rejuvenation") == 0, s():hotLeft("Rejuvenation"))
+ns.C.profile.spells["Wrath"].shortens = nil; T.cast(id["Rejuvenation"]); look(ns)
 M.shape(1); target({ name = "G", player = true, hostile = false, class = "PRIEST", level = 40, guid = "Player-10", buffs = {} }); look(ns)
 check("a heal takes you out of your form by itself", ring() == "Rejuvenation", ring())
 target(M.P); look(ns)   -- yourself (F1)
