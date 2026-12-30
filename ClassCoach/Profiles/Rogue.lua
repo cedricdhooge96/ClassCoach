@@ -66,11 +66,13 @@ end
 
 -- One key for all ranks of a poison, though each rank is a spell of its own in the client: which poison
 -- is the question, and a row for each of the twenty would bury the answer.
+-- Initiative adds a point to these three with a chance: only its last point makes that sure.
+local function opens(points) return function(s) return points + (rank(s, "Initiative") >= 3 and 1 or 0) end end
 local SPELLS = {
   ["Stealth"]    = { isForm = "stealth" },
-  ["Cheap Shot"] = { stealth = true, melee = true, harm = true, builds = 2 },
-  ["Garrote"]    = { stealth = true, melee = true, harm = true, builds = 1, debuff = function(s) return 18 + 9 * rank(s, "Blood Splatter") end },
-  ["Ambush"]     = { stealth = true, melee = true, harm = true, builds = 1 },
+  ["Cheap Shot"] = { stealth = true, melee = true, harm = true, builds = opens(2) },
+  ["Garrote"]    = { stealth = true, melee = true, harm = true, builds = opens(1), debuff = function(s) return 18 + 9 * rank(s, "Blood Splatter") end },
+  ["Ambush"]     = { stealth = true, melee = true, harm = true, builds = opens(1) },
   ["Sap"]        = { stealth = true, harm = true },
   ["Sinister Strike"] = { core = true, melee = true, harm = true, builds = 1 },
   ["Backstab"]   = { core = true, melee = true, harm = true, builds = 1 },
@@ -261,9 +263,9 @@ local function choices(bleedFirst, spend, finishers, rows)
       pick = function(s)
         local key = firstStrike(s, bleedFirst)
         if not key then
-          key = usualStrike(s, bleedFirst) or "Backstab"
-          return key, key == "Backstab" and not dagger(s) and "It needs a dagger. With your weapon: walk up, no need to hide."
-            or "Only when you are hidden already. Alone you can walk up, no need to hide."
+          key = usualStrike(s, bleedFirst)
+          if not key then return false, "Not with this weapon, that takes a dagger: walk up, no need to hide." end
+          return key, "Only when you are hidden already. Alone you can walk up, no need to hide."
         end
         if key == "Garrote" then return key, "It bleeds for a long time." end
         if key == "Cheap Shot" then return key, "It is stunned while you get your first hits in." end
@@ -545,10 +547,10 @@ ns.RegisterProfile({
 
 local SHADOWS = {
   ["Hemorrhage"] = { core = true, melee = true, harm = true, builds = 1, mark = 15 },
-  -- Not `stealth`: Ghostly Strike lets it work without. Two points is right from three points in Initiative
-  -- (level 22 or 23 in both builds) and one too many before. `builds` is one number, so the same goes for the
-  -- third point of Cheap Shot then, and the two of Shank with a full Boot Knife: those are not counted.
-  ["Garrote"]    = { melee = true, harm = true, builds = 2, debuff = SPELLS["Garrote"].debuff },
+  -- Not `stealth`: Ghostly Strike lets it work without
+  ["Garrote"]    = { melee = true, harm = true, builds = opens(1), debuff = SPELLS["Garrote"].debuff },
+  -- Boot Knife: 20% a rank for two points, so sure at its fifth
+  ["Shank"]      = { melee = true, harm = true, cdTime = SPELLS["Shank"].cdTime, builds = function(s) return rank(s, "Boot Knife") >= 5 and 2 or 0 end },
   ["Ghostly Strike"] = { melee = true, harm = true, builds = 1 },
   ["Premeditation"] = { builds = 2, offGcd = true },
   ["Rupture"]    = { melee = true, harm = true, spends = true, debuff = function(s, points) return 6 + 2 * points + 6 * rank(s, "Blood Splatter") end },
@@ -559,6 +561,10 @@ local function always() return true end
 local function garroteLow(s) return s:known("Garrote") and bleeds(s) and s:debuffLeft("Garrote") < 3 and lives(s, 9) end
 -- With more points there is no room for the ones Garrote gives, and its seven seconds run out.
 local function opensGarrote(s) return garroteLow(s) and s:comboPoints() <= 2 end
+-- Hemorrhage is cheaper: pressed each time you can pay for it, the energy of Ghostly Strike never comes together.
+local function savesForGhostly(s)
+  return opensGarrote(s) and s:known("Ghostly Strike") and s:ready("Ghostly Strike") ~= false and s:powerAtLeast(40) == false
+end
 local function ruptureLow(s) return s:known("Hemorrhage") and bleeds(s) and s:debuffLeft("Rupture") < 2 end
 local DEATH_MARK_WHY = "It saves up part of your damage for 6 seconds, then deals that again. More points save more."
 local RUPTURE_WHY = "It bleeds for a long time: armor does not help against that."
@@ -588,7 +594,7 @@ ns.RegisterProfile({
       when = function(s) return opensGarrote(s) or not s.inGroup and crowd(s) and building(s) end,
       why = function(s) return opensGarrote(s) and "You dodge more, and Garrote works without Stealth for 7 seconds." or "You dodge more for 7 seconds." end },
     BACKSTAB,
-    { spell = "Hemorrhage", when = building, why = "Your main attack: cheap, from any side, and it adds a combo point." },
+    { spell = "Hemorrhage", when = function(s) return building(s) and not savesForGhostly(s) end, why = "Your main attack: cheap, from any side, and it adds a combo point." },
     { spell = "Sinister Strike", when = function(s) return building(s) and not s:known("Hemorrhage") end, why = STRIKE_WHY },
   }),
   filler = FILLER,

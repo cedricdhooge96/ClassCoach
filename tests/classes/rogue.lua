@@ -74,6 +74,12 @@ local function pass(seconds)
   M.advance(seconds)
   M.P.power[3] = math.min(100, M.P.power[3] + (M.now < rush and 20 or 10) * seconds)
 end
+-- What the game counts with these talents
+local function points(key)
+  local function full(talent, rank) return (s():talent(talent) or 0) >= rank end
+  if key == "Shank" then return full("Boot Knife", 5) and 2 or 0 end
+  return (POINTS[key] or 0) + ((key == "Garrote" or key == "Cheap Shot" or key == "Ambush") and full("Initiative", 3) and 1 or 0)
+end
 -- The spell goes off; the game takes the energy, counts the points and starts the cooldown.
 local function go(key)
   local P = M.P
@@ -82,7 +88,7 @@ local function go(key)
   local meta = ns.C.profile.spells[key]
   local cooldown = s():cooldown(key)
   T.cast(id[key])
-  if P.target then P.target.points = meta.spends and 0 or math.min(5, (P.target.points or 0) + (key == "Garrote" and meta.builds or POINTS[key] or 0)) end
+  if P.target then P.target.points = meta.spends and 0 or math.min(5, (P.target.points or 0) + points(key)) end
   if cooldown then P.cooldowns[id[key]] = M.now + cooldown end
   if key == "Adrenaline Rush" then rush = M.now + 15 end
   if key == "Stealth" or key == "Vanish" then M.stealth(true, 1)
@@ -308,14 +314,25 @@ check("...it cannot be used at all: Sinister Strike", ring() == "Sinister Strike
 ---------------------------------------------------------------------------
 
 round = fight("Subtlety", 60, 40, { elite = true }, { group = true })
-starts("Subtlety in a group: the bleeds, then Death Mark", round, "Garrote > Shank > Premeditation > Rupture")
+starts("Subtlety in a group: the bleeds, then Death Mark", round, "Garrote > Shank > Rupture > Premeditation")
 has("Subtlety in a group", round, "Death Mark", "Hemorrhage", "Shank", "Ghostly Strike")
 never("Subtlety", round, "Slice and Dice", "Sinister Strike"); done()
 round = fight("Subtlety", 60, 60, nil, { group = true })
 check("Garrote comes back after Ghostly Strike", round:find("Ghostly Strike.*Garrote") ~= nil, round); done()
-starts("Subtlety alone: Death Mark first", fight("Subtlety", 60, 16, nil, { kill = 16 }), "Stealth > Garrote > Shank > Hemorrhage > Hemorrhage > Death Mark"); done()
+starts("Subtlety alone: Death Mark first", fight("Subtlety", 60, 16, nil, { kill = 16 }), "Stealth > Garrote > Shank > Death Mark"); done()
 round = fight("Subtlety", 40, 60, { elite = true })
 check("Subtlety at 40, a long fight: Death Mark is the main finisher", pressed(round, "Death Mark") >= 3 and pressed(round, "Rupture") <= 2, round); done()
+-- The points his talents add: the game hides them in a fight, so the coach has to count right
+login("Subtlety", 40); target(enemy({ level = 40, inMelee = true })); go("Garrote"); pull(); look(ns)
+check("Garrote with all of Initiative: two points", s():comboPoints() == 2 and M.P.target.points == 2, s():comboPoints())
+go("Shank"); look(ns)
+check("...and two from Shank with all of Boot Knife", s():comboPoints() == 4, s():comboPoints())
+check("...four: the finisher, no strike more", ring() == "Death Mark", ring()); leave()
+login("Subtlety", 21); target(enemy({ level = 21, inMelee = true })); go("Garrote"); pull(); look(ns)
+check("Garrote before the last point of Initiative: one is sure", s():comboPoints() == 1, s():comboPoints()); leave()
+login("Subtlety", 34); target(enemy({ level = 34, inMelee = true })); pull(); go("Hemorrhage"); look(ns)
+target(enemy({ level = 34, inMelee = true })); look(ns); go("Shank"); look(ns)
+check("Shank without Boot Knife on a second enemy: the points on the first stay", next(ns.C.tracker.points) ~= nil and ns.C.tracker.points[s().target.key] == nil); leave()
 login("Subtlety", 60)
 target(enemy({ level = 60, elite = true, inMelee = true, threat = 3 })); pull(); look(ns); go("Hemorrhage")
 ns.C.tracker.immune = { [s().target.key .. "|Garrote"] = true }; pass(5); go("Shank"); look(ns)
@@ -323,7 +340,7 @@ check("it cannot bleed: Ghostly Strike opens no door for Garrote", play(20):find
 round = fight("Subtlety", 32, 16, nil, { kill = 16 })
 has("Subtlety at 32: Rupture", round, "Hemorrhage", "Rupture"); never("Subtlety at 32", round, "Slice and Dice", "Sinister Strike"); done()
 round = fight("Subtlety", 60, 40, { kind = "Elemental" })
-starts("something that does not bleed", round, "Stealth > Cheap Shot > Shank > Hemorrhage"); never("...", round, "Garrote", "Rupture"); has("...", round, "Death Mark"); done()
+starts("something that does not bleed", round, "Stealth > Cheap Shot > Shank > Death Mark"); never("...", round, "Garrote", "Rupture"); has("...", round, "Death Mark"); done()
 round = fight("Subtlety", 20, 30, nil, {})
 has("Subtlety before Hemorrhage", round, "Garrote", "Sinister Strike", "Slice and Dice"); never("Subtlety before Hemorrhage", round, "Rupture"); done()
 
@@ -376,7 +393,7 @@ check("first strike: Subtlety's own words", (function()
   login("Subtlety", 32); target(enemy()); look(ns)
   for _, row in ipairs(family("opener").rows) do if row.key == "Garrote" then return row.text:find("Your usual one", 1, true) ~= nil end end
 end)()); done()
-login("Combat", 8); check("first strike: with a sword nothing to hide for", family("opener").why:find("needs a dagger", 1, true) ~= nil, family("opener").why)
+login("Combat", 8); check("first strike: with a sword nothing to hide for", family("opener").pick == nil and family("opener").note:find("walk up, no need to hide", 1, true) ~= nil, family("opener").why)
 check("finisher: before Slice and Dice no word about faster swings", family("finisher").why == "With five points: your big hit.", family("finisher").why)
 login("Combat", 16); target(enemy()); look(ns)
 check("first strike at 16: not needed", ring() == "Sinister Strike" and family("opener").why:find("hidden already", 1, true) ~= nil, family("opener").why)

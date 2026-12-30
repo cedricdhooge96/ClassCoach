@@ -135,7 +135,7 @@ function Tracker:cast(now, name, cost, meta, targetKey, o)
   end
   local enemy = o.enemy or targetKey
   local points = self.points
-  if meta.builds then self.points = { [enemy] = math.min(MOST_POINTS, (points[enemy] or 0) + (o.builds or 1)) }   -- on one enemy at a time
+  if meta.builds and o.builds ~= 0 then self.points = { [enemy] = math.min(MOST_POINTS, (points[enemy] or 0) + (o.builds or 1)) }   -- on one enemy at a time
   elseif meta.spends then self.points = {} end
   if meta.totem == "all" then
     for element, seconds in pairs(o.totems or {}) do self.totems[element] = { name = name, expires = now + seconds } end
