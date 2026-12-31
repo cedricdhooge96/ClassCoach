@@ -127,7 +127,8 @@ local function nova(after)
   end }
 end
 -- Without this the wand could come right after Frost Nova.
-local function castOnIce(spell) return { spell = spell, rare = true, when = inIce, why = "It is stuck in the ice: walk back a few steps, then cast." } end
+local function castOnIce(spell) return { spell = spell, rare = true, when = inIce,
+  why = function(s) return inIce(s) and "It is stuck in the ice: walk back a few steps, then cast." or nil end } end
 -- Its slow gets you away once Frost Nova is used up.
 local CONE_AWAY = { spell = "Cone of Cold", mana = "medium",
   when = function(s) return not s.inGroup and s.inMelee == true and not late(s, WAND_FROM) and s:castsOnTarget("Cone of Cold") == 0 end,
@@ -577,7 +578,7 @@ ns.RegisterProfile({
     -- on a strong enemy only on top of your stacks (Warcraft Tavern, Method); alone every time (Icy Veins, Maxroll)
     { spell = "Arcane Wrath", mana = "medium", when = function(s) return not tough(s) or stacked(s) end,
       why = "Your biggest hit: every time it is ready." },
-    { spell = "Arcane Blast", mana = "medium", again = true, when = holdStacks, why = "A strong enemy: keep casting it, each one makes all your spells stronger, up to four." },
+    { spell = "Arcane Blast", mana = "medium", again = true, when = holdStacks, why = "A strong enemy, or in a group: keep casting it, each one makes all your spells stronger, up to four." },
     { spell = "Arcane Missiles", mana = "medium", when = function(s) return missilesDue(s, round(s)) end,
       why = missilesWhy },
     { spell = "Arcane Blast", mana = "medium", again = true, when = function(s) return not late(s, WAND_FROM) and blastDue(s, round(s)) end,
@@ -686,7 +687,7 @@ ns.RegisterProfile({
 
   opener = {
     -- six seconds of casting: a normal enemy dies sooner with two faster spells (judgement; Warcraft Tavern keeps it for bosses)
-    { spell = "Pyroblast", mana = "medium", when = tough, why = "A strong enemy: from as far away as you can. It is a slow cast, so do it before the fight." },
+    { spell = "Pyroblast", mana = "medium", when = tough, why = "A strong enemy, or in a group: from as far away as you can. It is a slow cast, so do it before the fight." },
     GROUP_BLAST,
     { spell = "Frostfire Bolt", why = "From as far away as you can: it slows the enemy, so you get more casts in." },
     { spell = "Fireball", why = "From as far away as you can: it is slow, so cast it while the enemy walks." },

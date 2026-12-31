@@ -571,7 +571,7 @@ ns.RegisterProfile({
         if s:debuffUp("Immolate") or scared(s) or s:known("Wrack") or s:known("Siphon Life") and not tough(s) then return false end
         return s.manaLevel == "high" or s.level < 8 and s.manaLevel == "medium"
       end,
-      why = function(s) return s.level < 10 and "Your main damage at this level: a hit, then it burns." or (s:known("Siphon Life") and "A strong enemy: a big" or "A big") .. " first hit, then it burns." end },
+      why = function(s) return s.level < 10 and "Your main damage at this level: a hit, then it burns." or (s:known("Siphon Life") and "A strong enemy, or in a group: a big" or "A big") .. " first hit, then it burns." end },
     -- Whether this client lights up the button for it, nobody has written down: so also when the game says that it takes no time.
     -- Not right behind one, when the game may not have taken the free cast back yet.
     { spell = "Shadow Bolt", talent = "Nightfall", when = function(s)
@@ -708,7 +708,7 @@ ns.RegisterProfile({
     STEP.corruption,
     -- Icy Veins and Maxroll keep it at 60 as well; Warcraft Tavern skips it there.
     { spell = "Immolate", mana = "high", when = function(s) return not s:debuffUp("Immolate") and not scared(s) and (tough(s) or s.level < 25) end,
-      why = function(s) return (s.level >= 25 and "A strong enemy: a big" or "A big") .. " first hit, then it burns." end },
+      why = function(s) return (s.level >= 25 and "A strong enemy, or in a group: a big" or "A big") .. " first hit, then it burns." end },
     STEP.shard,
     STEP.tap,
     OTHER,
@@ -856,7 +856,7 @@ ns.RegisterProfile({
     STEP.amplify,
     STEP.agony,
     { spell = "Corruption", when = missing("Corruption", function(s) return tough(s) or s.level < 10 end),
-      why = function(s) return s.level >= 10 and not scared(s) and "A strong enemy: it keeps hurting it while you cast your other spells." or STEP.corruption.why(s) end },
+      why = function(s) return s.level >= 10 and not scared(s) and "A strong enemy, or in a group: it keeps hurting it while you cast your other spells." or STEP.corruption.why(s) end },
     -- No mana rule for these two: Shadow Bolt stops in time to leave enough for the finish.
     { spell = "Conflagrate",
       when = function(s) local left = s:debuffLeft("Immolate") return left > 0 and (flame(s) or left <= 4) end,
