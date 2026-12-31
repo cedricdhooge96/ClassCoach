@@ -107,6 +107,38 @@ run(ns, 4); M.P.plates = nil; run(ns, 1); leave(); run(ns, 1)
 check("the report knows about the second one", tracker.last.targets == 1 and tracker.last.most == 2, tracker.last.targets .. " " .. tracker.last.most)
 target(nil)
 
+-- 5b. One dies to your damage over time while you look at another: its nameplate tells, and nobody waits for the timer
+for _, dungeon in ipairs({ false, true }) do   -- told apart by the game's id, and by the nameplate where that is hidden
+  local where = dungeon and " (in a dungeon)" or ""
+  local far, near, stranger = enemy({ threat = 3 }), enemy({ threat = 3 }), enemy()
+  local function two()
+    far.dead, near.dead, stranger.dead = nil, nil, nil
+    M.P.instance = dungeon or nil
+    M.plate("nameplate1", far); M.plate("nameplate2", near); M.plate("nameplate3", stranger)
+    target(far); run(ns, 1); pull(); cast(980); run(ns, 1); target(near); cast(980); run(ns, 1)
+  end
+  local function over() leave(); run(ns, 1); target(nil); for i = 1, 3 do M.plate("nameplate" .. i, nil) end; run(ns, 6) end
+  local function count() return ns.C.lastState:enemies(), ns.C.lastView.otherDotted end
+  two()
+  local living, ticking = count()
+  check("two enemies, a spell on both" .. where, living == 2 and ticking == 1, living .. " " .. ticking)
+  stranger.dead = true; tick(ns)
+  check("one dies that you never cast at: not your kill" .. where, tracker.fight.lastDeath == nil and count() == 2)
+  far.dead = true; tick(ns); living, ticking = count()
+  check("the other one dies: gone at the next look" .. where, living == 1 and ticking == 0 and tracker.fight.lastDeath == M.now, living .. " " .. ticking)
+  over(); two()
+  far.dead = true; M.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1"); M.P.plates.nameplate1 = nil; tick(ns); living, ticking = count()
+  check("it dies and its plate goes between two looks: the same" .. where, living == 1 and ticking == 0, living .. " " .. ticking)
+  over(); two()
+  M.plate("nameplate1", nil); far.threat = nil; tick(ns); living, ticking = count()
+  check("a living one walks out of sight: it still counts, and so does its timer" .. where, living == 2 and ticking == 1, living .. " " .. ticking)
+  M.P.plates.nameplate2 = nil; target(nil); M.P.plates.nameplate2 = near; near.dead = true
+  leave()
+  check("the last one dies as the fight ends, with nobody targeted: a kill" .. where, tracker.last.killed == true)
+  over()
+end
+M.P.instance, M.P.plates = nil, nil; ClassCoachCharDB.kill = nil
+
 -- 6. An immunity is remembered for the whole fight, however many spells you cast
 target(enemy({ elite = true })); run(ns, 1); pull()
 for _ = 1, 2 do cast(348); M.fire("UNIT_COMBAT", "target", "IMMUNE"); run(ns, 1) end

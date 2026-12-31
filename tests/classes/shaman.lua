@@ -148,8 +148,8 @@ check("level-up trainer tip", flashed:find("Cure Poison") ~= nil, flashed)
 check("level-up talent tip", flashed:find("Mental Dexterity") ~= nil, flashed)
 
 -- Should I fight this?
-local function facing(level, elite)
-  target({ name = "Ogre", level = level, hostile = true, elite = elite, guid = "Creature-30-" .. level .. tostring(elite) })
+local function facing(level, elite, grey)
+  target({ name = "Ogre", level = level, hostile = true, elite = elite, grey = grey, guid = "Creature-30-" .. level .. tostring(elite) })
   M.advance(1); return tick(ns)
 end
 M.P.mana = 300; M.P.buffs = { ["Lightning Shield"] = true, ["Well Fed"] = true }; M.P.mainHandBuff = true
@@ -166,6 +166,8 @@ check("skull enemy", missing(ns) == "Far above your level" and f.missing[1].badg
 f = facing(12, true)
 check("elite when alone", missing(ns) == "Elite enemy", missing(ns))
 f = facing(6)
+check("the game decides what is grey, not the level", missing(ns) == "", missing(ns))
+f = facing(6, nil, true)
 check("grey enemy gives no XP", missing(ns) == "Grey to you: no XP", missing(ns))
 f = facing(7)
 check("green enemy is fine", missing(ns) == "", missing(ns))

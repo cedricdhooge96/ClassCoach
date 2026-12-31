@@ -23,7 +23,7 @@ State.__index = State
 -- points (combo points as the game shows them, or nil), fighting (enemies on screen in a fight with you),
 -- buffs (API.buffs, or nil), buffsAt (when they were read), buffsNow (just now, not before the fight), friend
 -- (the player of your side you target, see Core/Choices.lua), keys, spells (resolved by key), tracker, check
--- (ready, usable, inRange, repeating, queued, lit: functions of a spell id)
+-- (ready, usable, lockedOut, inRange, repeating, queued, lit: functions of a spell id)
 function Engine.newState(fields)
   return setmetatable(fields, State)
 end
@@ -79,6 +79,19 @@ function State:usable(key, rank)
   local usable, short = self.check.usable(rank == 1 and sp.lowest or sp.id)
   if short == true then return false end
   return usable
+end
+
+-- Taken from you by an enemy (a silence, a stopped cast) while you can still hit with something else: then that is the
+-- answer. With all of those gone (a stun) there is nothing better to show, and a Mage whose Blink still works is not
+-- sent into melee. Only for now: nobody knows how long it lasts, so no plan asks.
+function State:locked(key)
+  local ask, sp = self.check.lockedOut, self.spells[key]
+  if not ask or self.planned or not sp or ask(sp.id) ~= true then return false end
+  for other, its in pairs(self.spells) do
+    local meta = self.meta and self.meta[other] or {}
+    if (meta.harm or meta.debuff or meta.melee or meta.auto) and ask(its.id) == false then return true end
+  end
+  return false
 end
 
 -- Does this spell reach your target? true / false / nil when unknown. Only for the enemy in front
@@ -375,6 +388,7 @@ local function allowed(entry, s)
   -- A spell that repeats by itself (your wand) reads as "on cooldown" while it
   -- is firing. That is it working, not a reason to stop suggesting it.
   if not meta.auto and s:ready(key) == false then return nil end
+  if s:locked(key) then return nil end
   -- "Not usable" in the wrong form is only that. Mana is another matter: that is short in every form.
   if leaves then
     local _, short = s.check.usable(sp.id)
@@ -435,10 +449,11 @@ end
 
 Engine.pick = pick
 
--- A living enemy is targeted.
+-- A living enemy is targeted. One that belongs to somebody else is none before a fight: mana spent on it
+-- brings you nothing. In a fight it may be hitting you.
 local function foe(s)
   local t = s.target
-  return t ~= nil and t.exists and t.hostile and not t.dead
+  return t ~= nil and t.exists and t.hostile and not t.dead and (s.inCombat or not t.tapped)
 end
 
 -- On yourself (a buff, a heal, a totem, a demon, mana back): it needs no enemy.

@@ -168,6 +168,30 @@ do
   dear.cost = usual
 end
 
+-- 8d. The same with the game's own order of things: the buff is up until the cast is done
+do
+  target(nil); M.P.mana = 120
+  local L = ns.C.ledger
+  local function set() L.mana, L.known, L.at, L.lastSpend = 120, true, M.now, M.now; ns.C.manaAt = nil end   -- just spent some: nothing comes back
+  local function sent(id, guid) M.fire("UNIT_SPELLCAST_SENT", "player", "", guid, id) end
+  local function done(id, guid) M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", guid, id) end
+  set(); M.P.free = true; M.advance(0.3); tick(ns)
+  check("everything is free: that says nothing about how much you have", math.abs(L.mana - 120) < 1, L.mana)
+  local planned = ns.C.spells["Shadow Bolt"].cost
+  M.fire("SPELLS_CHANGED"); M.advance(3); tick(ns)
+  check("read again while a cast is free: the plan still knows the costs, and so do the questions about your mana", planned == 25
+    and ns.C.spells["Shadow Bolt"].cost == 25 and ns.C.costById[686] == 25 and #ns.C.probes > 2, tostring(ns.C.spells["Shadow Bolt"].cost) .. " " .. #ns.C.probes)
+  set(); sent(686, "a"); M.fire("UNIT_SPELLCAST_START", "player", "a", 686); M.P.cast = { id = 686, from = M.now, ends = M.now + 2 }
+  sent(172, "b"); M.advance(2); M.P.cast, M.P.free = nil, nil; done(686, "a")
+  check("a free cast with a cast time, and the next one pressed during it: still free", math.abs(L.mana - 120) < 1, L.mana)
+  done(172, "b")
+  check("...and the next one is not, though the buff was still up when you pressed it", math.abs(L.mana - 85) < 1, L.mana)
+  set(); M.P.free = true; sent(172, "c"); M.P.free = nil; done(980, "d")
+  check("a cast that nobody announced costs what the last scan said", math.abs(L.mana - 95) < 1, L.mana)
+  done(172, "c")
+  check("...and does not use up the word about another one", math.abs(L.mana - 95) < 1, L.mana)
+end
+
 -- 9. A Druid rests in his form: his mana comes back, not his energy or rage
 for _, form in ipairs({ { "a cat", 3 }, { "a bear", 1 } }) do
   ns = login({ powerType = 0, manaToo = true, mana = 100, maxMana = 1000 })

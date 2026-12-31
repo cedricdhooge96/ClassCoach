@@ -96,6 +96,7 @@ local function rescan()
     for _, id in ipairs(spec.ids or {}) do idToKey[id] = key end
     local sp = API.resolveSpell(spec, book)
     if sp then
+      sp.cost, sp.lowestCost = sp.cost or before[sp.id] or nil, sp.lowestCost or before[sp.lowest] or nil
       if type(spec.debuff) == "number" then sp.duration = API.dotDuration(sp.id) or spec.debuff end
       spells[key] = sp
       idToKey[sp.id] = key
@@ -110,9 +111,9 @@ local function rescan()
   -- Mana probes: every known spell with a different mana cost.
   local probes, seen = {}, {}
   for _, entry in pairs(book) do
-    local cost = API.cost(entry.id)
+    local cost = API.cost(entry.id) or before[entry.id] or nil
     if cost and not seen[cost] then seen[cost] = true; probes[#probes + 1] = { id = entry.id, cost = cost } end
-    costById[entry.id] = costById[entry.id] or cost or before[entry.id]
+    costById[entry.id] = costById[entry.id] or cost
   end
   table.sort(probes, function(a, b) return a.cost < b.cost end)
   C.spells, C.idToKey, C.costById, C.probes, C.book = spells, idToKey, costById, probes, book
@@ -468,15 +469,17 @@ local function readMana(now, inCombat, channelling)
   if idle and C.buffs and not drink then C.regen = { idle = idle, casting = casting } end
   local known = C.regen or (not drink and { idle = idle, casting = casting }) or {}
   Mana.tick(L, now, { idle = known.idle, casting = known.casting, drink = drink, channelling = channelling })
-  local probes = {}
-  for _, p in ipairs(C.probes or {}) do
+  local probes, paid, list = {}, 0, C.probes or {}
+  for i = #list, 1, -1 do   -- from the dearest down: the first one you can pay for settles it, and the others need no question
+    local p = list[i]
     -- "No, and not for lack of mana" (a resurrection in a fight, no reagent) says nothing about your
     -- mana: read as "you can pay for it", it kept the count high to the end of a long fight.
     local can, short = API.usable(p.id)
-    if short == true or can == true then
+    if short == true then probes[#probes + 1] = { cost = p.cost, affordable = false }
+    elseif can == true and p.cost > paid then
       -- "You can cast it" while it is free says nothing about 400 mana: its cost of this moment does
-      local cost = short == true and p.cost or API.cost(p.id)
-      if cost then probes[#probes + 1] = { cost = cost, affordable = short ~= true } end
+      local cost = API.cost(p.id)
+      if cost then paid = math.max(paid, cost); probes[#probes + 1] = { cost = cost, affordable = true } end
     end
   end
   Mana.fence(L, Mana.bracket(probes))
@@ -678,7 +681,7 @@ local function buildState(now)
     inMelee = API.inMeleeRange(), buffs = C.buffs, buffsAt = C.buffsAt, buffsNow = not inCombat, mainHandBuff = onMain.on, offHandBuff = onOff.on,
     mainHandImbue = onMain.id and imbues[onMain.id], offHandImbue = onOff.id and imbues[onOff.id],
     keys = C.keys, spells = C.spells, bookReady = next(C.spells) ~= nil, tracker = C.tracker, fightTime = C.tracker:fightTime(now),
-    check = { ready = once(API.ready), usable = once(API.usable), inRange = API.inRange, repeating = API.repeating,
+    check = { ready = once(API.ready), usable = once(API.usable), lockedOut = once(API.lockedOut), inRange = API.inRange, repeating = API.repeating,
       queued = API.queued, lit = API.lit, instant = API.instant, texture = API.texture }, barPage = API.barPage(),
     itemCount = API.itemCount, equipped = API.equipped, faction = C.faction, journey = (not inCombat) and C.journeyData(now) or nil,
     talentState = C.talentState, talents = C.talents,
@@ -702,9 +705,21 @@ local function unseenFight(now)
   if now - C.lockedSince >= 1 then handlers.PLAYER_REGEN_DISABLED() end
 end
 
+-- One that dies to your damage over time while you look at another. Only an enemy you cast at: in a group others kill as
+-- well, and that is not your kill.
+local function plateDied(token)
+  local f = C.tracker.fight
+  if not f then return end
+  for _, key in pairs({ API.deadPlate(token) }) do
+    if f.enemies[key] then C.tracker:enemyDied(key, GetTime()) end
+  end
+end
+handlers.NAME_PLATE_UNIT_REMOVED = plateDied   -- a plate may go between two refreshes
+
 local function tick()
   local now = GetTime()
   unseenFight(now)
+  if C.tracker.fight then API.eachPlate(plateDied) end   -- before the picture of the moment, which counts your enemies
   -- The profile was changed on the settings screen, or your talents can be read at last: after a
   -- login that takes a while, and no event says so.
   local look = C.talentsUnread and now >= (C.talentsLookAt or 0) and not API.inCombat()
@@ -751,6 +766,7 @@ local function tick()
   view.planning = view.next == nil and not s.dead   -- who is dead has to read the way back, not a spell
   view.chain = s.dead and {} or view.planning and Engine.plan(profile, s, 1 + after) or Engine.chain(profile, s, 1 + after, view.next)
   view.drawMana = API.drawMana
+  view.drawHurt = not s.inCombat and not away and s.healthPct == nil and API.drawHurt or nil   -- with a number the list says it
   -- What you already did to this enemy, and what is still ticking on it.
   local key = s.target and s.target.key
   view.done, view.dots = {}, {}
@@ -785,6 +801,8 @@ local function tick()
       view.status = Engine.wayBack(s)
     elseif s.flying then
       view.status, view.statusKind = "Ready to pull.", "ok"
+    elseif s.target.tapped and s.target.hostile and not s.target.dead then
+      view.status, view.statusKind = "Somebody else hit this one first: you get nothing for it. Pick another.", "warn"
     elseif #missing > 0 then
       view.status = Engine.firstThing(missing[1], view.chain and view.chain[1])
       view.statusKind = not missing[1].soft and "warn" or nil   -- the soft ones come last
@@ -949,43 +967,51 @@ end
 -- Whom a cast on your target is booked under: a friend, or nobody, is not an enemy.
 local function castOn(t) return t.exists and not t.friend and t.key or Tracker.SELF end
 
+-- What this cast takes, asked before it takes it: Clearcasting or Inner Focus makes a cast free, and the cost of the last scan
+-- then pulled the count of your mana down for nothing (a Shaman with a full bar read "Mana 53%"). Not while another cast runs:
+-- this press waits behind it, and the buff that is still up is for the first one.
+function handlers.UNIT_SPELLCAST_SENT(unit, target, guid, spellID)
+  local id = API.plain(spellID)
+  guid = API.plain(guid)
+  if API.plain(unit) ~= "player" or not (id and guid) then return end
+  C.sent = { guid = guid, cost = not API.casting(GetTime()) and (API.cost(id) or 0) or nil, on = API.unitNamed(target) }
+end
+
 -- A spell with a cast time lands on the enemy it was started on, also when you
--- pick another one before it lands: remember who that was.
-function handlers.UNIT_SPELLCAST_START(unit, _, spellID)
+-- pick another one before it lands: remember who that was. And what it costs and whom it is for:
+-- the next press, sent while this one runs, takes the place of C.sent.
+function handlers.UNIT_SPELLCAST_START(unit, guid, spellID)
   if API.plain(unit) ~= "player" then return end
   local id = API.plain(spellID)
   if not id then return end
-  C.castStart = { id = id, key = castOn(currentTarget()), at = GetTime() }
+  local sent = C.sent
+  C.castStart = { id = id, key = castOn(currentTarget()), at = GetTime(), cost = API.cost(id) or 0,
+    on = sent and sent.guid == API.plain(guid) and sent.on or nil }
   API.noteCast(GetTime())
   ns.Trace.add("start", "%s on %s", tostring(castKey(id)), ns.Trace.unit("target"))
 end
 
--- What this cast takes, asked before it takes it: Clearcasting or Inner Focus makes a cast free, and the cost of the last scan
--- then pulled the count of your mana down for nothing (a Shaman with a full bar read "Mana 53%").
-function handlers.UNIT_SPELLCAST_SENT(unit, _, _, spellID)
-  local id = API.plain(spellID)
-  if API.plain(unit) == "player" and id then C.sent = { id = id, cost = API.cost(id) or 0, at = GetTime() } end
-end
-
-function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
+function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, guid, spellID)
   if API.plain(unit) ~= "player" then return end
   local id = API.plain(spellID)
   if not id then return end
   API.noteCast(GetTime())
   local key = castKey(id)
   if not key then return end
-  local cost = C.costById[id]
-  if cost == nil then cost = API.cost(id); C.costById[id] = cost or false end
-  local sent = C.sent
-  C.sent = nil
-  if sent and sent.id == id and GetTime() - sent.at < 15 then cost = sent.cost end
+  local started, sent = C.castStart, C.sent
+  C.castStart = nil
+  if started and (started.id ~= id or GetTime() - started.at >= 10) then started = nil end
+  if sent and sent.guid ~= API.plain(guid) then sent = nil else C.sent = nil end   -- another one's: that press still waits
+  local cost = started and started.cost or sent and sent.cost
+  if not cost then
+    cost = C.costById[id]
+    if cost == nil then cost = API.cost(id); C.costById[id] = cost or false end
+  end
   local meta = C.profile.spells[key]
   if meta and meta.summons then ClassCoachCharDB.demon = meta.summons end
   local t = currentTarget()
   local onKey = castOn(t)
-  local started = C.castStart
-  if started and started.id == id and GetTime() - started.at < 10 then onKey = started.key end
-  C.castStart = nil
+  if started then onKey = started.key end
   -- A buff, a heal, a totem or a demon is not cast on the enemy, also with one targeted
   -- (seen in game: Lightning Shield under "already cast" with "You cast it on this enemy").
   if meta and (meta.self or meta.totem or meta.summons or meta.restores or meta.hot) then onKey = Tracker.SELF end
@@ -1002,6 +1028,9 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
   C.manaAt = nil   -- count again at the next refresh: on the old number the ring went back a step for a moment
   -- With yourself targeted a heal is on you, which is where State:hotLeft looks for it.
   local friend = t.exists and t.friend and not t.you and t.key or nil
+  -- Healed under your mouse or with the self-cast key, it did not go to your target.
+  local on = started and started.on or sent and sent.on
+  if on then friend = on ~= "you" and on or nil end
   local given = friend ~= nil and C.profile.gives[key] == true
   if C.weaponSpells[key] then
     C.imbueCast = { key = key, at = GetTime() }
@@ -1203,6 +1232,7 @@ function handlers.PLAYER_REGEN_ENABLED()
   safely("settings window", ns.Window.fightOver)
   local t = currentTarget()
   if t.dead and not Engine.fallenFriend(t) then C.tracker:enemyDied(t.key, GetTime()) end   -- it died since the last refresh: a kill all the same
+  API.eachPlate(plateDied)
   local summary = C.tracker:endFight(GetTime(), C.ledger.known and C.ledger.mana or nil, C.manaMax)
   C_Timer.After(0.3, function()   -- by then the game shows its numbers again
     safely("fight report", finishFight, summary)

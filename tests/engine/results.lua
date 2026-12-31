@@ -87,6 +87,9 @@ check("the game says how long it still stands", up() == true)
 D.look(ns, 20)
 check("...that goes before the length in the profile", up() == false)
 D.leave(); M.P.totems = {}; D.look(ns, 2)
+M.P.totems = { [2] = "slot" }; D.look(ns, 2)
+check("a slot with a totem of no length: none stands", up() == false)
+M.P.totems = {}; D.look(ns, 2)
 
 -- 4. One cast that plants them all
 local profile = ns.C.profile

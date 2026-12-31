@@ -17,7 +17,7 @@ M.P.cast, M.P.channel = { id = 403, from = M.now, ends = M.now + 2 }, { id = 403
 -- What each flag means for the questions the coach asks (Blizzard_APIDocumentationGenerated,
 -- SecretPredicatesDocumentation.lua): hidden for an enemy, not for you or your pet.
 local ASKED = {
-  { "UnitHealth", "hidden", "player" }, { "UnitHealth", "hidden", "target" }, { "UnitHealthMax", "readable", "player" },
+  { "UnitHealth", "hidden", "player" }, { "UnitHealth", "hidden", "target" }, { "UnitHealthMax", "readable", "player" }, { "UnitHealthPercent", "hidden", "player" },
   { "UnitPower", "hidden", "player", 0 }, { "UnitPowerPercent", "hidden", "player", 0 }, { "UnitPowerMax", "readable", "player", 0 },
   { "UnitPower", "hidden", "player", 1 }, { "UnitPowerMax", "readable", "player", 1 }, { "GetComboPoints", "hidden", "player", "target" },
   { "UnitThreatSituation", "nothing", "player", "target" }, { "UnitGroupRolesAssigned", "readable", "party1" }, { "UnitClass", "readable", "party1" },
@@ -40,7 +40,7 @@ local function answer(name, ...)
   for i = 2, 12 do if issecretvalue(r[i]) then return "hidden" end end
   return "readable"
 end
-local asked = { ["C_Spell.GetSpellCooldown"] = true }
+local asked = { ["C_Spell.GetSpellCooldown"] = true, ["C_Spell.GetSpellLossOfControlCooldownInfo"] = true }
 for _, a in ipairs(ASKED) do
   asked[a[1]] = true
   local got = answer(a[1], a[3], a[4], a[5])
@@ -50,6 +50,9 @@ check("that a target casts is told: the number of its cast bar", select(10, Unit
 M.gcdUntil = M.now + 1
 local cooldown = C_Spell.GetSpellCooldown(403)
 check("a cooldown: its times hidden, isActive never", issecretvalue(cooldown.startTime) and issecretvalue(cooldown.duration) and cooldown.isActive == true)
+M.P.locked = true
+local lock = C_Spell.GetSpellLossOfControlCooldownInfo(403)
+check("a lock on a spell: the same", issecretvalue(lock.startTime) and issecretvalue(lock.duration) and lock.isActive == true)
 
 -- The other way round: nothing is hidden that the documentation leaves open
 local source = io.open(ROOT .. "/ClassCoach/Core/API.lua"):read("*a"):match("local NEEDS = (%b{})")
@@ -72,7 +75,7 @@ check("the fake client hides nothing the documentation leaves open", #tooStrict 
 local got
 local f = CreateFrame("Frame")
 f:SetScript("OnEvent", function(_, _, ...) got = { ... } end)
-for _, e in ipairs({ "UNIT_AURA", "UNIT_COMBAT", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_START" }) do f:RegisterEvent(e); asked[e] = true end
+for _, e in ipairs({ "UNIT_AURA", "UNIT_COMBAT", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SENT" }) do f:RegisterEvent(e); asked[e] = true end
 M.fire("UNIT_AURA", "player", {})
 check("UNIT_AURA says nothing in a fight", issecretvalue(got[1]) and issecretvalue(got[2]))
 M.fire("UNIT_COMBAT", "target", "RESIST", "", 12, 32)

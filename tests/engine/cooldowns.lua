@@ -51,6 +51,36 @@ check("Cut was cast half a second ago: not ready, whatever the flag says", f.nam
 M.gcdUntil, M.gcdFlag = nil, nil
 D.leave()
 
+-- 3b. An enemy takes spells from you for a moment: a silence, a stopped cast, a stun
+do
+  local archer = D.login("Archer")
+  target(D.enemy({ elite = true })); D.look(archer, 1); D.pull(); D.look(archer, 1)
+  local function ring() return D.look(archer).name.text end
+  local usual = ring()
+  check("(the usual step)", usual == "Burn", usual)
+  M.P.locked = { [D.ID.Burn] = true }
+  check("one spell is locked: the next best", ring() == "Blast", ring())
+  local later = {}
+  for _, st in ipairs(archer.C.lastView.chain) do later[st.key] = true end
+  check("...and it comes back in the steps after it: nobody knows how long it lasts", later.Burn == true)
+  M.P.locked = {}
+  for name, id in pairs(D.ID) do M.P.locked[id] = name ~= "Shoot" or nil end
+  check("silenced: the wand still works", ring() == "Shoot", ring())
+  M.P.locked[D.ID.Shoot], M.P.locked[D.ID.Mend] = true, nil
+  check("stunned: the ring stays as it is, also when a spell that does not hit still works", ring() == usual, ring())
+  M.P.locked = true
+  check("...and when nothing does", ring() == usual, ring())
+  M.P.locked = { [D.ID.Burn] = true }
+  local ask = C_Spell.GetSpellLossOfControlCooldownInfo
+  C_Spell.GetSpellLossOfControlCooldownInfo = function() end
+  check("the game does not say: as before", ring() == usual, ring())
+  C_Spell.GetSpellLossOfControlCooldownInfo = ask
+  M.P.locked = nil
+  D.leave()
+  check("no errors with locked spells", archer.C.lastError == nil and T.errors() == 0, archer.C.lastError)
+end
+ns = D.login("Blade"); D.look(ns, 5)
+
 -- 4. What you cast is still known after a /reload and a login: what lasts for hours is not asked for again
 local function again(seconds)
   M.fire("PLAYER_LOGOUT"); M.advance(seconds)

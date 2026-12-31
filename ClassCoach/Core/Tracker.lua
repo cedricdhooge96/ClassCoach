@@ -231,8 +231,8 @@ function Tracker:enemyDied(key, now)
   if e and not e.dead then e.dead, f.lastDeath = now, now end
 end
 
--- Living enemies you cast at in this fight. One that died to your damage over time while you
--- were on another is never seen dead: after a while without a spell on it, it stops counting.
+-- Living enemies you cast at in this fight. Without a nameplate nobody sees one die while you are
+-- on another: after a while without a spell on it, it stops counting.
 local LOST = 15
 function Tracker:enemies(now, currentKey)
   local ticking = {}

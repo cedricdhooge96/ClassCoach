@@ -158,8 +158,20 @@ function UnitHealth(u)
   if u == "player" and M.readable.health then return P.health end
   if unitOf(u) then return SECRET end
 end
+-- What the game draws from your health: M.healthCurve is the curve that was asked for.
+C_CurveUtil = { CreateCurve = function()
+  return { points = {}, SetType = function(self, kind) self.kind = kind end, AddPoint = function(self, x, y) self.points[#self.points + 1] = { x, y } end }
+end }
+function UnitHealthPercent(u, _, curve)
+  assert(not M.healthRefused, "refused")
+  if u == "player" then M.healthCurve = curve return SECRET end
+end
 function UnitHealthMax(u) if u == "player" then return P.maxHealth end end
 function UnitCanAttack(_, u) local who = unitOf(u); return who ~= nil and who.hostile == true end
+-- P.target.tapped: somebody outside your group hit it first. P.target.grey: no XP for you.
+function UnitIsTapDenied(u) local who = unitOf(u); return who ~= nil and who.tapped == true end
+function UnitPlayerControlled(u) local who = unitOf(u); return who ~= nil and (who == P or who == P.pet or who.player == true or isMember(who)) end
+C_PlayerInfo = { GetContentDifficultyCreatureForPlayer = function(u) local who = unitOf(u); return who and (who.grey and 0 or 2) end }
 function UnitIsDead(u) local who = unitOf(u); return who ~= nil and who.dead == true end
 -- You: P.dead, P.ghost, P.taxi. M.readable.life = false: the game does not say.
 local function ofYou(v) if M.readable.life == false then return SECRET_FLAG end return v == true end
@@ -179,7 +191,7 @@ local function identity(who, v, always)
 end
 function UnitName(u)
   local who = unitOf(u)
-  if who then return identity(who, who == P and "Marida" or who.name) end
+  if who then return identity(who, who == P and "Marida" or who.name), who.realm end
 end
 function UnitIsPlayer(u) local who = unitOf(u); return who ~= nil and (who == P or who.player == true or isMember(who)) end
 C_UI = { Reload = function() M.reloaded = (M.reloaded or 0) + 1 end }
@@ -447,7 +459,7 @@ C_Spell = {
   GetSpellPowerCost = function(id)
     local s = P.spells[id]
     if not s then return {} end
-    local costs, kind, amount = { { type = 0, cost = s.cost or 0 } }, resource(s)
+    local costs, kind, amount = { { type = 0, cost = P.free and 0 or s.cost or 0 } }, resource(s)   -- P.free: the next cast takes no mana (Clearcasting)
     if kind then costs[2] = { type = kind, cost = amount } end
     return costs
   end,
@@ -463,8 +475,12 @@ C_Spell = {
     if s.stealth and not P.stealthed then return false, false end
     if s.points and (not P.target or (P.target.points or 0) == 0) then return false, false end
     local kind, amount = resource(s)
-    local short = (s.cost or 0) > P.mana or kind ~= nil and amount > (P.power[kind] or 0)
+    local short = not P.free and (s.cost or 0) > P.mana or kind ~= nil and amount > (P.power[kind] or 0)
     return not short, short
+  end,
+  -- P.locked: an enemy took your spells from you: true (a stun: all of them), or { [id] = true } (a silence)
+  GetSpellLossOfControlCooldownInfo = function(id)
+    return P.spells[id] and { isActive = P.locked == true or P.locked ~= nil and P.locked[id] == true, startTime = hidden(0), duration = hidden(0) } or nil
   end,
   GetSpellCooldown = function(id)
     local untilTime = P.cooldowns[id]
@@ -519,9 +535,10 @@ C_UnitAuras = {
       sourceUnit = b.from == nil and "player" or b.from or nil }
   end,
 }
--- P.totems[slot] = true, or { from, lasts }: then the game also says how long it stands
+-- P.totems[slot] = true, or { from, lasts }: then the game also says how long it stands; "slot": the element has one, and nothing stands in it
 function GetTotemInfo(slot)
   local t = P.totems[slot]
+  if t == "slot" then return hidden(true), "", hidden(0), hidden(0) end
   if type(t) == "table" then
     if M.now >= t.from + t.lasts then return hidden(false), "", hidden(0), hidden(0) end
     return hidden(true), "Totem", hidden(t.from), hidden(t.lasts)
@@ -737,7 +754,7 @@ function GetBindingKey(b)
 end
 C_Texture = { GetAtlasInfo = function() return not M.noArt and { width = 64, height = 64 } or nil end }   -- M.noArt: a client that lost its art
 function GetBuildInfo() return "1.60.1", "99999", "Nov 2026", 16001 end
-Enum = { SpellBookSpellBank = { Player = 0 } }
+Enum = { SpellBookSpellBank = { Player = 0 }, LuaCurveType = { Linear = 0, Step = 1 } }
 
 -- Frames ------------------------------------------------------------------
 M.frames = {}

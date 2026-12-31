@@ -82,6 +82,53 @@ T.cast(id["Rejuvenation"]); look(ns)
 check("a heal over time on yourself, with yourself targeted: the coach knows it runs", s():hotLeft("Rejuvenation") > 11, s():hotLeft("Rejuvenation"))
 target(friend); look(ns)
 check("a heal over time is no enemy", s():enemies() == 0 and ns.C.tracker:otherDotted("x", M.now) == 0)
+-- Whom a heal went to when that is not your target: under your mouse, or with the self-cast key
+do
+  local trace = {}
+  local add = ns.Trace.add; ns.Trace.add = function(kind, line, ...) trace[#trace + 1] = line:format(...); return add(kind, line, ...) end
+  local casts = 0
+  local function castAt(name, spell)
+    casts = casts + 1
+    M.fire("UNIT_SPELLCAST_SENT", "player", name, "guid-" .. casts, id[spell])
+    M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid-" .. casts, id[spell]); look(ns)
+  end
+  local function wipe() ns.C.tracker.dots, ns.C.tracker.buffs = {}, {} end
+  local anna = { name = "Anna", class = "WARRIOR", level = 40, guid = "Player-20", hostile = false, player = true, buffs = {} }
+  local bert = { name = "Bert", realm = "Far", class = "MAGE", level = 40, guid = "Player-21", hostile = false, player = true, buffs = {} }
+  M.P.party = { anna, bert }
+  wipe()   -- what the lines above left on you
+  local boar = enemy(); target(boar); look(ns)
+  castAt("Anna", "Rejuvenation")
+  check("under your mouse, with an enemy targeted: not on you", s():hotLeft("Rejuvenation") == 0, s():hotLeft("Rejuvenation"))
+  target(anna); look(ns)
+  check("...but on her", s():hotLeft("Rejuvenation") > 11, s():hotLeft("Rejuvenation"))
+  wipe(); target(boar); castAt("Bert-Far", "Rejuvenation"); target(bert); look(ns)
+  check("somebody of another realm", s():hotLeft("Rejuvenation") > 11, s():hotLeft("Rejuvenation"))
+  wipe(); target(anna); castAt("Marida", "Rejuvenation")
+  check("the self-cast key with a friend targeted: not on her", s():hotLeft("Rejuvenation") == 0, s():hotLeft("Rejuvenation"))
+  target(boar); look(ns)
+  check("...but on you", s():hotLeft("Rejuvenation") > 11, s():hotLeft("Rejuvenation"))
+  -- a heal with a cast time, and the next press before it lands
+  wipe(); M.fire("UNIT_SPELLCAST_SENT", "player", "Anna", "slow", id["Rejuvenation"]); M.fire("UNIT_SPELLCAST_START", "player", "slow", id["Rejuvenation"])
+  M.fire("UNIT_SPELLCAST_SENT", "player", "Marida", "next", id["Moonfire"]); M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "slow", id["Rejuvenation"]); look(ns)
+  check("the next press before it lands changes nothing", s():hotLeft("Rejuvenation") == 0, s():hotLeft("Rejuvenation"))
+  local p = ns.C.profile
+  local gives, buff = p.gives, p.spells["Wrath"].buff
+  p.gives, p.spells["Wrath"].buff = { Wrath = true }, 600
+  wipe(); castAt("Anna", "Wrath")
+  check("a buff that you give: not on you either", ns.C.tracker.buffs["Wrath"] == nil)
+  castAt("", "Wrath")
+  check("...without a name it is on you, as before", ns.C.tracker.buffs["Wrath"] ~= nil)
+  p.gives, p.spells["Wrath"].buff = gives, buff
+  for what, name in pairs({ ["a hidden name"] = M.SECRETS.string, ["no name"] = "", ["a stranger"] = "Zed" }) do
+    wipe(); castAt(name, "Rejuvenation")
+    check(what .. ": by your target, as before", s():hotLeft("Rejuvenation") > 11, s():hotLeft("Rejuvenation"))
+  end
+  bert.name = "Anna"; wipe(); castAt("Anna", "Rejuvenation")
+  check("two with one name: by your target too", s():hotLeft("Rejuvenation") > 11, s():hotLeft("Rejuvenation"))
+  check("no name in the trace", #trace > 5 and not table.concat(trace, " "):find("Anna", 1, true) and not table.concat(trace, " "):find("Bert", 1, true), table.concat(trace, " | "))
+  ns.Trace.add, M.P.party = add, nil
+end
 leave(); noErrors("the healer")
 
 -- A Hunter: a mark that starts no fight, stings, traps, the pet
