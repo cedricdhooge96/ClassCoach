@@ -50,16 +50,18 @@ local function escape(s) return (s:gsub("[%(%)%.%%%+%-%*%?%[%]%^%$]", "%%%1")) e
 -- Names that must never be stored: yours (other players are kept out at the source).
 local function ownNames()
   local out = {}
-  local ok, name, realm = pcall(UnitName, "player")
-  if ok and type(name) == "string" and name ~= "" and not (issecretvalue and issecretvalue(name)) then out[#out + 1] = name end
-  if ok and type(realm) == "string" and realm ~= "" and not (issecretvalue and issecretvalue(realm)) then out[#out + 1] = realm end
+  for _, name in ipairs({ ns.API.try(UnitName, "player") }) do
+    name = ns.API.plain(name)
+    if type(name) == "string" and name ~= "" then out[#out + 1] = name end
+  end
   return out
 end
 
 function Trace.anonymous(text)
   text = tostring(text):gsub("Player%-[%w%-]+", "player")
-  Trace.names = Trace.names or ownNames()
-  for _, n in ipairs(Trace.names) do text = text:gsub(escape(n), "<you>") end
+  local names = Trace.names or ownNames()
+  if #names > 0 then Trace.names = names end   -- hidden at this moment: ask again, or your name would stand in the rest of the trace
+  for _, n in ipairs(names) do text = text:gsub(escape(n), "<you>") end
   return text
 end
 function Trace.clean(text)
