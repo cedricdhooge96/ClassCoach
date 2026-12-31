@@ -648,15 +648,6 @@ local function navigation(f)
   end
 end
 
--- The game paints a background for every class and specialization, for its talent window. Forever's own names for two of
--- them have none: they wear the nearest.
-local PAINTED = { combat = "outlaw", feraltank = "guardian" }
-local function painting(tex)
-  local p = ns.C.profile
-  local spec = p and p.spec and p.spec:lower():gsub("%s", "") or ""
-  return p ~= nil and S.art(tex, ("talents-background-%s-%s"):format(p.class:lower(), PAINTED[spec] or spec))
-end
-
 local function who()
   local p, c = ns.C.profile, ns.C
   if not p then return "ClassCoach", "" end
@@ -817,7 +808,7 @@ function Window.show(id)
   charDB().page = info.id
   refreshPage(page)   -- measures it, so the page has to be shown and current by now
   f.paper:SetShown(info.paper == true)
-  f.painting:SetShown(painting(f.painting))
+  f.painting:SetShown(S.painting(f.painting))
   local title, sub = who()
   f.title:SetText(title)
   f.sub:SetText(sub)

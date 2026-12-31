@@ -33,7 +33,7 @@ The setup page opens by itself the first time you log in with a character. `/coa
 - **After a fight** one thing to do better in the next one. After a death: why, and how to get back.
 - **In a group** the coach waits for the tank and warns you when an enemy turns to you.
 
-**The light.** The button to press lights up on your action bars. When the spell is on none of your bars, it lights up in your spellbook, so you can drag it from there. In the talent window the next talent of your build is lit.
+**The light.** The button to press lights up on your action bars. When the spell is on none of your bars, it lights up in your spellbook, so you can drag it from there. In the talent window the next talent of your build is lit, and in the Legacy window the next perk. A card beside each window lists what comes after; drag it where you like.
 
 **The journey list**, for everything outside the fight:
 
@@ -52,7 +52,7 @@ The setup page opens by itself the first time you log in with a character. `/coa
 | Your road | What comes at the next levels, and what it is good for |
 | Start here | The setup, in three steps |
 | Action bars | Which spells go on which bar, and what stands there now |
-| Talents | Your build, and how it is shown in the talent window |
+| Talents | Your build, and the guide in the talent and Legacy windows |
 | Legacy points | Which perk to take next, why, and which points are the least work to earn. ClassCoach never spends one for you |
 | Coach, Journey list | The settings |
 | Report a mistake | See [Something is wrong](#something-is-wrong) |

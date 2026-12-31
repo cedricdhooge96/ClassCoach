@@ -296,6 +296,15 @@ function Style.art(tex, name, margin)
   return true
 end
 
+-- The game paints a background for every class and specialization, for its talent window. Forever's own names for two of
+-- them have none: they wear the nearest.
+local PAINTED = { combat = "outlaw", feraltank = "guardian" }
+function Style.painting(tex)
+  local p = ns.C.profile
+  local spec = p and p.spec and p.spec:lower():gsub("%s", "") or ""
+  return p ~= nil and Style.art(tex, ("talents-background-%s-%s"):format(p.class:lower(), PAINTED[spec] or spec))
+end
+
 -- The game's own red button, from its three pieces, because its template brings scripts and sounds of its own.
 local ENDS = 114 / 128   -- how wide an end is for its height
 function Style.button(parent, label, width)
@@ -429,6 +438,21 @@ function Style.panel(f)
   local c = Style.COLORS.dark
   bg:SetColorTexture(c[1], c[2], c[3], 1)
   Style.edges(f, "BORDER", 1, Style.COLORS.line)
+end
+
+-- What stands behind a card beside one of the game's windows, as around ClassCoach's own window: bronze, and a
+-- black line around it that holds the card apart from a light world.
+function Style.frame(f)
+  local bg = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+  bg:SetAllPoints()
+  local c = Style.COLORS.dark
+  bg:SetColorTexture(c[1], c[2], c[3], 1)
+  for out, edge in pairs({ [3] = { 3, { 0.478, 0.353, 0.173 } }, [4] = { 1, { 0, 0, 0 } } }) do
+    local around = CreateFrame("Frame", nil, f)
+    around:SetPoint("TOPLEFT", -out, out)
+    around:SetPoint("BOTTOMRIGHT", out, -out)
+    Style.edges(around, "BORDER", edge[1], edge[2])
+  end
 end
 
 -- What stands behind the one thing to read now: a worn board in a bronze frame. The art has a shadow around it, that falls outside.

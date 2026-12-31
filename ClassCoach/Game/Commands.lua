@@ -72,13 +72,14 @@ local function checkLines()
   add("Forever functions missing on this client: %s", #gone > 0 and table.concat(gone, ", ") or "none")
   add("class %s, level %s, profile %s %s (%s)", tostring(C.class), tostring(C.level), C.profile.class, C.profile.spec, tostring(C.profileWhy))
   add("%s", ns.Talents.describe())
+  add("%s", ns.LegacyWindow.describe())
   local have = API.talents()
   for _, p in ipairs(have and Profiles.forClass(C.class) or {}) do
     add("%s: %d of your talent points are in none of its builds", p.spec, Engine.pointsOutside(C.buildsFor(p), have))
   end
   add("talents read by name: %s; talent window found: %s; build: %s", have and (#have.list .. " (" .. have.spent .. " points spent)") or "none",
     tostring(ns.Talents.window() ~= nil), C.talentState and C.talentState.build.name or "none")
-  local legacy = Engine.legacy(ns.LegacyData, { level = C.level or 1, class = C.class, professions = API.professions() }, C.legacyNow(GetTime()), ClassCoachCharDB.legacyGoal)
+  local legacy = C.legacyPlan(GetTime())
   add("Legacy points: earned %s, spent %s, free %s, most %s; perks readable %s; list %s, next %s", tostring(legacy.earned), tostring(legacy.spent), tostring(legacy.free),
     tostring(legacy.cap), tostring(legacy.readable), legacy.goal, tostring(Engine.nextLegacy(legacy)))
   local profs = {}
@@ -354,7 +355,11 @@ COMMANDS = {
       for i = 2, #lines do print(lines[i]) end
     end },
   { "reset",
-    run = function() ns.Panel.resetPosition(); ns.Journey.reset(); say("Both panels are back where they started.") end },
+    run = function()
+      ns.Panel.resetPosition(); ns.Journey.reset()
+      ClassCoachDB.talentCardPos, ClassCoachDB.legacyCardPos = nil, nil
+      say("Everything you dragged is back where it started.")
+    end },
   { "check",
     run = function() C.check() end },
   { "trace",

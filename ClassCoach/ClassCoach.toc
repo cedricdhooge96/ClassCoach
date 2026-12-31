@@ -54,7 +54,9 @@ UI\Click.lua
 UI\Glow.lua
 UI\BarGlow.lua
 UI\Spellbook.lua
+UI\Guide.lua
 UI\Talents.lua
+UI\LegacyWindow.lua
 UI\Options.lua
 UI\Window.lua
 UI\Learn.lua

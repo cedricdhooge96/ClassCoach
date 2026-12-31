@@ -951,6 +951,33 @@ function M.spellbook(open, names)
   PlayerSpellsFrame.SpellBookFrame = _G.MockSpellBook
 end
 
+-- The game's Legacy window: LegacySystemFrame.TreePage.LegacyTreeTraitPanel, with the buttons of the one tree it
+-- shows (1187 to 1189). Look-only, like the bars. Without arguments: not loaded yet. page = "challenges": another tab.
+-- One set of buttons for the three trees, as in the game: after a change of tree the same button shows another perk.
+local perkOn = {}   -- which perk each button shows now
+function M.legacyWindow(open, tree, page)
+  if open == nil then LegacySystemFrame = nil return end
+  local nodes, buttons = {}, {}
+  for node, rule in pairs(LEGACY) do if rule[1] == tree then nodes[#nodes + 1] = node end end
+  table.sort(nodes)
+  for i, node in ipairs(nodes) do
+    if not perkOn[i] then M.gameFrame("MockPerk" .. i, "MockLegacyPanel", { strata = "HIGH", level = 1001, fields = { GetNodeID = function() return perkOn[i] end } }) end
+    perkOn[i] = node
+    buttons[i] = _G["MockPerk" .. i]
+  end
+  M.gameFrame("MockLegacyPanel", "MockLegacyPage", { width = 775, height = 550, fields = { GetTalentTreeID = function() return tree end,
+    EnumerateAllTalentButtons = function()
+      local i = 0
+      return function() i = i + 1; return buttons[i] end
+    end } })
+  M.gameFrame("MockLegacyPage", "LegacySystemFrame", { shown = page ~= "challenges", fields = { LegacyTreeTraitPanel = _G.MockLegacyPanel } })
+  M.gameFrame("MockLegacyTab", "LegacySystemFrame", { width = 55 })
+  local where = { left = 35, right = 955 }
+  M.gameFrame("LegacySystemFrame", "UIParent", { shown = open, width = 920, height = 575, fields = { TreePage = _G.MockLegacyPage, LegacyTreeTab = _G.MockLegacyTab,
+    GetLeft = function() return where.left end, GetRight = function() return where.right end } })
+  return where
+end
+
 function M.fire(event, ...)
   if event == "UNIT_AURA" and P.combat and not M.readable.auras then return M.send(event, SECRET_TEXT, SECRET) end
   if event == "UNIT_COMBAT" then

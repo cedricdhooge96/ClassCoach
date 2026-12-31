@@ -97,6 +97,36 @@ function Engine.nextLegacy(plan)
   return row.max == 1 and row.name or ("%s, rank %d of %d"):format(row.name, row.rank, row.max)
 end
 
+-- The next lines of a plan, for the card beside the Legacy window:
+--   { id, name, icon, max, fromRank, toRank, due (how many of these ranks you can take now), first }
+-- Empty when there is nothing to buy, or when the game does not say what you have. Ranks past the most this
+-- character may spend are left out: a line would promise what never comes.
+function Engine.legacySchedule(plan, count)
+  local rows = {}
+  if not plan.readable or plan.full or not plan.next then return rows end
+  local free = plan.free or 0
+  local left = plan.cap and plan.spent and plan.cap - plan.spent or math.huge
+  for _, row in ipairs(plan.rows) do
+    if left <= 0 or #rows >= count then break end
+    if not row.taken then
+      local ranks = math.min(row.count - row.have, left)
+      local now = math.min(ranks, free)
+      free, left = free - now, left - ranks
+      rows[#rows + 1] = { id = row.id, name = row.name, icon = row.icon, max = row.max, fromRank = row.from + row.have,
+        toRank = row.from + row.have + ranks - 1, due = now > 0 and now or nil, first = #rows == 0 }
+    end
+  end
+  return rows
+end
+
+-- One of those lines in words, short enough for the card: "Rank 1 of 5: now", "Ranks 2 to 5: 2 now", "Ranks 1 to 2 of 5".
+function Engine.describeLegacyRow(r)
+  local ranks = r.fromRank == r.toRank and ("Rank %d of %d"):format(r.fromRank, r.max)
+    or ("Ranks %d to %d"):format(r.fromRank, r.toRank) .. (r.toRank < r.max and (" of %d"):format(r.max) or "")
+  if r.due then return ranks .. (r.due > r.toRank - r.fromRank and ": now" or (": %d now"):format(r.due)) end
+  return ranks .. (r.first and ": with your next point" or "")
+end
+
 -- What a character of this level and class can do for the next points, the least work first:
 -- { "Raise Tailoring to 150 you have 98." }. Only challenges the game says are still open.
 function Engine.legacyChallenges(data, who, have, most)

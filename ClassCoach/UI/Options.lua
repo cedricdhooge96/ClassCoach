@@ -64,10 +64,10 @@ local function layout()
       tip = "Off: your spells sit side by side, and a reset moves them up when you learn one. On: every spell keeps its own button for good, so a key never changes." },
 
     { header = "Talents" },
-    { key = "talentMarks", kind = "check", name = "Guide me in the talent window", default = true,
-      tip = "The next talent of your build is lit, the ones after it are numbered, the rest is dimmed, and a card lists the next five points." },
+    { key = "talentMarks", kind = "check", name = "Guide me in the talent and Legacy windows", default = true,
+      tip = "The next talent or perk is lit, the ones after it are numbered, and a card beside the window lists what comes. Talents outside your build are dimmed." },
     { key = "learnNow", kind = "check", name = "Learn now button", default = false,
-      tip = "Adds a button to that card and to the level-up note that learns the next talent when you click it." },
+      tip = "Adds a button to the talent card and to the level-up note that learns the next talent when you click it." },
 
     { header = "Journey" },
     { key = "journey", kind = "check", name = "Show the journey list", default = true,
@@ -113,10 +113,12 @@ function Options.sanitize(db, charDB)
     return pos
   end
   charDB.focusPos, charDB.journeyPos = position(charDB.focusPos), position(charDB.journeyPos)
-  local card = db.talentCardPos
-  if type(card) ~= "table" or type(card[1]) ~= "number" or type(card[2]) ~= "number" or card[1] ~= card[1] or card[2] ~= card[2]
-    or math.abs(card[1]) > 20000 or math.abs(card[2]) > 20000 then
-    db.talentCardPos = nil
+  for _, key in ipairs({ "talentCardPos", "legacyCardPos" }) do
+    local card = db[key]
+    if type(card) ~= "table" or type(card[1]) ~= "number" or type(card[2]) ~= "number" or card[1] ~= card[1] or card[2] ~= card[2]
+      or math.abs(card[1]) > 20000 or math.abs(card[2]) > 20000 then
+      db[key] = nil
+    end
   end
   local kill = charDB.kill
   if type(kill) ~= "table" or type(kill.avg) ~= "number" or type(kill.n) ~= "number" or kill.avg ~= kill.avg or kill.avg <= 0 or kill.avg > 600 then
