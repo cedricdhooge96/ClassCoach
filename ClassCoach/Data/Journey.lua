@@ -43,6 +43,7 @@ local DUNGEONS = {
   { 51, 60, "Sunken Temple (Swamp of Sorrows)" }, { 53, 60, "Blackrock Depths" }, { 55, 60, "Lower Blackrock Spire" },
   { 55, 60, "Blackmaw Hold (Azshara)" }, { 56, 60, "Dire Maul, first the east side (Feralas)" }, { 58, 60, "Scholomance (Western Plaguelands)" },
   { 58, 60, "Stratholme (Eastern Plaguelands)" }, { 58, 60, "Shaper's Terrace (Un'Goro Crater)" },
+  { 59, 60, "Upper Blackrock Spire (somebody needs its key)" },
 }
 
 ns.JourneyData = {
@@ -58,6 +59,16 @@ ns.JourneyData = {
       end },
     { level = 10, text = "Set your Hearthstone", icon = ICON .. "INV_Misc_Rune_01",
       hint = "Talk to the innkeeper of the place where you do your quests, and again when you move on. It saves a lot of walking." },
+    -- How much a new kind misses is disputed (one tester: 20 of 28 swings; the client's own window counts far less), so no number.
+    { level = 11, text = "A Weapon Master teaches more kinds of weapon", icon = ICON .. "INV_Sword_04",
+      hint = "In a big city, most for 10 silver. A kind you have not used yet misses more at first: that gets better as you fight." },
+    { level = 13, text = "Your first dungeon group", icon = ICON .. "INV_Misc_GroupLooking",
+      hint = "Click Group Finder at the bottom. Pick a dungeon and your role, and say that it is your first time. Then walk there: nothing takes you to it.",
+      -- never "not done": who plays alone should not read this for ten levels
+      done = function(s)
+        local been = s.journey and s.journey.dungeons or {}
+        return (been.damage or been.tank or been.heal) and true or nil
+      end },
     { level = 14, text = "Cozy Sleeping Bag quest chain", icon = ICON .. "INV_Misc_Bag_10",
       hint = function(s)
         return "It starts at the Burned-Out Remains, " .. (s.faction == "Horde" and "south of Camp Taurajo in The Barrens (46, 74)"
@@ -89,14 +100,26 @@ ns.JourneyData = {
   },
 
   -- The same place on the list at 60, in this order; `item`: done when you carry it. Read on 30 December 2026 at OnlyFarms
-  -- and wow4ever, who agree on the raids and the amulet; the order and the weekly quests are OnlyFarms' alone.
+  -- and wow4ever, who agree on the raids and the amulet; the order is OnlyFarms' alone. Who starts the amulet: Ranked Boost and
+  -- Warcraft Tavern. The mount's price: Method, 21 December. The raid's door: several guides, which count its bosses differently.
   at60 = {
     { id = "hyjal", text = "the quests of Mount Hyjal", why = "They give gear and gold, and they lead you to the raid entrances." },
-    { id = "amulet", text = "the Drakefire Amulet", item = "Drakefire Amulet", why = "A long quest, partly with a group. You need it only for the raid Onyxia's Lair." },
+    { id = "amulet", text = "the Drakefire Amulet", item = "Drakefire Amulet", why = "A long quest, partly with a group. You need it only for the raid Onyxia's Lair.",
+      hint = function(s)
+        return s.faction == "Horde" and "Start with Warlord Goretooth in Kargath, in the Badlands. It goes through Lower and Upper Blackrock Spire: take it before you run those."
+          or "Start with Helendis Riverhorn at Morgan's Vigil in the Burning Steppes. It goes through Blackrock Depths and Upper Blackrock Spire: take it before you run those."
+      end },
+    { id = "talents", text = "a second set of talents", why = "About 50 gold at your class trainer: one set for alone, one for groups.",
+      done = function(s) return not s.journey or s.journey.twoSets ~= false end },
     { id = "dungeons", text = "dungeons, for better gear", why = "Take what is better in your weakest slot. Your mouse here: which dungeons." },
-    { id = "raid", text = "the raid Barrow Deeps", why = "Ten players, and nobody needs a key: a good first raid." },
+    { id = "mount", text = "save for the fast mount", skip = OWN_MOUNT, why = "Riding costs 1,000 gold (900 when Honored with your side), a mount up to 200 more.",
+      done = function(s) return not s.journey or s.journey.fastRiding ~= false end },
+    { id = "raid", text = "the raid Barrow Deeps", why = "Ten players, and nobody needs a key to go in: a good first raid.",
+      hint = "The last bosses are behind a door that one player opens with an item from this raid: a first visit normally ends there." },
   },
-  week = "Every week you can do each raid again. One guide also names weekly quests in Dire Maul and Gadgetzan.",
+  -- No dungeon by name: it is another one every week, and until 1.7 this sent people to the one of the first weeks
+  -- (Kami Labs, 25 December; Le Prestore, 29 December; Blizzard's hotfixes, 13 November).
+  week = "Every week you can do each raid again. Pix Xizzix in Booty Bay has a new dungeon quest each week, for gold: hand it in before the weekly reset, or it is gone. Wizzik Dustfizz in Gadgetzan has PvP quests, and those wait for you.",
 
   -- What you do in a dungeon group, by role: `why` stands on the journey list, the rest in its tooltip and on the page
   -- "What to use". `stops`: only for who can stop a cast. All of it but the numbers stands in at least two guides (Lore
@@ -106,6 +129,7 @@ ns.JourneyData = {
     damage = { name = "damage", why = "Let the tank hit first, then hit what the tank hits.",
       { "Let the tank hit first and count to three. Hit the enemy with the skull, or the tank's target." },
       { "It turns to you? Stop, and walk to the tank." },
+      { "Stand behind the enemy: from the front it can parry you.", closeUp = true },
       { "It casts a spell? Stop it: the ring shows your key.", stops = true } },
     tank = { name = "tank", why = "One group of enemies at a time. Before each pull, look at the healer's mana.",
       { "Look at the healer's mana before every pull. One group at a time, and look for enemies that walk around." },
@@ -117,7 +141,7 @@ ns.JourneyData = {
       { "Stand where you see the tank, but not beside the enemies." },
       { "An enemy on you? Walk to the tank, do not run away." } },
     all = {
-      { "Need is for what you will wear now, Greed for the rest. Something valuable? Ask before you roll." },
+      { "Need is for what you will wear now, for the job you do in this group. Greed for the rest. Something valuable? Ask before you roll." },
       { "Leaving? Say so first. Lost after everybody died? Ask the group to wait at the entrance." } },
   },
 
@@ -126,6 +150,9 @@ ns.JourneyData = {
     Human = "Elwynn Forest", Dwarf = "Dun Morogh", Gnome = "Dun Morogh", NightElf = "Teldrassil",
     Orc = "Durotar", Troll = "Durotar", Tauren = "Mulgore", Scourge = "Tirisfal Glades", Skyborne = "Zephras Isle",
   },
+  -- A quest near the start that gives a bag of six slots (Method, 13 November 2026, and Warcraft Tavern name the same ones).
+  bagQuests = { Human = "Book Return", Dwarf = "Grund and Gozwin", Gnome = "Grund and Gozwin", NightElf = "Soft Saber Pelts", Orc = "Carry Your Weight",
+    Troll = "Carry Your Weight", Tauren = "Grace of An'she and Mu'sha", Scourge = "Sticks and Bones", Skyborne = "The Problem With Prideclaws" },
   startUntil = { Skyborne = 12 },   -- the others leave at 10; Zephras Isle has quests for longer
   -- 10 to 17: the zone next to where you started, by race, else by side
   nextZones = { Dwarf = "Loch Modan", Gnome = "Loch Modan", NightElf = "Darkshore", Scourge = "Silverpine Forest",

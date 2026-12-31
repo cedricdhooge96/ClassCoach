@@ -249,12 +249,14 @@ local function noNova(f, s)
 end
 
 local ANKH = "Interface\\Icons\\INV_Jewelry_Talisman_06"
+local function mayComeBack(s) return s.hardcore ~= true end   -- in Hardcore death is final: an Ankh is money thrown away
 local CHECKLIST = {
   { check = function(s) return s.healthPct ~= nil and s.healthPct < 60 and s.healthPct >= 50 and s.manaLevel ~= "low" end,
     label = "Hurt", fix = "Healing Wave", hint = "Healing Wave on yourself first, then drink: mana comes back while you sit." },
-  { tip = true, item = 17030, needs = "Reincarnation", label = "No Ankh", icon = ANKH, hint = "Buy one from a reagent vendor: with it you can stand up again after you die." },
+  { tip = true, needs = "Reincarnation", label = "No Ankh",
+    check = function(s) return mayComeBack(s) and s.itemCount(17030) == 0 end, icon = ANKH, hint = "Buy one from a reagent vendor: with it you can stand up again after you die." },
 }
-local SUPPLIES = { { item = 17030, name = "Ankhs", needs = "Reincarnation", low = 2, icon = ANKH } }
+local SUPPLIES = { { item = 17030, name = "Ankhs", needs = "Reincarnation", when = mayComeBack, low = 2, icon = ANKH } }
 
 -- Macros. Each does one thing on every press.
 local function castLine(s, key) return "/cast " .. s.spells[key].name end
@@ -288,7 +290,9 @@ local MILESTONES = {
   { level = 20, text = "Water Totem quest", done = learned("Healing Stream Totem"),
     hint = "Your trainer starts it. A long trip: do it bit by bit and finish by level 26, for the totem that gives mana back." },
   { level = 20, text = "Ghost Wolf and Totemic Recall", hint = "The wolf runs faster. Moving on? Totemic Recall takes your totems back and returns a quarter of their mana." },
-  { level = 30, text = "Air Totem quest", hint = "Your trainer starts it, and it is short. Carry an Ankh from now on: with it you can stand up again after you die." },
+  { level = 30, text = "Air Totem quest", hint = function(s)
+      return "Your trainer starts it, and it is short." .. (mayComeBack(s) and " Carry an Ankh from now on: with it you can stand up again after you die." or "")
+    end },
   { level = 40, text = "Mail armor", hint = "Mail protects better than leather. You cannot wear it yet? Ask your trainer." },
   { level = 50, text = "Class quest for the Sunken Temple",
     hint = "It starts with Bath'rah in the Alterac Mountains. Horde: a trainer in a capital city sends you. Do it when you go to that dungeon anyway." },
@@ -334,7 +338,7 @@ local function GROUP(s)
 end
 
 ns.RegisterProfile({
-  class = "SHAMAN", spec = "Enhancement", default = true, role = "damage",
+  class = "SHAMAN", spec = "Enhancement", closeUp = true, default = true, role = "damage",
   group = GROUP,
   freeDamage = "your melee swings",
   -- no guide gives numbers for leveling

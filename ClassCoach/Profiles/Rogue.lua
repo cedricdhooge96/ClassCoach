@@ -38,11 +38,8 @@ local function dagger(s) return s.mainHand == "dagger" end
 local function noDagger(s) return s.mainHand ~= nil and not dagger(s) or s.offHandType ~= nil and s.offHandType ~= "dagger" end
 local function mutilates(s) return s:known("Mutilate") and not noDagger(s) end
 
--- Icy Veins and Timesaver: these do not bleed. Skeletons and ghosts neither, but "Undead" is too wide:
--- for those the game's own "immune" answer has to do.
-local BLOODLESS = { Elemental = true, Mechanical = true }
 local function bleeds(s)
-  return not (s.target and BLOODLESS[s.target.kind]) and not s:immune("Garrote") and not s:immune("Rupture")
+  return not s:immune("Garrote") and not s:immune("Rupture")
 end
 
 -- Shank gives energy, and what goes over the maximum is lost. While the number is hidden: there is room
@@ -71,7 +68,7 @@ local function opens(points) return function(s) return points + (rank(s, "Initia
 local SPELLS = {
   ["Stealth"]    = { isForm = "stealth" },
   ["Cheap Shot"] = { stealth = true, melee = true, harm = true, builds = opens(2) },
-  ["Garrote"]    = { stealth = true, melee = true, harm = true, builds = opens(1), debuff = function(s) return 18 + 9 * rank(s, "Blood Splatter") end },
+  ["Garrote"]    = { stealth = true, melee = true, bleed = true, harm = true, builds = opens(1), debuff = function(s) return 18 + 9 * rank(s, "Blood Splatter") end },
   ["Ambush"]     = { stealth = true, melee = true, harm = true, builds = opens(1) },
   ["Sap"]        = { stealth = true, harm = true },
   ["Sinister Strike"] = { core = true, melee = true, harm = true, builds = 1 },
@@ -418,7 +415,7 @@ end
 local function never() return false end
 
 ns.RegisterProfile({
-  class = "ROGUE", spec = "Combat", default = true, role = "damage", power = "energy", freeDamage = "your melee swings",
+  class = "ROGUE", spec = "Combat", closeUp = true, default = true, role = "damage", power = "energy", freeDamage = "your melee swings",
   sources = sources("combat", "2026-11-30", "2026-12-09", "2026-12-09", "2026-12-18"),
   spells = Kit.spells(SPELLS),
   opener = join({ sneak(never) }, fromHiding(never), { WALK_UP }),
@@ -470,7 +467,7 @@ local function mutilateBleed(s) return mutilates(s) and lives(s, 18) end
 local function enough(s) return mutilates(s) and s:comboPoints() >= (coldBloodSoon(s) and 4 or 3) end
 
 ns.RegisterProfile({
-  class = "ROGUE", spec = "Assassination", role = "damage", power = "energy", freeDamage = "your melee swings",
+  class = "ROGUE", spec = "Assassination", closeUp = true, role = "damage", power = "energy", freeDamage = "your melee swings",
   sources = sources("assassination", "2026-11-30", "2026-12-08", "2026-12-09", "2026-12-18"),
   spells = Kit.spells(SPELLS, { ["Mutilate"] = { core = true, melee = true, harm = true, builds = 2 } }),
   opener = join({ sneak(mutilateBleed) }, fromHiding(mutilateBleed), { { spell = "Mutilate", why = "Walk up to it and start with both daggers." }, WALK_UP }),
@@ -526,12 +523,12 @@ ns.RegisterProfile({
 local SHADOWS = {
   ["Hemorrhage"] = { core = true, melee = true, harm = true, builds = 1, mark = 15 },
   -- Not `stealth`: Ghostly Strike lets it work without
-  ["Garrote"]    = { melee = true, harm = true, builds = opens(1), debuff = SPELLS["Garrote"].debuff },
+  ["Garrote"]    = { melee = true, bleed = true, harm = true, builds = opens(1), debuff = SPELLS["Garrote"].debuff },
   -- Boot Knife: 20% a rank for two points, so sure at its fifth
   ["Shank"]      = { melee = true, harm = true, cdTime = SPELLS["Shank"].cdTime, builds = function(s) return rank(s, "Boot Knife") >= 5 and 2 or 0 end },
   ["Ghostly Strike"] = { melee = true, harm = true, builds = 1 },
   ["Premeditation"] = { builds = 2, offGcd = true },
-  ["Rupture"]    = { melee = true, harm = true, spends = true, debuff = function(s, points) return 6 + 2 * points + 6 * rank(s, "Blood Splatter") end },
+  ["Rupture"]    = { melee = true, bleed = true, harm = true, spends = true, debuff = function(s, points) return 6 + 2 * points + 6 * rank(s, "Blood Splatter") end },
   ["Death Mark"] = { harm = true, spends = true, mark = 6 },
   ["Preparation"] = { self = true },
 }
@@ -548,7 +545,7 @@ local DEATH_MARK_WHY = "It saves up part of your damage for 6 seconds, then deal
 local RUPTURE_WHY = "It bleeds for a long time: armor does not help against that."
 
 ns.RegisterProfile({
-  class = "ROGUE", spec = "Subtlety", role = "damage", power = "energy", freeDamage = "your melee swings",
+  class = "ROGUE", spec = "Subtlety", closeUp = true, role = "damage", power = "energy", freeDamage = "your melee swings",
   sources = sources("subtlety", "2026-11-04", "2026-11-04", "2026-11-04", "2026-12-04"),
   spells = Kit.spells(SPELLS, SHADOWS),
   opener = join({ sneak(always) }, fromHiding(always), { { spell = "Hemorrhage", why = "Walk up to it and start with this." }, WALK_UP }),

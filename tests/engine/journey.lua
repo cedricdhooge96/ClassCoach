@@ -77,15 +77,19 @@ local function top(putAway, o)
   return E.journey(o.profile or BARE, s, { data = data, professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks, class = "WARRIOR", faction = "Horde", goal = "gear", putAway = putAway })
 end
 local off, order = {}, {}
+local poor = { twoSets = false, fastRiding = false }
 for i = 1, #data.at60 do
-  local l = top(off).lines[1]
+  local l = top(off, poor).lines[1]
   order[i] = l.text
-  check("at 60, " .. l.text .. ": in two short lines", l.kind == "where" and #l.why <= 85 and #top(off).away == i - 1, #l.why)
+  check("at 60, " .. l.text .. ": in two short lines", l.kind == "where" and #l.why <= 85 and #top(off, poor).away == i - 1, #l.why)
   off[l.key] = true
 end
 check("at 60: each one you put away gives its place to the next", order[1] == "At 60: the quests of Mount Hyjal" and order[2] == "At 60: the Drakefire Amulet"
-  and order[4] == "At 60: the raid Barrow Deeps", table.concat(order, " | "))
+  and order[3] == "At 60: a second set of talents" and order[5] == "At 60: save for the fast mount" and order[6] == "At 60: the raid Barrow Deeps", table.concat(order, " | "))
 check("...until nothing is left", top(off).lines[1].kind ~= "where" and #top(off).away == 4)
+check("the mount and the talents: gone when you have them, or when the game does not say", #top({ ["at 60 hyjal"] = true, ["at 60 amulet"] = true }, { twoSets = true }).away == 2
+  and top({ ["at 60 hyjal"] = true, ["at 60 amulet"] = true }, { twoSets = true }).lines[1].text == "At 60: dungeons, for better gear")
+check("the amulet says where your side starts", top({ ["at 60 hyjal"] = true }).lines[1].hint:find("Goretooth", 1, true) ~= nil)
 off["at 60 amulet"] = nil
 check("the amulet is done when you carry it", top(off).lines[1].text == "At 60: the Drakefire Amulet"
   and top(off, { hasItem = function(name) return name == "Drakefire Amulet" end }).lines[1].kind ~= "where")
@@ -388,3 +392,25 @@ ns.Journey.render({ title = "Level 15", lines = {} })
 check("no lines at all: no error", f.allSet.shown and not f.rows[1].shown and f.title.text == "Level 15")
 
 check("no errors logged", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
+
+-- What stands in the way, and the first steps
+check("quest markers off: said early, with the way to them", line(journey({ level = 8, questMarkers = false }), "Quest markers are off") ~= nil
+  and line(journey({ level = 8, questMarkers = false }), "Quest markers").hint:find("Options", 1, true) ~= nil)
+check("...not when they are on, unknown, or later", not line(journey({ level = 8, questMarkers = true }), "Quest markers") and not line(journey({ level = 8 }), "Quest markers")
+  and not line(journey({ level = 21, questMarkers = false }), "Quest markers"))
+for race in pairs(data.startZones) do
+  local l = line(journey({ level = 5, race = race, emptyBagSlots = 4 }), "bag slots are empty")
+  check(race .. ": the free bag of the first zone", l and l.hint:find(data.bagQuests[race], 1, true) ~= nil and l.hint:find(data.startZones[race], 1, true) ~= nil, l and l.hint)
+end
+check("later: the auction house", line(journey({ level = 12, race = "Human", emptyBagSlots = 4 }), "bag slots are empty").hint:find("auction house", 1, true) ~= nil)
+check("the first dungeon group, until you have been in one", line(journey({ level = 13 }), "Your first dungeon group") ~= nil and not line(journey({ level = 15 }), "Your first dungeon group")
+  and not line(journey({ level = 13, dungeons = { damage = 1 } }), "Your first dungeon group"))
+local function highFriend(level, place)
+  local s = E.newState({ level = 20, spells = {}, keys = {}, buffs = {}, check = {}, journey = {}, inGroup = true, place = place or "party", group = { classes = {}, top = level } })
+  return line(E.journey({ role = "damage", interrupts = {}, spells = {}, checklist = {}, trainer = {}, milestones = {}, talents = {} }, s, { data = data, class = "MAGE", faction = "Alliance", goal = "gear" }), "Enemies here can give no XP") ~= nil
+end
+check("a friend 13 levels above you in a dungeon: no XP", highFriend(33) and not highFriend(32) and not highFriend(33, "none") and not highFriend(nil))
+check("Upper Blackrock Spire stands beside the others of its step", not where({ level = 58 }).hint:find("Upper Blackrock", 1, true)
+  and where({ level = 59 }).hint:find("With a group: Scholomance[^.]*Shaper's Terrace[^.]*Stratholme[^.]*Upper Blackrock Spire") ~= nil, where({ level = 59 }).hint)
+local function card(closeUp, stops) return table.concat(E.groupCard({ role = "damage", closeUp = closeUp, interrupts = stops or {} }, E.newState({ level = 20, spells = {} }), data.jobs).lines, " ") end
+check("behind the enemy: only for who stands next to it", card(true):find("Stand behind", 1, true) ~= nil and not card():find("Stand behind", 1, true))

@@ -280,14 +280,14 @@ local MILESTONES = {
       "Diplomatic Incident, Danitha Morr in Bandarion Keep: Wolfsbane. It needs three dungeons.") },
   { level = 34, text = "Divine Shield", icon = ICON .. "Spell_Holy_DivineIntervention", hint = "Nothing can hurt you for 10 seconds, every 5 minutes: heal up or run." },
   { level = 40, text = "Free mount from a class quest", icon = ICON .. "Spell_Nature_Swiftness",
-    hint = side("The Tome of Nobility, Duthorian Rall in Stormwind Cathedral: Summon Warhorse and riding.",
-      "Starts in Undercity, then Danitha Morr in Bandarion Keep: Summon Warhorse and riding.") },
+    hint = side("The Tome of Nobility, Duthorian Rall in Stormwind Cathedral: Summon Warhorse and riding. No riding skill after it? See Lord Grayson Shadowbreaker there.",
+      "Starts in Undercity, then Danitha Morr in Bandarion Keep: Summon Warhorse and riding. No riding skill after it? Talk to Danitha Morr again.") },
   { level = 40, text = "Plate armor", icon = ICON .. "INV_Shield_05",
     hint = "Learn to wear plate at a trainer. It protects better than mail." },
   { level = 50, text = "Class quest dungeon", icon = ICON .. "INV_Misc_Book_11",
     hint = side("Starts in Stormwind Cathedral, then Western Plaguelands and Sunken Temple. The reward waits in Western Plaguelands.", "The Knight of Mourning in Tirisfal Glades. It ends in Blackmaw Hold, for level 58.") },
   { level = 60, text = "Epic mount quests", icon = ICON .. "Ability_Mount_Charger",
-    hint = side("Lord Grayson Shadowbreaker in Stormwind. It costs 350 gold and more: save up.", "Danitha Morr in Bandarion Keep. It costs 350 gold and more: save up.") },
+    hint = side("Lord Grayson Shadowbreaker in Stormwind. It costs 350 gold and more, and gives the riding skill too.", "Danitha Morr in Bandarion Keep. It costs 350 gold and more, and gives the riding skill too.") },
 }
 local function milestones(more)
   local out = join(MILESTONES, more)
@@ -374,7 +374,7 @@ do
   local MARK_WHY = "A hard enemy: this Seal first, then Judgement. It then takes more Holy damage."
 
   ns.RegisterProfile({
-    class = "PALADIN", spec = "Retribution", default = true, role = "damage",
+    class = "PALADIN", spec = "Retribution", closeUp = true, default = true, role = "damage",
     group = GROUP,
     freeDamage = "your melee swings", mana = { low = 25, medium = 50 }, restHint = restHint,
     sources = join({

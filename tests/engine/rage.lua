@@ -171,3 +171,11 @@ leave()
 target(nil); look(ns)
 check("the plan for the next pull has no Taunt in the fight", not chain(ns):find("Taunt.*Taunt"), chain(ns))
 check("no errors logged", T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
+
+-- Rend on what has no blood
+ns, id = login("Arms")
+M.P.power[1] = 30
+target(enemy({ kind = "Mechanical" })); look(ns)
+check("a Mechanical does not bleed: Rend is not asked for", s():immune("Rend") and not chain(ns):find("Rend", 1, true), chain(ns))
+target(enemy({ kind = "Humanoid" })); look(ns)
+check("...a Humanoid does", not s():immune("Rend"))

@@ -181,6 +181,9 @@ crafts[1].skill = 160
 check("done ones are gone, for the whole account", table.concat(easy(30, "MAGE", crafts, { [61994] = true, [62028] = true }), " "):find("^Raise Tailoring to 225 %(you have 160%)") ~= nil)
 check("Alchemy done by somebody else is not Tailoring", easy(30, "MAGE", crafts, { [62013] = true })[1]:find("Tailoring to 225", 1, true) ~= nil)
 check("too low for it: later", easy(8, "MAGE", {}, nil, 20)[1] == "Reach level 25 with this character.")
+local function weekly(level, done) local n = 0; for _, l in ipairs(easy(level, "MAGE", {}, done, 20)) do if l:find("Wizzik", 1, true) then n = n + 1 end end return n end
+check("the weekly PvP quests: one line for the three points, until all are done", weekly(60) == 1 and weekly(60, { [63340] = true }) == 1
+  and weekly(60, { [63340] = true, [63341] = true, [63342] = true }) == 0)
 local ask = GetAchievementInfo
 GetAchievementInfo = function() return M.SECRET, M.SECRET, M.SECRET, M.SECRET end
 check("a client that does not say which are done: no list", #easy(30, "MAGE", crafts) == 0)

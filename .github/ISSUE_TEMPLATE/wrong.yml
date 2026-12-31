@@ -1,0 +1,26 @@
+name: The coach said something wrong
+description: Wrong advice, an error, or something that does not look right
+labels: [bug]
+body:
+  - type: textarea
+    id: said
+    attributes:
+      label: What did the coach say or show?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: who
+    attributes:
+      label: Your class, spec and level
+  - type: textarea
+    id: report
+    attributes:
+      label: The report
+      description: Type /coach debug in the game, copy the text and paste it here. It holds no player names.
+      render: text

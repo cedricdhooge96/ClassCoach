@@ -24,6 +24,8 @@ M.P.target.threat = 3; M.advance(0.5); f = tick(ns); M.advance(1); f = tick(ns)
 check("a moment of it is no news", says() ~= LINE, says())
 run(1.5)
 check("after two seconds: stop, and walk to the tank", says() == LINE, says())
+local function warnings() local n = 0; for _, id in ipairs(M.sounds) do if id == 12867 then n = n + 1 end end return n end
+check("...with one sound of its own, not one a second", warnings() == 1, warnings())
 M.P.party[1].dead = true; run(3)
 check("the tank is dead: nobody to walk to", says() ~= LINE, says())
 M.P.party[1].dead = nil; run(3)

@@ -24,7 +24,7 @@ local MARKS = 5          -- the next talent and four after it
 local LAYER, LAYER_LEVEL = "DIALOG", 20   -- where the marks are drawn (see create)
 local VEILS = 80         -- talents dimmed at most
 local ROWS = 5           -- points listed on the card
-local CARD_W, ROW_H = 216, 34
+local CARD_W, ROW_H = 240, 34   -- wide enough for "Improved Shadow Word: Pain", and still beside the window on a wide screen
 
 local function window()
   local spells = _G.PlayerSpellsFrame
@@ -101,16 +101,16 @@ local function row(card, i)
   r:SetPoint("TOPLEFT", card.rowsTop, "BOTTOMLEFT", 0, -(i - 1) * ROW_H)
   r:EnableMouse(false)
   r.icon = r:CreateTexture(nil, "ARTWORK")
-  r.icon:SetSize(22, 22)
+  r.icon:SetSize(20, 20)
   r.icon:SetPoint("TOPLEFT", 0, -2)
   r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   r.name = S.text(r, 12, C.ink)
-  r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 9, 1)
-  r.name:SetWidth(CARD_W - 28 - 31)
+  r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 6, 1)
+  r.name:SetWidth(CARD_W - 28 - 26)
   r.name:SetWordWrap(false)
   r.detail = S.text(r, 10, C.muted)
   r.detail:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
-  r.detail:SetWidth(CARD_W - 28 - 31)
+  r.detail:SetWidth(CARD_W - 28 - 26)
   r.detail:SetWordWrap(false)
   return r
 end
@@ -263,7 +263,8 @@ local function fillCard(card, state, db, level)
     if e then
       r.icon:SetTexture(e.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
       r.icon:SetDesaturated(not e.known)
-      r.name:SetText(e.name)
+      -- the one word that makes a name too long for the card
+      r.name:SetText(#e.name > 26 and e.name:gsub("Specialization$", "Spec.") or e.name)
       r.detail:SetText(ns.Engine.describeTalentRow(e))
       local c = e.due and C.accent or C.muted
       r.detail:SetTextColor(c[1], c[2], c[3])

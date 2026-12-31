@@ -126,11 +126,13 @@ The coach picks your profile from your talents. You can pick one yourself: `/coa
 
 **Does it work in other languages?** The words are English. A spell is found by its number, then by its English name. In another language a spell can be missing from the advice.
 
+**Can I play with a controller?** The advice works, but the coach does not know the game's gamepad bars yet: it shows no keys and no light on them.
+
 ## Something is wrong
 
 ClassCoach is tested outside the game, for every class and level, so a mistake in the real game is possible. Please tell us.
 
-Type `/coach debug`. A window opens with a report and an address: github.com/cedricdhooge96/ClassCoach/issues. Copy the report and paste it there. No player names are in it.
+Type `/coach debug`. A window opens with a report and an address: github.com/cedricdhooge96/ClassCoach/issues. Choose "The coach said something wrong" there, and paste the report. No player names are in it.
 
 If a mistake is hard to find, you can record a **debug trace**. It is off until you switch it on: `/coach`, page *Report a mistake*.
 

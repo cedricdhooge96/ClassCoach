@@ -481,6 +481,8 @@ local MILESTONES = {
   { level = 30, text = "Felhunter quest", icon = "Interface\\Icons\\Spell_Shadow_SummonFelHunter",
     hint = "Gakin, Gan'rul or Carendin sends you to Strahad Farsan in Ratchet. This demon can stop enemies that cast.",
     done = function(s) return s:known("Summon Felhunter") end },
+  { level = 60, text = "Epic mount quest", icon = "Interface\\Icons\\Ability_Mount_Dreadsteed",
+    hint = "Mor'zul Bloodbringer in the Burning Steppes starts it. It costs hundreds of gold and needs a group in Dire Maul, and it gives the riding skill too." },
   { level = 40, text = "Felsteed quest", icon = "Interface\\Icons\\Spell_Nature_Swiftness",
     hint = "Strahad Farsan in Ratchet gives you a free mount. No riding skill after it? See Zevrost (Orgrimmar) or Ursula Deline (Stormwind)." },
   { level = 50, text = "Sunken Temple class quest", hint = "Impsy in Felwood starts it: three strong rewards, and you get all of them." },

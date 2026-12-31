@@ -69,6 +69,25 @@ for _, spec in ipairs(specs) do
     if C.noHearth() then say("no Hearthstone on a bar (" .. where .. ")") end
   end
 end
+-- What lies over the game's own windows: a tooltip of each kind, the talent window and the spellbook
+local function tooltip(what, f)
+  try("tooltip of " .. what, function()
+    f:GetScript("OnEnter")(f)
+    if not GameTooltip:IsShown() or GameTooltip:GetHeight() < 10 then say("no tooltip on " .. what) end
+    if GameTooltip:GetTop() > UIParent:GetTop() + 1 or GameTooltip:GetBottom() < -1 or GameTooltip:GetWidth() > 420 then say("the tooltip of " .. what .. " does not fit") end
+    GameTooltip:Hide()
+  end)
+end
+tooltip("the list", ns.Journey.frame.more)
+for i, r in ipairs(ns.Journey.frame.rows) do if i <= 3 and r:IsShown() and r:GetScript("OnEnter") then tooltip("line " .. i, r) end end
+try("the talent window", function()
+  PlayerSpellsUtil.OpenToClassTalentsTab()
+  C.refreshTalents(); C.refreshNow()
+  ns.Talents.update(C.talentState, ClassCoachDB, level)
+end)
+try("the spellbook", function() PlayerSpellsUtil.OpenToSpellBookTab(); C.refreshNow() end)
+HideUIPanel(PlayerSpellsFrame)
+
 for _, line in ipairs(ClassCoachDB.log or {}) do say("LOGGED " .. tostring(line)) end
 
 -- drawn, because the simulator keeps what is printed inside its chat window

@@ -1,5 +1,35 @@
 # ClassCoach: what is new
 
+## 1.8.0
+
+**For your first levels**
+
+- **A free bag:** the journey list names the quest in your first zone that gives one.
+- **Quest markers off?** The list says where to switch them on, so your map shows where your quests are.
+- **Your first dungeon group**, at level 13: how to find one. At level 11: where to learn more kinds of weapon.
+- In a dungeon with a friend far above you, the list warns that the enemies can give no XP.
+
+**In a fight**
+
+- **"It attacks you" has a sound of its own.** It plays once, and follows the setting for the cue.
+- **Bleeds** (Rend, Rake, Rip) are left out on Elementals and Mechanicals.
+- The orange line under the ring now names its spell: "First Frost Armor." It no longer repeats what the ring says.
+
+**At level 60**
+
+- New on the list: the fast mount, and a second set of talents if you have none. The Drakefire Amulet now says who starts it and which dungeons it uses.
+- The weekly dungeon quest comes from Pix Xizzix in Booty Bay. The coach named the wrong place.
+- Upper Blackrock Spire is in the list of dungeons, and the page Legacy points knows the weekly PvP quests and the raid Barrow Deeps.
+- Warlocks read where their epic mount starts. Paladins read whom to ask when the riding skill is missing.
+
+**The build card** beside your talent window is a little wider, so long names fit. It no longer promises points after level 60.
+
+**Hardcore** opens on 4 February. There the coach no longer tells you to walk back to your body, or to buy an Ankh.
+
+**In other languages** water and potions are recognised (you could read "Out of water" with full bags), and so is the kind of enemy, for example undead.
+
+**Ready for patch 1.60.2:** the addon stays on.
+
 ## 1.7.0
 
 **A new look, on every screen.** ClassCoach now wears the game's own art: framed boards, real buttons, clear headings, and more room between the lines.

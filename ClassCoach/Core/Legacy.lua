@@ -124,6 +124,8 @@ function Engine.legacyChallenges(data, who, have, most)
       for class, list in pairs(data.classes) do
         if class ~= who.class and done[list[1]] == false then open(c, c.text) break end
       end
+    elseif c.any then
+      for _, id in ipairs(c.any) do if done[id] == false then open(c, c.text) break end end
     elseif done[c.id] == false then
       open(c, c.text)
     end

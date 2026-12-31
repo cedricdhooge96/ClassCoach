@@ -89,6 +89,8 @@ function API.classToken()
   return plain(token)
 end
 
+-- A realm where death is final. nil when the game won't say.
+function API.hardcore() return plain(try(C_GameRules.IsHardcoreActive)) end
 function API.level() return plain(try(UnitLevel, "player")) or 1 end
 
 function API.usesMana()
@@ -195,7 +197,7 @@ local NEEDS = {
   "GetBindingKey", "GetBindingAction", "SetBinding", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
   "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
   "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsFeignDeath", "UnitIsGhost", "C_DeathInfo.GetSelfResurrectOptions", "UnitOnTaxi", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
-  "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata", "C_AddOns.IsAddOnLoaded", "C_CVar.GetCVar",
+  "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata", "C_AddOns.IsAddOnLoaded", "C_CVar.GetCVar", "C_GameRules.IsHardcoreActive",
   "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetManaRegen", "GetComboPoints", "IsStealthed", "GetNumShapeshiftForms", "GetShapeshiftFormInfo",
   "UnitThreatSituation", "UnitGroupRolesAssigned", "UnitIsConnected", "UnitIsVisible", "C_PetInfo.GetPetHappiness", "C_SpellActivationOverlay.IsSpellOverlayed",
   "C_ActionBar.GetActionBarPage", "C_ActionBar.SetActionBarPage", "C_ActionBar.HasOverrideActionBar", "C_ActionBar.HasVehicleActionBar",
@@ -273,6 +275,10 @@ function API.healthPct()
   return cur / max * 100
 end
 
+-- The kinds of enemy by the game's own number (client table CreatureType, build 1.60.1.71619). The name comes in the
+-- client's language: a German Paladin was never told to use Exorcism on an "Untoter".
+local KINDS = { "Beast", "Dragonkin", "Demon", "Elemental", "Giant", "Undead", "Humanoid", "Critter", "Mechanical", "Not specified", "Totem" }
+
 function API.target()
   local t = { exists = plain(try(UnitExists, "target")) == true }
   if not t.exists then return t end
@@ -285,8 +291,8 @@ function API.target()
   t.level = plain(try(UnitLevel, "target"))
   local class = plain(try(UnitClassification, "target"))
   t.elite = class == "elite" or class == "rareelite" or class == "worldboss"
-  -- "Undead", "Demon", "Beast"... (the client's language); nil when hidden
-  t.kind = plain(try(UnitCreatureType, "target"))
+  local kind, id = try(UnitCreatureType, "target")
+  t.kind = KINDS[plain(id) or 0] or plain(kind)   -- nil when hidden
   return t
 end
 
@@ -328,7 +334,7 @@ function API.person(unit, look)
   return who
 end
 -- Which classes the others in your group are and whether one of them is a living tank; the game tells both
--- in a fight too: { classes = { WARRIOR = true }, tank = true / false / nil, whole = nobody is missing }. In a
+-- in a fight too: { classes = { WARRIOR = true }, tank = true / false / nil, whole = nobody is missing, top = the highest level }. In a
 -- raid only your own part of it can be read.
 function API.groupKinds()
   local out = { classes = {} }
@@ -340,6 +346,7 @@ function API.groupKinds()
       local _, class = try(UnitClass, unit)
       class = plain(class)
       if type(class) == "string" then out.classes[class] = true else out.whole = false end
+      out.top = math.max(out.top or 0, plain(try(UnitLevel, unit)) or 0)
       local role = ROLE[plain(try(UnitGroupRolesAssigned, unit)) or ""]
       if role == "tank" then out.tank = out.tank or plain(try(UnitIsDeadOrGhost, unit)) ~= true elseif not role and not out.tank then out.tank = nil end
     end
@@ -497,6 +504,15 @@ function API.riding()
     if known == nil then unknown = true end
   end
   if not unknown then return false end
+end
+
+-- The faster mount. Named apart from API.riding: at 60 it is the largest thing left to buy.
+function API.fastRiding() return plain(try(C_SpellBook.IsSpellKnown, 33391)) end
+
+-- Do the map and the enemies show where your quests are? The "Classic" look of the options leaves it off.
+function API.questMarkers()
+  local on = plain(try(C_CVar.GetCVar, "questPOI"))
+  if on == "0" then return false elseif on == "1" then return true end
 end
 
 function API.spellName(id)
@@ -1041,10 +1057,11 @@ end
 -- { drinks = { [name] = true }, foods = ... }). An item still unknown counts in
 -- both totals (so "out of water" is never claimed wrongly) but is never called
 -- the best of either: cooked food whose use the game did not name was once
--- offered as "your water" (Blood Sausage, in game). Potions
--- are told apart by name ("Healing Potion", "Mana Potion"), so on other
--- languages they are not found. Alchemy's "Discolored" healing potions are
--- left out: they heal at a price.
+-- offered as "your water" (Blood Sausage, in game). In another language the
+-- client's own names of these spells are asked (WORD_OF): up to 1.7 all water
+-- counted as food there, and the list said "Out of water" to who had plenty.
+-- Alchemy's "Discolored" healing potions are left out: they heal at a price.
+local WORD_OF = { drink = 430, food = 433, healing = 439, mana = 437 }
 local HEARTHSTONE, THISTLE_TEA = 6948, 7676
 local DRINK_USE = { Drink = true }
 local FOOD_USE = { Food = true }
@@ -1055,6 +1072,8 @@ function API.supplies(playerLevel, known)
   -- unnamed: items the game could not describe yet, as happens after a cold start of the client
   local out = { food = 0, drink = 0, best = {}, kindOf = {}, weapons = {}, unnamed = 0 }
   local any = false
+  local word = {}   -- asked at every reading: just after a login a name can still be missing
+  for what, id in pairs(WORD_OF) do word[what] = API.spellName(id) end
   local function consider(kind, id, name, level)
     out.kindOf[id] = out.kindOf[id] or kind
     local best = out.best[kind]
@@ -1081,12 +1100,12 @@ function API.supplies(playerLevel, known)
         elseif classID == 0 and subID == 5 then
           local use = plain(try(C_Item.GetItemSpell, id))
           local isDrink, isFood
-          if DRINK_USE[use] then isDrink = true
-          elseif FOOD_USE[use] then isFood = true
-          elseif BOTH_USE[use] then isDrink, isFood = true, true
+          if use ~= nil and (DRINK_USE[use] or use == word.drink) then isDrink = true
+          elseif use ~= nil and (FOOD_USE[use] or use == word.food) then isFood = true
+          elseif use ~= nil and BOTH_USE[use] then isDrink, isFood = true, true
           elseif name and known.drinks and known.drinks[name] then isDrink = true
           elseif name and known.foods and known.foods[name] then isFood = true
-          elseif type(use) == "string" then isFood = true   -- a use with another name ("Well Fed"): food
+          elseif type(use) == "string" and word.drink == "Drink" then isFood = true   -- a use with another name ("Well Fed"): food. Only sure where water is called by a name we know
           end
           local sure = isDrink or isFood
           if isFood or not sure then out.food = out.food + count end
@@ -1096,9 +1115,10 @@ function API.supplies(playerLevel, known)
         elseif classID == 0 and subID == 7 then
           if usable then consider("bandage", id, name, minLevel) end
         elseif classID == 0 and subID == 1 and type(name) == "string" then
-          if usable and name:find("Healing Potion", 1, true) and not name:find("Discolored", 1, true) then
+          local use = plain(try(C_Item.GetItemSpell, id))
+          if usable and not name:find("Discolored", 1, true) and (name:find("Healing Potion", 1, true) or use ~= nil and use == word.healing) then
             consider("healingpotion", id, name, minLevel)
-          elseif usable and name:find("Mana Potion", 1, true) then
+          elseif usable and (name:find("Mana Potion", 1, true) or use ~= nil and use == word.mana) then
             consider("manapotion", id, name, minLevel)
           end
         elseif type(name) == "string" and name:find("Healthstone$") then
@@ -1149,6 +1169,7 @@ local WORDS = {
   editMode = { "HUD_EDIT_MODE_MENU", "Edit Mode" }, icons = { "HUD_EDIT_MODE_SETTING_ACTION_BAR_NUM_ICONS", "# of Icons" },
   visible = { "HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING", "Bar Visible" },
   keybindings = { "SETTINGS_KEYBINDINGS_LABEL", "Keybindings" }, quickKeys = { "SETTINGS_QUICK_KEYBIND_BUTTON", "Quick Keybind Mode" },
+  preset = { "PRESET_LABEL", "Preset" }, questMarkers = { "OPTIONS_MENU_QUEST_POIS_TEXT", "the box about quests on the map" },
   always = { "HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_ALWAYS", "Always Visible" },
 }
 function API.word(name)
@@ -1700,7 +1721,8 @@ function API.barButton(slot)
   return button
 end
 
--- A short sound for the coach's cue.
+-- A short sound for the coach's cue. The warning is another sound: "it attacks you" is no new key to press.
+function API.warn() pcall(PlaySound, type(SOUNDKIT) == "table" and SOUNDKIT.ALARM_CLOCK_WARNING_2 or 12867, "Master") end
 function API.click() pcall(PlaySound, type(SOUNDKIT) == "table" and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856, "Master") end
 
 ---------------------------------------------------------------------------

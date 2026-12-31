@@ -203,16 +203,21 @@ local CHALLENGES = {
   { craft = 300, tier = 3, from = 35 },
   { reach = 60, tier = 3, from = 46 },
   { other = true, from = 25, text = "Bring a character of another class to level 25. A second one of the same class gives nothing." },
+  -- Only week 4 is described by two sources; nobody describes week 10.
+  { any = { 63340, 63341, 63342 }, from = 60, text = "Wizzik Dustfizz in Gadgetzan has PvP quests: weeks 4, 7 and 10 give a point each. Week 4 is three matches of Arathi Basin." },
   { id = 62033, from = 55, text = "The dungeons of Master Spelunker, from Razorfen Downs to Stratholme. Your Legacy window (Y) lists them." },
   { id = 62382, from = 40, text = "Explore the whole world. Easier with a fast mount." },
+  { id = 62035, from = 60, text = "The raid Barrow Deeps: defeat its bosses." },
   { id = 62042, from = 60, text = "Rank 7 in PvP." },
-}
+}   -- left out: the higher PvP ranks, the reputations and the later raids. The page shows three, and those are months of work.
 
 -- Every achievement to ask the game about.
 local ids = {}
 for _, first in pairs(CRAFTS) do for i = 0, 2 do ids[#ids + 1] = first + i end end
 for _, list in pairs(CLASSES) do for _, id in ipairs(list) do ids[#ids + 1] = id end end
-for _, c in ipairs(CHALLENGES) do if c.id then ids[#ids + 1] = c.id end end
+for _, c in ipairs(CHALLENGES) do
+  for _, id in ipairs(c.any or { c.id }) do ids[#ids + 1] = id end
+end
 
 ns.LegacyData = {
   trees = { professions = 1187, adventure = 1188, resourcefulness = 1189 },   -- the game's Constants.LegacyConsts
@@ -222,7 +227,7 @@ ns.LegacyData = {
   crafts = CRAFTS, classes = CLASSES, challenges = CHALLENGES, achievements = ids,
   topSkill = 300, fadeAt = FADE, fades = { "rested", "talented" },
   icon = "Interface\\Icons\\INV_Misc_Note_02",
-  earn = "Every point is one challenge, once for your whole account: level 25, 45 and 60 with each class, a crafting profession at 150, 225 and 300, sets of dungeons, PvP ranks and raids.",
+  earn = "Every point is one challenge, once for your whole account: level 25, 45 and 60 with each class, a crafting profession at 150, 225 and 300, sets of dungeons, PvP ranks, three weekly PvP quests and raids.",
   sources = {
     { site = "Blizzard and the game's own data", for_ = "numbers and rules", read = "2026-12-30", updated = "2026-12-22" },
     { site = "Method", for_ = "what to take, written in the beta", read = "2026-12-30", updated = "2026-10-09" },

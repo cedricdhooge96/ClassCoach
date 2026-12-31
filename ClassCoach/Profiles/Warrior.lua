@@ -37,7 +37,7 @@ local SPELLS = {
   -- that talent is not seen, and the game says "not usable" of the old ones in Defensive Stance.
   ["Charge"]           = { form = "battle", harm = true, offGcd = true, ids = { 100, 6178, 11578, 1240287, 1240288, 1240289 } },
   -- 9 to 21 seconds by rank: the client's text says it, this is for when it cannot be read
-  ["Rend"]             = { form = BATTLE_DEFENSIVE, melee = true, harm = true, debuff = 15, worth = 0.6, core = true },
+  ["Rend"]             = { form = BATTLE_DEFENSIVE, melee = true, bleed = true, harm = true, debuff = 15, worth = 0.6, core = true },
   -- 10 to 30 seconds by rank
   ["Thunder Clap"]     = { form = BATTLE_DEFENSIVE, harm = true,
     mark = function(s) return 10 + 4 * math.max(0, math.floor((s.level - 8) / 10)) end },
@@ -322,7 +322,7 @@ ns.RegisterProfile({
   spells = Kit.spells(SPELLS, {
     -- The first stance of a list is where the ring sends you: here the home of this spec.
     ["Charge"]          = { form = DEFENSIVE_BATTLE, harm = true, offGcd = true, ids = SPELLS["Charge"].ids },   -- with Vanguard
-    ["Rend"]            = { form = DEFENSIVE_BATTLE, melee = true, harm = true, debuff = 15, worth = 0.6, core = true },
+    ["Rend"]            = { form = DEFENSIVE_BATTLE, melee = true, bleed = true, harm = true, debuff = 15, worth = 0.6, core = true },
     ["Thunder Clap"]    = { form = DEFENSIVE_BATTLE, harm = true, mark = SPELLS["Thunder Clap"].mark },
     ["Shield Bash"]     = { form = DEFENSIVE_BATTLE, melee = true, harm = true, interrupt = shield, cd = "kick" },
     ["Shield Slam"]     = { melee = true, harm = true },
@@ -472,7 +472,7 @@ local function gives(s) return s:powerAtLeast(81) ~= true end   -- 15 rage more 
 local function big(s) return s.target ~= nil and (s.target.kind == "Giant" or s.target.kind == "Dragonkin") end
 
 ns.RegisterProfile({
-  class = "WARRIOR", spec = "Arms", power = "rage", freeDamage = "your melee swings",
+  class = "WARRIOR", spec = "Arms", closeUp = true, power = "rage", freeDamage = "your melee swings",
   sources = sources(
     source("Icy Veins", "leveling and talents", "2026-12-17", IV .. "arms-warrior-leveling"),
     source("Icy Veins", "level 60", "2026-12-17", IV .. "arms-warrior-melee-dps-pve-rotation-cooldowns-abilities"),
@@ -597,7 +597,7 @@ local function spaced(entry)
 end
 
 ns.RegisterProfile({
-  class = "WARRIOR", spec = "Fury", power = "rage", freeDamage = "your melee swings",
+  class = "WARRIOR", spec = "Fury", closeUp = true, power = "rage", freeDamage = "your melee swings",
   sources = sources(
     source("Icy Veins", "leveling and talents", "2026-11-16", IV .. "fury-warrior-leveling"),
     source("Icy Veins", "level 60", "2026-12-17", IV .. "fury-warrior-melee-dps-pve-rotation-cooldowns-abilities"),

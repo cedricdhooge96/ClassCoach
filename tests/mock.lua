@@ -321,6 +321,8 @@ function GetAchievementInfo(id)
   local done = P.legacy ~= nil and P.legacy.done ~= nil and P.legacy.done[id] == true
   return id, "Challenge " .. id, 0, done, nil, nil, nil, "", 0, 0, "Earn 1 Legacy Point.", false, done
 end
+C_GameRules = C_GameRules or {}
+C_GameRules.IsHardcoreActive = function() return P.hardcore == true end
 C_CVar = {
   SetCVar = function(name, value) M.cvars[name] = value end,
   GetCVar = function(name) return M.cvars[name] end,
@@ -479,7 +481,7 @@ C_Spell = {
     return { isActive = own, isOnGCD = M.gcdFlag }
   end,
 }
-M.names = {}
+M.names = { [430] = "Drink", [433] = "Food", [439] = "Healing Potion", [437] = "Restore Mana" }
 -- The frame of a nameplate carries its unit as `unitToken` (Blizzard_NamePlateBase.lua).
 C_NamePlate = { GetNamePlates = function()
   local list = {}
@@ -635,7 +637,7 @@ function PlaceAction(slot)
   if held then P.actions[slot] = held.spell or held end   -- a spell id, { macro = name } or { item = id }
 end
 function UnitClassification(u) if u == "target" and P.target then return P.target.elite and "elite" or "normal" end end
-function UnitCreatureType(u) if u == "target" and P.target then return identity(P.target, P.target.kind) end end
+function UnitCreatureType(u) if u == "target" and P.target then return identity(P.target, P.target.kind), identity(P.target, P.target.kindId) end end
 -- Forever's swing timer: nil without a target. In a fight the enemy stands in front of you, unless the test says otherwise.
 C_SwingTimer = { IsTargetWithinSwingRange = function()
   if not P.target then return nil end

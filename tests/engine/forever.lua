@@ -38,7 +38,9 @@ for line in toc:gmatch("[^\n]+") do
   end
 end
 check("no call to a function Forever lacks", #bad == 0, table.concat(bad, "; "))
-check("the TOC names Forever's interface only", toc:match("## Interface:%s*([^\n]+)") == "16001", toc:match("## Interface:%s*([^\n]+)"))
+local interfaces, others = toc:match("## Interface:%s*([^\r\n]+)"), {}
+for number in interfaces:gmatch("%d+") do if not number:find("^16%d%d%d$") then others[#others + 1] = number end end
+check("the TOC names Forever's interfaces only", interfaces:find("16001", 1, true) ~= nil and #others == 0, interfaces)
 -- Blizzard's own Forever TOCs (Gethe forever branch, e.g. Blizzard_Menu.toc) call Forever's game type "camelot"
 check("the TOC lets only Forever load it", toc:match("## AllowLoadGameType:%s*([^\r\n]+)") == "camelot", toc:match("## AllowLoadGameType:%s*([^\r\n]+)"))
 local extra = {}

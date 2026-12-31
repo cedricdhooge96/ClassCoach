@@ -8,7 +8,7 @@ local SPELLS = {
   ["Defensive Stance"] = { isForm = "defensive" },
   ["Berserker Stance"] = { isForm = "berserker" },
   ["Charge"]       = { form = "battle", harm = true },
-  ["Rend"]         = { form = { "battle", "defensive" }, melee = true, debuff = 15 },
+  ["Rend"]         = { form = { "battle", "defensive" }, melee = true, bleed = true, debuff = 15 },
   ["Overpower"]    = { form = "battle", melee = true, harm = true, proc = true },
   ["Execute"]      = { form = { "battle", "berserker" }, melee = true, harm = true, proc = true },
   ["Revenge"]      = { form = "defensive", melee = true, harm = true, proc = true },

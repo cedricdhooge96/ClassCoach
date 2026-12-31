@@ -117,7 +117,12 @@ function State:debuffUp(key)
 end
 
 -- This enemy cannot be affected by that spell (the game said "immune").
+-- A bleed does nothing to what has no blood (Icy Veins and Timesaver, for the Rogue's). Skeletons and ghosts neither, but
+-- "Undead" is too wide: for those the game's own answer has to do.
+local BLOODLESS = { Elemental = true, Mechanical = true }
 function State:immune(key)
+  local meta = self.meta and self.meta[key]
+  if meta and meta.bleed and self.target and BLOODLESS[self.target.kind] then return true end
   return self.tracker:isImmune(self.target and self.target.key, key)
 end
 
@@ -976,6 +981,9 @@ local function battleground(s) return s.place == "pvp" or s.place == "arena" end
 
 -- You are dead: what to do now. Unknown whether you released your spirit already: the first line fits both.
 function Engine.wayBack(s)
+  if s.hardcore == true then
+    return "In Hardcore, death is final here. You can move this character to another kind of realm, and there it can live again: look on the character screen."
+  end
   if battleground(s) then return "You are dead." end
   if s.ghost then
     return "Walk to your body: it is on the map. The Spirit Healer costs 25% of the durability of all your gear"

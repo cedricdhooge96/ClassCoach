@@ -173,7 +173,7 @@ target(nil)
 
 -- The roadmap on the journey panel
 M.advance(3); tick(ns)
-check("journey: next milestone", journey(ns):find("At level 14: Cozy Sleeping Bag quest chain") ~= nil, journey(ns))
+check("journey: next milestone", journey(ns):find("At level 13: Your first dungeon group", 1, true) ~= nil, journey(ns))
 M.P.level = 20; M.fire("PLAYER_LEVEL_UP", 20); M.advance(3); tick(ns)
 check("journey: class milestone due now", journey(ns):find("Ghost Wolf and Totemic Recall") ~= nil, journey(ns))
 check("journey: a dungeon for your level", journey(ns):find("With a group: The Deadmines", 1, true) ~= nil, journey(ns))
@@ -846,3 +846,15 @@ says("ran dry without Mana Tide", tip("Restoration", 45, { duration = 60, endPct
 says("the dear heal too often", tip("Restoration", 45, { duration = 60, endPct = 30, castCount = { Riptide = 6, ["Lesser Healing Wave"] = 5, ["Healing Wave"] = 1, ["Mana Tide Totem"] = 1 } },
   { inGroup = true }), "Lesser Healing Wave costs")
 
+-- Hardcore: an Ankh is money thrown away
+do
+  local E, seen = ns.Engine, {}
+  for _, hard in ipairs({ true, false }) do
+    local s = E.newState({ level = 30, spells = { Reincarnation = { name = "Reincarnation", id = 20608 } }, keys = {}, buffs = {}, check = {}, hardcore = hard, itemCount = function() return 0 end,
+      journey = { atVendor = false } })
+    local all = {}
+    for _, l in ipairs(E.journey(ns.C.profile, s, { data = ns.JourneyData, class = "SHAMAN", faction = "Horde", goal = "gear" }).lines) do all[#all + 1] = l.text .. " " .. (l.hint or "") end
+    seen[hard] = table.concat(all, "\n")
+  end
+  check("an Ankh is asked for, and not in Hardcore", seen[false]:find("Ankh", 1, true) ~= nil and not seen[true]:find("Ankh", 1, true), seen[true])
+end

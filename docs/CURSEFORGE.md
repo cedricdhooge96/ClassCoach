@@ -36,6 +36,13 @@ Druid, Hunter, Mage, Paladin, Priest, Rogue, Shaman, Warlock and Warrior. The co
 
 Log in: the setup opens by itself and has three steps. `/coach` opens the window at any time.
 
+## Questions
+
+- **Does it change my bars?** Only when you click *Fill* or *Reset*. One click puts yours back.
+- **Bartender4, Dominos or ElvUI?** It is made to work with them. Not yet tried in the game with each.
+- **My language?** The words are English. In another language a spell can be missing from the advice.
+- **A controller?** The advice works, but there are no keys and no light on the game's gamepad bars yet.
+
 ## Good to know
 
 - Forever hides a lot from addons in a fight. The timers are counted from your own casts, so they are close but not exact.

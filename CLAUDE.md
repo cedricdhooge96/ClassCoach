@@ -52,7 +52,7 @@ tools/forever_pr.sh    the daily job (.github/workflows/forever-data.yml): one p
                        (an issue while the repository does not let Actions open one); tools/profile_facts.lua tells it which spells the
                        profiles use, tools/test_forever.py tests it without GitHub
 tools/secrecy.lua      writes tests/fixtures/secrecy.lua: what Blizzard's documentation says the client hides
-tools/shots/           shot.sh: a picture of the addon inside Blizzard's own Forever interface, without the game; the .lua files are its scenes; audit.sh: every screen of nine classes, and what does not fit; gallery.sh: docs/images
+tools/shots/           shot.sh: a picture of the addon inside Blizzard's own Forever interface, without the game; the .lua files are its scenes; audit.sh: every screen of nine classes, each spec at levels 5, 20, 40 and 60, on three sizes of screen, and what does not fit; WITH="folder ..." loads other addons beside it; gallery.sh: docs/images
 tools/install.sh       installs into the game and checks the copy
 tests/                 offline tests against a fake Forever client (mock.lua, with geometry.lua for places and sizes): classes/ one
                        file per class, engine/ the rest, fixtures/ small profiles that no guide update changes; run.sh finds the files itself
@@ -103,6 +103,7 @@ A file in `tests/engine` or `tests/classes` is a scenario; its first lines say w
 
 - **Classes**: one for each of the nine: what the class's guide says.
 - **The engine in a fight**: `asked` (when the ring must not ask), `plan`, `range`, `cooldowns`, `results` (dodged strikes, destroyed totems), `fight` (start, end, who is in it), `death` (why, and the way back), `group` (your job, "It attacks you", the quiet report), `wand`, `rage`, `energy`, `effects` (forms, heals over time, curses, pets, weapon buffs), `choices` ("which one now", friends, the group, the page "What to use"), `spec` (which profile, and that only your own class stays in memory). Most play a class that does not exist (`T.duel`) or a small profile of `tests/fixtures` (`T.hero`), so a guide update cannot fail them.
+- **Other languages**: `language` (a client that names water, potions and enemies in German).
 - **What the game hides**: `strict` (the fake client objects to what the real one objects to), `hidden`, `ledger` (the count of your mana), `tracker` (what is remembered of your casts, asked directly), `secrecy` (the fake client against Blizzard's documentation).
 - **What the player sees**: `focus` (the ring), `ui` (settings window, setup, spellbook light, commands), `layout` (nothing overlaps or is cut short), `demo`, `journey`, `gear` (one line about gear at most, and nothing about an item that is not loaded), `learn` (the pages "How you fight" and "Your road"), `legacy` (each order bought point by point under the client's own unlock rules), `talents`, `trace`, `bars` (reset, the bar watcher, hands off the game's frames), `whichbar` (a bar that is off, hidden or short, Shift+1 to 6, every stance, Action Bar 4, bar addons), `undo` (the player's own buttons always come back, a fill takes none), `upgrade` (what a player of an older version finds after the update, and that the key of the removed smart key is given back).
 - **Rules**: `forever` (no call to a function Forever lacks, off on other versions), `robust` (event storms, combat lockdown, chaos fuzzing), `format` (the profile format, and that `docs/EXTENDING.md` tells the truth), `shipped` (every file on disk is in the .toc, every profile has no mistakes), `template`, `generic` (a class without a profile), `sweep` (every level 1 to 60 per spec, including the bar layout).
@@ -144,6 +145,12 @@ Points of the account, at most 16 to spend per character (for now: read `maxQuan
 ## Macros
 
 A `CC` macro is rewritten only while it still holds exactly the text ClassCoach last wrote (`ClassCoachCharDB.macros`): up to 1.1 a macro the player had changed was overwritten at the next login. A macro that ClassCoach stops making is never deleted or emptied, because it may sit on a button the player uses. There is no switch for the updates since 1.6; a saved `autoMacros = false` still says that a text from before 1.2, when nothing was written down, is not to be taken for ours (`C.macroState`).
+
+## Bleeds, languages, Hardcore
+
+- A spell with `bleed = true` counts as immune on Elementals and Mechanicals (`State:immune`): no profile checks that itself.
+- Compare what the client names in its own language by number: the kind of an enemy (`KINDS`), food, water and potions (`WORD_OF`). What is unknown counts for both, never as "none".
+- Hardcore (from 4 February 2027): `s.hardcore` changes only advice that would be wrong there (the way back, the Ankh). No Hardcore mode. Its Legacy points are not built: the live client has no function for them yet.
 
 ## Mana
 

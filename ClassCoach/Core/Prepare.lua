@@ -395,7 +395,7 @@ end
 -- old order of the code hid "Quest in" behind "Also learn First Aid".
 local ORDER = {}
 for i, what in ipairs({
-  "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "hearth", "rank", "weapon", "bare", "macro", "tip", "milestone", "cap", "bed", "tent", "food", "learn",
+  "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "hearth", "rank", "weapon", "bare", "macro", "tip", "noxp", "markers", "milestone", "cap", "bed", "tent", "food", "learn",
   "soon", "cast", "camp", "slots", "potion", "rest", "step", "rested", "supply", "later", "free",
 }) do ORDER[what] = i end
 
@@ -429,12 +429,14 @@ end
 
 -- The dungeons for your level: the ones that start last of those you are high enough
 -- for (the first that fits is one you outgrew), then up to three before them, and every row that fits.
+-- From 58 on they are one step: Upper Blackrock Spire, open a level later, would push the other three aside.
+local function step(row) return math.min(row[1], 58) end
 local function dungeonsFor(rows, level)
   local fits, best, others = {}, {}, {}
   for _, row in ipairs(rows or {}) do if level >= row[1] and level <= row[2] then fits[#fits + 1] = row end end
-  table.sort(fits, function(a, b) if a[1] ~= b[1] then return a[1] > b[1] end return a[3] < b[3] end)
+  table.sort(fits, function(a, b) if step(a) ~= step(b) then return step(a) > step(b) end return a[3] < b[3] end)
   for _, row in ipairs(fits) do
-    local list = row[1] == fits[1][1] and best or others
+    local list = step(row) == step(fits[1]) and best or others
     if #others < 3 then list[#list + 1] = row[3] end
   end
   return best, others, fits
@@ -444,7 +446,7 @@ local function dungeonLine(rows, level, faction)
   if #fits == 0 then return nil end
   local out = ("With a group: %s.%s"):format(sentence(best, "or"), #others > 0 and (" Also in range: %s."):format(sentence(others)) or "")
   for _, row in ipairs(fits) do
-    local first = row[1] == fits[1][1] and row[4] and row[4][faction]
+    local first = step(row) == step(fits[1]) and row[4] and row[4][faction]
     if first then out = ("%s\n%s: %s."):format(out, row[3]:gsub(" %(.*", ""), first) end
   end
   return out
@@ -655,7 +657,7 @@ end
 
 local function bagLines(add, j)
   if j.freeSlots and j.freeSlots <= 2 then
-    add("bags", "do", j.freeSlots == 0 and "Bags full" or ("Bags nearly full (%d free)"):format(j.freeSlots), "Sell grey items at a vendor.", ICON.bags)
+    add("bags", "do", j.freeSlots == 0 and "Bags full" or ("Bags nearly full (%d free)"):format(j.freeSlots), "Sell grey items at a vendor. The bank keeps what you gather.", ICON.bags)
   end
 end
 
@@ -733,11 +735,27 @@ local function emergencyLines(add, profile, s, j, options)
   end
 end
 
-local function bagSlotLines(add, j)
+local BAG_QUEST_UNTIL = 10
+local function bagSlotLines(add, s, j, data)
   if j.emptyBagSlots and j.emptyBagSlots > 0 then
+    local quest = s.level <= BAG_QUEST_UNTIL and data.bagQuests and data.bagQuests[j.race]
     add(j.atVendor and "vendor" or "slots", j.atVendor and "do" or "info",
       j.emptyBagSlots == 1 and "A bag slot is empty" or (j.emptyBagSlots .. " bag slots are empty"),
-      "Buy bags early: your backpack fills fast. Trade vendors and the auction house sell small bags for a few silver.", ICON.bags)
+      quest and ("The quest %s in %s gives you a free bag."):format(quest, data.startZones[j.race])
+        or "Your backpack fills fast. The auction house sells small bags for less than a vendor.", ICON.bags)
+  end
+end
+
+-- What stands in the way of what the list says to do.
+local MARKERS_UNTIL, FAR_ABOVE = 20, 13
+local function settingLines(add, s, j)
+  if j.questMarkers == false and s.level <= MARKERS_UNTIL then
+    local word = ns.API.word
+    add("markers", "info", "Quest markers are off", ("Your map can show where your quests are: Esc > %s > %s, %s."):format(word("options"), word("preset"), word("questMarkers")), ICON.map)
+  end
+  -- Blizzard's hotfix of 13 November 2026: nobody gets XP from an enemy more than 12 levels below somebody in the group.
+  if s.place == "party" and s.level < 60 and s.group and (s.group.top or 0) - s.level >= FAR_ABOVE then
+    add("noxp", "info", "Enemies here can give no XP", "Somebody in your group is far above them. Your quests still count.", ICON.grey)
   end
 end
 
@@ -797,13 +815,15 @@ end
 
 -- At 60: what is left to do, the first one first (data.at60). The coach cannot see most of it done, so the
 -- player puts a line away and the next one takes its place.
-local function topLines(s, j, data)
+local function topLines(s, j, data, class)
   local out = {}
   local dungeons = dungeonLine(data.dungeons and data.dungeons[s.faction or ""], s.level, s.faction)
   for _, goal in ipairs(data.at60 or {}) do
-    if not (goal.item and j.hasItem and j.hasItem(goal.item)) then
+    local done = goal.item and j.hasItem and j.hasItem(goal.item) or goal.done and goal.done(s) or goal.skip and goal.skip[class]
+    if not done then
+      local how = text(goal.hint, s)
       out[#out + 1] = { kind = "where", key = "at 60 " .. goal.id, text = "At 60: " .. goal.text, why = goal.why, icon = ICON.map,
-        hint = "Done, or not for you? Put this away and you see the next thing.\n" .. (dungeons and dungeons .. "\n" or "") .. data.week }
+        hint = (how and how .. "\n" or "") .. "Done, or not for you? Put this away and you see the next thing.\n" .. (dungeons and dungeons .. "\n" or "") .. data.week }
     end
   end
   return out
@@ -840,7 +860,7 @@ end
 function Engine.groupCard(profile, s, jobs)
   local job, lines, stops = Engine.job(profile, s), {}, false
   for _, key in ipairs(profile.interrupts) do stops = stops or s:known(key) end
-  for _, row in ipairs(jobs[job]) do if stops or not row.stops then lines[#lines + 1] = row[1] end end
+  for _, row in ipairs(jobs[job]) do if (stops or not row.stops) and (profile.closeUp or not row.closeUp) then lines[#lines + 1] = row[1] end end
   lines[#lines + 1] = text(profile.group, s)
   for _, row in ipairs(jobs.all) do lines[#lines + 1] = row[1] end
   return { job = job, name = jobs[job].name, why = jobs[job].why, lines = lines }
@@ -882,14 +902,15 @@ function Engine.journey(profile, s, options)
     foodLines(add, profile, s, j, options)
     reagentLines(add, profile, s, j)
     emergencyLines(add, profile, s, j, options)
-    bagSlotLines(add, j)
   end
+  bagSlotLines(add, s, j, options.data or {})
+  settingLines(add, s, j)
   for _, line in ipairs(Engine.professionLines(j.professions, s.level, options)) do
     line.icon = line.icon or ICON.trainer
     lines[#lines + 1] = line
   end
   milestoneLines(add, profile, s, options)
-  local first = s.level >= 60 and topLines(s, j, options.data or {}) or { whereLine(add, profile, s, j, options) }
+  local first = s.level >= 60 and topLines(s, j, options.data or {}, options.class) or { whereLine(add, profile, s, j, options) }
   local job = jobLine(profile, s, j, options.data or {})
   if job then table.insert(first, 1, job) end
   local where, away, left, goals = nil, {}, {}, {}

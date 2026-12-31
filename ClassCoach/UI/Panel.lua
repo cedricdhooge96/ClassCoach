@@ -364,18 +364,18 @@ local function animate(f)
 end
 
 -- A new key is needed: pulse the ring and, if you want it, play a short sound.
-function Panel.cue()
+function Panel.cue(warn)
   local f = Panel.frame
   if not f then return end
   Panel.pulseUntil = GetTime() + 1.6
   ns.Style.on(f, "OnUpdate", animate)
   Panel.cues = (Panel.cues or 0) + 1
-  if Panel.db.cue ~= "pulse" then ns.API.click() end
+  if Panel.db.cue ~= "pulse" then ns.API[warn and "warn" or "click"]() end
 end
 
 -- view = { chain = steps (1 = now), planning, inCombat, done = { {label, icon, left, missed} },
 --          dots = { {label, left} }, otherDotted, usesMana, manaPct, manaExact, manaLevel, drawMana,
---          missing = { {text, hint, icon, keybind, spell, badge, kind, use, soft} }, restMacro, status, statusKind ("warn"|"ok") }
+--          missing = { {text, hint, icon, keybind, spell, badge, kind, use, soft} }, restMacro, status, statusKind ("warn"|"ok"), chased (an enemy came for you) }
 function Panel.render(view)
   local f = Panel.frame
   if not f then return end
@@ -441,6 +441,9 @@ function Panel.render(view)
   -- else comes up, or a spell was resisted, the ring pulses once.
   local cueKey = now and view.inCombat and not now.filler and (now.key .. (now.retry and "!" or "")) or nil
   if cueKey and cueKey ~= Panel.lastCue and (Panel.wasSteady or now.retry) and db.cue ~= "off" then Panel.cue() end
+  -- Only when it starts: a sound that repeats while you walk to the tank would be one more thing to flee.
+  if view.chased and not Panel.wasChased and db.cue ~= "off" then Panel.cue(true) end
+  Panel.wasChased = view.chased == true
   Panel.lastCue = cueKey
   Panel.wasSteady = view.inCombat and now ~= nil and now.filler == true
 

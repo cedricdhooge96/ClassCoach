@@ -8,7 +8,8 @@
 #
 # The BigWigs packager reads .pkgmeta (ship only the ClassCoach folder), the
 # project id from "## X-Curse-Project-ID:" in the .toc, and the game version
-# from "## Interface: 16001" (WoW Forever). The changelog players see is
+# from "## Interface:" (WoW Forever; 16002 is the test realm's, so that
+# its patch does not switch the coach off). The changelog players see is
 # CHANGELOG.md in the repository: write it before the tag. Secret: CF_API_KEY, a CurseForge API token
 # (curseforge.com/account/api-tokens).
 name: release

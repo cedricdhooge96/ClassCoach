@@ -148,6 +148,7 @@ end
 -- first `unspent` points are due and the rest come one a level. Without it the
 -- build's own schedule is used (points come one a level from 10).
 Engine.FIRST_TALENT_LEVEL = 10
+local LAST_LEVEL = 60
 function Engine.talentSchedule(plan, level, count, unspent)
   local rows = {}
   if not plan or not plan.next then return rows end
@@ -163,6 +164,7 @@ function Engine.talentSchedule(plan, level, count, unspent)
         at = Engine.FIRST_TALENT_LEVEL - 1 + k
         due = level >= at
       end
+      if at > LAST_LEVEL then break end   -- your points went elsewhere: at 60 no more come, and the card once said "levels 63 to 64"
       local last = rows[#rows]
       if last and last.name == s.name and last.node == s.node and last.toRank == s.want - 1 then
         last.toRank, last.toLevel, last.allDue = s.want, at, last.allDue and due

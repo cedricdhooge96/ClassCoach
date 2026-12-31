@@ -97,3 +97,11 @@ M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.P.party = nil; up()
 check("alive again: the ring is back", f.name.text ~= "" and #ns.C.lastView.chain > 0, f.name.text)
 
 check("no errors logged", ns.C.lastError == nil and T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))
+
+-- 4. Hardcore: no way back to your body, and no promise of one
+local E = ns.Engine
+local function back(o) o.level, o.spells = 20, {}; o.groupHas = function() return true end; return E.wayBack(o) end
+check("Hardcore: death is final, whatever else is true", back({ hardcore = true, ghost = true, selfRes = "Reincarnation" }):find("death is final", 1, true) ~= nil)
+check("anywhere else, or unknown: the way back", back({ hardcore = false, ghost = true }):find("Walk to your body", 1, true) ~= nil and back({ ghost = true }):find("Walk to your body", 1, true) ~= nil)
+M.P.hardcore = true; tick(ns); check("the game is asked", ns.C.lastState.hardcore == true)
+M.P.hardcore = nil

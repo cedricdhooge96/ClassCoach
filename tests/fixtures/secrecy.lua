@@ -29,6 +29,7 @@ return { build = "1.60.1.71619", flags = {
   ["C_Container.GetContainerNumFreeSlots"] = "",
   ["C_Container.GetContainerNumSlots"] = "",
   ["C_DeathInfo.GetSelfResurrectOptions"] = "",
+  ["C_GameRules.IsHardcoreActive"] = "",
   ["C_Item.GetDetailedItemLevelInfo"] = "",
   ["C_Item.GetItemCount"] = "",
   ["C_Item.GetItemInfo"] = "",

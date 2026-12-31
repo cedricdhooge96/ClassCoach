@@ -163,6 +163,12 @@ check("the card: the next point first, with its rank and the level the build tak
   and row1.detail.text == "Ranks 1 to 5: now to level 15" and row1.icon.texture ~= nil, row1.name.text .. " / " .. row1.detail.text)
 M.P.talentPoints = 0; M.fire("PLAYER_TALENT_UPDATE"); M.advance(3); tick(ns)
 check("no point to spend: nothing says now, and the levels count from your next point", row1.detail.text == "Ranks 1 to 5, levels 12 to 16", row1.detail.text)
+do
+  local late = { next = 1, steps = {} }
+  for i = 1, 4 do late.steps[i] = { name = "Late", node = 1, want = i, max = 5 } end
+  local rows = ns.Engine.talentSchedule(late, 59, 5, 0)
+  check("no point comes after 60: no row promises one", rows[1].toRank == 1 and rows[1].toLevel == 60 and #ns.Engine.talentSchedule(late, 60, 5, 0) == 0, rows[1].toLevel)
+end
 M.P.talentPoints = 1; M.fire("PLAYER_TALENT_UPDATE"); M.advance(3); tick(ns)
 check("five points listed, then progress", card.rows[5].shown and card.progress.text == "2 of 51 points", card.progress.text)
 check("no Learn button unless you ask for it", not card.learn.shown)

@@ -52,8 +52,8 @@ local FERAL = {
   ["Pounce"]            = { form = "cat", stealth = true, melee = true, harm = true, builds = 1 },
   ["Shred"]             = { form = "cat", melee = true, harm = true, builds = 1 },
   ["Claw"]              = { form = "cat", core = true, melee = true, harm = true, builds = 1 },
-  ["Rake"]              = { form = "cat", melee = true, harm = true, builds = 1, debuff = 9, worth = 0.65 },
-  ["Rip"]               = { form = "cat", melee = true, harm = true, spends = true, debuff = 12, worth = 0.8 },
+  ["Rake"]              = { form = "cat", melee = true, bleed = true, harm = true, builds = 1, debuff = 9, worth = 0.65 },
+  ["Rip"]               = { form = "cat", melee = true, bleed = true, harm = true, spends = true, debuff = 12, worth = 0.8 },
   ["Ferocious Bite"]    = { form = "cat", melee = true, harm = true, spends = true },
   ["Shifting Power"]    = { form = "cat", core = true, self = true },
   ["Maul"]              = { form = "bear", melee = true, harm = true, queued = true },
@@ -197,7 +197,7 @@ local function noForms(s) return not asBear(s) and not asCat(s) end
 local function enoughPoints(s) return s:comboPoints() >= (s.level >= 60 and 5 or 4) end
 -- Rip pays only over its whole time. Icy Veins would drop it for Ferocious Bite once you have Predatory
 -- Discipline, Warcraft Tavern puts it first; on an enemy that lasts, all of them use it.
-local function ripPays(s) return s:known("Rip") and s:worthDot("Rip") end
+local function ripPays(s) return s:known("Rip") and not s:immune("Rip") and s:worthDot("Rip") end
 -- With Predatory Discipline a bite hits harder for energy it does not use up: Icy Veins, Warcraft Tavern
 -- and Method wait for 70. Not on an enemy that is about to die, and not when the energy is hidden. A free
 -- bite needs only what it adds: 35 or 40 by build (Icy Veins alone).
@@ -426,7 +426,7 @@ local FERAL_MILESTONES = join(MILESTONES, {
 local GROUP = "Give everybody Mark of the Wild before the first pull."
 
 ns.RegisterProfile({
-  class = "DRUID", spec = "Feral", default = true, role = "damage",
+  class = "DRUID", spec = "Feral", closeUp = true, default = true, role = "damage",
   group = GROUP,
   -- Not "energy": then the coach forgets your mana in a fight, and a cat has to watch it for
   -- Shifting Power and for the way back into the form. Rage and energy are read by form anyway.

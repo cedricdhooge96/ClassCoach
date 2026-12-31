@@ -453,8 +453,12 @@ local function readMana(now, inCombat, channelling)
   C.manaAt = now
   L.max = C.manaMax or L.max
   local drink
-  for name in pairs(not inCombat and C.buffs and DRINKS or {}) do
-    local b = C.buffs[name]
+  if not inCombat and C.buffs then
+    for name in pairs(DRINKS) do
+      local b = C.buffs[name]
+      if b then drink = API.drinkRate(b.id) or true end
+    end
+    local b = not drink and C.buffs[API.spellName(430) or ""]   -- "Drink" in the client's language
     if b then drink = API.drinkRate(b.id) or true end
   end
   -- The game hides your regen in a fight: go on with the last rate it gave. Not one read while
@@ -540,7 +544,7 @@ function C.journeyData(now)
   local talents = C.talentState
   j = { at = now, dungeons = ClassCoachCharDB.dungeons, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(), worn = API.worn(), refused = API.pawnRefuses, gearQuest = API.hasGearQuest(),
     talentsSpent = talents and talents.have and talents.have.spent or nil, professions = API.professions(),
-    race = API.race(), riding = API.riding(), twoSets = API.twoTalentSets(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
+    race = API.race(), riding = API.riding(), fastRiding = API.fastRiding(), questMarkers = API.questMarkers(), twoSets = API.twoTalentSets(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
     legacy = C.legacyNow(now), oldRanks = C.oldRanks(), noHearth = C.noHearth(), macros = newMacros(),
     selfCast = API.castKey("SELFCAST"), mouseoverKey = API.castKey("MOUSEOVERCAST"), mouseoverCast = API.mouseoverCast(), atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false }
   C.journey = j
@@ -650,7 +654,7 @@ local function buildState(now)
     manaPad = manaPad, manaRegen = C.regen and C.regen.idle,
     power = power, maxPower = maxPower, powerKind = powerKind, points = points,
     form = form, stealthed = stealthed, barForm = swapped and (stealthed and lists.stealth and "stealth" or form) or nil,
-    atVendor = C.atVendor == true, dead = API.dead(), ghost = API.ghost(), selfRes = API.selfRes(), place = API.place(), flying = API.flying(),
+    atVendor = C.atVendor == true, hardcore = API.hardcore(), dead = API.dead(), ghost = API.ghost(), selfRes = API.selfRes(), place = API.place(), flying = API.flying(),
     healthPct = (not inCombat) and API.healthPct() or nil, pet = API.pet(), hasPet = hasPet,
     casting = casting, target = target, targetCasting = targetCasting, tanking = tanking, onYouFor = C.onYou and now - C.onYou.since or 0,
     fighting = inCombat and API.enemiesFighting() or 0, friend = currentFriend(target, inCombat), party = currentParty(now, inCombat),
@@ -758,7 +762,8 @@ local function tick()
   view.otherDotted = C.tracker:otherDotted(key or "none", now)
   if s.inCombat and not s.dead then
     view.status = Engine.advice(profile, s)
-    view.statusKind = (s.manaLevel == "low" or (s.barPage and s.barPage ~= 1) or Engine.chased(profile, s)) and "warn" or nil
+    view.chased = Engine.chased(profile, s)
+    view.statusKind = (s.manaLevel == "low" or (s.barPage and s.barPage ~= 1) or view.chased) and "warn" or nil
   else
     local missing = Engine.checklist(profile, s, { drinkAt = ClassCoachDB.drinkAt, putAway = ClassCoachCharDB.putAway })
     view.missing = missing

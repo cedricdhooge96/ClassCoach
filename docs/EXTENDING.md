@@ -33,6 +33,7 @@ A profile never calls the game: it reads `s` (below). Many values are hidden in 
 | `mana` | `{ low = 25, medium = 55 }`: under this many % the level is low or medium |
 | `restHint`, `restFix` | the hint at low mana, before a pull and in the report after a fight; the spell that gives mana back without a drink (`"Life Tap"`) |
 | `conjure` | `{ drink = "Conjure Water", food = "Conjure Food" }`: spells instead of a shop |
+| `closeUp` | `true` for a damage spec that fights within reach of the enemy: in a group it reads to stand behind it |
 | `group` | one sentence for the card "Your job" of a dungeon group: what this class brings or must leave alone there. Text or `function(s)`; nil: nothing |
 | `advice`, `tips`, `macros`, `bars`, `supplies`, `milestones` | below |
 
@@ -67,6 +68,7 @@ What the trainer teaches at each level, whether to buy mana potions, and which L
 | `queued = true` | lands on your next swing (Heroic Strike, Maul): not asked for again while it waits |
 | `interrupt = true` | stops a cast. The engine offers it by itself, before everything else. Or `function(s)`, true when you can: `s.offHand == "shield"` |
 | `melee = true` | a strike: needs melee reach, and can be dodged |
+| `bleed = true` | it bleeds: the coach leaves it out on Elementals and Mechanicals |
 | `channel = 5`, `cast = 2.5` | seconds; `cast` only when the game's own number is wrong for the plan |
 | `channelWhy` | the line while its `channel` runs, for one that is not safe to let finish; with `auto`: while it repeats. Text or `function(s)`. Without it, or when it gives nothing: "let it finish", "leave it running" |
 | `offGcd = true` | takes no time in the plan |
