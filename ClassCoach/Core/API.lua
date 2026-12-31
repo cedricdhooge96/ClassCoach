@@ -38,7 +38,7 @@ local C_ActionBar, C_UnitAuras, C_Secrets = group("C_ActionBar"), group("C_UnitA
 local C_ClassTalents, C_Traits, C_CVar = group("C_ClassTalents"), group("C_Traits"), group("C_CVar")
 local C_PetInfo, C_SpellActivationOverlay, C_GameRules = group("C_PetInfo"), group("C_SpellActivationOverlay"), group("C_GameRules")
 local C_MajorFactions, C_AddOns, C_DeathInfo = group("C_MajorFactions"), group("C_AddOns"), group("C_DeathInfo")
-local C_SpecializationInfo = group("C_SpecializationInfo")
+local C_SpecializationInfo, C_CurveUtil, C_PlayerInfo = group("C_SpecializationInfo"), group("C_CurveUtil"), group("C_PlayerInfo")
 
 local issecret = issecretvalue or function() return true end   -- never on Forever; elsewhere the addon is off
 
@@ -196,7 +196,7 @@ local NEEDS = {
   "PickupMacro", "ClearCursor", "CreateMacro", "EditMacro", "GetMacroBody", "GetMacroIndexByName", "GetMacroInfo", "GetNumMacros",
   "GetBindingKey", "GetBindingAction", "SetBinding", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
   "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
-  "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsFeignDeath", "UnitIsGhost", "C_DeathInfo.GetSelfResurrectOptions", "UnitOnTaxi", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
+  "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitHealthPercent", "C_CurveUtil.CreateCurve", "UnitIsTapDenied", "UnitPlayerControlled", "C_PlayerInfo.GetContentDifficultyCreatureForPlayer", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsFeignDeath", "UnitIsGhost", "C_DeathInfo.GetSelfResurrectOptions", "UnitOnTaxi", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
   "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata", "C_AddOns.IsAddOnLoaded", "C_CVar.GetCVar", "C_GameRules.IsHardcoreActive", "GetCursorPosition",
   "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetManaRegen", "GetComboPoints", "IsStealthed", "GetNumShapeshiftForms", "GetShapeshiftFormInfo",
   "UnitThreatSituation", "UnitGroupRolesAssigned", "UnitIsConnected", "UnitIsVisible", "C_PetInfo.GetPetHappiness", "C_SpellActivationOverlay.IsSpellOverlayed",
@@ -209,7 +209,7 @@ local NEEDS = {
   "C_Item.GetDetailedItemLevelInfo", "C_Item.GetItemCount", "C_Item.GetItemInfo", "C_Item.GetItemInfoInstant", "C_Item.GetItemSpell", "C_Item.GetWeaponEnchantInfo",
   "C_Item.PickupItem", "C_Secrets.ShouldAurasBeSecret", "C_Secrets.HasSecretRestrictions", "C_Secrets.GetPowerTypeSecrecy",
   "C_Secrets.GetSpellAuraSecrecy", "C_Secrets.GetSpellCastSecrecy", "C_Secrets.GetSpellCooldownSecrecy",
-  "C_Spell.GetSpellCooldown", "C_Spell.GetSpellDescription", "C_Spell.GetSpellInfo", "C_Spell.GetSpellName", "C_Spell.GetSpellPowerCost",
+  "C_Spell.GetSpellCooldown", "C_Spell.GetSpellLossOfControlCooldownInfo", "C_Spell.GetSpellDescription", "C_Spell.GetSpellInfo", "C_Spell.GetSpellName", "C_Spell.GetSpellPowerCost",
   "C_Spell.GetSpellTexture", "C_Spell.IsAutoRepeatSpell", "C_Spell.IsCurrentSpell", "C_Spell.IsSpellInRange", "C_Spell.IsSpellUsable", "C_Spell.PickupSpell",
   "C_SpellBook.GetNumSpellBookSkillLines", "C_SpellBook.GetSpellBookItemInfo", "C_SpellBook.GetSpellBookItemTexture",
   "C_SpellBook.GetSpellBookSkillLineInfo", "C_SpellBook.IsSpellKnown", "C_SwingTimer.IsTargetWithinSwingRange", "C_Timer.After", "C_Timer.NewTicker", "debugprofilestop",
@@ -275,6 +275,22 @@ function API.healthPct()
   return cur / max * 100
 end
 
+-- Shows `frame` only while your health is under `below` (0 to 1). The game hides the number, out of a fight too, but it
+-- takes it for drawing: nobody here learns whether the frame can be seen, so nothing may depend on it. false: it was refused.
+local hurtCurves = {}
+function API.drawHurt(frame, below)
+  return (pcall(function()
+    local curve = hurtCurves[below]
+    if not curve then
+      curve = C_CurveUtil.CreateCurve()
+      curve:SetType(Enum.LuaCurveType.Linear)   -- not Step: which side of a point it belongs to, nobody wrote down
+      for _, p in ipairs({ { 0, 1 }, { below - 0.001, 1 }, { below, 0 }, { 1, 0 } }) do curve:AddPoint(p[1], p[2]) end
+      hurtCurves[below] = curve
+    end
+    frame:SetAlpha(UnitHealthPercent("player", true, curve))
+  end))
+end
+
 -- The kinds of enemy by the game's own number (client table CreatureType, build 1.60.1.71619). The name comes in the
 -- client's language: a German Paladin was never told to use Exorcism on an "Untoter".
 local KINDS = { "Beast", "Dragonkin", "Demon", "Elemental", "Giant", "Undead", "Humanoid", "Critter", "Mechanical", "Not specified", "Totem" }
@@ -288,7 +304,11 @@ function API.target()
   t.dead = plain(try(UnitIsDead, "target")) == true
   t.fighting = plain(try(UnitAffectingCombat, "target"))   -- somebody has it in a fight; nil when unknown
   t.name = plain(try(UnitName, "target"))
+  -- Somebody outside your group hit it first: no experience, no loot, no quest for you. The game only turns its name grey.
+  t.tapped = plain(try(UnitPlayerControlled, "target")) == false and plain(try(UnitIsTapDenied, "target")) == true
   t.level = plain(try(UnitLevel, "target"))
+  -- 0 is RelativeContentDifficulty.Trivial, which the game's target frame paints grey: the coach never contradicts that colour.
+  t.grey = t.hostile and plain(try(C_PlayerInfo.GetContentDifficultyCreatureForPlayer, "target")) == 0
   local class = plain(try(UnitClassification, "target"))
   t.elite = class == "elite" or class == "rareelite" or class == "worldboss"
   local kind, id = try(UnitCreatureType, "target")
@@ -363,6 +383,25 @@ function API.party()
   return list
 end
 
+-- Who of your group a cast went to, by the name the game gives with it: "you", a key as API.targetKey makes it, or nil
+-- for nobody here, a hidden name, or two people with the same one. Callers may keep the answer, never the name.
+function API.unitNamed(name)
+  name = plain(name)
+  if type(name) ~= "string" or name == "" then return nil end
+  local found
+  for i = 0, 4 do
+    local unit = i == 0 and "player" or "party" .. i
+    local own, realm = try(UnitName, unit)
+    own, realm = plain(own), plain(realm)
+    if own and (own == name or realm and own .. "-" .. realm == name) then
+      local guid = plain(try(UnitGUID, unit))
+      if found or i > 0 and type(guid) ~= "string" then return nil end
+      found = i == 0 and "you" or "g:" .. guid
+    end
+  end
+  return found
+end
+
 -- Seconds between your main-hand swings as the game says now (haste included, so
 -- a haste buff makes it read faster), and the main-hand item's id. nil when unknown.
 function API.weaponSpeed()
@@ -397,6 +436,15 @@ function API.plateAdded(token)
   token = plain(token)
   if type(token) == "string" then plateGen[token] = (plateGen[token] or 0) + 1 end
 end
+-- The keys an enemy with a nameplate can have here, once he is surely dead; else nil. Both, because which one he was
+-- given depends on what the game told when you targeted him.
+function API.deadPlate(token)
+  token = plain(token)
+  if type(token) ~= "string" or plain(try(UnitExists, token)) ~= true or plain(try(UnitIsDead, token)) ~= true then return nil end
+  local guid = plain(try(UnitGUID, token))
+  return "np:" .. token .. ":" .. (plateGen[token] or 0), type(guid) == "string" and "g:" .. guid or nil
+end
+function API.eachPlate(see) for token in pairs(plateGen) do see(token) end end
 function API.targetKey()
   local guid = plain(try(UnitGUID, "target"))
   if type(guid) == "string" then return "g:" .. guid, "guid" end
@@ -731,6 +779,10 @@ function API.ready(id)
   return nil
 end
 
+-- Has an enemy taken this spell from you for a moment (a silence, a stopped cast, a stun)? The lock the game draws on
+-- its button, told in a fight too. true / false / nil
+function API.lockedOut(id) return field(try(C_Spell.GetSpellLossOfControlCooldownInfo, id), "isActive") end
+
 ---------------------------------------------------------------------------
 -- Buffs, weapon buffs, totems, items (reliable out of combat only)
 ---------------------------------------------------------------------------
@@ -870,7 +922,8 @@ function API.totemUp(element)
   have, from, lasts = plain(have), plain(from), plain(lasts)
   if have == nil then return nil end
   local left = type(from) == "number" and type(lasts) == "number" and lasts > 0 and from + lasts - GetTime() or nil
-  return have == true, left
+  -- The game's own totem frame shows nothing for a totem of 0 seconds: a "yes" with it says that the slot exists, not that one stands.
+  return have == true and lasts ~= 0, left
 end
 
 function API.itemCount(itemID)

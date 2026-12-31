@@ -253,6 +253,24 @@ function Panel.create(charDB, db)
     s:SetSize(22, 22)
     f.missing[i] = s
   end
+  -- Where that list would be. Only the game knows whether your health is low, and it draws this or not (API.drawHurt):
+  -- never read or set its alpha here, and let nothing else depend on it.
+  local hurt = CreateFrame("Frame", nil, f)
+  hurt:SetSize(150, 26)
+  hurt:SetPoint("RIGHT", f, "CENTER", -TODO_RIGHT, 0)
+  hurt:SetIgnoreParentAlpha(true)   -- the coach steps back when nothing is missing, and it does not know of this
+  hurt:EnableMouse(false)
+  S.panel(hurt)
+  local food = hurt:CreateTexture(nil, "ARTWORK")
+  food:SetSize(18, 18)
+  food:SetPoint("LEFT", 6, 0)
+  food:SetTexture("Interface\\Icons\\INV_Misc_Food_15")
+  food:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  hurt.words = S.text(hurt, 11, C.warn)
+  hurt.words:SetPoint("LEFT", food, "RIGHT", 7, 0)
+  hurt.words:SetText("Low health: eat first")
+  hurt:Hide()
+  f.hurt = hurt
   -- Above the ring: your damage over time on this enemy
   f.dotIcons = {}
   for i = 1, MAX_DOTS do f.dotIcons[i] = dotIcon(f) end
@@ -374,7 +392,7 @@ function Panel.cue(warn)
 end
 
 -- view = { chain = steps (1 = now), planning, inCombat, done = { {label, icon, left, missed} },
---          dots = { {label, left} }, otherDotted, usesMana, manaPct, manaExact, manaLevel, drawMana,
+--          dots = { {label, left} }, otherDotted, usesMana, manaPct, manaExact, manaLevel, drawMana, drawHurt (nil: not now),
 --          missing = { {text, hint, icon, keybind, spell, badge, kind, use, soft} }, restMacro, status, statusKind ("warn"|"ok"), chased (an enemy came for you) }
 function Panel.render(view)
   local f = Panel.frame
@@ -512,6 +530,9 @@ function Panel.render(view)
     end
   end
   stretch(f.lines[1], shownLeft)
+  local hurt = listed == 0 and shownLeft == 0 and view.drawHurt ~= nil and view.drawHurt(f.hurt, 0.5)   -- as the list: under half
+  f.hurt:SetShown(hurt)
+  if hurt then S.apply(f.hurt, db, 1) end
 
   -- Right: what comes next. A step that isn't due yet says when it will be.
   local shownRight = 0

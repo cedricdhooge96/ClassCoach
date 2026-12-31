@@ -99,8 +99,8 @@ local function everything(j) local out = {}; for _, l in ipairs(j.lines) do out[
 local bare60 = { xp = { cur = 0, max = 100, rested = 0 }, professions = {}, hasItem = function() return true end, atVendor = true,
   supplies = { food = 0, drink = 0, best = {} } }
 check("nothing at 60 speaks of XP or of leveling", not everything(top({}, bare60)):find("XP", 1, true) and not everything(top({}, bare60)):find("level[ie]", 1), everything(top({}, bare60)))
-check("...and an enemy is not grey for it", E.threat({ level = 60, target = { exists = true, hostile = true, level = 20 } }, BARE) == nil
-  and E.threat({ level = 59, target = { exists = true, hostile = true, level = 20 } }, BARE) ~= nil)
+check("...and an enemy is not grey for it", E.threat({ level = 60, target = { exists = true, hostile = true, level = 20, grey = true } }, BARE) == nil
+  and E.threat({ level = 59, target = { exists = true, hostile = true, level = 20, grey = true } }, BARE) ~= nil)
 check("at 59 the food still counts", line(journey({ level = 59 }), "No food buff") ~= nil and line(journey({ level = 60 }), "No food buff") == nil)
 local last = { spells = {}, checklist = {}, trainer = {}, milestones = { { level = 60, text = "The best water", hint = "x" } } }
 local water = line(top({}, { profile = last }), "The best water")

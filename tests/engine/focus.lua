@@ -229,6 +229,48 @@ f.demoEnd.scripts.OnClick(f.demoEnd); f = tick(ns)
 check("and it hides again with the demo, and the window is back", not f.shown and ns.Window.isOpen())
 ns.Window.close(); ClassCoachDB.showCoach = true; f = tick(ns)
 
+-- Your health, which nobody here may read: the game draws the word about it, or not
+do
+  local function at(share)   -- what the curve says at this share of your health
+    local points = M.healthCurve.points
+    for i = 2, #points do
+      local a, b = points[i - 1], points[i]
+      if share <= b[1] then return a[2] + (b[2] - a[2]) * (share - a[1]) / (b[1] - a[1]) end
+    end
+  end
+  target(nil); M.P.mana = 300; M.advance(6); f = tick(ns)
+  check("nothing missing: the word about your health is there, and only the game knows whether you see it", missing(ns) == "" and f.hurt.shown and issecretvalue(f.hurt.alpha))
+  check("...under half", at(0) == 1 and at(0.4) == 1 and at(0.5) == 0 and at(0.6) == 0 and at(1) == 0)
+  M.P.mana = 90; M.advance(3); f = tick(ns)
+  check("the list has its place", missing(ns) ~= "" and not f.hurt.shown, missing(ns)); M.P.mana = 300; M.advance(3)
+  M.P.dead = true; f = tick(ns); check("not for the dead", not f.hurt.shown); M.P.dead = nil
+  M.P.taxi = true; f = tick(ns); check("nor on a flight path", not f.hurt.shown); M.P.taxi = nil
+  M.healthRefused = true; f = tick(ns); check("nor when the game refuses", not f.hurt.shown); M.healthRefused = nil
+  M.readable.health, M.P.health = true, 80; f = tick(ns)
+  check("a client that shows the number: the line of the list says it", missing(ns) == "Health 40%" and not f.hurt.shown, missing(ns))
+  M.readable.health = nil; f = tick(ns); check("(back)", f.hurt.shown)
+  f = fightTo("Creature-76"); check("never in a fight", not f.hurt.shown); leave()
+end
+
+-- An enemy that somebody else hit first
+do
+  local TAPPED = "Somebody else hit this one first"
+  local function facing(more)
+    local t = { name = "Boar", level = 11, hostile = true, guid = "Creature-77" }
+    for k, v in pairs(more) do t[k] = v end
+    target(t); M.advance(6); f = tick(ns)
+    return f.status.text:find(TAPPED, 1, true) ~= nil
+  end
+  check("it is his: the coach says so, shows only the plan, and lights nothing", facing({ tapped = true }) and ns.C.lastView.planning and glow.slot == nil and f.status.shown, f.status.text)
+  check("yours, or nobody's yet: as always", not facing({}) and not ns.C.lastView.planning and glow.slot ~= nil, f.status.text)
+  check("a player is nobody's", not facing({ tapped = true, player = true }))
+  check("a corpse: no word", not facing({ tapped = true, dead = true }))
+  f = fightTo("Creature-78"); local usual = f.name.text
+  M.P.target.tapped = true; f = tick(ns)
+  check("in a fight it may be hitting you: nothing changes", f.name.text == usual and not f.status.text:find(TAPPED, 1, true) and not ns.C.lastView.planning, f.name.text .. " / " .. f.status.text)
+  leave()
+end
+
 -- The icons beside the ring take a click only to drag the coach by: never in a fight, nor when told not to
 local function takes()
   tick(ns)

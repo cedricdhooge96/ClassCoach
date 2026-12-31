@@ -98,14 +98,6 @@ local function evaluate(entry, s)
   end
 end
 
--- The highest enemy level that gives you no XP ("grey").
-local function greyLevel(level)
-  if level <= 5 then return 0 end
-  if level <= 39 then return level - math.floor(level / 10) - 5 end
-  if level <= 59 then return level - math.floor(level / 5) - 1 end
-  return 51
-end
-
 local OLD_FROM = 12
 -- An item is made for the level five below its own number: true for 81% of the items up to level 55 (GearQuest's list, 30 December 2026).
 -- Some quest rewards ask for more than that (a Mage's level 40 wand has number 40): then what it asks for counts, or the line contradicts its tooltip.
@@ -165,7 +157,7 @@ function Engine.threat(s, profile, putAway)
     return { text = diff .. " levels above you", badge = "+" .. diff, icon = ICON.skull,
       hint = "Orange: you will miss more and it hits harder. Go in at full health and mana, or pick something closer to your level." .. gearToo(profile, s, putAway) }
   end
-  if s.level < 60 and t.level <= greyLevel(s.level) then
+  if s.level < 60 and t.grey then
     return { kind = "info", text = "Grey to you: no XP", icon = ICON.grey,
       hint = "Too low to give any XP. Only worth it for a quest or for its skin." }
   end

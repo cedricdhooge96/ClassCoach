@@ -133,7 +133,7 @@ Known, ready and affordable are checked for you. So are these, so do not write t
 | `s.power`, `s:powerAtLeast(30)` | rage or energy. The number is hidden in a fight; `powerAtLeast` then goes by what your spells cost |
 | `s:comboPoints()` | on your target, counted when hidden |
 | `s.form`, `s.stealthed` | the form's name or `"none"` |
-| `s.target` | `exists`, `hostile`, `dead`, `elite`, `level`, `kind` (`"Undead"`...). Never its health: that is always hidden |
+| `s.target` | `exists`, `hostile`, `dead`, `elite`, `level`, `kind` (`"Undead"`...), `grey` (no XP for you), `tapped` (somebody else hit it first). Never its health: that is always hidden |
 | `s.targetCasting`, `s.tanking`, `s.inMelee` | the target casts; it attacks you; you can reach it with your weapon |
 | `s:debuffLeft(key)`, `s:debuffUp(key)`, `s:stacks(key)` | your effects on the target (`stacks` also for a buff on you) |
 | `s:hotLeft(key)` | your heal over time on the friend you target, else on you |
