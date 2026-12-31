@@ -56,7 +56,7 @@ function C.oldRanks()
     for name, how in pairs(Engine.macroCasts(m.body)) do if how == 1 then cheap[name] = true end end
   end
   for key, sp in pairs(C.spells or {}) do
-    local ids = C.profile.spells[key].ids or {}
+    local ids = (C.profile.spells[key] or {}).ids or {}   -- just after another spec was chosen the spells are still those of the last
     local best
     for i, id in ipairs(ids) do if id == sp.id then best = i end end
     if best and not on[sp.id] then
