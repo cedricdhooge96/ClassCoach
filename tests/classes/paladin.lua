@@ -98,7 +98,7 @@ local page = ns.Window.frame.pages.use
 page.scripts.OnUpdate(page, 0.6)
 local shown = page.families[1]
 check("the page: the row for now", shown.rows[1].name.text == KINGS and shown.rows[1].now.text == "now" and shown.rows[2].now.text == "", shown.rows[1].now.text)
-check("the page: what replaces it", shown.note.text:find("Freedom, Protection and Sacrifice replace it", 1, true) ~= nil, shown.note.text)
+check("the page: what replaces it", shown.note.words:find("Freedom, Protection and Sacrifice replace it", 1, true) ~= nil, shown.note.words)
 check("the page: Aura and Seal too", page.families[2].head.text == "Aura" and page.families[3].head.text == "Seal")
 ns.Window.close()
 

@@ -382,7 +382,8 @@ local ICON = "Interface\\Icons\\"
 local MILESTONES = {
   { level = 10, text = "Your class quest", hint = "Your trainer has it, unless you are Skyborne: it gives a good dagger. Learn Pick Pocket first.", icon = ICON .. "INV_Weapon_ShortBlade_05" },
   { level = 16, text = "Learn to pick locks", hint = "Your trainer teaches Pick Lock and has a quest to practise. Get to 80: the poison quest needs it.", icon = ICON .. "Spell_Nature_MoonKey" },
-  { level = 20, text = "Your poisons", hint = "From Mathias Shaw in Stormwind or Shenthul in Orgrimmar. Needs Pick Pocket and lockpicking 80. It poisons you: the next quest cures that.", icon = ICON .. "Ability_Poisons",
+  { level = 20, text = "Your poisons", hint = Kit.side("From Mathias Shaw in Stormwind. Needs Pick Pocket and lockpicking 80. It poisons you: the next quest cures that.",
+    "From Shenthul in Orgrimmar. Needs Pick Pocket and lockpicking 80. It poisons you: the next quest cures that."), icon = ICON .. "Ability_Poisons",
     done = function(s) return s:known("Poisons") end },
   { level = 22, text = "Vanish", hint = "Your way out of a lost fight. Each one uses up a Flash Powder: buy five.", icon = ICON .. "Ability_Vanish" },
   { level = 24, text = "Shank", hint = "It gives you energy. It needs a weapon in your left hand.", icon = ICON .. "Ability_Rogue_Eviscerate" },

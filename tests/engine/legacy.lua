@@ -174,13 +174,17 @@ local function easy(level, class, professions, done, most)
 end
 local crafts = { { name = "Tailoring", skill = 98, primary = true }, { name = "Mining", skill = 140, primary = true } }
 local list = easy(15, "MAGE", crafts)
-check("a craft you have, then your level; gathering gives nothing", list[1] == "Raise Tailoring to 150 (you have 98)." and list[2] == "Reach level 25 with this character." and #list == 3
+check("a craft you have, then your level; gathering gives nothing", list[1] == "Raise Tailoring to 150: you have 98." and list[2] == "Reach level 25: with this character." and #list == 3
   and not table.concat(list, " "):find("Mining", 1, true), table.concat(list, " | "))
 check("a skill step far above you waits", not table.concat(easy(15, "MAGE", crafts, nil, 20), " "):find("to 225", 1, true))
 crafts[1].skill = 160
-check("done ones are gone, for the whole account", table.concat(easy(30, "MAGE", crafts, { [61994] = true, [62028] = true }), " "):find("^Raise Tailoring to 225 %(you have 160%)") ~= nil)
+check("done ones are gone, for the whole account", table.concat(easy(30, "MAGE", crafts, { [61994] = true, [62028] = true }), " "):find("^Raise Tailoring to 225: you have 160") ~= nil)
 check("Alchemy done by somebody else is not Tailoring", easy(30, "MAGE", crafts, { [62013] = true })[1]:find("Tailoring to 225", 1, true) ~= nil)
-check("too low for it: later", easy(8, "MAGE", {}, nil, 20)[1] == "Reach level 25 with this character.")
+check("too low for it: later", easy(8, "MAGE", {}, nil, 20)[1] == "Reach level 25: with this character.")
+local function lists(who) who.level, who.class, who.professions = 60, "MAGE", {}; has(3, {}, { done = {} }); return table.concat(E.legacyChallenges(data, who, API.legacy(data), 30), "\n") end
+check("each side reads its own dungeon", lists({ faction = "Horde" }):find("Ragefire Chasm,", 1, true) ~= nil and not lists({ faction = "Horde" }):find("Hall of Thanes", 1, true)
+  and lists({ faction = "Alliance" }):find("Hall of Thanes,", 1, true) ~= nil and lists({}):find("Hall of Thanes or Ragefire Chasm", 1, true) ~= nil)
+check("Hardcore: no word about PvP", lists({}):find("PvP", 1, true) ~= nil and not lists({ hardcore = true }):find("PvP", 1, true))
 local function weekly(level, done) local n = 0; for _, l in ipairs(easy(level, "MAGE", {}, done, 20)) do if l:find("Wizzik", 1, true) then n = n + 1 end end return n end
 check("the weekly PvP quests: one line for the three points, until all are done", weekly(60) == 1 and weekly(60, { [63340] = true }) == 1
   and weekly(60, { [63340] = true, [63341] = true, [63342] = true }) == 0)
@@ -233,20 +237,20 @@ SlashCmdList.CLASSCOACH("legacy")
 local page = ns.Window.frame.pages.legacy
 local function look() M.advance(1); ns.C.legacyStale = true; page.scripts.OnUpdate(page, 0.6) end
 check("/coach legacy opens it", page and page.shown and ns.Window.current == "legacy")
-check("your points", page.points.text == "Your account earned 4 points. This character spent 2 and has 2 free. One character can spend 16; every other character can spend the same points again.", page.points.text)
+check("your points", page.numbers.words == "4 2 2" and page.points.text == "" and page.warning.words:find("One character can spend 16", 1, true) ~= nil, page.numbers.words)
 check("the next perk, and why", page.nextHead.text == "Take now: Thrill of Adventure, rank 3 of 5" and page.nextWhy.text:find("Life Tap", 1, true) ~= nil, page.nextHead.text)
 local r1, r2 = page.rows[1], page.rows[2]
 check("the order, with what you have", r1.pill.shown and r1.now.text == "now" and r1.name.text == "Thrill of Adventure, rank 3 of 5" and r2.name.text == "Well Rested"
   and r2.later.text == "0 of 5" and not r2.pill.shown and page.rows[4].name.text == "Field Medicine" and page.rows[4].later.text == "0 of 1", r2.later.text)
-check("the goal it picked, and why", page.reason.text:find("Picked for you: you are still leveling. This is the list for: Leveling.", 1, true) == 1, page.reason.text)
-check("a warning before you click", page.warning.text:find("Choose with care", 1, true) ~= nil and page.warning.text:find("about 10 gold", 1, true) ~= nil)
-check("the easiest points", page.earnHead.text == "The easiest points for you now" and page.earn.text:find("dungeons, for Novice", 1, true) ~= nil, page.earn.text)
+check("the goal it picked, and why", page.reason.text:find("Picked for you: you are still leveling. So this is the list for leveling.", 1, true) == 1, page.reason.text)
+check("a warning before you click", page.warning.words:find("Choose with care", 1, true) ~= nil and page.warning.words:find("about 10 gold", 1, true) ~= nil)
+check("the easiest points", page.earnHead.text == "The easiest points for you now" and page.earn.words:find("dungeons for Novice", 1, true) ~= nil, page.earn.words)
 M.P.legacy.ranks[THRILL] = 4; look()
 check("a point spent while you read: it follows", page.nextHead.text == "With your next point: Thrill of Adventure, rank 5 of 5" and r1.now.text == "next", page.nextHead.text)
 page.byKey.legacyGoal.step(1)
 check("another goal: the picker writes it, the page follows", ClassCoachCharDB.legacyGoal == "level" and not page.reason.text:find("Picked for you", 1, true), page.reason.text)
 for _ = 1, 3 do page.byKey.legacyGoal.step(1) end
-check("...and another list", ClassCoachCharDB.legacyGoal == "crafter" and page.rows[1].name.text == "Working Overtime, rank 1 of 5" and page.warning.text:find("Not on this list: Thrill", 1, true) == nil, page.rows[1].name.text)
+check("...and another list", ClassCoachCharDB.legacyGoal == "crafter" and page.rows[1].name.text == "Working Overtime, rank 1 of 5" and page.warning.words:find("You also have: Thrill", 1, true) == nil, page.rows[1].name.text)
 M.P.legacy.clicked = { [WELL_RESTED] = 1 }; look()
 check("clicked, not applied: the page says to press Apply", page.points.text:find("press Apply", 1, true) ~= nil, page.points.text)
 ns.Options.set(ClassCoachDB, ClassCoachCharDB, "legacyGoal", "group"); M.P.level = 60; ns.C.level = 60
@@ -256,7 +260,7 @@ ns.C.class = "PRIEST"; look()
 check("Reinforce in two parts: the second says which ranks", page.rows[4].later.text == "0 of 3" and page.rows[5].name.text == "Reagent Economy" and page.rows[6].name.text == "Reinforce, ranks 4 to 5",
   page.rows[6].name.text)
 ns.C.class = "WARLOCK"; look()
-check("at 60: what to do about Talented", page.warning.text:find("Well Rested and Talented do nothing at level 60", 1, true) == 1, page.warning.text)
+check("at 60: what to do about Talented", page.warning.words:find("Well Rested and Talented do nothing at level 60", 1, true) == 1, page.warning.words)
 M.P.legacy.ranks[MEDICINE], M.P.legacy.ranks[THRILL] = 1, 5; look()
 check("all 16 spent elsewhere: no row says it is next", page.nextHead.text == "All your points are spent" and not page.rows[1].pill.shown and page.rows[1].later.text == "0 of 2",
   page.nextHead.text)

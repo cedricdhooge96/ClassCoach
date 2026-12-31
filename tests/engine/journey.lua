@@ -345,13 +345,19 @@ rightClick(rowOf("Cozy"))
 check("not in a fight", next(ClassCoachCharDB.putAway) == nil)
 M.P.combat = false
 rightClick(rowOf("Cozy"))
-check("the line is gone at once, and only that one", not seen("Cozy") and #ns.C.lastJourney.lines == before14 - 1 and rowOf("Cozy") == nil)
-check("the last line says that something is put away, and how to get it back", f.more.label.text:find("1 put away", 1, true) ~= nil
-  and f.more.rightClick == "bring back the line you put away", f.more.label.text)
+check("the line is gone at once, and only that one", not seen("Cozy") and #ns.C.lastJourney.lines == before14 - 1)
+local cozy = rowOf("Cozy")
+check("what you put away stands apart at the end, with the word Back", cozy ~= nil and cozy.back ~= nil and cozy.sign.text == "Back" and f.heads.aside.shown
+  and f.heads.aside.text.text == "Put away" and f.more.rightClick == "bring back the line you put away", f.more.label.text)
+cozy.scripts.OnClick(cozy, "LeftButton"); ns.C.journey = nil; M.advance(3); tick(ns)
+check("one click brings it back", seen("Cozy") and not f.heads.aside.shown and rowOf("Cozy").back == nil)
+rightClick(rowOf("Cozy")); ns.Journey.open = nil; ns.C.journey = nil; M.advance(3); tick(ns)
+check("a closed list only counts it", rowOf("Cozy") == nil and f.more.label.text:find("1 put away", 1, true) ~= nil, f.more.label.text)
+ns.Journey.open = true; ns.C.journey = nil; M.advance(3); tick(ns)
 M.P.level = 15; M.fire("PLAYER_LEVEL_UP", 15); ns.C.journey = nil; M.advance(3); tick(ns)
 check("it stays away at the next level", not seen("Cozy"))
 rightClick(f.head)
-check("where to quest can go too", rowOf("Quest in") == nil and f.more.label.text:find("2 put away", 1, true) ~= nil, f.more.label.text)
+check("where to quest can go too", #ns.C.lastJourney.away == 2 and not seen("Quest in"), f.more.label.text)
 M.P.level = 18; M.fire("PLAYER_LEVEL_UP", 18); ns.C.journey = nil; M.advance(3); tick(ns)
 check("...until you are ready for the next zone", rowOf("Quest in: The Barrens or Stonetalon") ~= nil)
 rightClick(f.more)
@@ -413,4 +419,21 @@ check("a friend 13 levels above you in a dungeon: no XP", highFriend(33) and not
 check("Upper Blackrock Spire stands beside the others of its step", not where({ level = 58 }).hint:find("Upper Blackrock", 1, true)
   and where({ level = 59 }).hint:find("With a group: Scholomance[^.]*Shaper's Terrace[^.]*Stratholme[^.]*Upper Blackrock Spire") ~= nil, where({ level = 59 }).hint)
 local function card(closeUp, stops) return table.concat(E.groupCard({ role = "damage", closeUp = closeUp, interrupts = stops or {} }, E.newState({ level = 20, spells = {} }), data.jobs).lines, " ") end
-check("behind the enemy: only for who stands next to it", card(true):find("Stand behind", 1, true) ~= nil and not card():find("Stand behind", 1, true))
+check("behind the enemy: only for who stands next to it", card(true):find("behind the enemy", 1, true) ~= nil and not card():find("behind the enemy", 1, true)
+  and card(function() return true end):find("behind the enemy", 1, true) ~= nil and not card(function() return false end):find("behind the enemy", 1, true))
+-- The review of 1.8.0
+local went = { level = 12, dungeons = { damage = 2 } }
+local function onRoad(o, words)
+  local s = E.newState({ level = o.level, spells = {}, keys = {}, buffs = {}, check = {}, journey = o })
+  for _, l in ipairs(E.road(BARE, s, { data = data, class = "MAGE" }, 20)) do if l.text:find(words, 1, true) then return true end end
+  return false
+end
+check("been in a dungeon at 12: your first group is not announced", not line(journey(went), "first dungeon group") and not onRoad(went, "first dungeon group") and onRoad({ level = 12 }, "first dungeon group"))
+check("...and no point to spend at 9 does not hide your first talent", onRoad({ level = 9, talentPoints = 0 }, "First talent point"))
+check("one bag on you: the quest may be done", not line(journey({ level = 7, race = "Human", emptyBagSlots = 3 }), "bag slots are empty").hint:find("Book Return", 1, true))
+local function weekAt60(hard) local s = E.newState({ level = 60, faction = "Horde", spells = {}, keys = {}, buffs = {}, check = {}, journey = {}, hardcore = hard }); return data.week(s) end
+check("Hardcore has no battlegrounds: no word about PvP", weekAt60():find("Wizzik", 1, true) ~= nil and not weekAt60(true):find("Wizzik", 1, true) and weekAt60(true):find("Pix", 1, true) ~= nil)
+for _, m in ipairs(data.milestones) do
+  if m.level == 11 then check("each side reads its own cities", m.hint({ faction = "Horde" }):find("Undercity", 1, true) ~= nil and not m.hint({ faction = "Horde" }):find("Stormwind", 1, true)
+    and m.hint({ faction = "Alliance" }):find("Ironforge", 1, true) ~= nil) end
+end

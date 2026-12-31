@@ -104,3 +104,6 @@ function Kit.wandMacro(about, first)
       return "#showtooltip " .. shoot .. "\n" .. (line and line .. "\n" or "") .. "/cast !" .. shoot
     end }
 end
+
+-- A text that differs by side of the war: the game says which one you are (API.faction), so nobody reads the other's cities.
+function Kit.side(alliance, horde) return function(s) return s.faction == "Horde" and horde or alliance end end

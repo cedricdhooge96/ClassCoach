@@ -129,7 +129,7 @@ local CASTER_FORM = { id = "form", name = "form", kind = "info",
 
 -- Only in a group: at a vendor also alone, because the shopping is done before you meet the others.
 local SUPPLIES = { { needs = "Rebirth", item = seed, name = function(s) return (select(2, seed(s))) end, low = 1, icon = "Interface\\Icons\\Spell_Nature_Reincarnation",
-  when = function(s) return s.inGroup or s.atVendor end, hint = "With it you bring a dead friend back in the middle of a fight." } }
+  when = function(s) return s.hardcore ~= true and (s.inGroup or s.atVendor) end, hint = "With it you bring a dead friend back in the middle of a fight." } }
 local IDOL_TIP = { tip = true, slot = 18, minLevel = 18, label = "No idol", icon = "Interface\\Icons\\INV_Relics_IdolofRejuvenation",
   hint = "A Druid wears an idol where others have a wand. The quest for the water form gives your first one." }
 
@@ -305,7 +305,7 @@ local CAT = {
     end, why = "It is free now: use it from behind." },
   { spell = "Rip", when = function(s) return asCat(s) and enoughPoints(s) and not s:debuffUp("Rip") end, why = "A strong bleed, for an enemy that lives long enough." },
   { spell = "Rake", when = function(s) return asCat(s) and s:comboPoints() < 5 and not s:debuffUp("Rake") end, why = "It bleeds for 9 seconds, and you get a combo point." },
-  { spell = "Shred", when = function(s) return asCat(s) and shreds(s) and s:comboPoints() < 5 end,
+  { spell = "Shred", when = function(s) return asCat(s) and shreds(s) and (s:comboPoints() < 5 or not s:known("Ferocious Bite") and not ripPays(s)) end,
     why = "Stand behind it: your best strike, and a combo point." },
   { spell = "Claw", when = function(s) return asCat(s) and not shreds(s) and (s:comboPoints() < 5 or not s:known("Ferocious Bite")) end, why = "A quick hit that gives you a combo point." },
   { spell = "Faerie Fire", mana = "medium", form = "cat", when = function(s) return asCat(s) and not s:debuffUp("Faerie Fire") end,

@@ -126,7 +126,7 @@ local function newFamily(page)
   f.status = S.text(page, 11, C.muted)
   f.status:SetPoint("RIGHT", f.head, "LEFT", Choices.width, 0)   -- level with the name, at the page's right edge
   f.box = newBox(page)
-  f.note = ns.Window.para(page, 0, 0, "", 11, C.muted)
+  f.note = S.list(page, Choices.width)
   return f
 end
 
@@ -141,11 +141,12 @@ local function fillFamily(f, family, s)
       right = not row.known and whenLearned(row.key, s) or nil, off = not row.known }
   end
   fillBox(f.box, f.rows, looks)
-  f.note:SetText(family.note or "")
+  f.note.set(S.sentences(family.note or ""), true)
 end
 
 local function hideFamily(f)
-  for _, fs in ipairs({ f.head, f.status, f.note }) do fs:SetText("") end
+  for _, fs in ipairs({ f.head, f.status }) do fs:SetText("") end
+  f.note.set("")
   f.box:Hide()
 end
 
@@ -154,20 +155,40 @@ local function day(iso)
   return y and ("%d %s %s"):format(tonumber(d), MONTHS[tonumber(m)] or "?", y) or tostring(iso)
 end
 
--- The pages this advice comes from, one line each.
-local function sources(list)
-  local lines = {}
-  for _, src in ipairs(list or {}) do
-    lines[#lines + 1] = ("%s%s: %sread %s"):format(src.site, src.for_ and " (" .. src.for_ .. ")" or "",
-      src.updated and ("updated %s, "):format(day(src.updated)) or "", day(src.read))
+-- Where the advice comes from: one line that names the sites. What each was read for, and when, is in its tooltip: it matters to
+-- who doubts the advice, and it was half a page of dates for everybody else.
+local function newSources(page)
+  local f = CreateFrame("Frame", nil, page)
+  f:SetWidth(Choices.width)
+  f:EnableMouse(true)
+  f.text = S.text(f, 11, C.muted)
+  f.text:SetPoint("TOPLEFT")
+  f.text:SetWidth(Choices.width)
+  f.text:SetWordWrap(true)
+  f.words = ""
+  S.on(f, "OnEnter", function(self) ink(f.text, C.ink); S.tooltip(self) end)
+  S.on(f, "OnLeave", function() ink(f.text, C.muted); S.hideTooltip() end)
+  function f.set(list)
+    local names, seen, newest, lines = {}, {}, "", {}
+    for _, src in ipairs(list or {}) do
+      if not seen[src.site] then seen[src.site] = true; names[#names + 1] = src.site end
+      if tostring(src.read) > newest then newest = tostring(src.read) end
+      lines[#lines + 1] = ("%s%s: %sread %s"):format(src.site, src.for_ and ", " .. src.for_ or "",
+        src.updated and ("updated %s, "):format(day(src.updated)) or "", day(src.read))
+    end
+    local last = table.remove(names)
+    f.words = last and ("Sources: %s. Last read on %s."):format(#names > 0 and table.concat(names, ", ") .. " and " .. last or last, day(newest)) or ""
+    f.text:SetText(f.words)
+    f.title, f.hint, f.listed = "Where this comes from", table.concat(lines, "\n"), true
+    f:SetHeight(math.max(1, f.text:GetStringHeight() or 11))
   end
-  return table.concat(lines, "\n")
+  return f
 end
-Choices.sources = sources
+Choices.newSources = newSources
 
 -- What the page would show, as one string: it is only laid out again when that changes.
-local function signature(profile, list, s, job)
-  local out = { profile.class, profile.spec, tostring(s and s.level), job }
+local function signature(profile, list, s)
+  local out = { profile.class, profile.spec, tostring(s and s.level) }
   for _, f in ipairs(list) do
     out[#out + 1] = table.concat({ f.id, tostring(f.now), tostring(f.pick), tostring(f.ok), tostring(f.why) }, "|")
     for _, row in ipairs(f.rows) do out[#out + 1] = row.known and "1" or "0" end
@@ -181,12 +202,10 @@ local function update(page)
   -- a profile's own function decides here: a mistake in it leaves the page empty, not half drawn
   local fine, list = pcall(ns.Engine.choices, profile, s)
   if not s or not fine or type(list) ~= "table" then list = {} end
-  local known, card = pcall(ns.Engine.groupCard, profile, s, ns.JourneyData.jobs)
-  local job = s and known and table.concat(card.lines, "\n") or ""
-  local sig = signature(profile, list, s, job)
+  local sig = signature(profile, list, s)
   if sig == page.signature then return end
   page.signature = sig
-  page.about:SetText(#list > 0 and "Only one of each can be on at a time. Gold is the one for now, and why. The page follows your level, your talents and your group."
+  page.about:SetText(#list > 0 and "Only one of each can be on at a time. Gold is the one for now."
     or "There is nothing to choose between yet. When you learn a second armor, blessing or stance, this page says which one to use.")
   page.flow = { { page.title, 0, 3 }, { page.about, 0, 18 } }
   for i = 1, math.max(#list, #page.families) do
@@ -197,20 +216,13 @@ local function update(page)
       local flow = page.flow
       flow[#flow + 1] = { f.head, 0, 7 }
       flow[#flow + 1] = { f.box, 0, list[i].note and 7 or 22, frame = true }
-      flow[#flow + 1] = { f.note, 0, 22 }
+      flow[#flow + 1] = { f.note, 0, 22, list = true }
     else
       hideFamily(f)
     end
   end
-  page.jobHead:SetText(job ~= "" and "Your job in a dungeon group: " .. card.name or "")
-  page.job:SetText(job)
-  page.flow[#page.flow + 1] = { page.jobHead, 0, 7 }
-  page.flow[#page.flow + 1] = { page.job, 0, 22 }
-  local from = sources(profile.sources)
-  page.sourceHead:SetText(from ~= "" and "Where this comes from" or "")
-  page.sources:SetText(from)
-  page.flow[#page.flow + 1] = { page.sourceHead, 0, 5 }
-  page.flow[#page.flow + 1] = { page.sources, 0, 0 }
+  page.sources.set(profile.sources)
+  page.flow[#page.flow + 1] = { page.sources, 0, 0, list = true }
   ns.Window.arrange(page)
 end
 
@@ -220,10 +232,7 @@ function Choices.page(content)
   page.families = {}
   page.title = Window.para(page, 0, 0, "What to use", 17, C.accent)
   page.about = Window.para(page, 0, 0, "", 12, C.muted)
-  page.jobHead = Window.para(page, 0, 0, "", 13, C.ink)
-  page.job = Window.para(page, 0, 0, "", 11, C.muted)
-  page.sourceHead = Window.para(page, 0, 0, "", 11, C.ink)
-  page.sources = Window.para(page, 0, 0, "", 11, C.muted)
+  page.sources = newSources(page)
   page.update = update
   return Window.live(page)
 end

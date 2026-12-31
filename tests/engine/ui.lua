@@ -208,7 +208,7 @@ press(report.close)
 -- 4c. What to use (with families to choose from: the scenario `choices`)
 SlashCmdList.CLASSCOACH("use")
 page = W.frame.pages.use
-check("/coach use with nothing to choose says so", W.current == "use" and page.about.text:find("nothing to choose between yet", 1, true) ~= nil and page.sourceHead.text == "", page.about.text)
+check("/coach use with nothing to choose says so", W.current == "use" and page.about.text:find("nothing to choose between yet", 1, true) ~= nil and page.sources.words == "", page.about.text)
 local real = ns.Engine.choices
 ns.Engine.choices = function() error("a mistake in a profile") end
 page.signature = nil; page.scripts.OnUpdate(page, 0.6)
@@ -338,3 +338,22 @@ ClassCoachCharDB = nil
 ns = T.frozen(); ns.Window.show("use"); M.advance(7)
 check("a page you opened yourself is not taken away; the setup comes at the next login", ns.Window.current == "use" and not ClassCoachCharDB.welcomed, ns.Window.current)
 check("no errors logged", errors() == 0, table.concat(ClassCoachDB.log or {}, " | "))
+
+-- The corner of the window: bigger letters to the side, more of the page downwards
+W.show("learn")
+local win, g = W.frame, W.frame.grip
+local function drag(x, y)
+  win.GetLeft, win.GetTop = function() return 100 / win:GetScale() end, function() return 700 / win:GetScale() end
+  g.scripts.OnMouseDown(g, "LeftButton"); M.mouse = { x, y }; g.scripts.OnUpdate(g, 0.1); g.scripts.OnMouseUp(g, "LeftButton")
+end
+check("it starts at its first size", win:GetScale() == 1 and win:GetHeight() == 440, win:GetScale())
+drag(100 + 660 * 1.25, 700 - 600)
+check("dragged: a quarter bigger, and taller", math.abs(win:GetScale() - 1.25) < 0.01 and math.abs(win:GetHeight() - 480) < 1 and g.scripts.OnUpdate == nil, win:GetScale() .. " " .. win:GetHeight())
+check("the size is kept", type(ClassCoachDB.window) == "table" and math.abs(ClassCoachDB.window.scale - 1.25) < 0.01)
+drag(5000, -5000)
+check("never bigger than the screen", win:GetScale() * 660 <= 1366 and win:GetScale() * win:GetHeight() <= 768, win:GetScale() * win:GetHeight())
+drag(110, 690)
+check("never too small to read", win:GetScale() == 0.8 and win:GetHeight() == 440, win:GetScale())
+g.scripts.OnMouseUp(g, "RightButton")
+check("a right-click: the first size", win:GetScale() == 1 and win:GetHeight() == 440 and ClassCoachDB.window == nil)
+W.close()

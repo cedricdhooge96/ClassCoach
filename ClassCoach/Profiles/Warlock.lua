@@ -383,14 +383,14 @@ end
 -- What the three specs have in common
 ---------------------------------------------------------------------------
 
-local QUEST_GIVERS = "Gakin in Stormwind, Gan'rul in Orgrimmar or Carendin in Undercity"   -- not the class trainers
+local questGivers = Kit.side("Gakin in Stormwind", "Gan'rul in Orgrimmar or Carendin in Undercity")   -- not the class trainers
 
 local function checklist(stone, o, more)
   local list = {
     { tip = true, check = function(s) return s.level < 10 and not s:known("Summon Imp") end,
       label = "No Imp yet", icon = "Interface\\Icons\\Spell_Shadow_SummonImp", hint = "A short quest in your starting area gives you your first helper, the Imp. Do it first." },
     { tip = true, check = function(s) return s.level >= 10 and s:known("Summon Imp") and not s:known("Summon Voidwalker") end,
-      label = "No Voidwalker yet", icon = "Interface\\Icons\\Spell_Shadow_SummonVoidWalker", hint = "It takes the hits for you. " .. QUEST_GIVERS .. " has the quest." },
+      label = "No Voidwalker yet", icon = "Interface\\Icons\\Spell_Shadow_SummonVoidWalker", hint = function(s) return "It takes the hits for you. " .. questGivers(s) .. " has the quest." end },
     { check = function(s)
         local give, _, has = giveUp(o, s)
         return give ~= nil and not has and s.hasPet == true and out(s, give)
@@ -473,10 +473,10 @@ local TIP = {
 local MILESTONES = {
   Kit.wandMilestone(),
   { level = 10, text = "Voidwalker quest and a Healthstone", icon = "Interface\\Icons\\Spell_Shadow_SummonVoidWalker",
-    hint = QUEST_GIVERS .. " has it. Also learn to make a Healthstone: a free heal.",
+    hint = function(s) return questGivers(s) .. " has it. Also learn to make a Healthstone: a free heal." end,
     done = function(s) return s:known("Summon Voidwalker") end },
   { level = 20, text = "Succubus or Incubus quest", icon = "Interface\\Icons\\Spell_Shadow_SummonSuccubus",
-    hint = QUEST_GIVERS .. " has it. Both do the same: pick one.",
+    hint = function(s) return questGivers(s) .. " has it. Both do the same: pick one." end,
     done = function(s) return sayaad(s) ~= nil end },
   { level = 30, text = "Felhunter quest", icon = "Interface\\Icons\\Spell_Shadow_SummonFelHunter",
     hint = "Gakin, Gan'rul or Carendin sends you to Strahad Farsan in Ratchet. This demon can stop enemies that cast.",
@@ -484,7 +484,8 @@ local MILESTONES = {
   { level = 60, text = "Epic mount quest", icon = "Interface\\Icons\\Ability_Mount_Dreadsteed",
     hint = "Mor'zul Bloodbringer in the Burning Steppes starts it. It costs hundreds of gold and needs a group in Dire Maul, and it gives the riding skill too." },
   { level = 40, text = "Felsteed quest", icon = "Interface\\Icons\\Spell_Nature_Swiftness",
-    hint = "Strahad Farsan in Ratchet gives you a free mount. No riding skill after it? See Zevrost (Orgrimmar) or Ursula Deline (Stormwind)." },
+    hint = Kit.side("Strahad Farsan in Ratchet gives you a free mount. No riding skill after it? See Ursula Deline in Stormwind.",
+      "Strahad Farsan in Ratchet gives you a free mount. No riding skill after it? See Zevrost in Orgrimmar.") },
   { level = 50, text = "Sunken Temple class quest", hint = "Impsy in Felwood starts it: three strong rewards, and you get all of them." },
 }
 local function milestones(own) return Kit.join(own, MILESTONES) end
@@ -899,7 +900,7 @@ ns.RegisterProfile({
     },
     react = {
       { "Fear" }, { "book:Death Coil" }, { "book:Howl of Terror" }, { "item:healthstone" }, { "item:healingpotion" }, { "Drain Life" },
-      { "Curse of the Elements" }, { "book:Health Funnel" }, { "Hellfire" }, { "Rain of Fire" }, { "Bane of Doom", "book:Banish" }, { "racial:react" },
+      { "Curse of the Elements" }, { "Amplify Curse", "book:Health Funnel" }, { "Hellfire" }, { "Rain of Fire" }, { "Bane of Doom", "book:Banish" }, { "racial:react" },
     },
     prep = prep("Create Firestone"), bag = BAG,
   },

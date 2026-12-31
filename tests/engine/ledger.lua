@@ -112,7 +112,7 @@ leave()
 -- 6b. "Suggest drinking below" is yours to set
 target(nil); M.P.buffs = { ["Demon Skin"] = true }; M.fire("UNIT_AURA", "player")
 ns.C.ledger.mana = 600; ClassCoachDB.drinkAt = 60; M.advance(0.5); tick(ns)
-check("half your mana, and you want to hear it under 60%", missing(ns):find("Mana 5%d%%") ~= nil, missing(ns))
+check("half your mana, and you want to hear it under 60%", missing(ns):find("Mana about 5%d%%") ~= nil, missing(ns))
 ClassCoachDB.drinkAt = 40; M.advance(0.5); tick(ns)
 check("...under 40%: no word", not missing(ns):find("Mana", 1, true), missing(ns))
 ClassCoachDB.drinkAt = 60
@@ -180,5 +180,19 @@ begin(); D.look(ns, 1); M.P.channel, M.P.mana = nil, 450; for _ = 1, 10 do D.loo
 check("cut short: only what it gave", pct() < 30, pct())
 begin(); local channel = M.P.channel; M.P.channel = nil; D.look(ns, 0.3); M.P.channel = channel; M.P.mana = 1200; for _ = 1, 50 do D.look(ns, 0.1) end
 check("the game calls it a channel a moment late: all of it", pct() > 50, pct())
+
+-- 11. The bar is full and the count is not: a free cast or a totem it knows nothing of
+leave(); target(nil); M.advance(20); tick(ns)
+local L = ns.C.ledger
+L.mana, L.known, L.lastSpend, L.told = L.max * 0.53, true, M.now, 0
+M.P.regenIdle = 0.01; M.P.combat = false
+local real = ns.API.manaRegen; ns.API.manaRegen = function() return 0.01, 0 end; ns.C.regen = { idle = 0.01, casting = 0 }
+M.advance(30); tick(ns)
+check("a client that never tells of a change: silence says nothing", ns.C.lastState.manaPct < 60, ns.C.lastState.manaPct)
+for _ = 1, 4 do M.advance(2); M.fire("UNIT_POWER_UPDATE", "player", "MANA"); tick(ns) end
+check("mana still comes back: not full yet", ns.C.lastState.manaPct < 60, ns.C.lastState.manaPct)
+M.fire("UNIT_POWER_UPDATE", "party1", "MANA"); M.advance(6); tick(ns)
+check("it stopped by itself: the bar is full, and nobody has to drink", ns.C.lastState.manaPct > 99 and not missing(ns):find("Mana", 1, true), ns.C.lastState.manaPct)
+ns.API.manaRegen = real
 
 check("no errors logged", T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

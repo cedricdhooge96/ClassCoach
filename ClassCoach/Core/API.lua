@@ -197,7 +197,7 @@ local NEEDS = {
   "GetBindingKey", "GetBindingAction", "SetBinding", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
   "UnitAffectingCombat", "UnitAttackSpeed", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
   "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsFeignDeath", "UnitIsGhost", "C_DeathInfo.GetSelfResurrectOptions", "UnitOnTaxi", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "UnitPower", "UnitPowerMax",
-  "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata", "C_AddOns.IsAddOnLoaded", "C_CVar.GetCVar", "C_GameRules.IsHardcoreActive",
+  "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata", "C_AddOns.IsAddOnLoaded", "C_CVar.GetCVar", "C_GameRules.IsHardcoreActive", "GetCursorPosition",
   "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetManaRegen", "GetComboPoints", "IsStealthed", "GetNumShapeshiftForms", "GetShapeshiftFormInfo",
   "UnitThreatSituation", "UnitGroupRolesAssigned", "UnitIsConnected", "UnitIsVisible", "C_PetInfo.GetPetHappiness", "C_SpellActivationOverlay.IsSpellOverlayed",
   "C_ActionBar.GetActionBarPage", "C_ActionBar.SetActionBarPage", "C_ActionBar.HasOverrideActionBar", "C_ActionBar.HasVehicleActionBar",
@@ -1036,10 +1036,13 @@ function API.emptyBagSlots()
   return empty
 end
 
--- "Alliance" / "Horde"
+-- "Alliance" / "Horde", asked again and again: a Skyborne picks a side after the first login. When the game does not say,
+-- your race does; a Skyborne can be either, so then it is nil.
+local SIDE_OF = { Human = "Alliance", Dwarf = "Alliance", Gnome = "Alliance", NightElf = "Alliance", Orc = "Horde", Troll = "Horde", Tauren = "Horde", Scourge = "Horde" }
 function API.faction()
-  local f = plain(try(UnitFactionGroup, "player"))
-  return type(f) == "string" and f or nil
+  local side = plain((try(UnitFactionGroup, "player")))
+  if side == "Alliance" or side == "Horde" then return side end
+  return SIDE_OF[API.race() or ""]
 end
 
 -- Your race by the client's own name for it ("NightElf", "Scourge" for an Undead), the same in every language.
@@ -1719,6 +1722,14 @@ function API.barButton(slot)
   local showing = plain(button.action)
   if type(showing) == "number" and showing ~= slot then return nil end
   return button
+end
+
+-- Where the mouse is, in the units of the screen.
+function API.cursor()
+  local x, y = try(GetCursorPosition)
+  local scale = plain(try(UIParent.GetEffectiveScale, UIParent)) or 1
+  x, y = plain(x), plain(y)
+  if type(x) == "number" and type(y) == "number" and scale > 0 then return x / scale, y / scale end
 end
 
 -- A short sound for the coach's cue. The warning is another sound: "it attacks you" is no new key to press.

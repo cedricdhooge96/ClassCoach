@@ -65,11 +65,26 @@ local function withKeys(list)
   return list
 end
 
+-- Asking the ring in a thousand moments takes a blink: only again when what you know, wear or have as talents changed, never in a fight.
+local function lessons(page, profile, s)
+  local known, talents = {}, {}
+  for key in pairs(s.spells) do known[#known + 1] = key end
+  table.sort(known)
+  for name, t in pairs(s.talents and s.talents.byName or {}) do talents[#talents + 1] = name .. tostring(t.rank) end
+  table.sort(talents)
+  local about = table.concat({ profile.class, profile.spec, s.level, table.concat(known, ","), table.concat(talents, ","), tostring(s.mainHand), tostring(s.offHandType),
+    tostring(s.twoHand), tostring(s.hasWand), tostring(s.hasPet), tostring(s.givenRole) }, ";")
+  if page.known ~= about and not (s.inCombat and page.pulls) then
+    page.known = about
+    page.pulls, page.fights = ns.Engine.lessons(profile, s, profile.opener), ns.Engine.lessons(profile, s, profile.priority)
+  end
+  return withKeys(page.pulls), withKeys(page.fights)
+end
+
 local function updateFight(page)
   local profile, s = ns.C.profile, ns.C.lastState
   if not profile or not s then return end
-  local pull = withKeys(ns.Engine.lessons(profile, s, profile.opener))
-  local fight = withKeys(ns.Engine.lessons(profile, s, profile.priority))
+  local pull, fight = lessons(page, profile, s)
   local known, card = pcall(ns.Engine.groupCard, profile, s, ns.JourneyData.jobs)
   local job = known and table.concat(card.lines, "\n") or ""
   local sig = signature(pull, fight) .. job
@@ -78,13 +93,13 @@ local function updateFight(page)
   page.pullHead:SetText(#pull > 0 and "To begin" or "")
   page.fightHead:SetText(#fight > 0 and "In the fight" or "")
   page.jobHead:SetText(job ~= "" and "In a dungeon group: " .. card.name or "")
-  page.job:SetText(job)
+  page.job.set(job)
   page.flow = { { page.title, 0, 3 }, { page.about, 0, 14 }, { page.pullHead, 0, 8 } }
   fill(page, page.pull, pull, false, page.flow)
   page.flow[#page.flow + 1] = { page.fightHead, 0, 8 }
   fill(page, page.fight, fight, false, page.flow)
-  page.flow[#page.flow + 1] = { page.jobHead, 0, 6 }
-  page.flow[#page.flow + 1] = { page.job, 0, 20 }
+  page.flow[#page.flow + 1] = { page.jobHead, 0, 8 }
+  page.flow[#page.flow + 1] = { page.job, 0, 20, list = true }
   ns.Window.arrange(page)
 end
 
@@ -93,12 +108,12 @@ function Learn.page(content)
   local page = Window.newPage(content)
   page.pull, page.fight = {}, {}
   page.title = Window.para(page, 0, 0, "How you fight", 17, C.seal)
-  page.about = Window.para(page, 0, 0, "Your spells, in the order the coach looks at them, and why. The first one that fits the moment is on the ring.", 12, C.page, Window.WIDTH - 20)
+  page.about = Window.para(page, 0, 0, "Your spells, in the order the coach looks at them. The first one that fits the moment is on the ring.", 12, C.page, Window.WIDTH - 20)
   page.pullHead = Window.para(page, 0, 0, "", 14, C.seal)
   page.fightHead = Window.para(page, 0, 0, "", 14, C.seal)
   page.jobHead = Window.para(page, 0, 0, "", 14, C.seal)
-  page.job = Window.para(page, 0, 0, "", 12, C.page, Window.WIDTH - 20)
-  for _, fs in ipairs({ page.title, page.about, page.pullHead, page.fightHead, page.jobHead, page.job }) do fs:SetShadowColor(0, 0, 0, 0) end
+  page.job = S.list(page, Window.WIDTH - 20, { dot = C.seal, head = C.page, text = C.page, flat = true })
+  for _, fs in ipairs({ page.title, page.about, page.pullHead, page.fightHead, page.jobHead }) do fs:SetShadowColor(0, 0, 0, 0) end
   page.update = updateFight
   return Window.live(page)
 end

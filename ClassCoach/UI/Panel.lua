@@ -441,9 +441,12 @@ function Panel.render(view)
   -- else comes up, or a spell was resisted, the ring pulses once.
   local cueKey = now and view.inCombat and not now.filler and (now.key .. (now.retry and "!" or "")) or nil
   if cueKey and cueKey ~= Panel.lastCue and (Panel.wasSteady or now.retry) and db.cue ~= "off" then Panel.cue() end
-  -- Only when it starts: a sound that repeats while you walk to the tank would be one more thing to flee.
-  if view.chased and not Panel.wasChased and db.cue ~= "off" then Panel.cue(true) end
-  Panel.wasChased = view.chased == true
+  -- Only when it starts: a sound that repeats while you walk to the tank would be one more thing to flee. The pause counts from
+  -- the last moment it was true: after a change of target the two seconds of Engine.chased begin again, and that is no new attack.
+  if view.chased then
+    if db.cue ~= "off" and GetTime() - (Panel.chasedAt or -60) > 5 then Panel.cue(true) end
+    Panel.chasedAt = GetTime()
+  end
   Panel.lastCue = cueKey
   Panel.wasSteady = view.inCombat and now ~= nil and now.filler == true
 

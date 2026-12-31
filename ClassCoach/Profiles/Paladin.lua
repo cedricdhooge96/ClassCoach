@@ -263,7 +263,7 @@ end
 -- 32 seconds: longer than one from before the fight can last
 local function tipNoSeal(f) if f.duration > 32 and sealCasts(f) == 0 then return "You fought without a Seal for a while. It lasts 30 seconds: cast it again when it runs out." end end
 
-local function side(alliance, horde) return function(s) return s.faction == "Horde" and horde or alliance end end
+local side = Kit.side
 local ICON = "Interface\\Icons\\"
 local MILESTONES = {
   { level = 4, text = "Judgement", icon = ICON .. "Spell_Holy_RighteousFury", hint = "Cast your Seal, run in, press Judgement. The Seal stays on." },
@@ -287,7 +287,7 @@ local MILESTONES = {
   { level = 50, text = "Class quest dungeon", icon = ICON .. "INV_Misc_Book_11",
     hint = side("Starts in Stormwind Cathedral, then Western Plaguelands and Sunken Temple. The reward waits in Western Plaguelands.", "The Knight of Mourning in Tirisfal Glades. It ends in Blackmaw Hold, for level 58.") },
   { level = 60, text = "Epic mount quests", icon = ICON .. "Ability_Mount_Charger",
-    hint = side("Lord Grayson Shadowbreaker in Stormwind. It costs 350 gold and more, and gives the riding skill too.", "Danitha Morr in Bandarion Keep. It costs 350 gold and more, and gives the riding skill too.") },
+    hint = side("Lord Grayson Shadowbreaker in Stormwind. You need groups for Dire Maul and Scholomance, 350 gold and more. It gives the riding skill too.", "Danitha Morr in Bandarion Keep. You need groups for Dire Maul and Scholomance, 350 gold and more. It gives the riding skill too.") },
 }
 local function milestones(more)
   local out = join(MILESTONES, more)

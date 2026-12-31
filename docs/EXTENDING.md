@@ -33,7 +33,7 @@ A profile never calls the game: it reads `s` (below). Many values are hidden in 
 | `mana` | `{ low = 25, medium = 55 }`: under this many % the level is low or medium |
 | `restHint`, `restFix` | the hint at low mana, before a pull and in the report after a fight; the spell that gives mana back without a drink (`"Life Tap"`) |
 | `conjure` | `{ drink = "Conjure Water", food = "Conjure Food" }`: spells instead of a shop |
-| `closeUp` | `true` for a damage spec that fights within reach of the enemy: in a group it reads to stand behind it |
+| `closeUp` | `true`, or a `function(s)`, for a damage spec that fights within reach of the enemy: in a group it reads to stand behind it |
 | `group` | one sentence for the card "Your job" of a dungeon group: what this class brings or must leave alone there. Text or `function(s)`; nil: nothing |
 | `advice`, `tips`, `macros`, `bars`, `supplies`, `milestones` | below |
 

@@ -213,6 +213,28 @@ local function ringOnBars(level, opts, noMacros)
   end
 end
 
+-- The page "How you fight" teaches: every spell on it is one the ring can ask for at this level, and has a button.
+local function lessonsHold(level)
+  local s = ns.C.lastState
+  local has = { macro = function() return false end, item = function() return nil end, book = function() return nil end }
+  local place = {}
+  local function put(state) for _, list in pairs(ns.Engine.bars(profile, state, has)) do for _, e in ipairs(list) do if e.index and e.spell then place[e.label] = true end end end end
+  put(s)
+  for form in pairs(profile.bars and profile.bars.forms or {}) do put(setmetatable({ barForm = form }, { __index = s })) end
+  for form, keys in pairs(profile.forms) do for _, key in ipairs(form ~= "stealth" and keys or {}) do if s.spells[key] then place[s.spells[key].name] = true end end end
+  for name, list in pairs({ ["To begin"] = profile.opener, ["In the fight"] = profile.priority }) do
+    local lessons = ns.Engine.lessons(profile, s, list)
+    for _, l in ipairs(lessons) do check(("%s L%d, %s: %s has a button"):format(SPEC, level, name, l.key), place[l.label] == true) end
+    -- nothing rare is forgotten: ten times as many moments find no more
+    if level % 20 == 0 then
+      local have, more = {}, ns.Engine.lessons(profile, s, list, 12000)
+      for _, l in ipairs(lessons) do have[l.key] = true end
+      for _, l in ipairs(more) do check(("%s L%d, %s: %s is not forgotten"):format(SPEC, level, name, l.key), have[l.key] == true) end
+      if os.getenv("SWEEP_PRINT") == "yes" then for _, l in ipairs(lessons) do print_real(("LESSON %s/%s L%d %s | %s | %s"):format(CLASS, SPEC, level, name, l.label, l.why)) end end
+    end
+  end
+end
+
 -- The choices at this level: something you know, and an answer for every friend there is.
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 local function choicesHold(level)
@@ -238,6 +260,7 @@ local function choicesHold(level)
 end
 
 -- One level, in every mix of wand, demon and mana.
+local taught = {}
 local function play(level)
   for _, wand in ipairs(hasWand and { false, true } or { false }) do
     for _, pet in ipairs(hasPet and { false, true } or { false }) do
@@ -275,6 +298,7 @@ local function play(level)
         M.P.target.dead = true   -- a kill, so the coach learns how long yours take
         M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
         target(nil)
+        if mana == 300 and wand == hasWand and pet == hasPet and not taught[level] and level % 2 == 0 then taught[level] = true; lessonsHold(level) end
         ringOnBars(level, opts)
         ringOnBars(level, opts, true)
         ringNamed = nil

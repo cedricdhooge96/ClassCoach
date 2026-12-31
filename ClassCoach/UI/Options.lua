@@ -123,6 +123,8 @@ function Options.sanitize(db, charDB)
     charDB.kill = nil
   end
   if type(charDB.putAway) ~= "table" then charDB.putAway = {} end
+  local size = db.window
+  if size ~= nil and not (type(size) == "table" and type(size.scale) == "number" and (size.height == nil or type(size.height) == "number")) then db.window = nil end
   if type(charDB.dungeons) ~= "table" then charDB.dungeons = {} end
   for key, n in pairs(charDB.dungeons) do if type(n) ~= "number" then charDB.dungeons[key] = nil end end
   if type(charDB.demon) ~= "string" then charDB.demon = nil end

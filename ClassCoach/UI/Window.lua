@@ -362,8 +362,10 @@ local function sectionPage(content, info)
     y = y - 32
     page.shift = shiftButton(page)
     page.shift:SetPoint("TOPLEFT", 0, y)
-    local _, h5 = para(page, 0, y - 30, "Emergencies sit above your fight spells: the same key, with Shift. A key you use for something else is left alone. Do you have a macro on these keys that does something else with Shift held? Then skip this.", 11, C.muted)
-    y = y - 30 - h5 - 16
+    local keys = S.list(page, BODY_W)
+    keys:SetPoint("TOPLEFT", 0, y - 32)
+    keys.set("Emergencies sit above your fight spells: the same key, with Shift.\nA key you use for something else is left alone.\nA macro on these keys that does something else with Shift: then skip this.", true)
+    y = y - 32 - keys:GetHeight() - 18
     local _, h3 = para(page, 0, y, "Your macros", 13, C.ink)
     y = y - h3 - 8
     local list, top = para(page, 0, y, "", 11, C.muted), y
@@ -384,8 +386,10 @@ local function sectionPage(content, info)
     y = y - 38
   elseif info.id == "Talents" then
     y = y - 6
-    local _, h2 = para(page, 0, y, "Drag the build card anywhere; it stays where you put it. To follow a build from a guide, type /coach build followed by an Icy Veins or Warcraft Tavern talent calculator link.", 11, C.muted)
-    y = y - h2 - 10
+    local notes = S.list(page, BODY_W)
+    notes:SetPoint("TOPLEFT", 0, y)
+    notes.set("The build card: drag it anywhere, it stays where you put it.\nAnother build: type /coach build and then a talent calculator link of Icy Veins or Warcraft Tavern.")
+    y = y - notes:GetHeight() - 12
     button(page, "Put the build card back", 0, y, function() db().talentCardPos = nil end, 190)
     y = y - 32
   end
@@ -395,17 +399,17 @@ end
 
 -- A page whose texts change while it is open lists its pieces in page.flow, top to bottom, and
 -- they are placed again after each change: { piece, x, gap under it, frame = true (not a text),
--- beside = true (the next one goes on the same line) }. A text without words takes no room.
+-- beside = true (the next one goes on the same line), list = true (Style.list and its like: `words` says whether it is empty) }. A text without words takes no room.
 local function arrange(page)
   local y = 0
   for _, e in ipairs(page.flow) do
     local piece = e[1]
-    local empty = not e.frame and (piece:GetText() or "") == ""
+    local empty = e.list and piece.words == "" or not e.list and not e.frame and (piece:GetText() or "") == ""
     piece:SetShown(not empty)
     if not empty then
       piece:ClearAllPoints()
       piece:SetPoint("TOPLEFT", e[2], y + (e.lift or 0))
-      local h = e.frame and piece:GetHeight() or not e.frame and piece:GetStringHeight()
+      local h = (e.frame or e.list) and piece:GetHeight() or not (e.frame or e.list) and piece:GetStringHeight()
       if not e.beside then y = y - (type(h) == "number" and h or 14) - e[3] end
     end
   end
@@ -549,6 +553,67 @@ local function closeButton(f)
   return b
 end
 
+-- The corner you drag. Wider makes everything bigger, so that the lines keep a length that reads well and a player who sees
+-- small letters badly gets larger ones; taller shows more of the page. (Rejected: lines as wide as the window. Every piece of
+-- every page would need a second layout, and a line of 150 letters is hard to read.)
+local MIN_SCALE, MAX_SCALE, MIN_H = 0.8, 2, H
+local function fit(size)
+  local screenW, screenH = UIParent:GetWidth(), UIParent:GetHeight()
+  screenW, screenH = type(screenW) == "number" and screenW or 1365, type(screenH) == "number" and screenH or 768
+  local scale = math.max(MIN_SCALE, math.min(MAX_SCALE, (screenW - 20) / W, (screenH - 2 * FROM_TOP) / MIN_H, size.scale or 1))
+  return scale, math.max(MIN_H, math.min((screenH - 2 * FROM_TOP) / scale, size.height or H))
+end
+local function applySize(f)
+  local scale, height = fit(type(db().window) == "table" and db().window or {})
+  f:SetScale(scale)
+  f:SetSize(W, height)
+  Window.scrollBy(0)
+end
+local function hang(f)
+  f:ClearAllPoints()
+  f:SetPoint("TOP", 0, -FROM_TOP / S.scale(f))
+end
+local function grip(f)
+  local b = CreateFrame("Button", nil, f)
+  b:SetSize(18, 18)
+  b:SetPoint("BOTTOMRIGHT", -2, 2)
+  local level = f:GetFrameLevel()
+  b:SetFrameLevel((type(level) == "number" and level or 10) + 20)   -- above the page that scrolls
+  b.look = b:CreateTexture(nil, "OVERLAY")
+  b.look:SetAllPoints()
+  b.look:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  b.title, b.hint = "Make the window bigger", "Drag to the side for bigger letters, down to see more of the page."
+  b.rightClick = "go back to the first size"
+  S.on(b, "OnEnter", function(self) self.look:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight"); S.tooltip(self) end)
+  S.on(b, "OnLeave", function(self) self.look:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up"); S.hideTooltip() end)
+  local function follow()
+    local x, y = ns.API.cursor()
+    if not x then return end
+    local wide = math.max(1, x - b.left) / W
+    db().window = { scale = wide }
+    local scale = fit(db().window)
+    db().window = { scale = scale, height = math.max(MIN_H, (b.top - y) / scale) }
+    applySize(f)
+    f:ClearAllPoints()   -- the upper left corner stays: a place is counted in the window's own size, which just changed
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", b.left / S.scale(f), b.top / S.scale(f))
+  end
+  S.on(b, "OnMouseDown", function(_, button)
+    if button ~= "LeftButton" then return end
+    local left, top, scale = f:GetLeft(), f:GetTop(), S.scale(f)
+    if type(left) ~= "number" or type(top) ~= "number" then return end
+    b.left, b.top = left * scale, top * scale
+    S.on(b, "OnUpdate", follow)
+  end)
+  S.on(b, "OnMouseUp", function(_, button)
+    b:SetScript("OnUpdate", nil)
+    if button ~= "RightButton" then return end
+    db().window = nil
+    applySize(f)
+    hang(f)
+  end)
+  return b
+end
+
 local NAV_ROW, NAV_GROUP = 25, 22
 local function navigation(f)
   f.nav, f.groups = {}, {}
@@ -602,7 +667,6 @@ end
 local function create()
   local f = CreateFrame("Frame", "ClassCoachSettings", UIParent)
   f:SetSize(W, H)
-  f:SetPoint("TOP", 0, -FROM_TOP)
   f:SetFrameStrata("DIALOG")
   f:SetClampedToScreen(true)
   f:EnableMouse(true)
@@ -673,8 +737,11 @@ local function create()
     C_Timer.After(0, function() if not InCombatLockdown() then pcall(self.SetPropagateKeyboardInput, self, true) end end)
     Window.close()
   end)
+  f.grip = grip(f)
   f:Hide()
   Window.frame = f
+  applySize(f)
+  hang(f)
   return f
 end
 

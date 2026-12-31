@@ -56,7 +56,7 @@ function Mana.forget(L, now) L.mana, L.known, L.at = 0, false, now end
 
 -- One of your casts. cost and given are mana points.
 function Mana.spend(L, now, cost, given)
-  if (cost or 0) > 0 then L.lastSpend = now end
+  if (cost or 0) > 0 then L.lastSpend, L.told = now, 0 end
   L.mana = math.max(0, L.mana - (cost or 0)) + (given or 0)
   if L.max and L.mana > L.max then L.mana = L.max end
 end
@@ -92,6 +92,21 @@ function Mana.tick(L, now, rates)
   end
   L.mana = math.min(L.max, L.mana + gain)
   if L.mana == L.max then L.known = true end
+end
+
+-- The game hides how much mana you have, but not that it changed. Mana that comes back by itself is told again and again, and
+-- when that stops while nothing holds it back, the bar is full. Without this the count only knew what it could add up itself:
+-- a free cast, a shield or a totem that gave mana, and it asked a Shaman with a full bar to drink at "53%".
+-- Only after the client was seen telling it twice since your last cast: one that never does would be "full" all the time.
+local TOLD_TWICE, SILENCE = 2, 5
+function Mana.changed(L, now)
+  L.toldAt = now
+  if now - (L.lastSpend or -math.huge) > 1 then L.told = (L.told or 0) + 1 end
+end
+function Mana.quiet(L, now)
+  if not L.max or (L.told or 0) < TOLD_TWICE or now - L.toldAt < SILENCE or now - (L.lastSpend or -math.huge) < FSR + SILENCE then return end
+  L.told = 0
+  Mana.set(L, now, L.max)
 end
 
 -- Keeps the count between what you can and cannot afford (see Mana.bracket).

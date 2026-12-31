@@ -61,7 +61,9 @@ local function row(list)
   S.on(r, "OnLeave", function(self) self.lit:Hide(); S.hideTooltip() end)
   r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   S.on(r, "OnClick", function(self, button)
-    if button == "RightButton" then
+    if self.back then
+      if button ~= "RightButton" then redraw(function() putAway(self.back, nil) end) end
+    elseif button == "RightButton" then
       if self.key then redraw(function() putAway(self.key, true) end) end
     elseif self.opens then
       redraw(function() Journey.opened = Journey.opened ~= self.opens and self.opens or nil end)
@@ -76,8 +78,8 @@ local function short(text)
   return (text:gsub("^Quest in: ", ""):gsub("^At 60: ", ""):gsub("^%l", string.upper))
 end
 
--- Fills a line and returns its height. level: it stands on your road.
-local function fillRow(r, item, level)
+-- Fills a line and returns its height. level: it stands on your road. aside: you put it away, and a click brings it back.
+local function fillRow(r, item, level, aside)
   local open = Journey.opened == item.text
   local left = PAD + (level and 34 or 0)
   r.disc:SetShown(level ~= nil)
@@ -88,8 +90,11 @@ local function fillRow(r, item, level)
   local x = left + ICON + 9
   r.label:ClearAllPoints()
   r.label:SetPoint("TOPLEFT", x, level and -9 or -7)
-  r.label:SetWidth(WIDTH - x - PAD - 16)
+  r.label:SetWidth(WIDTH - x - PAD - (aside and 40 or 16))
   r.label:SetText(level and item.short or short(item.text))
+  local ink = aside and ns.Style.COLORS.muted or ns.Style.COLORS.ink
+  r.label:SetTextColor(ink[1], ink[2], ink[3])
+  r.icon.picture:SetDesaturated(aside == true)
   local advice = open and item.hint or ""
   r.body:SetWidth(WIDTH - x - PAD)
   r.body:SetText(advice)
@@ -99,6 +104,11 @@ local function fillRow(r, item, level)
   r.hint = not open and item.hint or nil   -- opened, it stands there already
   r.leftClick = item.hint and (open and "close it" or "read it here") or nil
   r.rightClick = item.key and "put this away for this character"
+  r.back = aside and item.key or nil
+  if aside then
+    r.sign:SetText("Back")
+    r.opens, r.hint, r.leftClick, r.rightClick = nil, item.hint, "put it back on your list", nil
+  end
   local height = math.max(level and 32 or 28, (r.label:GetStringHeight() or 12) + 14)
   if advice ~= "" then height = height + (r.body:GetStringHeight() or 12) + 5 end
   r:SetHeight(height)
@@ -231,10 +241,11 @@ function Journey.create(charDB, db)
 
   f.card = makeCard(f)
   f.heads = {}
-  for _, name in ipairs({ "goals", "road", "know" }) do f.heads[name] = S.header(f, WIDTH - 6) end
+  for _, name in ipairs({ "goals", "road", "know", "aside" }) do f.heads[name] = S.header(f, WIDTH - 6) end
   f.heads.goals.text:SetText("After that")
   f.heads.road.text:SetText("Your road")
   f.heads.know.text:SetText("Good to know")
+  f.heads.aside.text:SetText("Put away")
   f.rows = {}
   for i = 1, MOST do f.rows[i] = row(f) end
   f.allSet = S.text(f, 13.5, C.ok)
@@ -312,7 +323,7 @@ local function laterLast(list)
 end
 
 -- view = { title, level, inCombat, xp = { pct, restedPct, resting }, lines = { { kind, text, hint, icon, why, key, level, short, spell, run, does } },
---          goals = the same, away = { key } }: see Engine.journey.
+--          goals = the same, away = { key }, aside = the lines of those keys }: see Engine.journey.
 function Journey.render(view)
   local f = Journey.frame
   if not f then return end
@@ -348,6 +359,7 @@ function Journey.render(view)
   end
   todo = laterLast(todo)
   local goals = view.goals or {}
+  local aside = view.aside or {}
   local folded = Journey.charDB.folded == true
   local now = todo[1]
 
@@ -420,24 +432,26 @@ function Journey.render(view)
         end
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", 1, y)
-        y = y - fillRow(r, list[i], list == road and list[i].level or nil)
+        y = y - fillRow(r, list[i], list == road and list[i].level or nil, list == aside)
         r:Show()
         used, shown, drawn = used + 1, shown + 1, drawn + 1
-      else
+      elseif list ~= aside then   -- those are counted apart
         rest[#rest + 1] = list[i].text
       end
     end
     if head then head:SetShown(shown > 0) end
     if shown > 0 then y = y - 4 end
+    return shown
   end
   part(todo, nil, FEW_ROWS, 2)
   part(goals, f.heads.goals, FEW_ROWS)
   part(road, f.heads.road, FEW_STOPS)
   part(know, f.heads.know, 0)
+  local back = part(aside, f.heads.aside, 0)
   for i = used + 1, MOST do
     local r = f.rows[i]
     r:Hide()
-    r.title, r.hint, r.key, r.opens = nil, nil, nil, nil
+    r.title, r.hint, r.key, r.opens, r.back = nil, nil, nil, nil, nil
   end
 
   local nothing = not folded and not now
@@ -449,11 +463,11 @@ function Journey.render(view)
   end
 
   local away = view.away or {}
-  local canOpen = all > drawn or open
+  local canOpen = all > drawn or #aside > 0 or open
   local says = {}
   if #rest > 0 then says[1] = ("Show %d more"):format(#rest) end
   if open and used > 0 then says = { #rest > 0 and ("Show less (%d more)"):format(#rest) or "Show less" } end
-  if #away > 0 then says[#says + 1] = #away .. " put away" end
+  if #away > back then says[#says + 1] = (#away - back) .. " put away" end
   f.more:SetShown(not folded and #says > 0)
   if not folded and #says > 0 then
     f.more.setLabel(table.concat(says, ", "))

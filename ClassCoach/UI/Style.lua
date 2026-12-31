@@ -166,6 +166,61 @@ function Style.edges(f, layer, thickness, color)
   return lines
 end
 
+-- "Where to stand: behind the enemy." is a heading and its words. A long part before the colon is a sentence, not a name.
+function Style.split(line)
+  local head, rest = line:match("^([^:.!?\n]+): (.+)$")
+  if head and #head <= 44 then return head, (rest:gsub("^%l", string.upper)) end
+  return nil, line
+end
+
+-- A paragraph as one line for each sentence. A question stays with its answer.
+function Style.sentences(text)
+  return (text:gsub("([%.!]) (%u)", "%1\n%2"))
+end
+
+-- Short points under each other, with room between them: what was one block of text. set(words, plain): a point for each line of
+-- `words`, its name as a heading (Style.split) unless plain. It stands in Window.arrange's flow as { list, x, gap, list = true }.
+function Style.list(parent, width, c)
+  local C = Style.COLORS
+  c = c or { dot = C.accent, head = C.ink, text = C.muted }
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetSize(width, 1)
+  f.rows, f.words = {}, ""
+  function f.set(words, plain)
+    f.words = words or ""
+    local y, n = 0, 0
+    for line in f.words:gmatch("[^\n]+") do
+      n = n + 1
+      local r = f.rows[n]
+      if not r then
+        r = { dot = f:CreateTexture(nil, "ARTWORK"), head = Style.text(f, 12, c.head), text = Style.text(f, 12, c.text) }
+        r.dot:SetTexture(Style.MEDIA .. "disc")
+        r.dot:SetSize(5, 5)
+        Style.tint(r.dot, c.dot)
+        for _, fs in ipairs({ r.head, r.text }) do
+          fs:SetWidth(width - 14); fs:SetWordWrap(true)
+          if c.flat then fs:SetShadowColor(0, 0, 0, 0) end
+        end
+        f.rows[n] = r
+      end
+      local head, text = nil, line
+      if not plain then head, text = Style.split(line) end
+      r.dot:SetPoint("TOPLEFT", 1, y - 5)
+      r.head:SetText(head or "")
+      r.text:SetText(text)
+      r.head:SetPoint("TOPLEFT", 14, y)
+      if head then y = y - (r.head:GetStringHeight() or 12) - 2 end
+      r.text:SetPoint("TOPLEFT", 14, y)
+      y = y - (r.text:GetStringHeight() or 12) - 8
+      for _, piece in ipairs({ r.dot, r.head, r.text }) do piece:Show() end
+    end
+    for i = n + 1, #f.rows do for _, key in ipairs({ "dot", "head", "text" }) do f.rows[i][key]:Hide() end end
+    f:SetHeight(math.max(1, -y - 8))
+    return f
+  end
+  return f
+end
+
 -- The tooltip every icon shares. An icon sets what it has: title, spell (what
 -- to cast), bind (its key), does (what a click does, on a clickable icon), hint (a paragraph a line; with `listed` a
 -- list), leftClick and rightClick (what they do).
@@ -183,9 +238,13 @@ function Style.tooltip(self)
   end
   -- One idea, one paragraph: given as one text, the game sets the lines so close that a list reads as a single sentence.
   if type(self.hint) == "string" then
+    local several = self.hint:find("\n", 1, true) ~= nil and not self.listed
     for line in self.hint:gmatch("[^\n]+") do
       if not self.listed then GameTooltip:AddLine(" ") end
-      GameTooltip:AddLine((self.listed and "\226\128\162 " or "") .. line, 0.9, 0.9, 0.9, true)
+      local head, words = nil, line
+      if several then head, words = Style.split(line) end
+      if head then GameTooltip:AddLine(head, 1, 0.82, 0.2) end
+      GameTooltip:AddLine((self.listed and "\226\128\162 " or "") .. words, 0.9, 0.9, 0.9, true)
     end
   end
   local does = Style.COLORS.accent

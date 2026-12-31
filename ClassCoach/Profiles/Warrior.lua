@@ -535,7 +535,7 @@ ns.RegisterProfile({
       end
     end,
     function(f, s)
-      if took(s, "Bloodthrill", 31) and s:known("Overpower") and f.duration > 10 and n(f, "Rend") == 0 then
+      if took(s, "Bloodthrill", 31) and s:known("Overpower") and f.duration > 10 and n(f, "Rend") == 0 and not s:immune("Rend") then
         return "Put Rend on it first: while it bleeds, your swings can light up Overpower."
       end
     end,

@@ -295,7 +295,8 @@ local MILESTONES = {
     end },
   { level = 40, text = "Mail armor", hint = "Mail protects better than leather. You cannot wear it yet? Ask your trainer." },
   { level = 50, text = "Class quest for the Sunken Temple",
-    hint = "It starts with Bath'rah in the Alterac Mountains. Horde: a trainer in a capital city sends you. Do it when you go to that dungeon anyway." },
+    hint = Kit.side("It starts with Bath'rah in the Alterac Mountains. Do it when you go to that dungeon anyway.",
+      "A trainer in a capital city sends you to Bath'rah in the Alterac Mountains. Do it when you go to that dungeon anyway.") },
 }
 
 local function source(site, for_, updated, url) return { site = site, for_ = for_, read = "2026-12-30", updated = updated, url = url } end

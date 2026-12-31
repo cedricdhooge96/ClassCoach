@@ -196,19 +196,20 @@ local CHALLENGES = {
   { craft = 150, tier = 1, from = 10 },
   { reach = 25, tier = 1, from = 1 },
   { craft = 225, tier = 2, from = 20 },
-  { id = 62031, from = 25, text = "Six dungeons, for Novice Spelunker: Ragefire Chasm or Hall of Thanes, Ruins of Lordaeron, Wailing Caverns, The Deadmines, Shadowfang Keep and Excavation Site: Wetlands." },
-  { id = 62041, from = 25, text = "Rank 3 in PvP. Battlegrounds bring you there; one guide counts about 40 of them." },
-  { id = 62032, from = 40, text = "Ten dungeons, for Experienced Spelunker: from City of Dalaran to Krol'dok Stronghold. Your Legacy window (Y) lists them." },
+  { id = 62031, from = 25, text = "Six dungeons for Novice Spelunker: %s, Ruins of Lordaeron, Wailing Caverns, The Deadmines, Shadowfang Keep and Excavation Site: Wetlands.",
+    side = { Alliance = "Hall of Thanes", Horde = "Ragefire Chasm" } },
+  { id = 62041, from = 25, text = "Rank 3 in PvP: battlegrounds bring you there. One guide counts about 40 of them.", pvp = true },
+  { id = 62032, from = 40, text = "Ten dungeons for Experienced Spelunker: from City of Dalaran to Krol'dok Stronghold. Your Legacy window (Y) lists them." },
   { reach = 45, tier = 2, from = 26 },
   { craft = 300, tier = 3, from = 35 },
   { reach = 60, tier = 3, from = 46 },
-  { other = true, from = 25, text = "Bring a character of another class to level 25. A second one of the same class gives nothing." },
+  { other = true, from = 25, text = "Another class to level 25: a second character of the same class gives nothing." },
   -- Only week 4 is described by two sources; nobody describes week 10.
-  { any = { 63340, 63341, 63342 }, from = 60, text = "Wizzik Dustfizz in Gadgetzan has PvP quests: weeks 4, 7 and 10 give a point each. Week 4 is three matches of Arathi Basin." },
-  { id = 62033, from = 55, text = "The dungeons of Master Spelunker, from Razorfen Downs to Stratholme. Your Legacy window (Y) lists them." },
-  { id = 62382, from = 40, text = "Explore the whole world. Easier with a fast mount." },
-  { id = 62035, from = 60, text = "The raid Barrow Deeps: defeat its bosses." },
-  { id = 62042, from = 60, text = "Rank 7 in PvP." },
+  { any = { 63340, 63341, 63342 }, from = 60, text = "The weekly PvP quests: Wizzik Dustfizz in Gadgetzan has them. Weeks 4, 7 and 10 give a point each. Week 4 is three matches of Arathi Basin.", pvp = true },
+  { id = 62033, from = 55, text = "The dungeons of Master Spelunker: from Razorfen Downs to Stratholme. Your Legacy window (Y) lists them." },
+  { id = 62382, from = 40, text = "Explore the whole world: easier with a fast mount." },
+  { id = 62035, from = 60, text = "The raid Barrow Deeps: defeat eight bosses. The last ones are behind a locked door, so it takes more than one visit." },
+  { id = 62042, from = 60, text = "Rank 7 in PvP.", pvp = true },
 }   -- left out: the higher PvP ranks, the reputations and the later raids. The page shows three, and those are months of work.
 
 -- Every achievement to ask the game about.
@@ -228,6 +229,8 @@ ns.LegacyData = {
   topSkill = 300, fadeAt = FADE, fades = { "rested", "talented" },
   icon = "Interface\\Icons\\INV_Misc_Note_02",
   earn = "Every point is one challenge, once for your whole account: level 25, 45 and 60 with each class, a crafting profession at 150, 225 and 300, sets of dungeons, PvP ranks, three weekly PvP quests and raids.",
+  -- its own 12 points are left out: the live client has no word for them yet (Warcraft Tavern on the rules)
+  hardcore = "On a Hardcore realm: only points you earned in Hardcore count. It has 12 points of its own, which are not on this list yet.",
   sources = {
     { site = "Blizzard and the game's own data", for_ = "numbers and rules", read = "2026-12-30", updated = "2026-12-22" },
     { site = "Method", for_ = "what to take, written in the beta", read = "2026-12-30", updated = "2026-10-09" },

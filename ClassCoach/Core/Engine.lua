@@ -1018,25 +1018,6 @@ end
 
 local function fmtTime(sec) return ("%ds"):format(math.floor(sec + 0.5)) end
 
--- Your spells in the order the coach looks at them, each once, with its everyday why: { { key, label, icon, why } }. list: a profile's
--- opener or priority. A `why` that only knows an answer in a fight is left out, and so is a spell you do not have.
-function Engine.lessons(profile, s, list)
-  local out, seen = {}, {}
-  local function add(entry)
-    local sp = type(entry) == "table" and entry.spell and s.spells[entry.spell]
-    local before = sp and seen[entry.spell]
-    if not sp then return end
-    local fine, why = pcall(text, entry.why, s)
-    if not fine or type(why) ~= "string" or why == "" then return end
-    -- The lowest entry of a spell is its everyday use; those above it are exceptions ("it is stuck in the ice").
-    if before then before.why = why return end
-    seen[entry.spell] = { key = entry.spell, label = sp.name, icon = sp.icon, why = why }
-    out[#out + 1] = seen[entry.spell]
-  end
-  for _, entry in ipairs(list or {}) do add(entry) end
-  return out
-end
-
 -- Returns { headline = "...", casts = "...", tips = { ... }, goal = "...", note = "...", cause = "why you died" }.
 -- The tips come most important first; `goal` is the first one about your play, the
 -- one thing to practise in the next fight (a beginner learns one habit at a time);

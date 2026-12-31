@@ -98,7 +98,7 @@ function Engine.nextLegacy(plan)
 end
 
 -- What a character of this level and class can do for the next points, the least work first:
--- { "Raise Tailoring to 150 (you have 98)." }. Only challenges the game says are still open.
+-- { "Raise Tailoring to 150 you have 98." }. Only challenges the game says are still open.
 function Engine.legacyChallenges(data, who, have, most)
   local done, skill, now, later = have and have.done or {}, {}, {}, {}
   for _, p in ipairs(who.professions or {}) do skill[p.name] = p.skill end
@@ -106,7 +106,10 @@ function Engine.legacyChallenges(data, who, have, most)
     local list = who.level >= c.from and now or later
     list[#list + 1] = { from = c.from, at = #list, text = line }
   end
-  for _, c in ipairs(data.challenges) do
+  local challenges = {}
+  for _, c in ipairs(data.challenges) do if not (c.pvp and who.hardcore == true) then challenges[#challenges + 1] = c end end   -- no battlegrounds in Hardcore
+  for _, c in ipairs(challenges) do
+    local words = c.side and c.text:format(c.side[who.faction] or c.side.Alliance .. " or " .. c.side.Horde) or c.text
     if c.craft then
       local names = {}
       for name, first in pairs(data.crafts) do
@@ -115,19 +118,19 @@ function Engine.legacyChallenges(data, who, have, most)
       table.sort(names, function(a, b) if skill[a] ~= skill[b] then return skill[a] > skill[b] end return a < b end)
       -- one line for a profession: 225 only counts after 150
       for _, name in ipairs(names) do
-        if c.tier == 1 or skill[name] >= c.craft - 75 then open(c, ("Raise %s to %d (you have %d)."):format(name, c.craft, skill[name])) end
+        if c.tier == 1 or skill[name] >= c.craft - 75 then open(c, ("Raise %s to %d: you have %d."):format(name, c.craft, skill[name])) end
       end
     elseif c.reach then
       local mine = data.classes[who.class]
-      if mine and who.level < c.reach and done[mine[c.tier]] == false then open(c, ("Reach level %d with this character."):format(c.reach)) end
+      if mine and who.level < c.reach and done[mine[c.tier]] == false then open(c, ("Reach level %d: with this character."):format(c.reach)) end
     elseif c.other then
       for class, list in pairs(data.classes) do
-        if class ~= who.class and done[list[1]] == false then open(c, c.text) break end
+        if class ~= who.class and done[list[1]] == false then open(c, words) break end
       end
     elseif c.any then
-      for _, id in ipairs(c.any) do if done[id] == false then open(c, c.text) break end end
+      for _, id in ipairs(c.any) do if done[id] == false then open(c, words) break end end
     elseif done[c.id] == false then
-      open(c, c.text)
+      open(c, words)
     end
   end
   table.sort(later, function(a, b) if a.from ~= b.from then return a.from < b.from end return a.at < b.at end)

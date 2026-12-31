@@ -43,7 +43,7 @@ local DUNGEONS = {
   { 51, 60, "Sunken Temple (Swamp of Sorrows)" }, { 53, 60, "Blackrock Depths" }, { 55, 60, "Lower Blackrock Spire" },
   { 55, 60, "Blackmaw Hold (Azshara)" }, { 56, 60, "Dire Maul, first the east side (Feralas)" }, { 58, 60, "Scholomance (Western Plaguelands)" },
   { 58, 60, "Stratholme (Eastern Plaguelands)" }, { 58, 60, "Shaper's Terrace (Un'Goro Crater)" },
-  { 59, 60, "Upper Blackrock Spire (somebody needs its key)" },
+  { 59, 60, "Upper Blackrock Spire (up to ten players, and one needs its key)" },
 }
 
 ns.JourneyData = {
@@ -53,6 +53,7 @@ ns.JourneyData = {
       hint = "You get one point per level. Press N to spend it: the talent to take glows and says Next.",
       -- done once you have spent a point or have none to spend; gone by level 12 if the game won't say
       done = function(s)
+        if s.level < 10 then return nil end   -- no point to spend yet is not "all spent"
         local j = s.journey
         if s.level >= 12 or not j then return s.level >= 12 end
         return j.talentPoints == 0 or (type(j.talentsSpent) == "number" and j.talentsSpent > 0)
@@ -61,7 +62,11 @@ ns.JourneyData = {
       hint = "Talk to the innkeeper of the place where you do your quests, and again when you move on. It saves a lot of walking." },
     -- How much a new kind misses is disputed (one tester: 20 of 28 swings; the client's own window counts far less), so no number.
     { level = 11, text = "A Weapon Master teaches more kinds of weapon", icon = ICON .. "INV_Sword_04",
-      hint = "In a big city, most for 10 silver. A kind you have not used yet misses more at first: that gets better as you fight." },
+      -- which city teaches what: Warcraft Tavern and Le Prestore agree on these
+      hint = function(s)
+        return "Most cost 10 silver. " .. (s.faction == "Horde" and "Orgrimmar: axes, staves, bows. Thunder Bluff: maces, guns. Undercity: swords."
+          or "Stormwind: swords, staves. Ironforge: axes, maces, guns. Darnassus: bows.") .. " A new kind misses more at first."
+      end },
     { level = 13, text = "Your first dungeon group", icon = ICON .. "INV_Misc_GroupLooking",
       hint = "Click Group Finder at the bottom. Pick a dungeon and your role, and say that it is your first time. Then walk there: nothing takes you to it.",
       -- never "not done": who plays alone should not read this for ten levels
@@ -106,8 +111,8 @@ ns.JourneyData = {
     { id = "hyjal", text = "the quests of Mount Hyjal", why = "They give gear and gold, and they lead you to the raid entrances." },
     { id = "amulet", text = "the Drakefire Amulet", item = "Drakefire Amulet", why = "A long quest, partly with a group. You need it only for the raid Onyxia's Lair.",
       hint = function(s)
-        return s.faction == "Horde" and "Start with Warlord Goretooth in Kargath, in the Badlands. It goes through Lower and Upper Blackrock Spire: take it before you run those."
-          or "Start with Helendis Riverhorn at Morgan's Vigil in the Burning Steppes. It goes through Blackrock Depths and Upper Blackrock Spire: take it before you run those."
+        return s.faction == "Horde" and "Where it starts: Warlord Goretooth in Kargath, in the Badlands.\nTake it first: it goes through Lower and Upper Blackrock Spire."
+          or "Where it starts: Helendis Riverhorn at Morgan's Vigil in the Burning Steppes.\nTake it first: it goes through Blackrock Depths and Upper Blackrock Spire."
       end },
     { id = "talents", text = "a second set of talents", why = "About 50 gold at your class trainer: one set for alone, one for groups.",
       done = function(s) return not s.journey or s.journey.twoSets ~= false end },
@@ -115,34 +120,40 @@ ns.JourneyData = {
     { id = "mount", text = "save for the fast mount", skip = OWN_MOUNT, why = "Riding costs 1,000 gold (900 when Honored with your side), a mount up to 200 more.",
       done = function(s) return not s.journey or s.journey.fastRiding ~= false end },
     { id = "raid", text = "the raid Barrow Deeps", why = "Ten players, and nobody needs a key to go in: a good first raid.",
-      hint = "The last bosses are behind a door that one player opens with an item from this raid: a first visit normally ends there." },
+      hint = "Your first visit: the last bosses are behind a door that one player opens with an item from this raid, so it normally ends there." },
   },
   -- No dungeon by name: it is another one every week, and until 1.7 this sent people to the one of the first weeks
   -- (Kami Labs, 25 December; Le Prestore, 29 December; Blizzard's hotfixes, 13 November).
-  week = "Every week you can do each raid again. Pix Xizzix in Booty Bay has a new dungeon quest each week, for gold: hand it in before the weekly reset, or it is gone. Wizzik Dustfizz in Gadgetzan has PvP quests, and those wait for you.",
+  week = function(s)
+    return "Every week: you can do each raid again.\nA dungeon quest: Pix Xizzix in Booty Bay has a new one each week, for gold. Hand it in before the weekly reset, or it is gone."
+      .. (s.hardcore == true and "" or "\nPvP quests: Wizzik Dustfizz in Gadgetzan has them, and they wait for you.")   -- no battlegrounds in Hardcore
+  end,
 
   -- What you do in a dungeon group, by role: `why` stands on the journey list, the rest in its tooltip and on the page
-  -- "What to use". `stops`: only for who can stop a cast. All of it but the numbers stands in at least two guides (Lore
+  -- "How you fight". "Name: words" makes the name a heading there. `stops`: only for who can stop a cast. All of it but the numbers stands in at least two guides (Lore
   -- Forever, World of Matticus, MeinMMO, read on 30 December 2026); "count to three" is ours. Who may take what sells
   -- well is disputed between players, so there it says: ask.
   jobs = {
     damage = { name = "damage", why = "Let the tank hit first, then hit what the tank hits.",
-      { "Let the tank hit first and count to three. Hit the enemy with the skull, or the tank's target." },
-      { "It turns to you? Stop, and walk to the tank." },
-      { "Stand behind the enemy: from the front it can parry you.", closeUp = true },
-      { "It casts a spell? Stop it: the ring shows your key.", stops = true } },
+      { "Wait for the tank: let the tank hit first, and count to three." },
+      { "What to hit: the enemy with the skull, or the tank's target." },
+      { "It turns to you: stop, and walk to the tank." },
+      { "Where to stand: behind the enemy. From the front it can parry you.", closeUp = true },
+      { "It casts a spell: stop it. The ring shows your key.", stops = true } },
     tank = { name = "tank", why = "One group of enemies at a time. Before each pull, look at the healer's mana.",
-      { "Look at the healer's mana before every pull. One group at a time, and look for enemies that walk around." },
-      { "Target an enemy and right-click its picture (not the enemy itself) to put a skull on it: that one dies first." },
-      { "Something runs to the healer? Bring that one back first." },
-      { "To see how well you hold your target as a number, type /console threatShowNumeric 1" } },
+      { "Before every pull: look at the healer's mana." },
+      { "What to pull: one group at a time. Look for enemies that walk around." },
+      { "What dies first: target it and right-click its picture (not the enemy itself) to put a skull on it." },
+      { "Something runs to the healer: bring that one back first." },
+      { "How well you hold it: type /console threatShowNumeric 1 to see a number on your target." } },
     heal = { name = "healer", why = "The tank first, then yourself, then the others.",
-      { "The tank first, then yourself, then the others. Drink after every fight, and say when you need a moment." },
-      { "Stand where you see the tank, but not beside the enemies." },
-      { "An enemy on you? Walk to the tank, do not run away." } },
+      { "Whom to heal: the tank first, then yourself, then the others." },
+      { "After every fight: drink, and say when you need a moment." },
+      { "Where to stand: where you see the tank, but not beside the enemies." },
+      { "An enemy on you: walk to the tank, do not run away." } },
     all = {
-      { "Need is for what you will wear now, for the job you do in this group. Greed for the rest. Something valuable? Ask before you roll." },
-      { "Leaving? Say so first. Lost after everybody died? Ask the group to wait at the entrance." } },
+      { "Need or Greed: Need is for what you will wear now, for the job you do in this group. Something valuable? Ask before you roll." },
+      { "Leaving: say so first. Lost after everybody died? Ask the group to wait at the entrance." } },
   },
 
   -- The first zone, by the race's file name in the client. A Skyborne picks a side but starts on the same island.

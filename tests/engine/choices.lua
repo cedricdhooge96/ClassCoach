@@ -81,8 +81,9 @@ check("the others say when to use them", not r1.pill.shown and r1.now.text == ""
 check("every row has its picture", r1.icon.texture ~= nil and r2.icon.texture ~= nil and r3.icon.texture ~= nil)
 check("what is on you now stands beside the name of the family", shown.status.text == "Blessing of Might is on", shown.status.text)
 check("a family that is only explained claims nothing", page.families[3].head.text == "Seal" and page.families[3].status.text == "")
-check("the note, and the pages it comes from with their dates", shown.note.text == "One Blessing from you on each player: a new one replaces it."
-  and page.sources.text == "Icy Veins (rotation): updated 20 December 2026, read 27 December 2026\nWowhead: read 27 December 2026", page.sources.text)
+check("the note, and the pages it comes from with their dates", shown.note.words == "One Blessing from you on each player: a new one replaces it."
+  and page.sources.words == "Sources: Icy Veins and Wowhead. Last read on 27 December 2026."
+  and page.sources.hint == "Icy Veins, rotation: updated 20 December 2026, read 27 December 2026\nWowhead: read 27 December 2026", page.sources.words)
 M.P.buffs = with({ ["Blessing of Kings"] = { left = 300, lasts = 300 } }); M.fire("UNIT_AURA", "player"); read()
 check("the right one cast while you read: it says so at once", shown.status.text == "Blessing of Kings is on", shown.status.text)
 T.duel.pull(); read()
@@ -90,7 +91,7 @@ check("in a fight: the ones you had before it", shown.status.text == "Blessing o
 T.duel.leave()
 local all = ns.C.profile.choices
 ns.C.profile.choices = {}; read()
-check("a family that is gone leaves nothing behind", not shown.box.shown and shown.head.text == "" and shown.note.text == "")
+check("a family that is gone leaves nothing behind", not shown.box.shown and shown.head.text == "" and shown.note.words == "")
 ns.C.profile.choices = all
 ns.Window.close()
 ns = login("Retribution", 18, with()); ns.Window.show("use")
@@ -139,7 +140,7 @@ do
   local shown, marked = page.families[1], 0
   for _, r in ipairs(shown.rows) do if r.shown and r.pill.shown then marked = marked + 1 end end
   check("...the page marks no row, and says why", shown.head.text == "Blessing" and marked == 0 and shown.status.text == "None now"
-    and shown.note.text:find("^Not now: save your mana%. One Blessing") ~= nil, marked .. " " .. shown.status.text .. " / " .. shown.note.text)
+    and shown.note.words:find("^Not now: save your mana%.\nOne Blessing") ~= nil, marked .. " " .. shown.status.text .. " / " .. shown.note.words)
 end
 ns.Window.close()
 M.printed = {}; SlashCmdList.CLASSCOACH("check")

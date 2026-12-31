@@ -475,6 +475,7 @@ local function readMana(now, inCombat, channelling)
     if short == true or can == true then probes[#probes + 1] = { cost = p.cost, affordable = short ~= true } end
   end
   Mana.fence(L, Mana.bracket(probes))
+  if not inCombat then Mana.quiet(L, now) end
   C.manaPct = Mana.pct(L)
   return C.manaPct, false
 end
@@ -541,6 +542,7 @@ function C.journeyData(now)
     readSupplies()
   end
   countDungeon()
+  C.faction = API.faction() or C.faction
   local talents = C.talentState
   j = { at = now, dungeons = ClassCoachCharDB.dungeons, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(), worn = API.worn(), refused = API.pawnRefuses, gearQuest = API.hasGearQuest(),
     talentsSpent = talents and talents.have and talents.have.spent or nil, professions = API.professions(),
@@ -1008,6 +1010,10 @@ local function strikeMissed(how)
     if ok and c then ns.Trace.add("miss", "%s %s", c.name, how) end
   end)
 end
+function handlers.UNIT_POWER_UPDATE(unit, kind)
+  if API.plain(unit) == "player" and API.plain(kind) == "MANA" then Mana.changed(C.ledger, GetTime()) end
+end
+
 function handlers.UNIT_COMBAT(unit, action)
   if API.plain(unit) ~= "target" then return end
   action = API.plain(action) or ""

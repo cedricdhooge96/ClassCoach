@@ -617,6 +617,8 @@ function SetBinding(key, action)
   return true
 end
 function PickupMacro(name) if GetMacroIndexByName(name) > 0 then M.cursor = { macro = name } end end
+M.mouse = { 0, 0 }
+function GetCursorPosition() return M.mouse[1], M.mouse[2] end
 function GetCursorInfo()
   local held = M.cursor
   if held then return held.spell and "spell" or held.item and "item" or held.macro and "macro" or "other" end

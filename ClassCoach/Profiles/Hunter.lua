@@ -611,7 +611,7 @@ local RANGED = join(REACHED, STING, CONCUSSIVE, MULTI, VOLLEY, AIMED, ARCANE)
 for i, entry in ipairs(RANGED) do RANGED[i] = only(shooter, entry) end
 
 ns.RegisterProfile({
-  class = "HUNTER", spec = "Survival", role = "damage",
+  class = "HUNTER", spec = "Survival", closeUp = fighter, role = "damage",
   group = GROUP,
   freeDamage = function(s) return s.hasPet and "your free shots, your swings and your pet" or "your free shots and your swings" end,
   mana = { low = 25, medium = 50 },

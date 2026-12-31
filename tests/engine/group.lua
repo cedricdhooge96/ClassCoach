@@ -111,21 +111,22 @@ M.P.instance = nil; M.advance(600); first(); M.P.instance = "party"; first()
 check("running back in is no new one", char.dungeons.damage == 1, char.dungeons.damage)
 local hint = first().hint
 check("the tooltip: the job and what counts for all, and no word on casts for who cannot stop one", hint:find("count to three", 1, true) ~= nil and hint:find("Need is for", 1, true) ~= nil
-  and not hint:find("Stop it", 1, true) and select(2, hint:gsub("\n", "")) <= 5, hint)
+  and not hint:find("stop it", 1, true) and select(2, hint:gsub("\n", "")) <= 6, hint)
 ns.C.profile.interrupts = { "Cut" }; ns.C.profile.group = function(s) return s:known("Cut") and "Bring your best knife." end
 hint = first().hint
-check("who can stop a cast reads it, and the line of his class", hint:find("Stop it: the ring shows your key.", 1, true) ~= nil and hint:find("Bring your best knife.", 1, true) ~= nil, hint)
+check("who can stop a cast reads it, and the line of his class", hint:find("stop it. The ring shows your key.", 1, true) ~= nil and hint:find("Your class: Bring your best knife.", 1, true) ~= nil, hint)
 for role, job in pairs({ TANK = "tank", HEALER = "healer" }) do
   M.P.role = role
   check("the card of a " .. job, first().text == "Your job: " .. job and #first().why <= 85 and first().hint ~= hint, first().text)
 end
 M.P.role = nil; first()
-SlashCmdList.CLASSCOACH("use"); local page = ns.Window.frame.pages.use; page.scripts.OnUpdate(page, 0.6)
-check("the page What to use has it too", page.jobHead.text == "Your job in a dungeon group: damage" and page.job.text == first().hint, page.jobHead.text)
+local page = ns.Window.show("learn"); page.scripts.OnUpdate(page, 0.6)
+check("the page How you fight has it too", page.jobHead.text == "In a dungeon group: damage" and page.job.words == first().hint, page.jobHead.text)
+check("...each point with its name as a heading", page.job.rows[1].head.text == "Wait for the tank" and page.job.rows[1].text.text == "Let the tank hit first, and count to three.", page.job.rows[1].text.text)
 for _ = 2, 5 do M.advance(4000); first() end
 check("the fifth dungeon still shows it", char.dungeons.damage == 5 and first().text == "Your job: damage", char.dungeons.damage)
 M.advance(4000); first()
-check("after five you know it: the line is gone, the page keeps it", first().text:find("^Quest in: ") ~= nil and page.job.text:find("count to three", 1, true) ~= nil, first().text)
+check("after five you know it: the line is gone, the page keeps it", first().text:find("^Quest in: ") ~= nil and page.job.words:find("count to three", 1, true) ~= nil, first().text)
 M.P.role = "TANK"
 check("...but the first time as a tank is new", first().text == "Your job: tank", first().text)
 char.putAway["job tank"] = true
