@@ -64,7 +64,7 @@ check("pull spell counted in the fight", ns.C.tracker:castsOnTarget("g:Creature-
 check("mana start includes the pull spell", ns.C.tracker.fight.manaStart == 300, ns.C.tracker.fight.manaStart)
 check("then Corruption", f.name.text == "Corruption", f.name.text)
 check("the step nearest the ring shows Bane ticking", f.done[1].shown and f.done[1].timer.text == "24s" and rawget(f.done[1], "title") == "Bane of Agony", f.done[1].timer.text)
-check("no line of words for timers any more", f.dots.text == "" and f.leftLabel.text == "already cast", f.dots.text)
+check("no line of words for timers any more", f.dots.text == "" and f.lines[1].shown, f.dots.text)
 check("above the ring: Bane of Agony as a debuff icon with its time left", dotIcons(f) == "Bane of Agony 24s"
   and f.dotIcons[1].icon.texture ~= nil and rawget(f.dotIcons[1], "duration") == 24, dotIcons(f))
 cast(172); M.advance(2); f = tick(ns)
@@ -91,10 +91,9 @@ f = tick(ns)
 check("four before: all three casts on this enemy show, the latest nearest", f.done[1].shown and f.done[2].shown and f.done[3].shown and not f.done[4].shown
   and f.done[1].timer.text == "13s" and f.done[2].timer.text == "8s" and f.done[3].timer.text == "19s" and f.dots.text == "",
   tostring(f.done[2].timer.text) .. "/" .. tostring(f.done[3].timer.text) .. "/" .. f.dots.text)
-check("steps further from the ring are smaller and sit higher", rawget(f.done[1], "width") == 34 and rawget(f.done[4], "width") == 22
-  and f.done[1].point[5] == 0 and f.done[4].point[5] == 45 and f.upcoming[4].point[4] == 218, tostring(f.done[4].point[5]))
-check("the captions sit outside the outermost step, never over the ring", f.leftLabel.point[4] < -(170 + 13) and f.chainLabel.point[4] > 74 + 17,
-  tostring(f.leftLabel.point[4]) .. "/" .. tostring(f.chainLabel.point[4]))
+check("steps further from the ring are smaller, all on one line", rawget(f.done[1], "width") == 34 and rawget(f.done[4], "width") == 24
+  and f.done[1].point[5] == 0 and f.done[4].point[5] == 0 and f.upcoming[4].point[4] == 216, tostring(f.upcoming[4].point[4]))
+check("the line reaches the outermost step on its side", f.lines[1].width == 170 and f.lines[1].shown, tostring(f.lines[1].width))
 ClassCoachDB.stepsBefore, ClassCoachDB.stepsAfter = 0, 1
 f = tick(ns)
 check("none before", not f.done[1].shown and not f.done[2].shown and not f.done[3].shown and not f.done[4].shown)

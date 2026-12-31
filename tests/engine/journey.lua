@@ -256,7 +256,7 @@ check("/coach professions says it too", table.concat(E.professionReport({ { name
   { class = "MAGE", faction = "Horde", professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks }), "\n"):find("Buy the recipe from Glyx Brewright in Booty Bay", 1, true) ~= nil)
 
 local page = E.professionReport({}, "Mage", { class = "MAGE", professionData = ns.ProfessionData, professionPicks = ns.ProfessionPicks })
-page = table.concat(page, "\n"):match("open (%u%l+)%.") or ""
+page = table.concat(page, "\n"):match("open ([%u%l ]+)%.") or ""
 local there = false
 for _, p in ipairs(ns.Window.PAGES) do there = there or p.name == page end
 check("the page it sends you to for another goal exists", there, page)
@@ -281,36 +281,56 @@ M.P.talentPoints, M.P.durability, M.P.freeSlots, M.P.xp, M.P.rested = 1, 12, 1, 
 M.P.professions = { { name = "Tailoring", skill = 62, max = 75 }, { name = "Enchanting", skill = 40, max = 75 } }
 M.fire("PLAYER_ENTERING_WORLD"); ns.C.faction = ns.API.faction(); ns.C.journey = nil; M.advance(3); tick(ns)
 local f = ns.Journey.frame
-local view, shown = ns.C.lastJourney, 0
-for _, r in ipairs(f.rows) do if r.shown then shown = shown + 1 end end
-check("the first row is where to be, without the gold stripe of what to do now", f.rows[1].label.text == "Quest in: The Barrens" and f.why.shown and f.why.text:find("Quests first", 1, true) ~= nil
-  and f.rows[1].stripe.shown == false and f.rows[2].stripe.shown == true and f.rows[3].stripe.shown == false, f.rows[1].label.text)
-check("five rows, then how many more", shown == 5 and f.more.shown and f.more.label.text == ("+%d more"):format(#view.lines - 5), shown .. " " .. tostring(f.more.label.text))
-local hidden = true
-for i = 6, #view.lines do hidden = hidden and f.more.hint:find(view.lines[i].text, 1, true) ~= nil end
+local view = ns.C.lastJourney
+local function count() return #T.listed(ns) end
+check("on top: your level, where to be, and what matters now", f.disc.text.text == "15" and f.title.text == "The Barrens" and f.why.shown and f.why.text:find("Quests first", 1, true) ~= nil, f.title.text)
+check("one thing to do now, on the card, with why", f.card.shown and f.card.title == view.lines[2].text and f.card.body.text == view.lines[2].hint, f.card.title)
+check("two more lines and one of your road, then how many more", count() == 5 and f.heads.road.shown and f.more.label.text == ("Show %d more"):format(#view.lines + #view.goals - 5), count() .. " " .. f.more.label.text)
+local hidden, listed = true, {}
+for _, r in ipairs(T.listed(ns)) do listed[r.title] = true end
+for _, l in ipairs(view.lines) do hidden = hidden and (listed[l.text] or f.more.hint:find(l.text, 1, true)) ~= nil end
 check("...with the names of all of them on mouse-over", hidden and #view.lines > 5, f.more.hint)
+local first = f.rows[1]
+check("a line shows only its name", first.body.text == "" and first.sign.text == "+" and rawget(first, "hint") ~= nil, first.body.text)
+first.scripts.OnClick(first, "LeftButton"); tick(ns)
+check("a click opens it where it stands", first.body.shown and first.body.text ~= "" and first.sign.text == "-" and first.hint == nil, first.body.text)
+first.scripts.OnClick(first, "LeftButton"); tick(ns)
+check("...and closes it", not first.body.shown and first.sign.text == "+")
+local was = f.card.title
+f.card.later.scripts.OnClick(f.card.later); tick(ns)
+check("Later: the next thing takes the card, and this one waits at the end", f.card.title ~= was and T.journey(ns):find(was, 1, true) ~= nil, f.card.title)
+for _ = 1, 12 do if f.card.title ~= was then f.card.later.scripts.OnClick(f.card.later); tick(ns) end end
+check("all of them put off: it starts over", f.card.title == was, f.card.title)
+f.fold.scripts.OnClick(f.fold); tick(ns)
+check("folded: one strip with your level, the next thing and how many", f.head.shown and not f.card.shown and not f.rows[1].shown and not f.more.shown and f.title.text == was and tonumber(f.count.text) ~= nil
+  and rawget(f, "height") < 70, f.title.text .. " " .. f.count.text)
+f.head.scripts.OnClick(f.head, "LeftButton"); tick(ns)
+check("a click on it opens the list again", f.card.shown and f.rows[1].shown and ClassCoachCharDB.folded == nil)
 f.more.scripts.OnClick(f.more, "LeftButton"); tick(ns)
-local every = 0
-for _, r in ipairs(f.rows) do if r.shown then every = every + 1 end end
-check("a click opens the whole list", every == #ns.C.lastJourney.lines and every > 5 and f.more.label.text == "Show less", every .. " " .. f.more.label.text)
+view = ns.C.lastJourney
+check("a click opens the whole list", count() == #view.lines + #view.goals and count() > 5 and f.more.label.text == "Show less", count() .. " " .. f.more.label.text)
 UIParent.height = 300; ns.C.journey = nil; M.advance(3); tick(ns)
-every = 0
-for _, r in ipairs(f.rows) do if r.shown then every = every + 1 end end
-check("...as far as the screen allows, and says how many are left", every < #ns.C.lastJourney.lines and f.more.label.text == ("+%d more · Show less"):format(#ns.C.lastJourney.lines - every), every .. " " .. f.more.label.text)
+view = ns.C.lastJourney
+check("...as far as the screen allows, and says how many are left", count() < #view.lines and f.more.label.text == ("Show less (%d more)"):format(#view.lines + #view.goals - count()), count() .. " " .. f.more.label.text)
 UIParent.height = 768
 f.more.scripts.OnClick(f.more, "LeftButton"); tick(ns)
-check("...and closes it again", f.rows[6].shown == false and f.more.label.text:find("more", 1, true) ~= nil, f.more.label.text)
+check("...and closes it again", count() == 5 and f.more.label.text:find("^Show %d+ more") ~= nil, f.more.label.text)
 -- the client's own Forever layout puts the chat's top edge 315 above the bottom of a 768 high screen
 local top = 768 / 2 + f.point[5]
 check("the longest list ends above the game's chat window", top - rawget(f, "height") - 24 > 315, top - rawget(f, "height"))
+-- What the page "Your road" shows: only what is still to come, nearest first
+local road, last = E.road(ns.Profiles.list[1], E.newState({ level = 20, spells = {}, keys = {}, check = {} }), { data = data, class = "MAGE" }, 6), 20
+check("the road has its next stops, each with a picture", #road >= 4 and road[#road].icon ~= nil, #road)
+for _, stop in ipairs(road) do check("...in order, none behind you", stop.level > 20 and stop.level >= last, stop.level); last = stop.level end
 -- Right-click puts a line away
-local function rowOf(text) for _, r in ipairs(f.rows) do if r.shown and r.label.text:find(text, 1, true) then return r end end end
+local function rowOf(text) return T.lineOf(ns, text) end
 local function seen(text) for _, l in ipairs(ns.C.lastJourney.lines) do if l.text:find(text, 1, true) then return true end end return false end
 local function rightClick(r) r.scripts.OnClick(r, "RightButton"); tick(ns) end
 M.P.talentPoints, M.P.durability, M.P.freeSlots, M.P.level = 0, 90, 9, 14
 M.fire("PLAYER_LEVEL_UP", 14); ns.C.journey = nil; M.advance(3); tick(ns)
 local before14 = #ns.C.lastJourney.lines
-check("only the right button does it: the left one drags the list", rowOf("Cozy Sleeping Bag") ~= nil and rowOf("Cozy").clicks[1] == "RightButtonUp" and #rowOf("Cozy").clicks == 1)
+f.more.scripts.OnClick(f.more, "LeftButton"); tick(ns)   -- all of it: every line below has to be in sight
+check("the line is there", rowOf("Cozy Sleeping Bag") ~= nil)
 local tooltip = {}
 rawset(GameTooltip, "AddLine", function(_, text) tooltip[#tooltip + 1] = text end)
 rowOf("Cozy").scripts.OnEnter(rowOf("Cozy"))
@@ -326,7 +346,7 @@ check("the last line says that something is put away, and how to get it back", f
   and f.more.rightClick == "bring back the line you put away", f.more.label.text)
 M.P.level = 15; M.fire("PLAYER_LEVEL_UP", 15); ns.C.journey = nil; M.advance(3); tick(ns)
 check("it stays away at the next level", not seen("Cozy"))
-rightClick(f.rows[1])
+rightClick(f.head)
 check("where to quest can go too", rowOf("Quest in") == nil and f.more.label.text:find("2 put away", 1, true) ~= nil, f.more.label.text)
 M.P.level = 18; M.fire("PLAYER_LEVEL_UP", 18); ns.C.journey = nil; M.advance(3); tick(ns)
 check("...until you are ready for the next zone", rowOf("Quest in: The Barrens or Stonetalon") ~= nil)
@@ -362,9 +382,9 @@ for level = 1, 60 do
 end
 
 ns.Journey.render({ title = "Level 15", shown = 1, lines = { { kind = "where", text = "Quest in: Durotar", hint = "x" } } })
-check("nothing to do: it says so, under where to be", f.allSet.shown and f.allSet.text == "All set. Go quest." and f.rows[1].shown and not f.more.shown
-  and not f.doHead.shown and not f.laterHead.shown)
+check("nothing to do: it says so, under where to be", f.allSet.shown and f.allSet.text == "All set. Go quest." and f.title.text == "Durotar" and not f.more.shown
+  and not f.card.shown and not f.heads.road.shown)
 ns.Journey.render({ title = "Level 15", lines = {} })
-check("no lines at all: no error", f.allSet.shown and not f.rows[1].shown)
+check("no lines at all: no error", f.allSet.shown and not f.rows[1].shown and f.title.text == "Level 15")
 
 check("no errors logged", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

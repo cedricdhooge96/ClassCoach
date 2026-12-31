@@ -13,7 +13,7 @@ local function die(o, seconds, late)
   M.P.dead = true
   if late then duel.over(); M.fire("PLAYER_DEAD") else M.fire("PLAYER_DEAD"); duel.over() end
   run(1)
-  return f.msg.text
+  return T.note(f)
 end
 
 -- 1. Why
@@ -30,7 +30,7 @@ said = die(nil, 1)
 check("a very short fight too: that is when you want to know", said:find("You died.", 1, true) ~= nil, said)
 up()
 target(duel.enemy()); run(1); duel.pull(); duel.go("Cut"); run(1); duel.over(); run(1)
-check("...but a short fight you lived through still has no report", not f.msg.shown, f.msg.text)
+check("...but a short fight you lived through still has no report", T.note(f) == "", T.note(f))
 up()
 local a, b, c = duel.enemy({ threat = 3 }), duel.enemy({ threat = 3 }), duel.enemy({ threat = 3 })
 local function pack(name, more)
@@ -38,7 +38,7 @@ local function pack(name, more)
   M.P.plates = { nameplate1 = a, nameplate2 = b, nameplate3 = more }
   for i = 1, more and 3 or 2 do M.fire("NAME_PLATE_UNIT_ADDED", "nameplate" .. i) end
   run(5); M.P.dead = true; M.fire("PLAYER_DEAD"); duel.over(); run(1)
-  check(name, f.msg.text:find(more and "Three enemies at once. Pull one from far away" or "Two enemies at once. Pull one", 1, true) ~= nil, f.msg.text)
+  check(name, T.note(f):find(more and "Three enemies at once. Pull one from far away" or "Two enemies at once. Pull one", 1, true) ~= nil, T.note(f))
   up()
 end
 pack("three enemies: one at a time", c)
@@ -51,10 +51,10 @@ said = die({ level = -1 })
 check("a skull has no level to count with", said:find("It was far above your level.", 1, true) ~= nil, said); up()
 
 target(duel.enemy()); run(1); duel.pull(); duel.go("Cut"); run(5); M.P.dead, M.P.feign = true, true; duel.over(); run(1)
-check("a Hunter who plays dead did not die", not f.msg.text:find("You died", 1, true) and not (f.status.text or ""):find("Release", 1, true), f.msg.text .. " / " .. f.status.text)
+check("a Hunter who plays dead did not die", not T.note(f):find("You died", 1, true) and not (f.status.text or ""):find("Release", 1, true), T.note(f) .. " / " .. f.status.text)
 M.P.feign = nil; up()
 target(duel.enemy({ level = 24 })); run(1); target(nil); run(1); duel.pull(); duel.go("Cut"); run(5); M.P.dead = true; M.fire("PLAYER_DEAD"); duel.over(); run(1)
-check("attacked by something you never targeted: not the level of the enemy you looked at before", f.msg.text:find("Leave sooner", 1, true) ~= nil and not f.msg.text:find("24", 1, true), f.msg.text); up()
+check("attacked by something you never targeted: not the level of the enemy you looked at before", T.note(f):find("Leave sooner", 1, true) ~= nil and not T.note(f):find("24", 1, true), T.note(f)); up()
 
 local E = ns.Engine
 local function cause(fight, state)

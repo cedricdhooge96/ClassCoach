@@ -272,7 +272,7 @@ function Engine.professionReport(mine, who, options)
   local out = { ("Professions for your %s. Goal: %s."):format(who, goalName or "Make my own gear"),
     ("  Suggested: %s. %s"):format(table.concat(pair, " and "), why) }
   for _, name in ipairs(pair) do if guides[name] then out[#out + 1] = ("  %s: %s"):format(name, guides[name].about) end end
-  out[#out + 1] = "  Another goal: type /coach and open Journey."
+  out[#out + 1] = "  Another goal: type /coach and open Journey list."
   if #mine == 0 then out[#out + 1] = "  You have not learned a profession yet. Trainers are in every capital city: ask a guard." end
   local has = {}
   for _, p in ipairs(mine) do
@@ -474,8 +474,9 @@ local function pointLines(add, s, j, options)
   local legacy = j.legacy and options.legacyData and Engine.legacy(options.legacyData,
     { level = s.level, class = options.class, professions = j.professions }, j.legacy, options.legacyGoal)
   if legacy and legacy.next and not legacy.waiting and (legacy.free or 0) > 0 then
-    add("legacy", "do", (legacy.free == 1 and "Legacy point: " or legacy.free .. " Legacy points: ") .. legacy.next.name,
+    local line = add("legacy", "do", (legacy.free == 1 and "Legacy point: " or legacy.free .. " Legacy points: ") .. legacy.next.name,
       legacy.next.why .. " Press Y to take it. More: /coach legacy.", legacy.next.icon or options.legacyData.icon, legacy.next.id)
+    line.run, line.does = "legacy", "Show me why"
   end
 end
 
@@ -495,7 +496,8 @@ local function trainerLines(add, profile, s, j, options)
   -- One old rank and one macro at a time: each is put away by itself, and a visit to the trainer can bring five.
   local putAway = options.putAway or {}
   if j.noHearth then
-    add("hearth", "do", "Your Hearthstone is on no bar", "It brings you home. Type /coach bar to put it on a free button.", "Interface\\Icons\\INV_Misc_Rune_01")
+    local line = add("hearth", "do", "Your Hearthstone is on no bar", "It brings you home. Put it on a free button.", "Interface\\Icons\\INV_Misc_Rune_01")
+    line.run, line.does = "bar", "Put it on a bar"
   end
   for i, name in ipairs(j.oldRanks or {}) do
     local rest = {}
@@ -505,7 +507,8 @@ local function trainerLines(add, profile, s, j, options)
     if not putAway["rank " .. name] then break end
   end
   for _, m in ipairs(j.macros or {}) do
-    add("macro", "do", "New key: " .. m.name, ("%s %s /coach bar puts it on a free button. None free? Type /coach macros and drag it from /macro."):format(m.about, m.why), ICON.key, m.name)
+    local line = add("macro", "do", "New key: " .. m.name, ("%s %s /coach bar puts it on a free button. None free? Type /coach macros and drag it from /macro."):format(m.about, m.why), ICON.key, m.name)
+    line.run, line.does = "bar", "Put it on a bar"
     if not putAway["macro " .. m.name] then break end
   end
 
@@ -661,7 +664,7 @@ local function foodLines(add, profile, s, j, options)
     if count == nil then return end
     local sp = make and s.spells[make]
     if sp then
-      if count == 0 then add("empty", "do", "Out of " .. what, ("Cast %s: it makes them for free."):format(sp.name), sp.icon or icon, what) end
+      if count == 0 then add("empty", "do", "Out of " .. what, ("Cast %s: it makes them for free."):format(sp.name), sp.icon or icon, what).spell = sp.name end
       return
     end
     local buy = suggestion and (" For your level: " .. suggestion .. ".") or ""
@@ -729,6 +732,12 @@ local function bagSlotLines(add, j)
   end
 end
 
+-- Most milestones are a spell of yours ("Counterspell", "Fingers of Frost (talent)"): its own picture says more than a letter.
+local function milestoneIcon(m, s)
+  local name = (text(m.text, s) or ""):gsub("%s*%(.-%)$", "")
+  return m.icon or Engine.iconOf(s, name) or text(m.text, s):find("talent", 1, true) and ICON.talent or ICON.quest
+end
+
 -- The roadmap: milestones due now and the next one coming. Your class's own come first.
 local function milestoneLines(add, profile, s, options)
   local upcoming, nearest = {}, 61
@@ -745,13 +754,29 @@ local function milestoneLines(add, profile, s, options)
     local show, finished = s.level - m.level <= 1, nil
     if m.done then finished = select(2, pcall(m.done, s)) end   -- after an error that is its message, which counts as done: no line
     if finished ~= nil then show = not finished and s.level - m.level <= 10 end
-    if show then add(m.done and "milestone" or "soon", m.done and "do" or "info", text(m.text, s), text(m.hint, s), m.icon or ICON.quest, which(m)) end
+    if show then add(m.done and "milestone" or "soon", m.done and "do" or "info", text(m.text, s), text(m.hint, s), milestoneIcon(m, s), which(m)) end
   end
   for _, m in ipairs(profile.milestones or {}) do consider(m) end
   for _, m in ipairs((options.data or {}).milestones or {}) do consider(m) end
   for _, m in ipairs(upcoming) do
-    add(m.level - s.level <= 3 and "soon" or "later", "info", ("At level %d: %s"):format(m.level, text(m.text, s)), text(m.hint, s), m.icon or ICON.quest, "before " .. which(m))
+    local line = add(m.level - s.level <= 3 and "soon" or "later", "info", ("At level %d: %s"):format(m.level, text(m.text, s)), text(m.hint, s), milestoneIcon(m, s), "before " .. which(m))
+    line.level, line.short = m.level, text(m.text, s)
   end
+end
+
+-- What comes at the next levels, nearest first, at most n: { level, text, hint, icon }.
+function Engine.road(profile, s, options, n)
+  local out = {}
+  for _, list in ipairs({ profile.milestones or {}, (options.data or {}).milestones or {} }) do
+    for _, m in ipairs(list) do
+      if m.level > s.level and not (m.skip and m.skip[options.class]) then
+        out[#out + 1] = { level = m.level, text = text(m.text, s), hint = text(m.hint, s), icon = milestoneIcon(m, s), order = m.level * 100 + #out }
+      end
+    end
+  end
+  table.sort(out, function(a, b) return a.order < b.order end)
+  while #out > n do out[#out] = nil end
+  return out
 end
 
 -- What matters most at your level, and why (data.focus).
@@ -828,13 +853,16 @@ end
 --   dungeons = { damage = n, tank = n, heal = n } (visits in that role) }. Every field may be nil when the game won't say.
 -- options.putAway = { [key of a line] = true }: what the player does not want to see any more.
 -- Returns { xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon, why, key } }, away = { key } }:
--- show the first n lines, and offer the others. A line without a key cannot be put away; `away` are those that would show now.
+-- the first n lines matter most (UI/Journey.lua decides what it shows). goals: what comes after `where`, as lines of the same form.
+-- A line may also have level and short (it is something that comes at a level), spell (a cast does it), run and does (a /coach command does it, and the words for its button). A line without a key cannot be put away; `away` are those that would show now.
 -- kind: "where" (always the first: where to be, at 60 what to do, in a dungeon your job; its `why` says what matters most now), "do" (worth acting on now), "info" (good to know).
 function Engine.journey(profile, s, options)
   options = options or {}
   local j, lines = s.journey or {}, {}
   local function add(what, kind, line, hint, icon, which)
-    lines[#lines + 1] = { what = what, which = which, kind = kind, text = line, hint = hint, icon = icon }
+    local new = { what = what, which = which, kind = kind, text = line, hint = hint, icon = icon }
+    lines[#lines + 1] = new
+    return new
   end
   pointLines(add, s, j, options)
   trainerLines(add, profile, s, j, options)
@@ -855,10 +883,12 @@ function Engine.journey(profile, s, options)
   local first = s.level >= 60 and topLines(s, j, options.data or {}) or { whereLine(add, profile, s, j, options) }
   local job = jobLine(profile, s, j, options.data or {})
   if job then table.insert(first, 1, job) end
-  local where, away, left = nil, {}, {}
+  local where, away, left, goals = nil, {}, {}, {}
   local putAway = options.putAway or {}
   for _, line in ipairs(first) do
-    if putAway[line.key] then away[#away + 1] = line.key else where = where or line end
+    if putAway[line.key] then away[#away + 1] = line.key
+    elseif not where then where = line
+    else goals[#goals + 1] = line end
   end
   for _, line in ipairs(lines) do
     if not STAYS[line.what] then line.key = (SAME[line.what] or line.what) .. (line.which and " " .. line.which or "") end
@@ -866,5 +896,5 @@ function Engine.journey(profile, s, options)
   end
   local shown
   lines, shown = arrange(left, where)
-  return { xp = xp, lines = lines, shown = shown, away = away }
+  return { xp = xp, lines = lines, shown = shown, away = away, goals = goals }
 end

@@ -1,0 +1,1 @@
+-- What the addon shows by itself after the login, with nothing made up.

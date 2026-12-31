@@ -100,7 +100,7 @@ function C.playDemo(now, real)
     end
     demo.step = demo.step % #demo.views + 1
     demo.untilTime = now + 3.5
-    ns.Panel.flash({ ("Demo %d of %d: %s"):format(demo.step, #demo.views, demo.views[demo.step][1]) }, 3.9)
+    ns.Panel.flash({ demo.views[demo.step][1] .. "." }, 3.9, ("Demo %d of %d"):format(demo.step, #demo.views))
   end
   ns.BarGlow.hide()
   safely("click to cast", ns.Click.update, ns.Panel.frame, {}, ClassCoachDB)

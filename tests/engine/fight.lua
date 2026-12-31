@@ -162,7 +162,7 @@ target({ name = "Rival", level = 13, hostile = true, player = true, dead = true,
 check("so is a dead player of the other side", tracker:sinceDeath(M.now) < 1)
 leave(); run(ns, 1); target(nil)
 -- 6d. The report: whom you fought, and what it must not push away
-local function said() return tick(ns).msg.text end
+local function said() return T.note(tick(ns)) end
 target(enemy({ name = "Old Boar", level = 11 })); run(ns, 1); pull(); cast(980); run(ns, 5); leave(); run(ns, 1)
 check("the report names the enemy, though a fight hides his name", said():find("^Old Boar %(11%): ") ~= nil, said())
 target({ name = "Rival", level = 13, hostile = true, player = true, guid = "Player-9" }); run(ns, 1)

@@ -1,8 +1,8 @@
--- What both panels share: the colours and text sizes of the design, round
--- icons, key badges, and the dark plate that keeps text readable on any ground.
--- Everything here is drawn with what the game has: flat colour textures,
--- texture files from the Media folder (the game cannot draw a circle itself), a mask
--- for round icons, and the game's own fonts.
+-- What every ClassCoach screen is made of: the colours, the text sizes, and the parts a screen is built from
+-- (panel, plate, header, button, icon, level disc, key badge). A screen draws nothing of its own that is
+-- here already: that is what makes them look like one addon.
+-- The parts wear the game's own art (Style.art), so ClassCoach looks at home and downloads nothing for it.
+-- A client without such a piece of art gets flat colours: plainer, never broken.
 local _, ns = ...
 
 local Style = {}
@@ -14,10 +14,11 @@ Style.MEDIA = MEDIA
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 Style.COLORS = {
-  ink = { 0.937, 0.914, 0.863 }, muted = { 0.722, 0.698, 0.639 }, dark = { 0.039, 0.043, 0.051 },
-  line = { 0.204, 0.220, 0.251 }, accent = { 0.941, 0.761, 0.294 }, mana = { 0.357, 0.608, 0.918 },
-  warn = { 0.941, 0.643, 0.357 }, danger = { 1.00, 0.35, 0.30 }, ok = { 0.541, 0.827, 0.604 },
-  xp = { 0.545, 0.420, 0.820 }, rested = { 0.310, 0.639, 0.780 }, ember = { 0.910, 0.455, 0.231 },
+  ink = { 1, 1, 1 }, muted = { 0.84, 0.81, 0.75 }, dark = { 0.055, 0.039, 0.027 }, line = { 0.541, 0.416, 0.208 },
+  accent = { 1, 0.82, 0 }, mana = { 0.310, 0.561, 0.902 }, warn = { 1, 0.69, 0.40 }, danger = { 1, 0.40, 0.34 }, ok = { 0.553, 0.863, 0.553 },
+  xp = { 0.580, 0.408, 0.878 }, rested = { 0.310, 0.639, 0.780 },
+  board = { 0.102, 0.078, 0.047 },   -- behind a group of rows; opaque, because a client blends thin white in its own way
+  page = { 0.169, 0.102, 0.043 }, seal = { 0.549, 0.110, 0.075 },   -- the two inks on parchment
 }
 
 -- Text: always one of the game's own font objects, picked by size. ClassCoach had typefaces of its own up to 1.5, as
@@ -63,6 +64,8 @@ function Style.text(parent, size, color, flags)
   local c = color or Style.COLORS.ink
   fs:SetTextColor(c[1], c[2], c[3])
   fs:SetJustifyH("LEFT")
+  -- the game sets wrapped lines so close that two lines read as one block; DialogueUI, the best looking text we know here, uses a third
+  fs:SetSpacing(math.floor(size * 0.25))
   return fs
 end
 
@@ -195,7 +198,7 @@ function Style.hideTooltip()
   if GameTooltip then GameTooltip:Hide() end
 end
 
--- The small dark square that shows a key: a flat fill, four hairlines, a text.
+-- The small dark square that shows a key.
 function Style.badge(parent, size)
   local b = CreateFrame("Frame", nil, parent)
   b:SetSize(size, size)
@@ -205,7 +208,7 @@ function Style.badge(parent, size)
   bg:SetAllPoints()
   bg:SetColorTexture(c.dark[1], c.dark[2], c.dark[3], 1)
   Style.edges(b, "BORDER", 1, c.line)
-  b.text = Style.text(b, math.floor(size * 0.62 + 0.5), c.ink)
+  b.text = Style.text(b, math.floor(size * 0.62 + 0.5), c.accent)
   b.text:SetPoint("CENTER")
   b.text:SetJustifyH("CENTER")
   return b
@@ -225,27 +228,127 @@ function Style.setBadge(b, key)
   b:Show()
 end
 
--- A plain flat button in the coach's look: a tinted plate with a hairline edge.
+-- One piece of the game's art on a texture; false when this client does not have it. margin: how much of its
+-- edge keeps its size while the middle is stretched.
+function Style.art(tex, name, margin)
+  if not ns.API.hasArt(name) then return false end
+  tex:SetAtlas(name)
+  if margin then pcall(tex.SetTextureSliceMargins, tex, margin, margin, margin, margin) end
+  return true
+end
+
+-- The game's own red button, from its three pieces, because its template brings scripts and sounds of its own.
+local ENDS = 114 / 128   -- how wide an end is for its height
 function Style.button(parent, label, width)
-  local S, C = Style, Style.COLORS
+  local C = Style.COLORS
   local b = CreateFrame("Button", nil, parent)
-  b:SetSize(width or 120, 24)
-  b.bg = b:CreateTexture(nil, "BACKGROUND")
-  b.bg:SetAllPoints()
-  b.bg:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.16)
-  b.edges = S.edges(b, "BORDER", 1, C.accent)
-  b.label = S.text(b, 12, C.accent)
-  b.label:SetPoint("CENTER")
+  local height = 26
+  b:SetSize(width or 120, height)
+  local parts = {}
+  for i, name in ipairs({ "128-RedButton-Left%s", "_128-RedButton-Center%s", "128-RedButton-Right%s" }) do
+    local t = b:CreateTexture(nil, "BACKGROUND")
+    t:SetHeight(height)
+    parts[i] = { t, name }
+  end
+  local left, middle, right = parts[1][1], parts[2][1], parts[3][1]
+  left:SetPoint("LEFT"); left:SetWidth(height * ENDS)
+  right:SetPoint("RIGHT"); right:SetWidth(height * ENDS)
+  middle:SetPoint("LEFT", left, "RIGHT"); middle:SetPoint("RIGHT", right, "LEFT")
+  b.label = Style.text(b, 12, C.accent)
+  b.label:SetPoint("CENTER", 0, 1)
   b.label:SetJustifyH("CENTER")
   b.label:SetText(label)
-  local function shade(self, a)
-    local c = self.off and C.line or C.accent
-    self.bg:SetColorTexture(c[1], c[2], c[3], a)
+  b.lit = b:CreateTexture(nil, "ARTWORK")
+  b.lit:SetPoint("TOPLEFT", 4, -4); b.lit:SetPoint("BOTTOMRIGHT", -4, 4)
+  b.lit:SetColorTexture(1, 0.6, 0.4, 0.16)
+  b.lit:Hide()
+  -- state: "" (at rest), "-Pressed" or "-Disabled"
+  function b.look(state)
+    for _, part in ipairs(parts) do
+      if not Style.art(part[1], part[2]:format(state)) then part[1]:SetColorTexture(0.42, state == "-Disabled" and 0.40 or 0.05, state == "-Disabled" and 0.38 or 0.04, 1) end
+    end
+    b.label:SetPoint("CENTER", state == "-Pressed" and 1 or 0, state == "-Pressed" and -1 or 1)
   end
-  Style.on(b, "OnEnter", function(self) if not self.off then shade(self, 0.32) end end)
-  Style.on(b, "OnLeave", function(self) shade(self, 0.16) end)
-  b.shade = shade
+  -- off: it is there, but does nothing now
+  function b.setOff(off)
+    b.off = off == true
+    b.look(b.off and "-Disabled" or "")
+    local c = b.off and C.muted or C.accent
+    b.label:SetTextColor(c[1], c[2], c[3])
+    if b.off then b.lit:Hide() end
+  end
+  Style.on(b, "OnEnter", function(self) if not self.off then self.lit:Show() end end)
+  Style.on(b, "OnLeave", function(self) self.lit:Hide() end)
+  Style.on(b, "OnMouseDown", function(self) if not self.off then self.look("-Pressed") end end)
+  Style.on(b, "OnMouseUp", function(self) if not self.off then self.look("") end end)
+  b.look("")
   return b
+end
+
+-- A choice of less weight beside such a button ("Later"): words that light up.
+function Style.link(parent, label, size, color)
+  local c = color or Style.COLORS.muted
+  local b = CreateFrame("Button", nil, parent)
+  b.label = Style.text(b, size or 12, c)
+  b.label:SetPoint("LEFT")
+  function b.setLabel(text)
+    b.label:SetText(text)
+    local w = b.label:GetStringWidth()
+    b:SetSize((type(w) == "number" and w or 40) + 8, 26)
+  end
+  b.setLabel(label)
+  Style.on(b, "OnEnter", function() b.label:SetTextColor(1, 1, 1) end)
+  Style.on(b, "OnLeave", function() b.label:SetTextColor(c[1], c[2], c[3]) end)
+  return b
+end
+
+-- A square spell picture with a thin bronze edge.
+function Style.icon(parent, size)
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetSize(size, size)
+  f.edge = f:CreateTexture(nil, "BACKGROUND")
+  f.edge:SetPoint("TOPLEFT", -1, 1); f.edge:SetPoint("BOTTOMRIGHT", 1, -1)
+  local c = Style.COLORS.line
+  f.edge:SetColorTexture(c[1], c[2], c[3], 1)
+  f.picture = f:CreateTexture(nil, "ARTWORK")
+  f.picture:SetAllPoints()
+  f.picture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  function f.set(texture) f.picture:SetTexture(texture or "Interface\\Icons\\INV_Misc_QuestionMark") end
+  return f
+end
+
+-- A level (or the number of a step) in a bronze circle; on: yours, now.
+function Style.disc(parent, size)
+  local C = Style.COLORS
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetSize(size, size)
+  local fill = Style.shape(f, "disc", "BACKGROUND")
+  local rim = Style.shape(f, "ring", "BORDER")
+  f.text = Style.text(f, size > 28 and 14 or 12, C.muted)
+  f.text:SetPoint("CENTER")
+  f.text:SetJustifyH("CENTER")
+  function f.set(text, on)
+    f.text:SetText(tostring(text))
+    Style.tint(fill, on and { 0.353, 0.231, 0.078 } or { 0.114, 0.078, 0.043 })
+    Style.tint(rim, on and { 0.788, 0.631, 0.306 } or C.line)
+    local c = on and C.accent or C.muted
+    f.text:SetTextColor(c[1], c[2], c[3])
+  end
+  return f
+end
+
+-- The head of a part of a list, as in the game's quest tracker.
+Style.HEADER = 30
+function Style.header(parent, width)
+  local C = Style.COLORS
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetSize(width, Style.HEADER)
+  f.art = f:CreateTexture(nil, "BACKGROUND")
+  f.art:SetAllPoints()
+  if not Style.art(f.art, "ui-questtracker-primary-objective-header") then f.art:SetColorTexture(0.25, 0.15, 0.06, 0.8) end
+  f.text = Style.text(f, 13.5, C.accent)
+  f.text:SetPoint("LEFT", 12, 0)
+  return f
 end
 
 -- A script handler that can never raise an error into the game: a problem goes to the
@@ -258,34 +361,27 @@ function Style.guard(fn)
 end
 function Style.on(frame, script, fn) frame:SetScript(script, Style.guard(fn)) end
 
--- The dark plate behind a panel's text ("Lantern"): a rounded plate drawn in
--- nine slices so its corners stay round at any size, a soft shadow that spills
--- out around it, and a faint light line along its top. A client that cannot
--- slice a texture gets the flat plate of before: plainer, never broken.
-local PLATE_SLICE, SHADOW_SLICE, SHADOW_REACH = 16, 40, 12
-local function sliced(tex, file, margin)
-  tex:SetTexture(MEDIA .. file)
-  return pcall(tex.SetTextureSliceMargins, tex, margin, margin, margin, margin) and true or false
-end
-function Style.skin(f)
-  local shadow = f:CreateTexture(nil, "BACKGROUND", nil, -8)
-  shadow:SetPoint("TOPLEFT", -SHADOW_REACH, SHADOW_REACH - 2)
-  shadow:SetPoint("BOTTOMRIGHT", SHADOW_REACH, -SHADOW_REACH - 2)
+-- What stands behind a list or a window: near black with a bronze edge. Flat on purpose: the game's own panel art
+-- (common-dropdown-bg) has a see-through margin, and words at the edge stood outside it.
+function Style.panel(f)
   local bg = f:CreateTexture(nil, "BACKGROUND", nil, -7)
   bg:SetAllPoints()
-  f.skinBg = bg
-  if type(bg.SetTextureSliceMargins) == "function" and sliced(bg, "plate", PLATE_SLICE) and sliced(shadow, "plate_shadow", SHADOW_SLICE) then
-    f.skinSliced = true
-    shadow:SetVertexColor(0, 0, 0, 0.45)
-    f.skinShadow = shadow
-    local rim = f:CreateTexture(nil, "BACKGROUND", nil, -6)   -- the light catching the top edge
-    rim:SetColorTexture(1, 1, 1, 0.06)
-    rim:SetPoint("TOPLEFT", 8, -1)
-    rim:SetPoint("TOPRIGHT", -8, -1)
-    rim:SetHeight(1)
-  else
-    shadow:Hide()
-    bg:SetTexture(nil)
+  f.panelBg = bg
+  local c = Style.COLORS.dark
+  bg:SetColorTexture(c[1], c[2], c[3], 1)
+  Style.edges(f, "BORDER", 1, Style.COLORS.line)
+end
+
+-- What stands behind the one thing to read now: a worn board in a bronze frame. The art has a shadow around it, that falls outside.
+function Style.plate(f)
+  local bg = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+  bg:SetPoint("TOPLEFT", -8, 6)
+  bg:SetPoint("BOTTOMRIGHT", 8, -6)
+  f.panelBg = bg
+  if not Style.art(bg, "delves-scenario-frame", 26) then
+    bg:SetAllPoints()
+    bg:SetColorTexture(0.16, 0.10, 0.05, 1)
+    Style.edges(f, "BORDER", 1, Style.COLORS.line)
   end
 end
 
@@ -324,16 +420,10 @@ end
 
 -- Cheap to call every render: only touches the frame when a value changed.
 function Style.apply(f, db, scale)
-  local alpha = (db.opacity or 60) / 100
+  local alpha = (db.opacity or 90) / 100
   if f.skinAlpha ~= alpha then
     f.skinAlpha = alpha
-    local c = Style.COLORS.dark
-    if f.skinSliced then
-      f.skinBg:SetVertexColor(c[1], c[2], c[3], alpha)
-      if f.skinShadow then f.skinShadow:SetAlpha(math.min(1, alpha * 0.75)) end
-    else
-      f.skinBg:SetColorTexture(c[1], c[2], c[3], alpha)
-    end
+    f.panelBg:SetAlpha(alpha)
   end
   scale = scale or 1
   if f.skinScale ~= scale then

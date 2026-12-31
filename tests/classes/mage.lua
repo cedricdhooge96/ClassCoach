@@ -256,7 +256,8 @@ login("Frost", 28)
 M.P.bag = { { id = 2589, count = 12, class = 7, sub = 5, name = "Linen Cloth", min = 1 } }
 look(3)
 local function rowHint(label)
-  for _, r in ipairs(ns.Journey.frame.rows) do if r.shown and r.label.text == label then return rawget(r, "hint") or "" end end
+  local r = T.lineOf(ns, label)
+  if r then return r == ns.Journey.frame.card and r.body.text or rawget(r, "hint") or "" end
   return ""
 end
 check("out of water: cast Conjure Water, not buy", rowHint("Out of water"):find("^Cast Conjure Water") ~= nil, rowHint("Out of water"))

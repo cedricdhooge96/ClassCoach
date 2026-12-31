@@ -1,5 +1,23 @@
 # ClassCoach: what is new
 
+## 1.7.0
+
+**A new look, on every screen.** ClassCoach now wears the game's own art: framed boards, real buttons, clear headings, and more room between the lines.
+
+- **The journey list** shows one thing to do now, on a card. A button on it does it when the coach can: cast the spell, or fill your bars. *Later* shows the next thing. Under it stand two more lines, and **your road**: what you get at the next levels. Click a line to read more, or fold the whole list away to one strip.
+- **Before a fight** the coach now says in words what is missing, each with its key. It used to be only icons.
+- **The ring** has one line with what you did, what to press and what comes next. The light on the ground is gone.
+- **After a fight** the thing to do better stands on top, in gold.
+
+**Two new pages** in `/coach`:
+
+- **How you fight:** your own spells, in the order the coach looks at them, and why. Below it your job in a dungeon group.
+- **Your road:** the next steps up to 60, and what each is good for.
+
+**The page Action bars** shows what stands on each of your bars.
+
+**Better places:** the ring starts a little higher, so Action Bar 2 and 3 no longer lie over its last line. A ring you moved yourself stays where it is. The background of the texts is darker; the setting *Background behind text* changes it.
+
 ## 1.6.1
 
 - **Your Hearthstone is back on your bars.** When Action Bar 4 was full of your own buttons, a reset put it on no bar at all. Now it goes to Action Bar 5 if you have that on, and else beside your buffs. It always gets its button first. Missing it now? Type `/coach bar`. When it falls off your bars after a reset, the journey list says so.

@@ -112,6 +112,7 @@ function Legacy.page(content)
   local para, WIDTH = Window.para, Window.WIDTH
   local page = Window.newPage(content)
   page.rows = {}
+  page.title = para(page, 0, 0, "Legacy points", 17, C.accent)
   page.points = para(page, 0, 0, "", 12, C.muted)
   page.goalHead = para(page, 0, 0, ns.Options.find("legacyGoal").name, 13, C.ink, WIDTH - 240)
   page.goal = Window.control(page, "legacyGoal")
@@ -125,7 +126,7 @@ function Legacy.page(content)
   page.sourceHead = para(page, 0, 0, "Where this comes from", 11, C.ink)
   page.sources = para(page, 0, 0, ns.Choices.sources(ns.LegacyData.sources), 11, C.muted)
   page.flow = {
-    { page.points, 0, 16 },
+    { page.title, 0, 3 }, { page.points, 0, 16 },
     { page.goalHead, 0, 0, beside = true }, { page.goal, WIDTH - page.goal:GetWidth(), 8, frame = true, lift = 4 },
     { page.reason, 0, 16 },
     { page.nextHead, 0, 4 }, { page.nextWhy, 0, 12 },

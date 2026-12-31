@@ -784,7 +784,7 @@ local function tick()
     if not s.inCombat and s.journey ~= C.journeyDrawn then safely("journey panel", function()
       C.journeyDrawn = s.journey
       local journey = Engine.journey(profile, s, C.journeyOptions())
-      journey.title = ("Level %d"):format(s.level)
+      journey.title, journey.level = ("Level %d"):format(s.level), s.level
       for _, line in ipairs(journey.lines) do
         if type(line.icon) == "table" then   -- { spell = key }: that spell's own icon, learned or not
           local sp, meta = s.spells[line.icon.spell], profile.spells[line.icon.spell]
@@ -829,7 +829,8 @@ local function tick()
     local shown = ClassCoachDB.showCoach ~= false
     ns.Panel.render(view)
     -- Before a fight the icons can be clicked; the buttons for that are only touched out of combat.
-    safely("click to cast", ns.Click.update, ns.Panel.frame, shown and ns.Panel.clicks or {}, ClassCoachDB)
+    safely("click to cast", ns.Click.update, ns.Panel.frame, shown and ns.Panel.clicks or {}, ClassCoachDB,
+      not s.inCombat and ClassCoachDB.clickable ~= false and ns.Journey.click() or nil)
     -- The button to press now, lit up on your action bars. Not for a wand or a channel that is
     -- running, or while the tank has yet to pull: there is nothing to press then. While it is only
     -- a plan, the spell to cast before you pull.
@@ -1132,17 +1133,18 @@ local function finishFight(summary)
   C.lastReport = report
   -- one goal for the next fight; the rest waits in /coach last
   local lines = { report.headline }
-  if report.cause then lines[2] = "You died. " .. report.cause
+  local head = report.cause and "You died" or report.goal and "Next fight"
+  if report.cause then lines = { report.cause, report.headline }
   else
+    if report.goal then lines = { report.goal, report.headline } end
     if report.note then lines[#lines + 1] = report.note end
-    if report.goal then lines[#lines + 1] = "Next fight: " .. report.goal end
   end
   local more = #report.tips - (#lines - 1)
   if more > 0 then lines[#lines + 1] = ("(%d more: /coach last)"):format(more) end
   -- Most levels come from a kill: the report, a moment later, took the place of what to train and
   -- which talent to take. It waits in /coach last instead.
   local news = #lines > 1 or not s.inGroup or summary.elite and summary.duration >= LONG_FIGHT
-  if news and GetTime() >= (C.levelNoteUntil or 0) then ns.Panel.flash(lines, report.cause and 25 or 15) end
+  if news and GetTime() >= (C.levelNoteUntil or 0) then ns.Panel.flash(lines, report.cause and 25 or 15, head) end
 end
 
 function handlers.SPELL_UPDATE_COOLDOWN()
@@ -1244,7 +1246,7 @@ function handlers.PLAYER_LEVEL_UP(level)
   local legacy = C.legacyNow(GetTime())
   local early = legacy and legacy.perks.talented and legacy.perks.talented.rank or 0
   local lines = Engine.levelUp(C.profile, level, plan and plan.readable and Engine.nextTalent(plan) or Engine.talentFor(plan, level + early), early)
-  ns.Panel.flash(lines, LEVEL_NOTE)
+  ns.Panel.flash({ unpack(lines, 2) }, LEVEL_NOTE, lines[1])
   C.levelNoteUntil = GetTime() + LEVEL_NOTE
   for _, l in ipairs(lines) do say(l) end
   -- the talent to take, as a card at the top of the screen
@@ -1363,6 +1365,7 @@ local UPGRADES = {   -- ClassCoachDB, for every character
     -- Off is remembered, without a switch: C.macroState trusts no old text of such a player.
     if db.autoMacros ~= false then db.autoMacros = nil end
   end,
+  function(db) if db.opacity == 60 then db.opacity = 90 end end,   -- 1.7: boards instead of a see-through plate; 60 was the default, so nobody chose it
 }
 local CHAR_UPGRADES = {   -- ClassCoachCharDB, for this character
   function(char)   -- before 0.19
@@ -1473,7 +1476,6 @@ local function start()
   if not ok then log("first scan error: %s", tostring(err)) end
   savedMana()
   savedCasts()
-  ns.Panel.classTint = { API.classColor() }   -- the lantern light under the coach takes your class colour
   ns.Panel.create(ClassCoachCharDB, ClassCoachDB)
   ns.Journey.create(ClassCoachCharDB, ClassCoachDB)
   ns.Options.register(function() safely("settings window", ns.Window.show, "Coach") end)

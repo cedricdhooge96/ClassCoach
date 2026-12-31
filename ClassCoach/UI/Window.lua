@@ -1,10 +1,10 @@
--- ClassCoach's own settings window (/coach, or the minimap's addon menu).
+-- ClassCoach's own window (/coach, or the minimap's addon menu): what to learn, what to set up, and the settings.
 --
 -- The addon never opens the game's Settings window itself (that is one known
 -- way to upset the action bars in combat), so this window is ClassCoach's own
--- plain frame: a sidebar of pages, each option on one row with its control
--- on the right, a live preview where a setting is about looks, a first-time
--- setup page, "What to use" (UI/Choices.lua), "Legacy points" (UI/Legacy.lua), and a page to report a mistake.
+-- plain frame: a sidebar of pages in three groups, under a painting of your class. The pages:
+-- "How you fight" and "Your road" (UI/Learn.lua), "What to use" (UI/Choices.lua), "Legacy points" (UI/Legacy.lua),
+-- a first-time setup, the settings (one row each, with its control on the right), and a page to report a mistake.
 -- Every control writes straight into the saved settings; the coach picks the
 -- change up on its next refresh.
 local _, ns = ...
@@ -14,20 +14,22 @@ ns.Window = Window
 
 -- It hangs from the top of the screen and ends above the ring, 312 units from the bottom
 -- where the ring reaches to 282: size, look and place are judged on the ring itself.
-local W, H, SIDE, HEAD, FROM_TOP = 660, 440, 164, 58, 16
+local W, H, SIDE, HEAD, FROM_TOP = 660, 440, 156, 66, 8
 local BODY_W = W - SIDE - 48          -- content column
 local CONTROL_W = 220                  -- the right-hand column of a row
-local TEXT_W = BODY_W - CONTROL_W - 20
+local function textWidth(kind) return BODY_W - (kind == "check" and 36 or CONTROL_W) - 20 end   -- beside a switch there is far more room
 
 -- Sidebar pages. A section page lists the options under that header in UI/Options.lua.
 Window.PAGES = {
-  { id = "start", name = "Start here" },
+  { id = "learn", name = "How you fight", group = "Learn", paper = true },
   { id = "use", name = "What to use" },
-  { id = "Coach", name = "Coach", section = true, about = "The ring under your character: what to press now, what you already cast, what comes next." },
+  { id = "road", name = "Your road" },
+  { id = "start", name = "Start here", group = "Set up" },
   { id = "Action bars", name = "Action bars", section = true, about = "Each bar has one job, so a key always means the same kind of thing." },
   { id = "Talents", name = "Talents", section = true, about = "Your build, followed inside the game's talent window." },
   { id = "legacy", name = "Legacy points" },
-  { id = "Journey", name = "Journey", section = true, about = "The list beside the coach: XP, what to do between fights, and your professions." },
+  { id = "Coach", name = "Coach", group = "Settings", section = true, about = "The ring under your character: what to press now, what you already cast, what comes next." },
+  { id = "Journey", name = "Journey list", section = true, about = "What to do between fights: your level, the next thing to do, and what comes." },
   { id = "report", name = "Report a mistake" },
 }
 
@@ -68,7 +70,7 @@ local function switch(parent, o, changed)
   b.knob:SetSize(14, 14)
   function b.refresh()
     local on = value(o) == true
-    S.tint(b.track, on and C.accent or C.line)
+    S.tint(b.track, on and C.accent or { 0.23, 0.19, 0.15 })
     S.tint(b.knob, on and C.dark or C.muted)
     b.knob:ClearAllPoints()
     b.knob:SetPoint(on and "RIGHT" or "LEFT", on and -2 or 2, 0)
@@ -85,16 +87,17 @@ local function picker(parent, o, changed)
   f:SetSize(CONTROL_W, 22)
   f.bg = f:CreateTexture(nil, "BACKGROUND")
   f.bg:SetAllPoints()
-  f.bg:SetColorTexture(1, 1, 1, 0.05)
+  f.bg:SetColorTexture(0, 0, 0, 1)
+  S.edges(f, "BORDER", 1, C.line)
   local function arrow(text, point, step)
     local a = CreateFrame("Button", nil, f)
     a:SetSize(22, 22)
     a:SetPoint(point)
-    a.label = S.text(a, 13, C.muted)
+    a.label = S.text(a, 13, C.accent)
     a.label:SetPoint("CENTER")
     a.label:SetText(text)
-    S.on(a, "OnEnter", function() color(a.label, C.accent) end)
-    S.on(a, "OnLeave", function() color(a.label, C.muted) end)
+    S.on(a, "OnEnter", function() color(a.label, C.ink) end)
+    S.on(a, "OnLeave", function() color(a.label, C.accent) end)
     S.on(a, "OnClick", function() f.step(step) end)
     return a
   end
@@ -141,7 +144,7 @@ local function slider(parent, o, changed)
   f.track = sl:CreateTexture(nil, "BACKGROUND")
   f.track:SetPoint("LEFT"); f.track:SetPoint("RIGHT")
   f.track:SetHeight(3)
-  f.track:SetColorTexture(C.line[1], C.line[2], C.line[3], 1)
+  f.track:SetColorTexture(0.23, 0.19, 0.15, 1)
   f.fill = sl:CreateTexture(nil, "ARTWORK")
   f.fill:SetPoint("LEFT")
   f.fill:SetHeight(3)
@@ -191,19 +194,28 @@ end
 
 -- One option: its name and what it does on the left, the control on the right.
 local function optionRow(page, o, y, changed)
-  local name, h1 = para(page, 0, y, o.name, 13, C.ink, TEXT_W)
-  local tip, h2 = para(page, 0, y - h1 - 3, o.tip or "", 11, C.muted, TEXT_W)
+  local width = textWidth(o.kind)
+  local name, h1 = para(page, 0, y, o.name, 13, C.ink, width)
+  local tip, h2 = para(page, 0, y - h1 - 3, o.tip or "", 11, C.muted, width)
   local control = CONTROLS[o.kind](page, o, changed)
   control:SetPoint("TOPRIGHT", page, "TOPLEFT", BODY_W, y - 1)
   page.controls[#page.controls + 1] = control
   page.byKey[o.key] = control
   local rule = page:CreateTexture(nil, "BORDER")
-  rule:SetColorTexture(C.line[1], C.line[2], C.line[3], 0.6)
+  rule:SetColorTexture(C.line[1], C.line[2], C.line[3], 0.35)
   rule:SetHeight(1)
   local height = math.max(h1 + 3 + h2, 22) + 14
   rule:SetPoint("TOPLEFT", 0, y - height + 7)
   rule:SetWidth(BODY_W)
   return y - height, name, tip
+end
+
+-- The name of a page on the page itself, and one line about it. Returns the height of both.
+local function heading(page, title, about)
+  local _, h = para(page, 0, 0, title, 17, C.accent)
+  if not about then return h + 10 end
+  local _, h2 = para(page, 0, -h - 3, about, 12, C.muted)
+  return h + 3 + h2 + 14
 end
 
 local function button(page, label, x, y, onClick, width)
@@ -220,7 +232,7 @@ local function preview(page, y, icon, style, caption)
   tile:SetPoint("TOPLEFT", 0, y)
   tile.bg = tile:CreateTexture(nil, "BACKGROUND")
   tile.bg:SetAllPoints()
-  tile.bg:SetColorTexture(1, 1, 1, 0.04)
+  tile.bg:SetColorTexture(C.board[1], C.board[2], C.board[3], 1)
   tile.button = CreateFrame("Frame", nil, tile)
   tile.button:SetSize(40, 40)
   tile.button:SetPoint("LEFT", 26, 0)
@@ -283,8 +295,15 @@ local function whichBars(page, y)
     local place = ns.C.PLACES[group]
     local head, h = para(page, 0, y, " ", 13, C.ink)
     local _, h2 = para(page, 0, y - h - 2, place.why, 11, C.muted)
-    page.places[i] = { head = head, place = place }
-    y = y - h - 2 - h2 - 8
+    page.places[i] = { head = head, place = place, buttons = {} }
+    y = y - h - 2 - h2 - 5
+    -- what stands on it now: a bar is known by its pictures, not by its number
+    for b = 1, 12 do
+      local icon = S.icon(page, 26)
+      icon:SetPoint("TOPLEFT", (b - 1) * 31 + 1, y)
+      page.places[i].buttons[b] = icon
+    end
+    y = y - 26 - 12
   end
   local addon = ns.API.barAddon()
   local _, h = para(page, 0, y, addon and ("%s draws your bars: turn bars on or off there."):format(addon)
@@ -298,15 +317,20 @@ local function markBars(page)
     local name = ns.API.barInfo(row.place.bar).name:gsub("^%l", string.upper)
     row.head:SetText(name .. ": " .. row.place.holds .. (TROUBLE[trouble] or ""):format(ns.API.word("editMode")))
     color(row.head, trouble and row.place.bar < 4 and C.warn or C.ink)
+    local info = ns.API.barInfo(row.place.bar)
+    for b, icon in ipairs(row.buttons) do
+      local picture = not trouble and ns.API.slotPicture(info.first + b - 1)
+      icon.set(picture or "Interface\\Buttons\\WHITE8X8")
+      icon.picture:SetVertexColor(picture and 1 or 0.09, picture and 1 or 0.07, picture and 1 or 0.05)
+      icon:SetShown(b <= info.size)
+    end
   end
 end
 
 local function sectionPage(content, info)
   local page = newPage(content)
   local changed = function() refreshPage(page) end
-  local y = 0
-  local _, h = para(page, 0, y, info.about, 12, C.muted)
-  y = y - h - 16
+  local y = -heading(page, info.name, info.about)
   if info.id == "Coach" then
     button(page, "Play the demo", 0, y, run("demo"), 150)
     button(page, "Put the panels back", 162, y, run("reset"), 170)
@@ -408,7 +432,7 @@ local function control(page, key)
   page.byKey[key] = c
   return c
 end
-Window.arrange, Window.live, Window.para, Window.newPage, Window.control, Window.WIDTH = arrange, live, para, newPage, control, BODY_W
+Window.arrange, Window.live, Window.para, Window.newPage, Window.control, Window.WIDTH, Window.heading = arrange, live, para, newPage, control, BODY_W, heading
 
 -- Are the coach's fight spells on your bars? (Where does not matter.) Unknown counts as done: no nagging.
 local function barsDone()
@@ -431,37 +455,37 @@ local function startPage(content)
   end
   local function step(title, body, under)
     local n = #page.steps + 1
-    local num = S.text(page, 20, C.accent)
-    num:SetText(tostring(n))
-    add(num, 0, 0, { beside = true, lift = 2 })
-    add(para(page, 0, 0, title, 13, C.ink, BODY_W - 30), 30, 4)
-    page.steps[n] = { num = num, body = add(para(page, 0, 0, body, 11, C.muted, BODY_W - 30), 30, under or 5),
-      line = add(para(page, 0, 0, "", 11, C.ok, BODY_W - 30), 30, 5) }
+    local num = S.disc(page, 24)
+    add(num, 0, 0, { beside = true, frame = true, lift = 3 })
+    add(para(page, 0, 0, title, 13, C.ink, BODY_W - 34), 34, 4)
+    page.steps[n] = { num = num, n = n, body = add(para(page, 0, 0, body, 11, C.muted, BODY_W - 34), 34, under or 5),
+      line = add(para(page, 0, 0, "", 11, C.ok, BODY_W - 34), 34, 5) }
     return page.steps[n]
   end
   -- a step's own answer, green when it is done and amber when it needs you
   local function answer(s, done, text)
     s.line:SetText(text or "")
     color(s.line, done and C.ok or C.warn)
-    color(s.num, done and C.ok or C.accent)
+    s.num.set(s.n, not done)
   end
 
+  add(para(page, 0, 0, "Start here", 17, C.accent), 0, 3)
   add(para(page, 0, 0, "Three steps, once for each character. After that the coach looks after itself.", 12, C.muted), 0, 14)
   local bars = step("Lay out your action bars",
     ("The fight on your main bar, emergencies on %s, buffs on %s. Fill uses empty buttons only. Undo puts back what a reset replaced."):format(ns.API.barInfo(2).name, ns.API.barInfo(3).name))
-  add(button(page, "Fill empty buttons", 0, 0, run("bar"), 144), 30, 0, { frame = true, beside = true })
-  add(button(page, "Reset to the coach's layout", 0, 0, run("bar reset"), 196), 182, 0, { frame = true, beside = true })
-  add(button(page, "Undo", 0, 0, run("bar undo"), 62), 386, 6, { frame = true })
-  page.shift = add(shiftButton(page), 30, 15, { frame = true })
+  add(button(page, "Fill empty buttons", 0, 0, run("bar"), 144), 34, 0, { frame = true, beside = true })
+  add(button(page, "Reset to the coach's layout", 0, 0, run("bar reset"), 200), 186, 0, { frame = true, beside = true })
+  add(button(page, "Undo", 0, 0, run("bar undo"), 66), 390, 6, { frame = true })
+  page.shift = add(shiftButton(page), 34, 15, { frame = true })
   local build = step("Follow a talent build", "", 15)
   page.buildLine = build.body
   local spot = step("Place the coach", "Drag the ring, under this window, to where you like it, then lock it. The demo plays everything the coach can show.")
   local lock = switch(page, ns.Options.find("locked"), function() refreshPage(page) end)
-  add(lock, 196, 0, { frame = true, beside = true, lift = -3 })
+  add(lock, 200, 0, { frame = true, beside = true, lift = -3 })
   local lockText = S.text(page, 11, C.muted)
   lockText:SetPoint("LEFT", lock, "RIGHT", 8, 0)
   lockText:SetText("Locked in place")
-  add(button(page, "Play the demo", 0, 0, run("demo"), 144), 30, 0, { frame = true })
+  add(button(page, "Play the demo", 0, 0, run("demo"), 144), 34, 0, { frame = true })
   page.controls[#page.controls + 1] = lock
 
   function page.update()
@@ -491,8 +515,7 @@ end
 
 local function reportPage(content)
   local page = newPage(content)
-  local _, h = para(page, 0, 0, "Something wrong? The report holds what ClassCoach reads from the game and what went wrong. Its window says where to send it.", 12, C.muted)
-  local y = -h - 16
+  local y = -heading(page, "Report a mistake", "Something wrong? The report holds what ClassCoach reads from the game and what went wrong. Its window says where to send it.")
   button(page, "Make a report", 0, y, run("debug"), 150)
   y = y - 24 - 18
   y = optionRow(page, { key = "trace", kind = "check", name = "Record a debug trace",
@@ -509,49 +532,71 @@ end
 local function closeButton(f)
   local b = CreateFrame("Button", nil, f)
   b:SetSize(28, 28)
-  b:SetPoint("TOPRIGHT", -12, -14)
+  b:SetPoint("TOPRIGHT", -8, -8)
   b.lines = {}
   for i, ends in ipairs({ { -6, 6, 6, -6 }, { -6, -6, 6, 6 } }) do
     local l = b:CreateLine(nil, "OVERLAY")
     l:SetThickness(2)
-    l:SetColorTexture(C.muted[1], C.muted[2], C.muted[3], 1)
+    l:SetColorTexture(1, 1, 1, 1)
     l:SetStartPoint("CENTER", ends[1], ends[2])
     l:SetEndPoint("CENTER", ends[3], ends[4])
     b.lines[i] = l
   end
   local function tint(c) for _, l in ipairs(b.lines) do l:SetColorTexture(c[1], c[2], c[3], 1) end end
-  S.on(b, "OnEnter", function() tint(C.ink) end)
-  S.on(b, "OnLeave", function() tint(C.muted) end)
+  S.on(b, "OnEnter", function() tint(C.accent) end)
+  S.on(b, "OnLeave", function() tint(C.ink) end)
   S.on(b, "OnClick", function() Window.close() end)
   return b
 end
 
-local function navItem(f, info, i)
-  local b = CreateFrame("Button", nil, f)
-  b:SetSize(SIDE - 16, 30)
-  b:SetPoint("TOPLEFT", 8, -HEAD - 12 - (i - 1) * 32)
-  b.mark = b:CreateTexture(nil, "ARTWORK")
-  b.mark:SetPoint("TOPLEFT", 0, -6); b.mark:SetPoint("BOTTOMLEFT", 0, 6); b.mark:SetWidth(2)
-  b.mark:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1)
-  b.hover = b:CreateTexture(nil, "BACKGROUND")
-  b.hover:SetAllPoints()
-  b.hover:SetColorTexture(1, 1, 1, 0.05)
-  b.hover:Hide()
-  b.label = S.text(b, 13, C.muted)
-  b.label:SetPoint("LEFT", 14, 0)
-  b.label:SetText(info.name)
-  S.on(b, "OnEnter", function() b.hover:Show() end)
-  S.on(b, "OnLeave", function() b.hover:Hide() end)
-  S.on(b, "OnClick", function() Window.show(info.id) end)
-  b.id = info.id
-  return b
+local NAV_ROW, NAV_GROUP = 25, 22
+local function navigation(f)
+  f.nav, f.groups = {}, {}
+  local y = -HEAD - 6
+  for i, info in ipairs(Window.PAGES) do
+    if info.group then
+      local head = S.text(f, 11, C.muted)
+      head:SetPoint("TOPLEFT", 16, y - 7)
+      head:SetText(info.group)
+      f.groups[#f.groups + 1] = head
+      y = y - NAV_GROUP
+    end
+    local b = CreateFrame("Button", nil, f)
+    b:SetSize(SIDE - 1, NAV_ROW)
+    b:SetPoint("TOPLEFT", 0, y)
+    y = y - NAV_ROW
+    b.mark = b:CreateTexture(nil, "BACKGROUND")
+    b.mark:SetAllPoints()
+    if not S.art(b.mark, "Options_List_Active") then b.mark:SetColorTexture(0.23, 0.16, 0.06, 1) end
+    b.hover = b:CreateTexture(nil, "BORDER")
+    b.hover:SetAllPoints()
+    if not S.art(b.hover, "Options_List_Hover") then b.hover:SetColorTexture(1, 1, 1, 0.05) end
+    b.hover:Hide()
+    b.label = S.text(b, 12, C.ink)
+    b.label:SetPoint("LEFT", 16, 0)
+    b.label:SetText(info.name)
+    S.on(b, "OnEnter", function() b.hover:Show() end)
+    S.on(b, "OnLeave", function() b.hover:Hide() end)
+    S.on(b, "OnClick", function() Window.show(info.id) end)
+    b.id = info.id
+    f.nav[i] = b
+  end
 end
 
-local function subtitle()
+-- The game paints a background for every class and specialization, for its talent window. Forever's own names for two of
+-- them have none: they wear the nearest.
+local PAINTED = { combat = "outlaw", feraltank = "guardian" }
+local function painting(tex)
+  local p = ns.C.profile
+  local spec = p and p.spec and p.spec:lower():gsub("%s", "") or ""
+  return p ~= nil and S.art(tex, ("talents-background-%s-%s"):format(p.class:lower(), PAINTED[spec] or spec))
+end
+
+local function who()
   local p, c = ns.C.profile, ns.C
-  if not p then return "" end
+  if not p then return "ClassCoach", "" end
   local class = p.class == "ANY" and (c.class or "") or (p.class:sub(1, 1) .. p.class:sub(2):lower())
-  return ("%s %s, level %d"):format(p.spec or "", class, c.level or 1)
+  return ("%s %s"):format(p.spec or "", class), ("ClassCoach, level %d"):format(c.level or 1)
 end
 
 local function create()
@@ -567,22 +612,40 @@ local function create()
   S.on(f, "OnDragStop", function(self) self:StopMovingOrSizing() end)
   f.bg = f:CreateTexture(nil, "BACKGROUND")
   f.bg:SetAllPoints()
-  f.bg:SetColorTexture(C.dark[1], C.dark[2], C.dark[3], 0.97)
+  f.bg:SetColorTexture(C.dark[1], C.dark[2], C.dark[3], 1)
+  local top = CreateFrame("Frame", nil, f)
+  top:SetPoint("TOPLEFT")
+  top:SetPoint("TOPRIGHT")
+  top:SetHeight(HEAD)
+  top:SetClipsChildren(true)
+  f.painting = top:CreateTexture(nil, "BACKGROUND")
+  f.painting:SetPoint("TOPLEFT", 0, 14)
+  f.painting:SetSize(W, W * 774 / 1612)
   f.side = f:CreateTexture(nil, "BORDER")
   f.side:SetPoint("TOPLEFT", 0, -HEAD); f.side:SetPoint("BOTTOMLEFT"); f.side:SetWidth(SIDE)
-  f.side:SetColorTexture(1, 1, 1, 0.03)
-  f.edges = S.edges(f, "BORDER", 1, C.line)
-  f.headRule = f:CreateTexture(nil, "BORDER")
-  f.headRule:SetPoint("TOPLEFT", 0, -HEAD); f.headRule:SetPoint("TOPRIGHT", 0, -HEAD); f.headRule:SetHeight(1)
-  f.headRule:SetColorTexture(C.line[1], C.line[2], C.line[3], 1)
-  f.title = S.text(f, 20, C.accent)
-  f.title:SetPoint("TOPLEFT", 22, -12)
-  f.title:SetText("ClassCoach")
-  f.sub = S.text(f, 11, C.muted)
+  f.side:SetColorTexture(0, 0, 0, 0.45)
+  f.paper = f:CreateTexture(nil, "BORDER")
+  f.paper:SetPoint("TOPLEFT", SIDE, -HEAD)
+  f.paper:SetPoint("BOTTOMRIGHT", -2, 2)
+  if not S.art(f.paper, "QuestBG-Parchment", 40) then f.paper:SetColorTexture(0.86, 0.72, 0.48, 1) end
+  -- two edges: bronze, and a black one around it that holds the window apart from a light world
+  local frame = CreateFrame("Frame", nil, f)
+  frame:SetPoint("TOPLEFT", -3, 3)
+  frame:SetPoint("BOTTOMRIGHT", 3, -3)
+  f.edges = S.edges(frame, "BORDER", 3, { 0.478, 0.353, 0.173 })
+  local outer = CreateFrame("Frame", nil, f)
+  outer:SetPoint("TOPLEFT", -4, 4)
+  outer:SetPoint("BOTTOMRIGHT", 4, -4)
+  S.edges(outer, "BORDER", 1, { 0, 0, 0 })
+  local words = CreateFrame("Frame", nil, f)   -- over the painting
+  words:SetPoint("TOPLEFT")
+  words:SetSize(W - 60, HEAD)
+  f.title = S.text(words, 17, C.ink)
+  f.title:SetPoint("BOTTOMLEFT", 16, 25)
+  f.sub = S.text(words, 11, C.ink)
   f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
   f.close = closeButton(f)
-  f.nav = {}
-  for i, info in ipairs(Window.PAGES) do f.nav[i] = navItem(f, info, i) end
+  navigation(f)
   -- the page area scrolls with the mouse wheel; a thin bar shows where you are
   f.scroll = CreateFrame("ScrollFrame", nil, f)
   f.scroll:SetPoint("TOPLEFT", SIDE + 24, -HEAD - 20)
@@ -653,19 +716,21 @@ end
 local function home()
   local last = charDB().page
   if last and last ~= "start" then return last end
-  return barsDone() and "use" or "start"
+  return barsDone() and "learn" or "start"
 end
 
--- Shows a page by id ("start", "use", a section name, "report").
+-- Shows a page by its id in Window.PAGES.
 function Window.show(id)
   local f = Window.frame or create()
   local info
   for _, p in ipairs(Window.PAGES) do if p.id == id then info = p end end
-  info = info or Window.PAGES[2]
+  info = info or Window.PAGES[1]
   for _, p in pairs(f.pages) do p:Hide() end
   local page = f.pages[info.id]
   if not page then
     if info.id == "start" then page = startPage(f.content)
+    elseif info.id == "learn" then page = ns.Learn.page(f.content)
+    elseif info.id == "road" then page = ns.Learn.road(f.content)
     elseif info.id == "use" then page = ns.Choices.page(f.content)
     elseif info.id == "legacy" then page = ns.Legacy.page(f.content)
     elseif info.id == "report" then page = reportPage(f.content)
@@ -676,7 +741,7 @@ function Window.show(id)
   for _, n in ipairs(f.nav) do
     local on = n.id == info.id
     n.mark:SetShown(on)
-    color(n.label, on and C.ink or C.muted)
+    color(n.label, on and C.accent or C.ink)
   end
   for _, p in pairs(f.pages) do
     for _, t in ipairs(p.previews) do if p ~= page then ns.Glow.hide(t.glow) end end
@@ -684,7 +749,11 @@ function Window.show(id)
   Window.current, Window.offset = info.id, 0
   charDB().page = info.id
   refreshPage(page)   -- measures it, so the page has to be shown and current by now
-  f.sub:SetText(subtitle())
+  f.paper:SetShown(info.paper == true)
+  f.painting:SetShown(painting(f.painting))
+  local title, sub = who()
+  f.title:SetText(title)
+  f.sub:SetText(sub)
   -- the game itself measures the page once it is drawn: anything that does not fit is noted (/coach debug)
   if C_Timer and ns.C and ns.C.noteLayout then C_Timer.After(0.5, function() pcall(ns.C.noteLayout, "settings, " .. info.name) end) end
   if not f:IsShown() then

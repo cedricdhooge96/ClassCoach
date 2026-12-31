@@ -60,7 +60,7 @@ leave()
 local function lost(threat)
   group("TANK", "HEALER"); target(duel.enemy({ threat = threat })); run(1); duel.pull(); duel.go("Cut"); run(5)
   M.P.dead = true; M.fire("PLAYER_DEAD"); duel.over(); run(1)
-  local said = f.msg.shown and f.msg.text or ""
+  local said = T.note(f)
   M.P.dead = nil; M.fire("PLAYER_UNGHOST"); leave()
   return said
 end
@@ -71,7 +71,7 @@ check("the tank had it: the coach does not know why", not lost(1):find("You died
 ns.C.profile.tips = {}
 local function fight(seconds, more)
   target(duel.enemy(more)); run(1); duel.pull(); duel.go("Cut"); run(seconds); M.P.target.dead = true; duel.over(); run(1)
-  local said = f.msg.shown and f.msg.text or ""
+  local said = T.note(f)
   M.printed = {}; SlashCmdList.CLASSCOACH("last")
   local kept = table.concat(M.printed, " ")
   leave()
@@ -87,7 +87,7 @@ check("a long fight with an elite does", fight(35, { elite = true }) ~= "")
 check("a long one with small enemies does not", fight(35) == "")
 ns.C.profile.tips = { function() return "Use Jolt more." end }
 said = fight(8)
-check("advice is always said", said:find("Next fight: Use Jolt more.", 1, true) ~= nil, said)
+check("advice is always said", said:find("Next fight. Use Jolt more.", 1, true) ~= nil, said)
 
 -- 4. The card "Your job"
 local function first() ns.C.journey = nil; M.advance(1); f = tick(ns); local l = ns.C.lastJourney.lines[1]; return l and l.kind == "where" and l or { text = "", hint = "", why = "" } end

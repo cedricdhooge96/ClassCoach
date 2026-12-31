@@ -33,22 +33,22 @@ check("with its key, when it is on your bar", keyOn(slot1) == (ns.C.keys["Lightn
 check("weapon buff: the best one you know", slot2.spell == "Rockbiter Weapon", tostring(slot2.spell))
 check("one line explains the first", f.status.text == "It hits back at whoever hits you, for 10 minutes.", f.status.text)
 local C = ns.Style.COLORS
-check("the lantern light under the coach turns amber with something to do before the pull", f.wash.color and f.wash.color[1] == C.warn[1]
-  and f.wash.alpha and f.wash.alpha > 0 and f.wash.alpha <= 0.35, tostring(f.wash.alpha))
+check("what to do before the pull is a list in words, with an amber edge", ns.Panel.mood == "prepare" and f.todo.shown and slot1.words.text == "No shield" and slot1.edge.color[1] == C.warn[1],
+  tostring(ns.Panel.mood) .. " / " .. slot1.words.text)
 M.advance(2); f = tick(ns)   -- the journey list is read every two seconds
 check("no missing list in words", not f.status.text:find("No shield"), f.status.text)
 check("food is a journey to-do, not a pull blocker", journey(ns):find("No food buff") ~= nil and not f.status.text:find("food"), journey(ns))
-check("journey: xp and rested", journey(ns):find("0%% · not rested") ~= nil and journey(ns):find("No rested XP") ~= nil, journey(ns))
+check("journey: xp and rested", journey(ns):find("0%% of this level, not rested") ~= nil and journey(ns):find("No rested XP") ~= nil, journey(ns))
 local questRow
-for _, r in ipairs(ns.Journey.frame.rows) do if r.shown and r.label.text:find("^Quest in") then questRow = r end end
-check("journey rows carry icons", questRow and questRow.icon.texture == "Interface\\Icons\\INV_Misc_Map_01", journey(ns))
+for _, r in ipairs(ns.Journey.frame.rows) do questRow = questRow or r.shown and r end
+check("journey rows carry icons", questRow and questRow.icon.picture.texture ~= nil, journey(ns))
 check("journey: next trainer level", journey(ns):find("New spells at level 16") ~= nil, journey(ns))
 M.P.xp, M.P.rested, M.P.talentPoints, M.P.durability, M.P.freeSlots = 430, 180, 1, 12, 1
 M.P.buffs["Well Fed XP Boost"] = true; M.fire("UNIT_AURA", "player")
 M.advance(3); f = tick(ns)
-check("journey: rested amount", journey(ns):find("43%% · rested 18%%") ~= nil, journey(ns))
+check("journey: rested amount", journey(ns):find("43%% of this level, rested 18%%") ~= nil, journey(ns))
 local band = ns.Journey.frame.restedBand
-check("rested XP shows as a band on the XP bar, from where you are", band.shown and math.abs((rawget(band, "width") or 0) - 224 * 0.18) < 1,
+check("rested XP shows as a band on the XP bar, from where you are", band.shown and math.abs((rawget(band, "width") or 0) - 240 * 0.18) < 1,
   tostring(rawget(band, "width")))
 check("journey: talent point with the suggested talent", journey(ns):find("1 talent point to spend") ~= nil and journey(ns):find("Thundering Strikes") ~= nil, journey(ns))
 check("journey: repair and bags", journey(ns):find("Gear at 12%% durability") ~= nil and journey(ns):find("Bags nearly full %(1 free%)") ~= nil, journey(ns))
@@ -81,7 +81,7 @@ f = tick(ns)
 -- Icy Veins: drop totems before engaging, then pull with Lightning Bolt
 check("pull plan starts with the Earth totem", f.name.text == "Strength of Earth Totem", f.name.text)
 check("then the Fire totem, then the pull", nextText(f) == "Searing Totem > Lightning Bolt", nextText(f))
-check("chain label", f.chainLabel.text == "next", f.chainLabel.text)
+check("a line runs from the ring to the last step on the right, none to the left", f.lines[2].shown and f.lines[2].width == 78 + 46 and not f.lines[1].shown, tostring(f.lines[2].width))
 check("mana bar exact out of combat", f.bar.value == 300 and f.barText.text == "100%", f.barText.text)
 cast(8075); M.P.totems[2] = true; M.advance(1.5); f = tick(ns)
 check("Earth totem down: the Fire totem", f.name.text == "Searing Totem" and nextText(f) == "Lightning Bolt > Flame Shock", f.name.text .. " / " .. nextText(f))
@@ -137,7 +137,7 @@ check("too many shocks before 20: tip", tips:find("3 shocks on one enemy") ~= ni
 check("report casts line", r and r.casts and r.casts:find("Earth Shock ×2") ~= nil, r and r.casts)
 
 M.fire("PLAYER_LEVEL_UP", 16); tick(ns)
-local flashed = ns.Panel.frame.msg.text
+local flashed = T.note(ns.Panel.frame)
 check("level-up trainer tip", flashed:find("Cure Poison") ~= nil, flashed)
 check("level-up talent tip", flashed:find("Mental Dexterity") ~= nil, flashed)
 

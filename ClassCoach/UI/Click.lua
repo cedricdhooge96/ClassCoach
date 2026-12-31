@@ -19,7 +19,7 @@ local _, ns = ...
 local Click = {}
 ns.Click = Click
 
-local MAX = 11   -- six "before you pull" icons, the ring, four next steps
+local MAX, CARD = 12, 12   -- six "before you pull" lines, the ring, four next steps; the last one is for the card of the journey list
 
 local function inCombat() return ns.API.inCombat() end
 
@@ -46,8 +46,8 @@ function Click.create(panel)
       b.clickable = true
       S.on(b, "OnEnter", S.tooltip)
       S.on(b, "OnLeave", S.hideTooltip)
-      -- dragging a button drags the coach under it
-      b:RegisterForDrag("LeftButton")
+      -- dragging a button drags the coach under it (the one on the card is not on the coach)
+      if i ~= CARD then b:RegisterForDrag("LeftButton") end
       S.on(b, "OnDragStart", function()
         if inCombat() then return end
         -- Nobody could check whether the client still sends the click when a drag ends, so the button
@@ -72,16 +72,27 @@ function Click.create(panel)
   return true
 end
 
--- targets = { { x, y, size, kind = "spell" | "macro", value, title, hint, bind, does } }: places
--- measured from the middle of the ring. Out of combat only; in a fight this does nothing.
-function Click.update(panel, targets, db)
+-- Where a frame of ours lies, measured from the middle of the ring in the ring's own units.
+local function placeOf(over, panel)
+  local x, y = over:GetCenter()
+  local px, py = panel:GetCenter()
+  local mine, its = over:GetEffectiveScale(), panel:GetEffectiveScale()
+  if type(x) ~= "number" or type(px) ~= "number" or type(mine) ~= "number" or type(its) ~= "number" or its <= 0 then return nil end
+  local w, h = over:GetWidth() * mine / its, over:GetHeight() * mine / its
+  return math.floor(x * mine / its - px + 0.5), math.floor(y * mine / its - py + 0.5), math.floor(w + 0.5), math.floor(h + 0.5)
+end
+
+-- targets = { { x, y, size (or w and h), kind = "spell" | "macro", value, title, hint, bind, does } }: places
+-- measured from the middle of the ring. card: the same for the journey list, with the frame it lies `over`.
+-- Out of combat only; in a fight this does nothing.
+function Click.update(panel, targets, db, card)
   if inCombat() then return false end
   if Click.dragging then
     if ns.API.mouseHeld() then return true end
     Click.dragging = nil   -- a fight hid the button in the middle of the drag: its end was never told
   end
   if db.clickable == false then targets = {} end
-  if #targets == 0 and not Click.holder then return true end   -- nothing to click yet: make nothing
+  if #targets == 0 and not card and not Click.holder then return true end   -- nothing to click yet: make nothing
   if not Click.create(panel) then return false end
   local holder = Click.holder
   local done = pcall(function()
@@ -97,16 +108,28 @@ function Click.update(panel, targets, db)
         holder:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
       end
     end
+    if card then
+      card.x, card.y, card.w, card.h = placeOf(card.over, panel)
+      if not card.x then card = nil end
+    end
+    -- the whole list opened lies over the chat, and so over this button too, which then took no click
+    local layer = card and card.layer or "LOW"
+    if Click.layer ~= layer then
+      Click.layer = layer
+      Click.buttons[CARD]:SetFrameStrata(layer)
+    end
     for i = 1, MAX do
       local b, t = Click.buttons[i], targets[i]
+      if i == CARD then t = card end
       if t and t.value and (t.kind == "spell" or t.kind == "macro") then
-        local sig = ("%s:%s:%d:%d:%d"):format(t.kind, t.value, t.x, t.y, t.size)
+        local w, h = t.w or t.size, t.h or t.size
+        local sig = ("%s:%s:%d:%d:%d:%d"):format(t.kind, t.value, t.x, t.y, w, h)
         if b.sig ~= sig then
           b.sig = sig
           b:SetAttribute("type", t.kind)
           b:SetAttribute("spell", t.kind == "spell" and t.value or nil)
           b:SetAttribute("macro", t.kind == "macro" and t.value or nil)
-          b:SetSize(t.size, t.size)
+          b:SetSize(w, h)
           b:ClearAllPoints()
           b:SetPoint("CENTER", holder, "CENTER", t.x, t.y)
         end

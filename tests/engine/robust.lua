@@ -230,7 +230,7 @@ ClassCoachCharDB.focusPos, ClassCoachCharDB.journeyPos = { "CENTER", 5, "x" }, "
 ClassCoachDB.barGlow, ClassCoachDB.cue = 12, true
 ClassCoachCharDB.kill, ClassCoachCharDB.specChoice, ClassCoachDB.log = { avg = -3, n = "many" }, 77, "oops"
 ns.Options.sanitize(ClassCoachDB, ClassCoachCharDB)
-check("damaged settings go back to defaults", ClassCoachDB.scale == 1 and ClassCoachDB.opacity == 60 and ClassCoachDB.compact == false
+check("damaged settings go back to defaults", ClassCoachDB.scale == 1 and ClassCoachDB.opacity == 90 and ClassCoachDB.compact == false
   and ClassCoachDB.barGlow == "glow" and ClassCoachDB.cue == "sound"
   and ClassCoachDB.drinkAt == 60 and ClassCoachCharDB.pos == nil and ClassCoachCharDB.journeyPos == nil
   and ClassCoachCharDB.kill == nil and ClassCoachCharDB.specChoice == "auto" and ClassCoachDB.log == nil)

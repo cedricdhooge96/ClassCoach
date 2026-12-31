@@ -4,18 +4,7 @@ A coach for beginners in **World of Warcraft: Forever**. One ring under your cha
 
 It works in Forever (patch 1.60.x) and in no other version of the game. There it prints one line and does nothing.
 
-## What it shows
-
-- **The ring.** The spell to press now. Left of it: what you already cast on this enemy. Right of it: what comes next. Only spells that your character has learned.
-- **Before a fight.** Left of the ring: what is missing (a buff, your demon, mana), as the spell that fixes it. Click the icon to cast it.
-- **Your damage over time.** Above the ring: an icon for each of your spells on this enemy, with the seconds it has left.
-- **The button to press.** It lights up on your action bars. When the spell is on none of your bars, it lights up in your spellbook, so you can drag it from there.
-- **After a fight.** Above the ring, for a few seconds: how it went, and one thing to do better in the next fight. After a death: why, and how to get back.
-- **In a group.** The coach waits for the tank, says what your job is (damage, tank or healer), and warns you when an enemy turns to you.
-- **What to use.** Which blessing, armor, aura or stance to use now, why, and when another one is better. Below it: your job in a dungeon group.
-- **Your talents.** In the game's talent window the next talent of your build is lit.
-- **Your Legacy points.** Which perk to take next for what you like to do, why, and which points are the least work to earn. ClassCoach never spends one for you.
-- **The journey list.** Everything outside the fight: where to go, what to train, food, repairs, an old weapon or an empty slot, professions, and what matters most at your level. At 60 it says what to do next there. Right-click a line to put it away; right-click "1 put away" at the bottom to bring it back.
+In this guide: [Install](#install) · [The first five minutes](#the-first-five-minutes) · [What you see](#what-you-see) · [Commands](#commands) · [Classes](#classes) · [Questions](#questions) · [Something is wrong](#something-is-wrong) · [Credits](#credits)
 
 ## Install
 
@@ -33,11 +22,46 @@ The setup page opens by itself the first time you log in with a character. `/coa
 2. **Follow a talent build.** You follow the build for your class from the start. To follow one from a guide, type `/coach build` and the link of Icy Veins' or Warcraft Tavern's talent calculator.
 3. **Place the coach.** Drag the ring to where you like it. *Play the demo* shows everything the coach can show.
 
+## What you see
+
+**The ring**, under your character:
+
+- **In the middle** the spell to press now, with its key. On the board under it: its name, why, and any advice. A red ring means danger. Only spells that your character has learned are shown.
+- **On the left** what you already cast on this enemy. **On the right** what comes next, each with its key.
+- **Before a fight** a list "Before you pull" stands on the left: a buff, your demon, a drink. Click a line to do it.
+- **Above the ring** an icon for each of your spells that is hurting this enemy, with the seconds it has left.
+- **After a fight** one thing to do better in the next one. After a death: why, and how to get back.
+- **In a group** the coach waits for the tank and warns you when an enemy turns to you.
+
+**The light.** The button to press lights up on your action bars. When the spell is on none of your bars, it lights up in your spellbook, so you can drag it from there. In the talent window the next talent of your build is lit.
+
+**The journey list**, for everything outside the fight:
+
+- On top your level, where to be, and what matters most now. In a dungeon: your job.
+- On the card the one thing to do now, with a button when the coach can do it for you. *Later* shows the next thing.
+- Under it more things to do, and *Your road*: what you get at the next levels. Click a line to read more.
+- *Show more* opens the whole list. The minus at the top folds it away to one strip.
+- Right-click a line to put it away for good. Right-click "1 put away" at the bottom to bring it back.
+
+**The window** (`/coach`):
+
+| Page | What it is for |
+|---|---|
+| How you fight | Your spells, in the order the coach looks at them, and why. Below: your job in a dungeon group |
+| What to use | Which blessing, armor, aura or stance to use now, and when another one is better |
+| Your road | What comes at the next levels, and what it is good for |
+| Start here | The setup, in three steps |
+| Action bars | Which spells go on which bar, and what stands there now |
+| Talents | Your build, and how it is shown in the talent window |
+| Legacy points | Which perk to take next, why, and which points are the least work to earn. ClassCoach never spends one for you |
+| Coach, Journey list | The settings |
+| Report a mistake | See [Something is wrong](#something-is-wrong) |
+
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `/coach` | Opens the settings window. The minimap's addon menu does the same |
+| `/coach` | Opens the window. The minimap's addon menu does the same |
 | `/coach use` | Which buff, armor or stance to use now, and why |
 | `/coach legacy` | Your Legacy points: which perk to take next, and why |
 | `/coach bar` | Puts your spells on empty buttons of your action bars |
@@ -84,20 +108,27 @@ Every class has a guide for each of its specs. The first one of each class is th
 
 The coach picks your profile from your talents. You can pick one yourself: `/coach`, page *Coach*.
 
-## Good to know
+## Questions
 
-- **Forever hides a lot from addons in a fight**: your mana, your buffs, the enemy's health and its debuffs. The mana bar under the ring is real, because the game draws it. The timers are counted from your own casts, so they are close but not exact.
-- **Nobody's health can be read in a fight.** A healer gets advice on spells and mana. Whom to heal is your choice.
-- **An icon can be clicked before a fight only.** In a fight, press your keys.
-- **Your action bars are never hidden, moved or resized by ClassCoach.** If they disappear, `/reload` brings them back, and `/coach debug` has the game's own report on what was blocked.
-- **Bartender4, Dominos and ElvUI** use the game's own buttons and keys, so the coach can fill their bars, show their keys and light their buttons. Not yet tried in the game with each of them.
-- **`CC` macros.** Up to five for each character, only where a plain button cannot do the same. `/coach macros` makes them and says what each does and why. `/coach bar` puts them on a button. If you change one, it is yours: ClassCoach leaves it alone.
-- **Heal yourself, or a friend you point at.** Hold Alt and press any heal: it goes to you. For a friend, switch on Mouseover Cast in Esc > Options > Combat. Both are options of the game itself.
-- **Other languages.** A spell is found by its number, then by its English name. In another language a spell can be missing from the advice.
+**Are the timers exact?** Forever hides a lot from addons in a fight: your mana, your buffs, the enemy's health and its debuffs. The mana bar under the ring is real, because the game draws it. The timers are counted from your own casts, so they are close but not exact.
+
+**Whom do I heal?** Nobody's health can be read in a fight. A healer gets advice on spells and mana. Whom to heal is your choice.
+
+**Why can I not click the icons in a fight?** The game does not allow it. In a fight, press your keys.
+
+**My action bars disappeared.** ClassCoach never hides, moves or resizes them. If it happens, `/reload` brings them back, and `/coach debug` has the game's own report on what was blocked.
+
+**Does it work with Bartender4, Dominos or ElvUI?** They use the game's own buttons and keys, so the coach can fill their bars, show their keys and light their buttons. Not yet tried in the game with each of them.
+
+**What are the `CC` macros?** Up to five for each character, only where a plain button cannot do the same. `/coach macros` makes them and says what each does and why. `/coach bar` puts them on a button. If you change one, it is yours: ClassCoach leaves it alone.
+
+**How do I heal myself, or a friend I point at?** Hold Alt and press any heal: it goes to you. For a friend, switch on Mouseover Cast in Esc > Options > Combat. Both are options of the game itself.
+
+**Does it work in other languages?** The words are English. A spell is found by its number, then by its English name. In another language a spell can be missing from the advice.
 
 ## Something is wrong
 
-Few people have played with version 1.0 yet. It was tested outside the game, for every class and level, so a mistake in the real game is possible. Please tell us.
+ClassCoach is tested outside the game, for every class and level, so a mistake in the real game is possible. Please tell us.
 
 Type `/coach debug`. A window opens with a report and an address: github.com/cedricdhooge96/ClassCoach/issues. Copy the report and paste it there. No player names are in it.
 

@@ -95,34 +95,6 @@ def soft_disc(size, reach=0.62):
     return img.filter(ImageFilter.GaussianBlur(size * 0.09))
 
 
-def plate(size, radius):
-    """A filled rounded rectangle for nine-slice drawing: SetTextureSliceMargins(m, m, m, m)
-    with m = size / 4 keeps the corners round at any panel size."""
-    img = canvas(size)
-    full = size * OVER
-    ImageDraw.Draw(img).rounded_rectangle([OVER, OVER, full - OVER, full - OVER], radius=radius * OVER, fill=255)
-    return img.resize((size, size), Image.LANCZOS)
-
-
-def plate_shadow(size, radius):
-    """The same rounded shape, blurred: a soft shadow that spills out around a panel."""
-    img = canvas(size)
-    full = size * OVER
-    inset = size * 0.25 * OVER
-    ImageDraw.Draw(img).rounded_rectangle([inset, inset, full - inset, full - inset], radius=radius * OVER, fill=255)
-    img = img.resize((size, size), Image.LANCZOS)
-    return img.filter(ImageFilter.GaussianBlur(size * 0.07))
-
-
-def wash(width, height):
-    """A soft oval of light under the coach, like a lantern on the ground. Tinted in the
-    game: your class colour, amber before a pull, ember in a fight."""
-    img = Image.new("L", (width * OVER, height * OVER), 0)
-    ImageDraw.Draw(img).ellipse([width * OVER * 0.12, height * OVER * 0.18, width * OVER * 0.88, height * OVER * 0.82], fill=255)
-    img = img.resize((width, height), Image.LANCZOS)
-    return img.filter(ImageFilter.GaussianBlur(height * 0.16))
-
-
 def save(name, alpha, light=None):
     """`light` is the grey of each pixel (white when not given); `alpha` its cover."""
     width, height = alpha.size
@@ -151,6 +123,3 @@ if __name__ == "__main__":
     light, shape = bevel(256, 4 / 84)
     save("ring_bevel", shape, light)       # the gold ring with a light top edge and a dark inner line
     save("ring_shadow", soft_disc(256))    # the soft dark pool behind the ring
-    save("plate", plate(64, 10))           # rounded panel, nine-slice with margins of 16
-    save("plate_shadow", plate_shadow(128, 10))  # its soft shadow, nine-slice with margins of 40
-    save("wash", wash(256, 128))           # the lantern light under the coach

@@ -47,7 +47,7 @@ ns.C.upgrade(ClassCoachDB, ns.C.UPGRADES, "test")
 check("an upgrade runs once, not at every login", ran == 0 and ClassCoachDB.stepsBefore == 1, ran)
 local old = { showDone = false, hidden = true, opacity = 75 }
 ns.C.upgrade(old, ns.C.UPGRADES, "test")
-check("settings saved before the numbering get every step", ran == 1 and old.stepsBefore == 0 and old.showCoach == false and old.opacity == 60
+check("settings saved before the numbering get every step", ran == 1 and old.stepsBefore == 0 and old.showCoach == false and old.opacity == 90
   and old.hidden == nil and old.schema == #ns.C.UPGRADES, ran)
 ns.C.UPGRADES[1] = first; ClassCoachDB.showDone = nil
 ClassCoachDB.stepsBefore = 2

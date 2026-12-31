@@ -63,6 +63,7 @@ return { build = "1.60.1.71619", flags = {
   ["C_SpellBook.GetSpellBookSkillLineInfo"] = "",
   ["C_SpellBook.IsSpellKnown"] = "",
   ["C_SwingTimer.IsTargetWithinSwingRange"] = "",
+  ["C_Texture.GetAtlasInfo"] = "",
   ["C_Timer.After"] = "",
   ["C_Timer.NewTicker"] = "",
   ["C_Traits.CanPurchaseRank"] = "",

@@ -46,8 +46,8 @@ local function layout()
         for _, p in ipairs(ns.Profiles.forClass(ns.C.class or "ANY")) do list[#list + 1] = { p.spec, p.spec } end
         return list
       end },
-    { key = "opacity", kind = "slider", name = "Background behind text", default = 60, min = 0, max = 100, step = 5, unit = "%",
-      tip = "How dark the plate behind the coach's text and the journey list is." },
+    { key = "opacity", kind = "slider", name = "Background behind text", default = 90, min = 0, max = 100, step = 5, unit = "%",
+      tip = "How dark the boards behind the coach's text and the journey list are." },
     { key = "locked", kind = "check", name = "Lock the panels in place", default = false,
       tip = "Unlocked, drag the coach by its ring and the journey list anywhere on it." },
 

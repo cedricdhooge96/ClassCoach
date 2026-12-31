@@ -93,7 +93,7 @@ end
 local function said() return table.concat(M.printed, " ") end
 check("the first time, the setup page opens by itself, once", W.isOpen() and W.current == "start" and ClassCoachCharDB.welcomed == true, tostring(W.current))
 check("no other question on top of it", ns.Trace.exportFrame == nil and ns.Trace.consent() == nil)
-check("the window hangs from the top of the screen and ends above the ring", W.frame.point[1] == "TOP" and 768 + W.frame.point[3] - W.frame.height > 240 + 42)
+check("the window hangs from the top of the screen and ends above the ring", W.frame.point[1] == "TOP" and 768 + W.frame.point[3] - W.frame.height > 276 + 42)
 local start = W.frame.pages.start
 check("setup: the build you follow and its next talent", start.buildLine.text:find("You follow", 1, true) ~= nil, start.buildLine.text)
 check("setup: the fight spells are not on the bars yet", start.steps[1].line.text == "Not every fight spell is on your bars yet.", start.steps[1].line.text)
@@ -134,7 +134,7 @@ check("Esc closes it, and is not for the game", not W.isOpen() and passes[1] == 
 M.advance(0)
 check("...the next key is, from the next frame on", passes[#passes] == true)
 SlashCmdList.CLASSCOACH("")
-check("/coach, with the setup done: What to use", W.isOpen() and W.current == "use", tostring(W.current))
+check("/coach, with the setup done: How you fight", W.isOpen() and W.current == "learn", tostring(W.current))
 W.show("Talents"); W.close()
 SlashCmdList.CLASSCOACH("")
 check("/coach opens it again where you were", W.isOpen() and W.current == "Talents" and ClassCoachCharDB.page == "Talents")
@@ -149,6 +149,7 @@ check("...it does", W.isOpen() and W.current == "Coach")
 local page = W.show("Action bars")
 check("a section page lists its options", page.byKey.barGlow ~= nil and page.byKey.glowColor ~= nil and page.byKey.barFixed ~= nil and page.byKey.scale == nil)
 local tile = page.previews[1]
+W.scrollBy(tile.top - W.offset)
 check("the preview wears the glow you picked", tile.glow.shown and tile.glow.style == "glow" and tile.glow.target == tile.button)
 page.byKey.barGlow.step(1)
 check("a list steps through its choices and the preview follows", ClassCoachDB.barGlow == "sparkles" and tile.glow.style == "sparkles", tostring(ClassCoachDB.barGlow))
@@ -220,7 +221,7 @@ for _, info in ipairs(W.PAGES) do if info.section then for _ in pairs(W.show(inf
 check("each setting has its place in the window", placed + 1 == #ns.Options.keys() and W.show("legacy").byKey.legacyGoal ~= nil, placed .. " of " .. #ns.Options.keys())
 for _, gone in ipairs({ "Look", "Professions", "share" }) do
   W.close(); ClassCoachCharDB.page = gone; SlashCmdList.CLASSCOACH("")
-  check("the page \"" .. gone .. "\" is gone: /coach opens What to use", W.isOpen() and W.current == "use", tostring(W.current))
+  check("the page \"" .. gone .. "\" is gone: /coach opens How you fight", W.isOpen() and W.current == "learn", tostring(W.current))
 end
 ClassCoachDB.drinkAt = 60
 W.close()
@@ -298,13 +299,13 @@ local function report3()
 end
 M.printed = {}
 f = report3()
-check("the report is on a plate above the ring, over the debuff icons", f.note.shown and f.msg.text:find("Wolf", 1, true) ~= nil and f.note.point[1] == "BOTTOM" and f.note.point[3] == "TOP"
-  and f.note.point[5] >= 44, f.msg.text)
+check("the report is on a plate above the ring, over the debuff icons", f.note.shown and T.note(f):find("Wolf", 1, true) ~= nil and f.note.point[1] == "BOTTOM" and f.note.point[3] == "TOP"
+  and f.note.point[5] >= 44, T.note(f))
 check("...and not in chat too: /coach last repeats it", #M.printed == 0, said())
 M.fire("PLAYER_REGEN_DISABLED"); M.P.combat = true; M.advance(0.1); f = tick(ns)
-check("the next fight starts: it is gone", not f.note.shown and f.msg.text == "")
+check("the next fight starts: it is gone", not f.note.shown and T.note(f) == "")
 ns.Panel.flash({ "Level 14!" }); f = tick(ns); M.advance(1); f = tick(ns)
-check("what is said during a fight stays", f.msg.text == "Level 14!")
+check("what is said during a fight stays", T.note(f) == "Level 14!")
 M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(1); target(nil); tick(ns)
 
 -- 9. The journey list is only built when its data was read again

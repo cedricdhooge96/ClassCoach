@@ -253,8 +253,7 @@ local function play(level)
           macroRules(level, opts, "in a group")
           M.P.group = nil; tick(ns)
         end
-        check(("%s L%d: a pull plan is shown"):format(SPEC, level), ns.C.lastView.planning == true and f.name.text ~= "" and f.name.text ~= "Ready"
-          and (f.chainLabel.text == "your pull plan" or not f.upcoming[1].shown), f.name.text)
+        check(("%s L%d: a pull plan is shown"):format(SPEC, level), ns.C.lastView.planning == true and f.name.text ~= "" and f.name.text ~= "Ready", f.name.text)
         target({ name = "Boar", level = level, hostile = true, guid = ("Creature-%d-%s-%s-%d"):format(level, tostring(wand), tostring(pet), mana) })
         f = look(level, opts, spells, "pull")
         if mana == 300 then

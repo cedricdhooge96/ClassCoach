@@ -90,26 +90,44 @@ local function missing(ns)
   for _, s in ipairs(ns.Panel.frame.missing) do if s.shown and rawget(s, "title") then parts[#parts + 1] = rawget(s, "title") end end
   return table.concat(parts, " | ")
 end
--- The same without lines about later levels ("At level 25: ..."), which name things on purpose.
+-- The lines the journey list shows, from the top: where to be, the card, then the rows. Each has title, hint and key; hint: what
+-- the tooltip or the card says; rows that show it themselves have it as `body`.
+local function listed(ns)
+  local f, out = ns.Journey.frame, {}
+  if not f.shown then return out end
+  if rawget(f.head, "title") then out[#out + 1] = f.head end
+  if f.card.shown then out[#out + 1] = f.card end
+  for _, r in ipairs(f.rows) do if r.shown then out[#out + 1] = r end end
+  return out
+end
+local function lineOf(ns, text)
+  for _, r in ipairs(listed(ns)) do if r.title:find(text, 1, true) then return r end end
+end
+-- What it says, without lines about later levels ("At level 25: ..."), which name things on purpose.
 local function journeyNow(ns)
   local f, parts = ns.Journey.frame, {}
   if not f.shown then return "" end
   local function add(text) if text ~= "" and not text:find("^At level ") then parts[#parts + 1] = text end end
-  for _, r in ipairs(f.rows) do if r.shown then add(r.label.text) end end
+  for _, r in ipairs(listed(ns)) do add(r.title) end
   if f.more.shown then for text in f.more.hint:gmatch("[^\n]+") do add(text) end end
-  parts[#parts + 1] = f.hint.text
+  if f.card.shown then parts[#parts + 1] = f.card.body.text end
   return table.concat(parts, " | ")
 end
--- Everything the journey panel is showing, as one string, with what is behind "+N more" and the tooltip of "where to be".
+-- Everything the journey list is showing, as one string, with what is behind "Show N more" and the tooltip of "where to be".
 local function journey(ns)
   local f, parts = ns.Journey.frame, {}
   if not f.shown then return "(hidden)" end
   parts[#parts + 1] = f.barText.text
-  for _, r in ipairs(f.rows) do if r.shown and r.label.text ~= "" then parts[#parts + 1] = r.label.text end end
-  if f.rows[1].shown and (f.rows[1].label.text:find("^Quest in: ") or f.rows[1].label.text:find("^At 60: ")) then parts[#parts + 1] = f.rows[1].hint end
+  for _, r in ipairs(listed(ns)) do parts[#parts + 1] = r.title end
+  if rawget(f.head, "hint") then parts[#parts + 1] = f.head.hint end
   if f.more.shown then parts[#parts + 1] = f.more.hint end
-  parts[#parts + 1] = f.hint.text
+  if f.card.shown then parts[#parts + 1] = f.card.body.text end
   return table.concat(parts, " | ")
+end
+-- What the board above the ring says: its gold line and the lines under it.
+local function note(f)
+  if not f.msg.shown and not f.lesson.shown then return "" end
+  return f.lesson.text .. (f.lesson.text ~= "" and f.msg.text ~= "" and ". " or "") .. f.msg.text
 end
 local function errors() return ClassCoachDB.log and #ClassCoachDB.log or 0 end
 -- The steps to the right of the ring, nearest first: "Corruption > Immolate in 8s".
@@ -219,5 +237,5 @@ local function hero(class, spec, level, spells, more)
 end
 
 return { M = M, ROOT = ROOT, strict = strict, compile = compile, duel = duel, hero = hero, count = count, check = check, tocFiles = tocFiles, load = load, frozen = frozen, tick = tick, cast = cast, target = target,
-  missing = missing, journeyNow = journeyNow, journey = journey, errors = errors, nextText = nextText, dotIcons = dotIcons, timers = timers,
+  missing = missing, journeyNow = journeyNow, journey = journey, listed = listed, lineOf = lineOf, note = note, errors = errors, nextText = nextText, dotIcons = dotIcons, timers = timers,
   keyOn = keyOn, barRow = barRow }

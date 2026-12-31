@@ -10,7 +10,7 @@ local function nameOf(s, key)
   local sp, meta = s.spells[key], s.meta and s.meta[key]
   return sp and sp.name or meta and meta.name or key
 end
-local function iconOf(s, key)
+function Engine.iconOf(s, key)
   local sp, meta = s.spells[key], s.meta and s.meta[key]
   return sp and sp.icon or meta and meta.ids and s.check.texture and s.check.texture(meta.ids[1]) or nil
 end
@@ -94,7 +94,7 @@ function Engine.choices(profile, s)
       local family = { id = choice.id, name = choice.name, kind = kind, now = now, pick = pick or nil, why = why, ok = ok, rows = {}, note = note }
       for i, row in ipairs(choice.rows) do
         local key = row[1]
-        family.rows[i] = { key = key, name = nameOf(s, key), icon = iconOf(s, key), text = text(row[2], s), known = s:known(key),
+        family.rows[i] = { key = key, name = nameOf(s, key), icon = Engine.iconOf(s, key), text = text(row[2], s), known = s:known(key),
           now = key == now, picked = key == pick }
       end
       list[#list + 1] = family
@@ -135,7 +135,7 @@ end
 
 local function item(s, key, label, hint)
   local name = nameOf(s, key)
-  return { text = label, hint = hint, icon = iconOf(s, key), spell = name, keybind = s.keys and s.keys[name] or nil }
+  return { text = label, hint = hint, icon = Engine.iconOf(s, key), spell = name, keybind = s.keys and s.keys[name] or nil }
 end
 
 -- For Engine.checklist: what is missing, and what could be better. The second list is `soft`: good
@@ -159,7 +159,7 @@ function Engine.choiceItems(profile, s)
       if gives then without, key = without + 1, key or gives end
     end
     if without > 0 then
-      better[#better + 1] = { kind = "info", soft = true, group = true, icon = iconOf(s, key), text = ("Group: %d without %s"):format(without, choice.name),
+      better[#better + 1] = { kind = "info", soft = true, group = true, icon = Engine.iconOf(s, key), text = ("Group: %d without %s"):format(without, choice.name),
         hint = without == 1 and ("1 in your group has no %s: target that player, the ring says which."):format(choice.name)
           or ("%d in your group have no %s: target them, the ring says which."):format(without, choice.name) }
     end

@@ -119,6 +119,7 @@ return function(M)
       local l, b, r, t = rect(self)
       if l then return (l + r) / 2 / scaleOf(self), (b + t) / 2 / scaleOf(self) end
     end,
+    GetEffectiveScale = function(self) return scaleOf(self) end,
     GetLeft = edge(1), GetBottom = edge(2), GetRight = edge(3), GetTop = edge(4),
     GetWidth = function(self) local l, _, r = rect(self); return l and (r - l) / scaleOf(self) or size(self, "width") end,
     GetHeight = function(self) local l, b, _, t = rect(self); return l and (t - b) / scaleOf(self) or size(self, "height") end,

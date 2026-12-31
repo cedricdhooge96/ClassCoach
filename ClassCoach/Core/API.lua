@@ -188,7 +188,7 @@ function API.locked() return plain(try(InCombatLockdown)) == true end
 -- Every Forever function ClassCoach calls. /coach check lists the ones this
 -- client does not have, so a change in a Forever patch shows up by name.
 local NEEDS = {
-  "issecretvalue", "GetTime", "time", "GetBuildInfo", "PlaySound", "GetProfessions", "GetProfessionInfo", "InCombatLockdown", "IsInGroup", "IsInInstance", "IsInRaid", "IsResting", "GetXPExhaustion", "GetTotemInfo",
+  "issecretvalue", "C_Texture.GetAtlasInfo", "GetTime", "time", "GetBuildInfo", "PlaySound", "GetProfessions", "GetProfessionInfo", "InCombatLockdown", "IsInGroup", "IsInInstance", "IsInRaid", "IsResting", "GetXPExhaustion", "GetTotemInfo",
   "GetInventoryItemID", "GetInventoryItemDurability", "GetInventoryItemBroken", "GetInventoryItemLink", "CanMerchantRepair", "GetActionInfo", "GetActionBarToggles", "PlaceAction", "PickupAction",
   "PickupMacro", "ClearCursor", "CreateMacro", "EditMacro", "GetMacroBody", "GetMacroIndexByName", "GetMacroInfo", "GetNumMacros",
   "GetBindingKey", "GetBindingAction", "SetBinding", "SaveBindings", "GetCurrentBindingSet", "RegisterStateDriver",
@@ -398,14 +398,6 @@ function API.targetKey()
   return "t:" .. targetSeq, "count"
 end
 
--- Your class colour (r, g, b), gold when the game won't say.
-function API.classColor()
-  local token = API.classToken()
-  local c = token and RAID_CLASS_COLORS and RAID_CLASS_COLORS[token]
-  if type(c) == "table" and c.r then return c.r, c.g, c.b end
-  return 1, 0.82, 0.2
-end
-
 -- Your pet's kind ("Imp", "Voidwalker", ...) when the game tells us; English clients.
 function API.petFamily()
   local family = plain(try(UnitCreatureFamily, "pet"))
@@ -509,6 +501,13 @@ end
 function API.spellName(id)
   local name = plain(try(C_Spell.GetSpellName, id))
   return type(name) == "string" and name or nil
+end
+
+-- Has the client this piece of its own art? A patch can take one away, and SetAtlas then shows nothing.
+local art = {}
+function API.hasArt(name)
+  if art[name] == nil then art[name] = type(try(C_Texture.GetAtlasInfo, name)) == "table" end
+  return art[name]
 end
 
 function API.texture(id)
@@ -1326,6 +1325,9 @@ function API.slotItem(slot)
   local kind, id = try(GetActionInfo, slot)
   if plain(kind) == "item" then return plain(id) end
 end
+
+-- The picture the game shows on a button now, whatever stands there.
+function API.slotPicture(slot) return picture(try(C_ActionBar.GetActionTexture, slot)) or nil end
 
 function API.slotEmpty(slot)
   return plain((try(GetActionInfo, slot))) == nil

@@ -122,7 +122,7 @@ local function checkLines()
   add("bar highlight: style %s, on slot %s; cues played %s", tostring(ClassCoachDB.barGlow), tostring(ns.BarGlow.slot), tostring(ns.Panel.cues or 0))
   local pf, jf = ns.Panel.frame, ns.Journey.frame
   if pf and jf then
-    for _, t in ipairs({ { "name", pf.name }, { "why", pf.why }, { "next key", pf.upcoming[1].key.text }, { "list line", jf.rows[1].label }, { "list hint", jf.hint } }) do
+    for _, t in ipairs({ { "name", pf.name }, { "why", pf.why }, { "next key", pf.upcoming[1].key.text }, { "list line", jf.card.label }, { "list hint", jf.card.body } }) do
       add("  text %s: %s", t[1], ns.Style.describe(t[2]))
     end
   end

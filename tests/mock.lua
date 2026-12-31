@@ -731,6 +731,7 @@ function GetBindingKey(b)
   for key, action in pairs(P.moreKeys) do if action == b then keys[#keys + 1] = key end end
   return unpack(keys)
 end
+C_Texture = { GetAtlasInfo = function() return not M.noArt and { width = 64, height = 64 } or nil end }   -- M.noArt: a client that lost its art
 function GetBuildInfo() return "1.60.1", "99999", "Nov 2026", 16001 end
 Enum = { SpellBookSpellBank = { Player = 0 } }
 
@@ -979,7 +980,6 @@ function M.advance(sec)
 end
 
 SlashCmdList = {}
-RAID_CLASS_COLORS = { SHAMAN = { r = 0, g = 0.44, b = 0.87 }, WARLOCK = { r = 0.53, g = 0.53, b = 0.93 } }
 GameTooltip = widget("GameTooltip")
 
 -- The game's own options page: a category, and buttons on it.

@@ -2,39 +2,38 @@
 
 # ClassCoach
 
-A coach for beginners in **World of Warcraft: Forever** (client 1.60.x). One ring under your character shows the next spell to press, its key, and why. Around it: what is missing before a fight, what you already cast and what comes next. It gives advice only: it never presses a button for you.
+A coach for beginners in **World of Warcraft: Forever** (patch 1.60.x). It shows which spell to press next, its key, and why. Between fights it says what to do and what comes at your next levels. It gives advice only: it never presses a button for you.
 
-**What it does, the commands and the classes: [ClassCoach/README.md](ClassCoach/README.md).** That file is also the one a player gets with the addon.
+![Before a fight: a list of what to do first, the spell to start with and its key](docs/images/before-a-fight.png)
 
-**Forever only.** The addon calls only functions that the Forever client has, uses Forever's own data (spells, talents, zones, dungeons, XP buffs), and switches itself off on any other version of the game.
+## What you get
 
-Adding a class or a spec is one file: see [docs/EXTENDING.md](docs/EXTENDING.md).
+| | |
+|---|---|
+| ![The journey list: your level, one thing to do now, and what comes next](docs/images/journey-list.png) | **One thing to do now.** Where to quest, what to train, what to buy or repair, and your road to 60. |
+| ![The page How you fight on parchment, with each spell, its key and why](docs/images/how-you-fight.png) | **Learn your class.** Your own spells, in the order you press them, and the reason for each. All nine classes and all their specs. |
+| ![The page Action bars, with every bar and what stands on it](docs/images/action-bars.png) | **Bars that make sense.** The fight, emergencies, buffs and travel each on their own bar. One click fills them, one click puts yours back. |
+
+More pictures are in [docs/images](docs/images). They were made outside the game, with the game's own interface and art.
 
 ## Install
 
-Copy the `ClassCoach` folder into
-`World of Warcraft\_forever_\Interface\AddOns\`, then restart the game.
-Type `/coach` in the game for the settings window.
+- **CurseForge:** search for *ClassCoach* in the app, under World of Warcraft: Forever, or open [the project page](https://www.curseforge.com/projects/1843170).
+- **By hand:** close the game, copy the folder `ClassCoach` into `World of Warcraft\_forever_\Interface\AddOns\`, and start the game.
 
-## Layout
+Then log in: the setup opens by itself. `/coach` opens the window at any time.
 
-```
-ClassCoach/   the addon (copy this folder into AddOns)
-docs/         how to add classes, a profile template
-tests/        offline tests against a fake game client
-tools/        the generated data (spells, talent links), the textures, the logo, the installer
-```
+## Read more
 
-## Credits
+| For | Document |
+|---|---|
+| Players | [The guide](ClassCoach/README.md): the first five minutes, commands, classes, questions |
+| Players | [What is new](CHANGELOG.md) |
+| Whoever wants to change the addon | [CONTRIBUTING.md](CONTRIBUTING.md): the parts, the tests, the pictures, a release |
+| Whoever adds a class or a spec | [docs/EXTENDING.md](docs/EXTENDING.md): the format of a profile |
 
-See [ClassCoach/README.md](ClassCoach/README.md#credits). The tables that turn an Icy Veins or Warcraft Tavern talent calculator link into talent names (`ClassCoach/Data/TalentLinks.lua`) come from [Zbuilds](https://github.com/Zael98/Zbuilds) by Zael98, MIT License.
+Something wrong in the game? Type `/coach debug` and paste the report in [an issue](https://github.com/cedricdhooge96/ClassCoach/issues).
 
-## Tests
+## Credits and license
 
-```
-tests/run.sh                    # everything (needs Lua 5.1: apt install lua5.1)
-tests/run.sh robust             # one scenario
-luacheck .                      # the lint
-```
-
-The `robust` scenario is the safety net: event storms, combat lockdown, a refresh that keeps failing, damaged saved settings, broken profiles, and 6000 steps in which every game function randomly returns nothing, a hidden value, rubbish or an error. It fails if anything escapes into the game, if a loop runs away, or if the addon leaves a stray global name behind.
+The addon is under the [MIT License](LICENSE). Whose ideas and data it uses: [the credits](ClassCoach/README.md#credits).

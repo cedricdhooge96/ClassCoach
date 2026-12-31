@@ -46,7 +46,7 @@ local function sizes(what, x, y)
   end
 end
 local ring = ns.Panel.frame
-sizes("the ring where it starts", 1365 / 2, 240)
+sizes("the ring where it starts", 1365 / 2, 276)
 ClassCoachDB.scale = 1.6; tick(ns)
 ring:ClearAllPoints(); ring:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 600, 200)   -- as the game holds it after a drag
 local atX, atY = middle()
@@ -77,15 +77,38 @@ for _, faction in ipairs({ "Alliance", "Horde" }) do
   for _, zone in ipairs(ns.JourneyData.zones[faction]) do
     for _, now in ipairs(ns.JourneyData.focus) do
       ns.Journey.render({ title = "Level 40", shown = 2, lines = { { kind = "where", text = "Quest in: " .. zone[3], why = now[3], hint = "x" }, { kind = "do", text = "Repair", hint = "x" } } })
-      local _, nameBottom = M.rect(list.rows[1].label)
+      local _, nameBottom = M.rect(list.title)
       local _, whyBottom, _, whyTop = M.rect(list.why)
-      local _, _, _, headTop = M.rect(list.doHead)
-      if whyTop > nameBottom or headTop > whyBottom or list.rows[1].label:IsTruncated() then
+      local _, _, _, headTop = M.rect(list.card)
+      if whyTop > nameBottom or headTop > whyBottom or list.title:IsTruncated() then
         check(zone[3] .. " / " .. now[3] .. ": each text has its own place", false, ("%s > %s, %s > %s"):format(whyTop, nameBottom, headTop, whyBottom))
       end
     end
   end
 end
+-- The card's button casts through the game's own kind of button, which lies exactly over it, at any size of either panel
+for _, size in ipairs({ { 1, 1 }, { 1.4, 0.8 } }) do
+  ClassCoachDB.scale, ClassCoachDB.journeyScale = size[1], size[2]
+  ns.C.journey = nil; tick(ns)
+  ns.Journey.render({ title = "Level 24", level = 24, lines = { { kind = "do", text = "Out of light", hint = "x", spell = "Holy Light" }, { kind = "do", text = "Repair", hint = "x" } } })
+  local act = list.card.act
+  check("the card offers the spell", act.shown and act.label.text == "Holy Light" and list.card.later.shown, act.label.text)
+  ns.Click.update(ns.Panel.frame, {}, ClassCoachDB, ns.Journey.click())
+  local b = ns.Click.buttons[12]
+  local l1, b1, r1, t1 = M.rect(act)
+  local l2, b2, r2, t2 = M.rect(b)
+  check("the button that casts lies over it", b.on and b:GetAttribute("spell") == "Holy Light" and math.abs(l1 - l2) < 2 and math.abs(b1 - b2) < 2 and math.abs(r1 - r2) < 2 and math.abs(t1 - t2) < 2,
+    ("%.1f %.1f %.1f %.1f / %.1f %.1f %.1f %.1f"):format(l1, b1, r1, t1, l2, b2, r2, t2))
+end
+ns.Journey.render({ title = "Level 24", level = 24, lines = { { kind = "do", text = "Hearthstone", hint = "x", run = "bar", does = "Put it on a bar" } } })
+ns.Journey.open = true
+ns.Journey.render({ title = "Level 24", level = 24, lines = { { kind = "do", text = "Out of light", hint = "x", spell = "Holy Light" }, { kind = "do", text = "Repair", hint = "x" } } })
+ns.Click.update(ns.Panel.frame, {}, ClassCoachDB, ns.Journey.click())
+check("the whole list opened: the button that casts comes up with it", list:GetFrameStrata() == "HIGH" and ns.Click.buttons[12]:GetFrameStrata() == "HIGH", tostring(ns.Click.buttons[12]:GetFrameStrata()))
+ns.Journey.open = nil
+ns.Journey.render({ title = "Level 24", level = 24, lines = { { kind = "do", text = "Hearthstone", hint = "x", run = "bar", does = "Put it on a bar" } } })
+check("a command needs no such button", list.card.act.shown and list.card.act.label.text == "Put it on a bar" and ns.Journey.click() == nil)
+ClassCoachDB.scale, ClassCoachDB.journeyScale = 1, 1; ns.C.journey = nil; tick(ns)
 list:Hide()   -- the journey list cuts long lines on purpose; its tooltip has them whole
 
 local function fits(what)
@@ -103,7 +126,7 @@ local function inside(what, page)
   end
   check(what .. ": nothing sticks out of the window", worst <= 0.5, worst)
   for _, b in ipairs(M.widgets) do
-    local label = b.kind == "Button" and b:IsVisible() and rawget(b, "edges") and b.label   -- only Style.button has edges
+    local label = b.kind == "Button" and b:IsVisible() and rawget(b, "look") and b.label   -- only Style.button has a look
     if label and label:GetStringWidth() > b:GetWidth() - 10 then check(what .. ": the button is wide enough for " .. label.text, false, label:GetStringWidth()) end
   end
 end
@@ -161,6 +184,20 @@ for i = 1, 7 do
   end
 end
 SlashCmdList.CLASSCOACH("demo"); W.close()
+local function apart(a, b)
+  local al, ab, ar, at = M.rect(a)
+  local bl, bb, br, bt = M.rect(b)
+  return al >= br or ar <= bl or ab >= bt or at <= bb
+end
+for n = 1, 6 do
+  local missing = {}
+  for i = 1, n do missing[i] = { text = "Group: 3 without Arcane Intellect " .. i, hint = "x", icon = "x", keybind = "S9" } end
+  ns.Panel.flash({ "One.", "Two." }, 60, "Next fight")
+  ns.Panel.render({ chain = { { label = "Judgement", icon = "x", why = "Why." } }, missing = missing, status = "Cast it.", manaPct = 50, usesMana = true })
+  local p = ns.Panel.frame
+  check(n .. " things before the pull: the list, the ring and both boards stand free", p.todo.shown and apart(p.todo, p.words) and apart(p.todo, p.note) and apart(p.todo, p.icon))
+  fits(n .. " things before the pull")
+end
 ns.Panel.flash({ "Defias Pillager: 23s, 7 casts, 61% of your mana.", "Seal of Righteousness ran out twice while you were still fighting: cast it again before you judge.",
   "Next fight: cast Judgement as soon as the Seal is on.", "(2 more: /coach last)" })
 tick(ns); fits("the fight report")

@@ -1,14 +1,13 @@
 -- The coach: one ring in the middle of your view.
---   middle   what to press now, in a gold ring, with its key
+--   middle   what to press now, in a gold ring, with its key (a red ring: danger)
 --   left     what you already cast on this enemy (damage over time shows its
---            seconds left); before a fight: what to fix first, in amber rings
+--            seconds left); before a fight a short list in words: what to fix first
 --   right    what comes next, each with its key
 --   above    your damage over time on this enemy, icons with the time left;
---            after a fight, its report
---   under    your true mana as a bar, the spell's name, why, and any advice
--- The steps on either side sit on a rising arc and get smaller the further
--- they are from now. Nothing here has a background except the plates behind
--- the texts, so it covers as little of the game as it can.
+--            after a fight, what it taught
+--   under    your true mana as a bar, then a board: the spell's name, why, and any advice
+-- The steps stand on one line, as on your road in the journey list, and get smaller the further
+-- they are from now. Only words have a background, so it covers as little of the game as it can.
 local _, ns = ...
 
 local Panel = {}
@@ -17,20 +16,24 @@ ns.Panel = Panel
 local RING, ICON = 84, 72            -- the current step: ring across, icon inside it
 local MAX_SIDE = 4                   -- the most steps shown on either side of the current one
 local MISSING_SLOTS = 6
-local SIZES, FADE = { 34, 30, 26, 22 }, { 1, 0.92, 0.80, 0.68 }
+local SIZES, FADE = { 34, 30, 26, 24 }, { 1, 0.85, 0.70, 0.55 }
 local TEXT_WIDTH = 380
 local NOTE_ABOVE = 52                -- the plate above the ring starts over the debuff icons and their seconds
 local READY_ALPHA = 0.5              -- how far the coach steps back when there is nothing to do
-local DEFAULT_ABOVE_BOTTOM = 240     -- how far the ring's middle starts above the bottom of the screen
+local DEFAULT_ABOVE_BOTTOM = 276     -- how far the ring's middle starts above the bottom of the screen: at 240, Action Bar 2 and 3 lay over the last line under it
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local DOT, DOT_GAP, MAX_DOTS = 26, 6, 6  -- the debuff icons above the ring
 local MANA_BY_LEVEL = { high = "mana", medium = "warn", low = "danger" }
-local WASH_W, WASH_H, WASH_ALPHA = 260, 130, 0.22   -- the lantern light under the coach
+local TODO_W, TODO_ROW, TODO_RIGHT = 216, 30, 56   -- the list "Before you pull": its width, a line of it, and how far its right edge is from the middle of the ring
 
--- Where the k-th step from the middle sits: further out and a little higher each time.
-local function spot(k)
-  return 74 + (k - 1) * 48, (k - 1) * (k - 1) * 5, SIZES[k], FADE[k]
-end
+-- Where the k-th step from the middle sits, and its size.
+local function spot(k) return 78 + (k - 1) * 46, 0, SIZES[k], FADE[k] end
+-- A long list grows upward: under the ring it would lie over the board with the spell's name.
+local WORDS_TOP = 58
+local function todoHeight(n) return n * TODO_ROW + 34 end
+local function todoRise(n) return math.max(0, todoHeight(n) / 2 - WORDS_TOP) end
+-- The middle of the i-th of n lines "Before you pull", from the middle of the ring.
+local function todoAt(i, n) return -TODO_RIGHT - TODO_W + 20, todoRise(n) + (n - 1) * TODO_ROW / 2 - 9 - (i - 1) * TODO_ROW end
 
 local function seconds(left)
   return ("%ds"):format(math.floor(left + 0.5))
@@ -47,31 +50,46 @@ function Panel.steps(db)
   return count(db.stepsBefore), count(db.stepsAfter)
 end
 
--- One step beside the ring: a round icon, a key badge and a short text under it.
--- Hover it for its name; dragging it drags the coach.
-local function slot(f, ringed)
+-- One step beside the ring: a round icon, its key under it (or the time it has left).
+-- Hover it for its name; dragging it drags the coach. inList: a line of "Before you pull": square, with words beside it.
+local function slot(f, inList)
   local S = ns.Style
   local s = CreateFrame("Frame", nil, f)
   s:SetSize(28, 28)
+  local edge
+  if inList then
+    edge = s:CreateTexture(nil, "BACKGROUND")
+    edge:SetPoint("TOPLEFT", -2, 2)
+    edge:SetPoint("BOTTOMRIGHT", 2, -2)
+    edge:SetColorTexture(1, 1, 1, 1)
+  else
+    local rim = CreateFrame("Frame", nil, s)
+    rim:SetPoint("TOPLEFT", -2, 2)
+    rim:SetPoint("BOTTOMRIGHT", 2, -2)
+    edge = S.shape(rim, "ring_bold", "OVERLAY")
+    S.tint(edge, S.COLORS.line)
+  end
+  s.edge = edge
   local icon = s:CreateTexture(nil, "ARTWORK")
   icon:SetAllPoints()
-  S.round(s, icon)
+  if inList then icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) else S.round(s, icon) end
   s.icon = icon
-  if ringed then
-    -- "before you pull": an amber ring around it
-    local edge = CreateFrame("Frame", nil, s)
-    edge:SetPoint("TOPLEFT", -3, 3)
-    edge:SetPoint("BOTTOMRIGHT", 3, -3)
-    s.edge = S.shape(edge, "ring_bold", "OVERLAY")
-    s.badgeText = S.text(edge, 11, S.COLORS.ink, "OUTLINE")
+  s.key = S.badge(s, 17)
+  s.timer = S.text(s, 11, S.COLORS.ink, "OUTLINE")
+  if inList then
+    s.words = S.text(s, 11, S.COLORS.ink)
+    s.words:SetPoint("LEFT", s, "RIGHT", 9, 0)
+    s.words:SetWordWrap(true)
+    s.words:SetMaxLines(2)
+    s.words:SetSpacing(0)   -- two lines have to fit in the height of one row
+    s.badgeText = S.text(s, 11, S.COLORS.ink, "OUTLINE")
     s.badgeText:SetPoint("CENTER")
     s.badgeText:SetJustifyH("CENTER")
+    s.key:SetPoint("RIGHT", s, "LEFT", TODO_W - 11, 0)
+  else
+    s.key:SetPoint("TOP", s, "BOTTOM", 0, -5)
   end
-  s.key = S.badge(s, 15)
-  s.key:SetPoint("BOTTOMRIGHT", 7, -6)
-  s.timer = S.text(s, 11, S.COLORS.ink, "OUTLINE")
   s.timer:SetJustifyH("CENTER")
-  s.timer:SetPoint("TOP", s, "BOTTOM", 0, -3)
   s:EnableMouse(true)
   S.on(s, "OnEnter", S.tooltip)
   S.on(s, "OnLeave", S.hideTooltip)
@@ -113,13 +131,12 @@ local function dotIcon(f)
   return d
 end
 
--- Puts a side slot on the k-th place of the arc; side is -1 for the left, 1 for the right.
-local function seat(f, s, k, side, size, lift)
-  local dx, rise, natural, fade = spot(k)
-  size = size or natural
+-- Puts a step on the k-th place of the line; side is -1 for the left, 1 for the right.
+local function seat(f, s, k, side)
+  local dx, rise, size, fade = spot(k)
   s:SetSize(size, size)
   s:ClearAllPoints()
-  s:SetPoint("CENTER", f, "CENTER", side * dx, rise + (lift or 0))
+  s:SetPoint("CENTER", f, "CENTER", side * dx, rise)
   s.fade = fade
 end
 
@@ -157,14 +174,15 @@ function Panel.create(charDB, db)
     Panel.place()
   end)
 
-  -- "Lantern": a soft light on the ground under the coach (your class colour; amber
-  -- when something needs doing before the pull; ember in a fight), and a dark pool
-  -- behind the ring that lifts it off the world. Neither takes clicks.
-  f.wash = f:CreateTexture(nil, "BACKGROUND", nil, -8)
-  f.wash:SetTexture(S.MEDIA .. "wash")
-  f.wash:SetSize(WASH_W, WASH_H)
-  f.wash:SetPoint("CENTER", f, "CENTER", 0, -14)
-  f.wash:SetAlpha(0)
+  -- the line the steps stand on, and a dark pool behind the ring that lifts it off the world. Neither takes clicks.
+  f.lines = {}
+  for i, side in ipairs({ -1, 1 }) do
+    local line = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+    line:SetColorTexture(C.line[1], C.line[2], C.line[3], 1)
+    line:SetHeight(2)
+    line:SetPoint(side < 0 and "RIGHT" or "LEFT", f, "CENTER")
+    f.lines[i] = line
+  end
   local pool = CreateFrame("Frame", nil, f)
   pool:SetPoint("CENTER")
   pool:SetSize(RING * 1.6, RING * 1.6)
@@ -219,29 +237,32 @@ function Panel.create(charDB, db)
     f.upcoming[i] = slot(f)
     seat(f, f.upcoming[i], i, 1)
     f.upcoming[i].timer:SetTextColor(C.accent[1], C.accent[2], C.accent[3])
-    f.upcoming[i].timer:ClearAllPoints()
-    f.upcoming[i].timer:SetPoint("TOP", f.upcoming[i], "BOTTOM", 0, -6)
   end
-  -- Before a pull: what is missing, as the icon of the spell that fixes it.
-  -- Four on the arc; a fifth and sixth sit above the first two.
+  -- Before a pull: what is missing, in words, each with the icon and the key of the spell that fixes it.
+  local todo = CreateFrame("Frame", nil, f)
+  todo:SetWidth(TODO_W)
+  todo:SetPoint("RIGHT", f, "CENTER", -TODO_RIGHT, 0)
+  S.panel(todo)
+  todo.head = S.text(todo, 12, C.accent)
+  todo.head:SetPoint("TOPLEFT", 10, -9)
+  todo.head:SetText("Before you pull")
+  todo:Hide()
+  f.todo = todo
   for i = 1, MISSING_SLOTS do
     local s = slot(f, true)
-    if i <= MAX_SIDE then seat(f, s, i, -1, 28) else seat(f, s, i - MAX_SIDE, -1, 28, 46) end
+    s:SetSize(22, 22)
     f.missing[i] = s
   end
   -- Above the ring: your damage over time on this enemy
   f.dotIcons = {}
   for i = 1, MAX_DOTS do f.dotIcons[i] = dotIcon(f) end
-  f.leftLabel = S.text(f, 11, C.muted, "OUTLINE")
-  f.leftLabel:SetJustifyH("RIGHT")
-  f.chainLabel = S.text(f, 11, C.muted, "OUTLINE")
 
   -- Under the ring: a dark plate, then the name, why, and whatever else needs saying
   local words = CreateFrame("Frame", nil, f)
   words:SetSize(TEXT_WIDTH, 10)
   words:SetPoint("TOP", f, "CENTER", 0, -62)
   f.words = words
-  S.skin(words)
+  S.plate(words)
   local function line(plate, size, color)
     local fs = S.text(plate, size, color)
     fs:SetWidth(TEXT_WIDTH - 20)
@@ -249,7 +270,7 @@ function Panel.create(charDB, db)
     fs:SetWordWrap(true)
     return fs
   end
-  f.name = line(words, 19, C.ink)
+  f.name = line(words, 17, C.accent)
   f.why = line(words, 12, C.ink)
   f.status = line(words, 12, C.warn)
   f.dots = line(words, 11, C.muted)
@@ -260,7 +281,8 @@ function Panel.create(charDB, db)
   note:SetSize(TEXT_WIDTH, 10)
   note:SetPoint("BOTTOM", f, "TOP", 0, NOTE_ABOVE)
   f.note = note
-  S.skin(note)
+  S.plate(note)
+  f.lesson = line(note, 14, C.accent)
   f.msg = line(note, 12, C.ink)
   f.hint = line(note, 11, C.muted)
   f.demoEnd = S.button(note, "", 170)
@@ -282,6 +304,10 @@ local function fill(s, item, alpha)
   s:SetAlpha(alpha or 1)
   ns.Style.setBadge(s.key, item.keybind or nil)
   s.timer:SetText("")
+  if not s.words then   -- the time stands where there is no key: under both, it ran into the number of your mana
+    s.timer:ClearAllPoints()
+    s.timer:SetPoint(item.keybind and "BOTTOM" or "TOP", s, item.keybind and "TOP" or "BOTTOM", 0, item.keybind and 4 or -4)
+  end
   s:Show()
   return true
 end
@@ -303,34 +329,22 @@ end
 -- Lays a plate's texts out from its top ({ text, value, gap }, an empty one is hidden) and makes the
 -- plate as wide as the widest and as tall as all of them, plus `more` at its foot. No text: no plate.
 local function fillPlate(plate, db, texts, more)
-  local y, widest = -6, 0
+  local y, widest = -11, 0
   for _, l in ipairs(texts) do
     y = place(l[1], y, l[2], l[3])
     local w = l[1]:IsShown() and l[1]:GetStringWidth() or 0
     if type(w) == "number" and w > widest then widest = w end
   end
-  plate:SetShown(y < -6)
-  if y == -6 then return end
-  plate:SetSize(widest > 0 and math.min(TEXT_WIDTH, widest + 28) or TEXT_WIDTH, -y + 4 + (more or 0))
+  plate:SetShown(y < -11)
+  if y == -11 then return end
+  plate:SetSize(widest > 0 and math.max(150, math.min(TEXT_WIDTH, widest + 40)) or TEXT_WIDTH, -y + 7 + (more or 0))
   ns.Style.apply(plate, db, 1)
 end
 
--- A label beside the outermost step on one side, level with it: never over the ring.
-local function caption(f, fs, text, side, n)
-  fs:ClearAllPoints()
-  if not text or n < 1 then
-    fs:SetText("")
-    fs:Hide()
-    return
-  end
-  local dx, rise, size = spot(math.min(n, MAX_SIDE))
-  fs:SetText(text)
-  if side < 0 then
-    fs:SetPoint("RIGHT", f, "CENTER", -(dx + size / 2 + 12), rise)
-  else
-    fs:SetPoint("LEFT", f, "CENTER", dx + size / 2 + 16, rise)
-  end
-  fs:Show()
+-- The line runs from the ring to the outermost step on that side.
+local function stretch(line, n)
+  line:SetShown(n > 0)
+  if n > 0 then line:SetWidth((spot(math.min(n, MAX_SIDE)))) end
 end
 
 -- The cue runs for a moment, then stops costing anything.
@@ -411,16 +425,16 @@ function Panel.render(view)
     f.ring:SetAlpha(0.25)
   end
 
-  -- The lantern light: ember in a fight, amber with something to do before the
-  -- pull, your class colour otherwise. Only touched when the mood changes.
-  local prepare = false
-  for _, item in ipairs(view.missing or {}) do prepare = prepare or not item.soft end   -- soft: good to know, no reason to wait
-  local state = view.inCombat and "fight" or prepare and "prepare" or "calm"
-  if Panel.mood ~= state then
-    Panel.mood = state
-    local c = state == "fight" and C.ember or state == "prepare" and C.warn or Panel.classTint or C.accent
-    f.wash:SetVertexColor(c[1], c[2], c[3])
-    f.wash:SetAlpha(WASH_ALPHA)
+  -- Something to do before the pull? soft: good to know, no reason to wait.
+  local prepare, danger = false, view.danger == true
+  for _, item in ipairs(view.missing or {}) do
+    prepare = prepare or not item.soft
+    danger = danger or item.kind == "danger"
+  end
+  Panel.mood = view.inCombat and "fight" or prepare and "prepare" or "calm"
+  if Panel.danger ~= danger then
+    Panel.danger = danger
+    S.tint(f.ring, danger and C.danger or C.accent)
   end
 
   -- The cue. Most of a fight is one steady key (wand, attack). When something
@@ -446,15 +460,24 @@ function Panel.render(view)
     f:SetAlpha(alpha)
   end
   Panel.quiet = quiet
-  local shownLeft = 0
+  local shownLeft, listed = 0, math.min(#missing, MISSING_SLOTS)
+  f.todo:SetShown(listed > 0)
+  if listed > 0 then
+    f.todo:SetHeight(todoHeight(listed))
+    f.todo:SetPoint("RIGHT", f, "CENTER", -TODO_RIGHT, todoRise(listed))
+    S.apply(f.todo, db, 1)
+  end
   for i = 1, MISSING_SLOTS do
     local s, item = f.missing[i], missing[i]
     if fill(s, item) then
+      s:ClearAllPoints()
+      s:SetPoint("CENTER", f, "CENTER", todoAt(i, listed))
+      s.words:SetWidth(TODO_W - 42 - (item.keybind and s.key:GetWidth() + 14 or 6))
+      s.words:SetText(item.text)
       s.title, s.hint, s.spell, s.bind = item.text, item.hint, item.spell, item.keybind
       s.badgeText:SetText(item.badge or "")
       -- red: don't fight this; amber: fix before pulling; grey: good to know
       S.tint(s.edge, item.kind == "danger" and C.danger or item.kind == "info" and C.muted or C.warn)
-      shownLeft = shownLeft + 1
     end
   end
   local done = view.done or {}
@@ -482,7 +505,7 @@ function Panel.render(view)
       end
     end
   end
-  caption(f, f.leftLabel, #missing > 0 and "before you pull" or "already cast", -1, math.min(shownLeft, MAX_SIDE))
+  stretch(f.lines[1], shownLeft)
 
   -- Right: what comes next. A step that isn't due yet says when it will be.
   local shownRight = 0
@@ -500,7 +523,7 @@ function Panel.render(view)
       end
     end
   end
-  caption(f, f.chainLabel, view.planning and "your pull plan" or "next", 1, shownRight)
+  stretch(f.lines[2], shownRight)
 
   -- What a click would cast, for the buttons that lie over these icons before a fight (UI/Click.lua).
   -- Only worked out between fights: in a fight those buttons are hidden and may not be touched.
@@ -510,8 +533,8 @@ function Panel.render(view)
     for i = 1, MISSING_SLOTS do
       local item, c = missing[i], clicks[i]
       if item then
-        local dx, rise = spot(i <= MAX_SIDE and i or i - MAX_SIDE)
-        c.x, c.y, c.size = -dx, rise + (i > MAX_SIDE and 46 or 0), 34
+        local x, y = todoAt(i, listed)
+        c.x, c.y, c.w, c.h = x + TODO_W / 2 - 20, y, TODO_W - 12, TODO_ROW - 2   -- the whole line, not only its icon
         c.title, c.hint, c.bind = item.text, item.hint, item.keybind
         if item.spell then
           c.kind, c.value = "spell", item.spell
@@ -603,14 +626,16 @@ function Panel.render(view)
   local demo = Panel.demo
   f.demoEnd:SetShown(demo ~= nil)
   if demo then f.demoEnd.label:SetText(demo.label) end
-  fillPlate(f.note, db, { { f.msg, Panel.msgUntil and Panel.msgText },
+  -- and over a long list "Before you pull", whose corner reaches under it
+  f.note:SetPoint("BOTTOM", f, "TOP", 0, math.max(NOTE_ABOVE, listed > 0 and todoRise(listed) + todoHeight(listed) / 2 - RING / 2 + 10 or 0))
+  fillPlate(f.note, db, { { f.lesson, Panel.msgUntil and Panel.msgHead, 3 }, { f.msg, Panel.msgUntil and Panel.msgText },
     { f.hint, demo and not db.locked and "Drag the ring to move the coach" } }, demo and 32)
 end
 
--- Shows a few lines above the ring for a while (fight report, level-up).
-function Panel.flash(lines, seconds)
+-- Shows a few lines above the ring for a while (fight report, level-up). head: the one to remember, in gold above them.
+function Panel.flash(lines, seconds, head)
   if not Panel.frame then return end
-  Panel.msgText = table.concat(lines, "\n")
+  Panel.msgText, Panel.msgHead = table.concat(lines, "\n"), head
   Panel.msgUntil = GetTime() + (seconds or 15)
 end
 

@@ -15,5 +15,6 @@ ignore:
   - tests
   - tools
   - CLAUDE.md
+  - CONTRIBUTING.md
   - .luacheckrc
   - .luarc.json

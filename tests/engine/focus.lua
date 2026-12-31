@@ -32,10 +32,11 @@ local S = ns.Style
 check("one text in words, for /coach check", S.describe(f.name):find("^FRIZQT__%.TTF 12, %d+ letters, width %?, shown$") ~= nil, S.describe(f.name))
 local barsPage = ns.Window.show("Action bars")
 local tile = barsPage.previews[1]
+ns.Window.scrollBy(tile.top - ns.Window.offset)
 check("the preview shows its highlight while in view", tile.glow.shown)
-ns.Window.scrollBy(400)
-check("scrolled out of view, the preview's highlight goes too (it is drawn above the window)", not tile.glow.shown and ns.Window.offset > 0, tostring(ns.Window.offset))
-ns.Window.scrollBy(-1000)
+ns.Window.scrollBy(-9999)
+check("scrolled out of view, the preview's highlight goes too (it is drawn above the window)", not tile.glow.shown, tostring(ns.Window.offset))
+ns.Window.scrollBy(tile.top - ns.Window.offset)
 check("scrolled back, it is there again", tile.glow.shown)
 ns.Window.close()
 -- The game itself says which texts do not fit
@@ -58,11 +59,11 @@ check("the ring is gold and the mana bar is the game's status bar, 100 by 5", f.
 
 -- Before a fight: the drink reminder, spelled out
 M.P.mana = 90; M.advance(3); f = tick(ns)
-check("low mana before a pull: an amber mark and the reason in words", missing(ns):find("Mana 30%%") ~= nil and f.leftLabel.text == "before you pull"
+check("low mana before a pull: an amber mark and the reason in words", missing(ns):find("Mana 30%%") ~= nil and f.todo.shown
   and f.status.text:find("Life Tap") ~= nil and f.status.shown, missing(ns) .. " / " .. f.status.text)
 check("the mana bar turns amber as the advice changes", f.bar.barColor[1] == C.warn[1] and f.barText.text == "30%", tostring(f.bar.barColor[1]) .. " " .. f.barText.text)
 M.P.mana = 300; M.advance(3); f = tick(ns)
-check("nothing missing: no mark, no caption, no line", missing(ns) == "" and f.status.text == "" and not f.leftLabel.shown)
+check("nothing missing: no mark, no caption, no line", missing(ns) == "" and f.status.text == "" and not f.todo.shown)
 
 -- The step to press, lit on the action bar
 target({ name = "Boar", level = 11, hostile = true, guid = "Creature-70" })
@@ -115,10 +116,10 @@ check("they are not anchored to the coach, so dragging it in a fight is never bl
 local ring = click.buttons[7]
 check("the ring casts the opener", ring.on and ring:GetAttribute("type") == "spell" and ring:GetAttribute("spell") == "Bane of Agony" and rawget(ring, "width") == 84,
   tostring(ring:GetAttribute("spell")))
-check("the next steps cast themselves", click.buttons[8].on and click.buttons[8]:GetAttribute("spell") == "Corruption" and click.buttons[8].point[4] == 74,
+check("the next steps cast themselves", click.buttons[8].on and click.buttons[8]:GetAttribute("spell") == "Corruption" and click.buttons[8].point[4] == 78,
   tostring(click.buttons[8]:GetAttribute("spell")))
 M.P.mana = 90; M.advance(3); tick(ns)
-check("an amber mark casts what fixes it", click.buttons[1].on and click.buttons[1]:GetAttribute("spell") == "Life Tap" and click.buttons[1].point[4] == -74,
+check("an amber mark casts what fixes it", click.buttons[1].on and click.buttons[1]:GetAttribute("spell") == "Life Tap" and click.buttons[1].point[4] < -56 and rawget(click.buttons[1], "width") > 150,
   table.concat(click.describe(), ", "))
 click.buttons[1].scripts.OnEnter(click.buttons[1])
 M.P.mana = 300; M.advance(3); tick(ns)
@@ -204,9 +205,9 @@ local seen, cuesBefore = {}, ns.Panel.cues
 ClassCoachDB.cue = "sound"
 for _ = 1, 80 do
   M.advance(0.5); f = tick(ns)
-  seen[f.msg.text] = true
+  seen[T.note(f)] = true
   check("demo: nothing real is lit or clickable", glow.slot == nil and #click.describe() == 0)
-  if f.msg.text:find("Demo 7 of 7") then break end
+  if T.note(f):find("Demo 7 of 7") then break end
 end
 local states = 0
 for text in pairs(seen) do if text:find("^Demo %d of 7") then states = states + 1 end end

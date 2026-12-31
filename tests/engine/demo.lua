@@ -10,8 +10,8 @@ local function play(ns)
   for _ = 1, 10 do
     M.advance(3.6)
     local f = tick(ns)
-    if f.msg.text == first then break end
-    first = first or f.msg.text
+    if T.note(f) == first then break end
+    first = first or T.note(f)
     local ring, done, timers = { f.name.text }, {}, 0
     for _, s in ipairs(f.upcoming) do if s.shown and rawget(s, "title") then ring[#ring + 1] = s.title end end
     for _, s in ipairs(f.done) do
@@ -23,7 +23,7 @@ local function play(ns)
     for _, d in ipairs(f.dotIcons) do if d.shown then timers = timers + 1 end end
     local missing = {}
     for _, s in ipairs(f.missing) do if s.shown and rawget(s, "title") then missing[#missing + 1] = s.title end end
-    views[#views + 1] = { ring = ring, done = done, timers = timers, said = table.concat({ f.msg.text, f.why.text, f.status.text, table.concat(missing, " ") }, " | ") }
+    views[#views + 1] = { ring = ring, done = done, timers = timers, said = table.concat({ T.note(f), f.why.text, f.status.text, table.concat(missing, " ") }, " | ") }
   end
   SlashCmdList.CLASSCOACH("demo")
   return views

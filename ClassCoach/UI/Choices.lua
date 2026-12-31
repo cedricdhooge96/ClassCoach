@@ -20,7 +20,7 @@ local function newRow(box)
   local r = CreateFrame("Frame", nil, box)
   r.wash = r:CreateTexture(nil, "BACKGROUND")
   r.wash:SetAllPoints()
-  r.wash:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.10)
+  r.wash:SetColorTexture(0.2, 0.14, 0.05, 1)
   r.bar = r:CreateTexture(nil, "BORDER")
   r.bar:SetPoint("TOPLEFT"); r.bar:SetPoint("BOTTOMLEFT"); r.bar:SetWidth(2)
   r.bar:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1)
@@ -30,12 +30,11 @@ local function newRow(box)
   r.icon = r:CreateTexture(nil, "ARTWORK")
   r.icon:SetSize(ICON, ICON)
   r.icon:SetPoint("TOPLEFT", 14, -PAD)
-  S.round(r, r.icon)
-  local edge = CreateFrame("Frame", nil, r)
-  edge:SetPoint("TOPLEFT", r.icon, "TOPLEFT", -3, 3)
-  edge:SetPoint("BOTTOMRIGHT", r.icon, "BOTTOMRIGHT", 3, -3)
-  r.ring = S.shape(edge, "ring_bold", "OVERLAY")
-  S.tint(r.ring, C.accent)
+  r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  r.ring = r:CreateTexture(nil, "BORDER")
+  r.ring:SetPoint("TOPLEFT", r.icon, "TOPLEFT", -2, 2)
+  r.ring:SetPoint("BOTTOMRIGHT", r.icon, "BOTTOMRIGHT", 2, -2)
+  r.ring:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1)
   local width = Choices.width - TEXT_X - RIGHT_W - 12
   r.name = S.text(r, 13, C.ink)
   r.name:SetPoint("TOPLEFT", TEXT_X, -PAD)
@@ -107,7 +106,7 @@ local function newBox(page)
   box:SetWidth(Choices.width)
   box.bg = box:CreateTexture(nil, "BACKGROUND")
   box.bg:SetAllPoints()
-  box.bg:SetColorTexture(1, 1, 1, 0.04)
+  box.bg:SetColorTexture(C.board[1], C.board[2], C.board[3], 1)
   return box
 end
 Choices.newBox, Choices.fillBox = newBox, fillBox
@@ -189,7 +188,7 @@ local function update(page)
   page.signature = sig
   page.about:SetText(#list > 0 and "Only one of each can be on at a time. Gold is the one for now, and why. The page follows your level, your talents and your group."
     or "There is nothing to choose between yet. When you learn a second armor, blessing or stance, this page says which one to use.")
-  page.flow = { { page.about, 0, 18 } }
+  page.flow = { { page.title, 0, 3 }, { page.about, 0, 18 } }
   for i = 1, math.max(#list, #page.families) do
     local f = page.families[i] or newFamily(page)
     page.families[i] = f
@@ -219,6 +218,7 @@ function Choices.page(content)
   local Window = ns.Window
   local page = Window.newPage(content)
   page.families = {}
+  page.title = Window.para(page, 0, 0, "What to use", 17, C.accent)
   page.about = Window.para(page, 0, 0, "", 12, C.muted)
   page.jobHead = Window.para(page, 0, 0, "", 13, C.ink)
   page.job = Window.para(page, 0, 0, "", 11, C.muted)

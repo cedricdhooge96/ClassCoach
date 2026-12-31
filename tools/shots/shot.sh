@@ -3,7 +3,7 @@
 #   tools/shots/shot.sh tools/shots/list.lua list.png [--crop 640x420+520+140]
 # The scene is Lua that runs after the login, with the addon's own table as CCNS. Drawn by wow-ui-sim
 # (github.com/Osso/wow-ui-sim, GPL-3.0; a tool on this computer, never part of the addon) from the art and
-# fonts of the installed game. SIM: the folder of its "forever-linux" release. ADDON: another ClassCoach to draw.
+# fonts of the installed game. SIM: the folder of its "forever-linux" release. LOG: a file for what the scene printed. ADDON: another ClassCoach to draw.
 #
 # Its program was not written by us, so it runs in a box: no network, no home folder, and of the game only
 # Data and two build files. Never WTF: that holds the player's account.
@@ -14,7 +14,7 @@ SIM="${SIM:-$(ls -d "$CACHE"/app/wow-ui-sim-*-forever-linux-x86_64 2>/dev/null |
 GAME="${GAME:-/mnt/c/Program Files (x86)/World of Warcraft}"
 [ -x "$SIM/wow-sim" ] || { echo "No simulator: unpack a forever-linux release of github.com/Osso/wow-ui-sim and set SIM to its folder." >&2; exit 2; }
 SCENE=$1; PICTURE=$2; shift 2
-RUN=$(mktemp -d); trap 'rm -rf "$RUN"' EXIT
+RUN=$(mktemp -d); trap '[ -z "$LOG" ] || cp "$RUN/log" "$LOG"; rm -rf "$RUN"' EXIT
 mkdir -p "$RUN/addons" "$RUN/out" "$CACHE/home"
 cp -r "${ADDON:-ClassCoach}" "$RUN/addons/ClassCoach"
 printf 'local _, ns = ...\nCCNS = ns\n' >"$RUN/addons/ClassCoach/Shot.lua"
