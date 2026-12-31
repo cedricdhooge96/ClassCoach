@@ -61,7 +61,7 @@ local KINDS = { buff = true, weapon = true, offhand = true, form = true, pet = t
 local GLOBAL = 1.5
 local function complete(p, key, data, from)
   data.name = data.name or key
-  data.ids = data.ids or from.ids
+  if not data.ids then data.ids, data.rankLevels = from.ids, from.rankLevels end   -- the levels belong to these ids only
   data.taughtBy = data.taughtBy or from.taughtBy
   if not (data.learn or data.taughtBy or from.talent or from.races) then data.learn = from.level end
   if not data.cdTime and from.cooldown and from.cooldown > GLOBAL then data.cdTime = from.cooldown end

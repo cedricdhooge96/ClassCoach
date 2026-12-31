@@ -94,6 +94,14 @@ local function setup(level, opts)
   return spells
 end
 local GEAR, gearSaid = { gear = true, weapon = true, bare = true }, false
+-- "Heal" also stands in "Lesser Heal", which you may know: that is not a word about Heal.
+local function names(all, key, spells)
+  if not all:find(key, 1, true) then return false end
+  for other in pairs(profile.spells) do
+    if #other > #key and spells[idOf[other]] and other:find(key, 1, true) then all = all:gsub(other:gsub("%p", "%%%0"), "") end
+  end
+  return all:find(key, 1, true) ~= nil
+end
 local function look(level, opts, spells, where)
   local f = tick(ns)
   local tag = ("%s L%d %s wand=%s pet=%s mana=%d"):format(SPEC, level, where, tostring(opts.wand), tostring(opts.pet), opts.mana)
@@ -102,7 +110,7 @@ local function look(level, opts, spells, where)
   for _, t in ipairs(shown) do if type(t) ~= "string" then error(tag .. ": a shown value is a " .. type(t)) end end
   local all = table.concat(shown, " | ")
   for key in pairs(profile.spells) do
-    if not spells[idOf[key]] and all:find(key, 1, true) then check(tag .. ": mentions " .. key .. " before it is learned", false, all) end
+    if not spells[idOf[key]] and names(all, key, spells) then check(tag .. ": mentions " .. key .. " before it is learned", false, all) end
   end
   if not opts.pet and hasPet then
     check(tag .. ": no demon talk without one", not (f.why.text:find("demon") or nextText(f):find("demon")), f.why.text)

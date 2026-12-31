@@ -560,7 +560,8 @@ function C.journeyData(now)
     talentsSpent = talents and talents.have and talents.have.spent or nil, professions = API.professions(),
     race = API.race(), riding = API.riding(), fastRiding = API.fastRiding(), questMarkers = API.questMarkers(), twoSets = API.twoTalentSets(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
     legacy = C.legacyNow(now), oldRanks = C.oldRanks(), noHearth = C.noHearth(), macros = newMacros(),
-    selfCast = API.castKey("SELFCAST"), mouseoverKey = API.castKey("MOUSEOVERCAST"), mouseoverCast = API.mouseoverCast(), atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false }
+    selfCast = API.castKey("SELFCAST"), mouseoverKey = API.castKey("MOUSEOVERCAST"), mouseoverCast = API.mouseoverCast(), atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false,
+    junk = C.atVendor and API.junk() or nil, gold = API.gold(), home = API.home(), flightPoint = API.place() == "none" and API.newFlightPoint() or nil }
   C.journey = j
   return j
 end
@@ -1360,7 +1361,7 @@ function handlers.PLAYER_ENTERING_WORLD()
   rescanSoon()
 end
 -- These fire in bursts (every step of a sequence macro changes a button): keys only.
-for _, e in ipairs({ "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS", "UPDATE_MACROS" }) do
+for _, e in ipairs({ "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS", "UPDATE_MACROS", "INPUT_DEVICE_INTERFACE_TRANSITION" }) do
   handlers[e] = rescanKeysSoon
 end
 for _, e in ipairs({ "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "TRAIT_CONFIG_UPDATED" }) do

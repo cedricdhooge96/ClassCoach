@@ -72,13 +72,15 @@ check("the fake client hides nothing the documentation leaves open", #tooStrict 
 local got
 local f = CreateFrame("Frame")
 f:SetScript("OnEvent", function(_, _, ...) got = { ... } end)
-for _, e in ipairs({ "UNIT_AURA", "UNIT_COMBAT", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_START" }) do f:RegisterEvent(e); asked[e] = true end
+for _, e in ipairs({ "UNIT_AURA", "UNIT_COMBAT", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SENT" }) do f:RegisterEvent(e); asked[e] = true end
 M.fire("UNIT_AURA", "player", {})
 check("UNIT_AURA says nothing in a fight", issecretvalue(got[1]) and issecretvalue(got[2]))
 M.fire("UNIT_COMBAT", "target", "RESIST", "", 12, 32)
 check("UNIT_COMBAT hides the amount only", got[2] == "RESIST" and issecretvalue(got[4]) and got[5] == 32)
 M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 403)
 check("your own casts are told", got[3] == 403)
+M.fire("UNIT_SPELLCAST_SENT", "player", "", "guid", 403)
+check("...also at the moment you press them", got[4] == 403)
 local eventsWithout = {}
 for name, flag in pairs(flags) do if flag and flag ~= "" and not asked[name] then eventsWithout[#eventsWithout + 1] = name .. " (" .. flag .. ")" end end
 check("no other event or function of the addon can be hidden", #eventsWithout == 0, table.concat(eventsWithout, " "))

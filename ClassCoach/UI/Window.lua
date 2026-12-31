@@ -495,7 +495,7 @@ local function startPage(content)
   function page.update()
     local off = ns.C.barsMissing()
     local laid = ns.C.profile and ns.C.profile.bars and barsDone()
-    local keys = laid and not ns.API.barHasKeys(2) and ("The emergencies on %s have no keys yet. Use the last button, or pick your own: Esc > %s > %s > %s."):format(ns.API.barInfo(2).name,
+    local keys = laid and not ns.API.gamepad() and not ns.API.barHasKeys(2) and ("The emergencies on %s have no keys yet. Use the last button, or pick your own: Esc > %s > %s > %s."):format(ns.API.barInfo(2).name,
       ns.API.word("options"), ns.API.word("keybindings"), ns.API.word("quickKeys"))
     page.shift.refresh()
     answer(bars, not off and laid ~= false and not keys, off or keys or laid and "Your fight spells are on your bars." or laid == false and "Not every fight spell is on your bars yet."
@@ -507,7 +507,7 @@ local function startPage(content)
     else
       text = "You follow " .. tostring(state.build.name) .. "."
       if state.plan.readable and state.plan.next then text = text .. " Next: " .. ns.Engine.nextTalent(state.plan) .. "." end
-      text = text .. " Open your talent window: the next talent is lit there."
+      if state.plan.readable then text = text .. " Open your talent window: the next talent is lit there." end
     end
     page.buildLine:SetText(text)
     answer(build, state ~= nil)
@@ -611,6 +611,7 @@ local function grip(f)
     applySize(f)
     hang(f)
   end)
+  S.on(b, "OnHide", function() b:SetScript("OnUpdate", nil) end)   -- Esc during a drag: the button comes up over nothing
   return b
 end
 
@@ -780,6 +781,11 @@ end
 -- Shows a page by its id in Window.PAGES.
 function Window.show(id)
   local f = Window.frame or create()
+  -- The screen can be smaller than the last time (UI scale, full screen to a window): the corner that makes the window
+  -- smaller was then below the screen.
+  local scale = S.scale(f)
+  applySize(f)
+  if S.scale(f) ~= scale then hang(f) end
   local info
   for _, p in ipairs(Window.PAGES) do if p.id == id then info = p end end
   info = info or Window.PAGES[1]

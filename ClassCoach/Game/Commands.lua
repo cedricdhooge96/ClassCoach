@@ -107,6 +107,7 @@ local function checkLines()
   add("mana probes: %s", table.concat(costs, " "))
   local _, mode = API.targetKey()
   add("enemies told apart by: %s; pet family %s; saved demon %s", tostring(mode), tostring(API.petFamily()), tostring(ClassCoachCharDB.demon))
+  add("flight point you do not have here: %s", tostring(API.newFlightPoint()))
   local kill = ClassCoachCharDB.kill
   add("average kill time: %s (%s fights)", kill and ("%.1fs"):format(kill.avg) or "-", kill and kill.n or 0)
   local durations = {}

@@ -6,6 +6,7 @@
 --   with `done`    it stays on the list from that level until it is done, ten levels at most;
 --                  nil from it means that the game won't say, and then it goes as one without
 --   without        it shows for that level and the next (the addon can't tell)
+--   with `cost`    (gold) it is only a thing to do once you have that much
 local _, ns = ...
 
 local OWN_MOUNT = { PALADIN = true, WARLOCK = true }   -- they get mount and riding from a class quest
@@ -59,7 +60,10 @@ ns.JourneyData = {
         return j.talentPoints == 0 or (type(j.talentsSpent) == "number" and j.talentsSpent > 0)
       end },
     { level = 10, text = "Set your Hearthstone", icon = ICON .. "INV_Misc_Rune_01",
-      hint = "Talk to the innkeeper of the place where you do your quests, and again when you move on. It saves a lot of walking." },
+      hint = function(s)
+        local home = s.journey and s.journey.home
+        return (home and ("It brings you to %s now. "):format(home) or "") .. "Talk to the innkeeper where you do your quests, and again when you move on. It saves a lot of walking."
+      end },
     -- How much a new kind misses is disputed (one tester: 20 of 28 swings; the client's own window counts far less), so no number.
     { level = 11, text = "A Weapon Master teaches more kinds of weapon", icon = ICON .. "INV_Sword_04",
       -- which city teaches what: Warcraft Tavern and Le Prestore agree on these
@@ -80,10 +84,10 @@ ns.JourneyData = {
           or "a farm in Westfall (37, 50)") .. ". A long trip: never abandon a quest of it. 3% more XP for 2 hours."
       end,
       done = function(s) return s.journey and s.journey.hasItem and s.journey.hasItem("Cozy Sleeping Bag") end },
-    { level = 40, text = "Your first mount", icon = ICON .. "Ability_Mount_RidingHorse", skip = OWN_MOUNT,
+    { level = 40, text = "Your first mount", icon = ICON .. "Ability_Mount_RidingHorse", skip = OWN_MOUNT, cost = 90,   -- the lowest price
       hint = "Save 100 gold (90 when Honored with your side): most have it at 42 to 45. Your riding trainer's quest then gives the mount.",
       done = function(s) return s.journey and s.journey.riding end },
-    { level = 40, text = "Dual Specialization", icon = ICON .. "Ability_Marksmanship",
+    { level = 40, text = "Dual Specialization", icon = ICON .. "Ability_Marksmanship", cost = 50,
       hint = function(s)
         return "Your class trainer sells a second set of talents for about 50 gold: one for alone, one for dungeons."
           .. (s.journey and s.journey.riding == false and " Get your mount first." or "")

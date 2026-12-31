@@ -305,7 +305,7 @@ says("tip: stances", goal(ns, { ["Mortal Strike"] = 3, ["Rend"] = 1, ["Overpower
 local obeyed = { ["Charge"] = 1, ["Mortal Strike"] = 3, ["Rend"] = 1, ["Overpower"] = 2, ["Spearing Strike"] = 1, ["Pummel"] = 2, ["Berserker Stance"] = 2, ["Battle Stance"] = 2 }
 check("...not for a Pummel the ring asked for, nor one Spearing Strike in 20 seconds", goal(ns, obeyed) == "", goal(ns, obeyed))
 obeyed["Rend"] = 2
-says("tip: Rend too soon", goal(ns, obeyed, { duration = 14 }), "Let Rend run out")
+says("tip: Rend too soon", goal(ns, obeyed, { duration = 8 }), "Let Rend run out")   -- its first rank lasts 9 seconds
 check("...not when it had run out", goal(ns, obeyed, { duration = 24 }) == "", goal(ns, obeyed, { duration = 24 }))
 check("...nor when the first one missed", goal(ns, obeyed, { duration = 14, missedBy = { ["Rend"] = 1 } }) == "")
 

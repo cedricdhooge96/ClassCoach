@@ -279,7 +279,7 @@ local function doneText()
   return table.concat(parts, ", ")
 end
 local afterOne, nowAfterOne, nextAfterOne = doneText(), f.name.text, nextText(f)
-for _ = 1, 5 do cast(5019); M.advance(1.5); f = tick(ns) end
+for _ = 1, 3 do cast(5019); M.advance(1.5); f = tick(ns) end   -- not longer: Corruption lasts 12 seconds at its first rank, and is due again after that
 check("a wand that is still firing is not on the done side at all", doneText() == "Corruption" and afterOne == "Corruption", doneText())
 check("...the recent casts hold its shots as one", #ns.C.tracker:recent("g:Creature-77", 10, M.now) == 2)
 check("...and the coach's steps stay put while the wand fires", f.name.text == nowAfterOne and nextText(f) == nextAfterOne, f.name.text .. " | " .. nextText(f))
@@ -356,4 +356,28 @@ drag(110, 690)
 check("never too small to read", win:GetScale() == 0.8 and win:GetHeight() == 440, win:GetScale())
 g.scripts.OnMouseUp(g, "RightButton")
 check("a right-click: the first size", win:GetScale() == 1 and win:GetHeight() == 440 and ClassCoachDB.window == nil)
+g.scripts.OnMouseDown(g, "LeftButton")
+local pulled = g.scripts.OnUpdate ~= nil
+g.scripts.OnHide(g)
+check("Esc during a drag ends it", pulled and g.scripts.OnUpdate == nil)
+UIParent.width, UIParent.height = 2560, 1440
+drag(100 + 660 * 1.5, 700 - 1200)
+local large, kept = win:GetScale() * win:GetHeight(), ClassCoachDB.window
+W.close(); UIParent.width, UIParent.height = 1365, 768; W.show("learn")
+check("a smaller screen at the next opening: the window fits on it", large > 1100 and win:GetScale() * win:GetHeight() <= 768 and win:GetScale() * 660 <= 1365, win:GetScale() * win:GetHeight())
+W.close(); UIParent.width, UIParent.height = 2560, 1440; W.show("learn")
+check("...and the size you chose comes back with the screen", ClassCoachDB.window == kept and math.abs(win:GetScale() * win:GetHeight() - large) < 1, win:GetScale() * win:GetHeight())
+UIParent.width, UIParent.height, ClassCoachDB.window = nil, 768, nil
 W.close()
+
+-- One place for the ring and the list: the client's own copy of it is not wanted
+for name, part in pairs({ ring = ns.Panel, list = ns.Journey }) do
+  local told
+  rawset(part.frame, "SetDontSavePosition", function(_, on) told = on end)
+  part.place()
+  check("the client does not keep the place of the " .. name, told == true)
+  rawset(part.frame, "SetDontSavePosition", function() error("not here") end)
+  part.frame:ClearAllPoints(); part.place()
+  check("...and when it refuses, the " .. name .. " still gets its place", part.frame:GetPoint() ~= nil)
+  rawset(part.frame, "SetDontSavePosition", nil)
+end

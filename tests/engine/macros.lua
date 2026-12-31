@@ -99,7 +99,7 @@ local afterThat = false
 for _, l in ipairs(ns.C.lastJourney.lines) do afterThat = afterThat or l.text == AGONY and l.hint:find("After that: Shadow Bolt.", 1, true) ~= nil end
 check("two old ranks: one line at a time, which names the other", list:find(AGONY, 1, true) ~= nil and not list:find(OLD, 1, true) and afterThat, list)
 ClassCoachCharDB.putAway["rank Bane of Agony"] = true; ns.C.journey = nil; wait(1)
-check("...put away, the other takes its place", T.journey(ns):find(OLD, 1, true) ~= nil and not T.journey(ns):find("Agony", 1, true) and #ns.C.lastJourney.away == 1, T.journey(ns))
+check("...put away, the other takes its place", T.journey(ns):find(OLD, 1, true) ~= nil and not T.journey(ns):find(AGONY, 1, true) and #ns.C.lastJourney.away == 1, T.journey(ns))
 BOOK[1014] = nil
 check("the newest rank: nothing to say", not ranks({ [1] = T3 }):find("old rank", 1, true))
 check("the newest is also on a button: the low one is there on purpose", not ranks({ [1] = T1, [2] = T3 }):find("old rank", 1, true))

@@ -141,6 +141,7 @@ end
 -- Only words: on Forever an addon that switches a bar on makes the main bar vanish in every fight
 -- until /reload (WoWUIBugs 888).
 function C.barsMissing(groups)
+  if API.gamepad() then return nil end   -- the game hides these bars for a controller: turning them on changes nothing
   local names = { off = {}, hidden = {} }
   for _, group in ipairs(groups or { "react", "prep" }) do
     local trouble = API.barTrouble(PLACES[group].bar)
@@ -235,7 +236,7 @@ end
 local AUTO_FILLS_PER_MINUTE = 6
 local autoFills, autoFillsSince = 0, 0
 local function mayFill()
-  if C.barPaused then return false end
+  if C.barPaused or API.gamepad() then return false end
   local now = GetTime()
   if now - autoFillsSince > 60 then autoFills, autoFillsSince = 0, now end
   if autoFills < AUTO_FILLS_PER_MINUTE then return true end
@@ -535,6 +536,7 @@ function C.barLines(state)
   lines[#lines + 1] = ("in combat %s; main bar page %s; special bar: %s"):format(tostring(state.combat), tostring(state.page),
     #state.flags > 0 and table.concat(state.flags, ", ") or "none")
   if API.barAddon() then lines[#lines + 1] = "drawn by " .. API.barAddon() .. ", which hides the game's own" end
+  if API.gamepad() then lines[#lines + 1] = "the game's gamepad interface is on: it hides these bars" end
   local blocked = C.blocked or {}
   lines[#lines + 1] = "the game blocked: " .. (#blocked > 0 and table.concat(blocked, "; ") or "nothing this session")
   return lines
@@ -543,7 +545,7 @@ end
 function C.watchBars(now)
   if now < (C.nextBarLook or 0) then return end
   C.nextBarLook = now + 1
-  if API.barAddon() then return end   -- it hides the game's bars on purpose, a moment after the login
+  if API.barAddon() or API.gamepad() then return end   -- hidden on purpose: by the addon a moment after the login, by the game for a controller
   if API.plain(API.try(UIParent.IsShown, UIParent)) == false then return end   -- you hid the whole interface yourself (Alt+Z)
   local state = API.barState()
   local main = state.bars[1]

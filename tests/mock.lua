@@ -338,14 +338,20 @@ function GetInventoryItemBroken(_, slot) return P.broken ~= nil and P.broken[slo
 function GetInventoryItemDurability(slot) if slot == 16 and P.durability then return P.durability, 100 end end
 -- P.bag = { { id, count, class, sub, use } }: bag 0 holds everything
 C_Container = {
-  GetContainerNumFreeSlots = function(bag) if bag == 0 then return P.freeSlots or 10 end return 0 end,
+  -- P.bagFree = { [1] = { free, family } }: bags of a kind; family 0 takes everything
+  GetContainerNumFreeSlots = function(bag)
+    if bag == 0 then return P.freeSlots or 10, 0 end
+    local own = P.bagFree and P.bagFree[bag]
+    if own then return own[1], own[2] end
+    return 0, 0
+  end,
   GetContainerNumSlots = function(bag) if bag == 0 then return #(P.bag or {}) end return P.bagSizes and P.bagSizes[bag] or 6 end,
   GetContainerItemInfo = function(bag, slot)
     local it = bag == 0 and P.bag and P.bag[slot]
     if it then return { itemID = it.id, stackCount = it.count, hyperlink = "item:" .. it.id } end
   end,
 }
-function UnitCreatureFamily(u) if u == "pet" then return P.pet and P.pet.family end end   -- yours, so never hidden
+function UnitCreatureFamily(u) if u == "pet" and P.pet then return P.pet.family, P.pet.familyId end end   -- yours, so never hidden
 function UnitIsUnit(a, b) return unitOf(a) ~= nil and rawequal(unitOf(a), unitOf(b)) end
 
 -- Macros
@@ -481,7 +487,10 @@ C_Spell = {
     return { isActive = own, isOnGCD = M.gcdFlag }
   end,
 }
-M.names = { [430] = "Drink", [433] = "Food", [439] = "Healing Potion", [437] = "Restore Mana" }
+M.names = { [430] = "Drink", [433] = "Food", [439] = "Healing Potion", [437] = "Restore Mana",
+  [19705] = "Well Fed", [1243969] = "Well Fed XP Boost", [429959] = "Well-Rested", [1229741] = "Camp Benefits", [20217] = "Blessing of Kings", [1126] = "Mark of the Wild",
+  [19740] = "Blessing of Might", [8076] = "Strength of Earth", [1459] = "Arcane Intellect", [24907] = "Moonkin Aura", [19742] = "Blessing of Wisdom",
+  [1243] = "Power Word: Fortitude", [14752] = "Divine Spirit" }
 -- The frame of a nameplate carries its unit as `unitToken` (Blizzard_NamePlateBase.lua).
 C_NamePlate = { GetNamePlates = function()
   local list = {}
@@ -725,9 +734,17 @@ function GetProfessions()
 end
 function GetProfessionInfo(i)
   local p = (P.professions or {})[i]
-  if p then return p.name, "Interface\\Icons\\Trade_" .. p.name, p.skill, p.max, 0, 0, 100 + i end
+  if p then return p.name, "Interface\\Icons\\Trade_" .. p.name, p.skill, p.max, 0, 0, p.line or 100 + i end
 end
 function UnitFactionGroup() return P.faction or "Alliance" end
+function GetLocale() return P.locale or "enUS" end
+function GetMoney() return P.money end   -- in copper; nil: unknown
+function GetBindLocation() return P.home or "" end
+C_InputInterfaceStyle = { GetCurrentStyle = function() return P.gamepad and 1 or 0 end }
+C_MerchantFrame = { IsSellAllJunkEnabled = function() return P.junkButton == true end, GetNumJunkItems = function() return P.junk or 0 end }
+-- P.map = its number, P.taxi = { { name, faction, isUndiscovered } }; without P.taxi the map shows no flight points
+C_Map = { GetBestMapForUnit = function() return P.map end }
+C_TaxiMap = { ShouldMapShowTaxiNodes = function() return P.taxi ~= nil end, GetTaxiNodesForMap = function() return P.taxi or {} end }
 function UnitRace() return P.race, P.race end
 function CanMerchantRepair() return P.vendorRepairs == true end
 function GetBindingKey(b)

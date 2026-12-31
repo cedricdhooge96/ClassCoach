@@ -7,7 +7,7 @@ M.player({ class = "DUELIST", className = "Duelist", level = 20 })
 local ns = T.frozen()
 local Profiles = ns.Profiles
 ns.SpellData.DUELIST = {
-  ["Cut"]    = { ids = { 9001 }, level = 4, cooldown = 8 },
+  ["Cut"]    = { ids = { 9001, 9011 }, level = 4, cooldown = 8, rankLevels = { 12 } },
   ["Shout"]  = { ids = { 9002 }, level = 4 },
   ["Hide"]   = { ids = { 9003 }, level = 4, taughtBy = "quest" },
   ["Leap"]   = { ids = { 9004 }, level = 4, talent = true },
@@ -30,6 +30,8 @@ local p, problems = register()
 check("a profile without mistakes", p ~= nil and problems == "", problems)
 local cut = p.spells.Cut
 check("ids, level and cooldown come from Data/Spells.lua", cut.ids[1] == 9001 and cut.learn == 4 and cut.cdTime == 8 and cut.cd == true, tostring(cut.learn) .. " " .. tostring(cut.cdTime))
+local typed = register({ spells = { ["Cut"] = { ids = { 9001, 9002, 9003 } } } })
+check("the levels of the ranks come with the ids of the table, never with ids the profile types", cut.rankLevels[1] == 12 and typed.spells.Cut.rankLevels == nil)
 check("a quest or a talent is not the trainer's, and he refuses another race: no level to be nagged at", p.spells.Hide.learn == nil
   and p.spells.Hide.taughtBy == "quest" and p.spells.Leap.learn == nil and p.spells["Far Step"].learn == nil)
 check("the trainer's list: your own spells first, no quest, talent or race", p.trainer[4] == "Cut, Shout", p.trainer[4])

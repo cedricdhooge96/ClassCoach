@@ -298,4 +298,23 @@ check("ElvUI, but the game draws the bars: a bar that is off is called so", ns.C
 M.P.addons = nil
 for _, name in ipairs({ "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight" }) do M.gameFrames[name].shown = true end
 
+-- The game's interface for a controller hides these bars, without a /reload
+login("MAGE", 30, MAGE, { bindings = { ACTIONBUTTON1 = "1" } })
+coach("bar")
+local function keyed() local n = 0; for _, key in pairs(ns.C.keys) do if key then n = n + 1 end end return n end
+wait(2)
+local spells = 0
+for _ in pairs(ns.C.slots) do spells = spells + 1 end
+local withKeys = keyed()
+M.P.gamepad = true; M.gameFrames.MainActionBar.shown = false; M.P.bars = { false, false }
+M.fire("INPUT_DEVICE_INTERFACE_TRANSITION", 1, 0); wait(); wait(2)
+local slotsNow = 0
+for _ in pairs(ns.C.slots) do slotsNow = slotsNow + 1 end
+check("a controller: no alarm about the bars", ns.C.barsSeen == true and ns.C.barsGone == nil and (ns.C.barsLost or 0) == 0, ns.C.barsLost)
+check("...no key of a hidden bar, and the buttons are still known", withKeys > 0 and keyed() == 0 and spells > 0 and slotsNow == spells, withKeys .. " " .. keyed())
+check("...and nobody is asked to turn a bar on", ns.C.barsMissing() == nil)
+M.P.gamepad = nil; M.gameFrames.MainActionBar.shown = true; M.P.bars = nil
+M.fire("INPUT_DEVICE_INTERFACE_TRANSITION", 0, 1); wait()
+check("back to the keyboard: the keys are there again", keyed() == withKeys, keyed())
+
 check("no errors", T.errors() == 0 and ns.C.lastError == nil, (ClassCoachDB.log and table.concat(ClassCoachDB.log, " || ") or "") .. tostring(ns.C.lastError))
