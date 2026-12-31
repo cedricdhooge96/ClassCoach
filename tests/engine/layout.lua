@@ -170,6 +170,35 @@ for _, level in ipairs({ 24, 60 }) do
 end
 ns.C.level, M.P.legacy = 24, nil
 
+-- The two cards beside the game's own windows, in the place of a player who dragged them (the game's frames have no place here)
+W.close()
+ClassCoachDB.talentCardPos, ClassCoachDB.legacyCardPos = { 900, 700 }, { 900, 700 }
+local function cardFits(what, card)
+  fits(what)
+  local _, floor = M.rect(card)
+  for _, piece in ipairs({ card.line, card.rows[1], card.rows[2], card.rows[3], card.rows[4], card.rows[5] }) do
+    if piece:IsVisible() and select(2, M.rect(piece)) < floor + 4 then check(what .. ": all of it is on the card", false, select(2, M.rect(piece)) .. " / " .. floor) end
+  end
+  local _, headFloor = M.rect(card.head)
+  check(what .. ": the words stay on the painting", select(2, M.rect(card.kicker)) >= headFloor + 4)
+end
+M.legacyWindow(true, 1187)
+for _, goal in ipairs(ns.LegacyData.goals) do
+  for _, have in ipairs({ { earned = 1 }, { earned = 7, ranks = { [110298] = 1, [110301] = 5 }, clicked = { [110296] = 1 } }, { earned = 16, ranks = { [110319] = 5, [110301] = 5 } }, { earned = 16, ranks = { [110296] = 1, [110319] = 1 } } }) do
+    have.ranks = have.ranks or {}
+    M.P.legacy, ClassCoachCharDB.legacyGoal = have, goal.id
+    M.advance(1.1); tick(ns)
+    cardFits("the Legacy card, " .. goal.name, ns.LegacyWindow.holder.card)
+  end
+end
+M.legacyWindow(false, 1187); M.P.legacy, ClassCoachCharDB.legacyGoal = nil, "auto"
+M.P.tree = { { name = "Two-Handed Weapon Specialization", max = 5, rank = 0 }, { name = "Conviction", max = 5, rank = 0 } }
+ClassCoachDB.learnNow, M.P.talentPoints = true, 2
+M.talentWindow(true); M.fire("PLAYER_TALENT_UPDATE"); M.advance(3); tick(ns)
+cardFits("the build card", ns.Talents.holder.card)
+M.talentWindow(); M.P.tree, ClassCoachDB.learnNow = nil, false; M.advance(1); tick(ns)
+W.show("start")
+
 local _, windowBottom = M.rect(W.frame)
 local _, _, _, ringTop = M.rect(ns.Panel.frame)
 check("the window does not cover the ring", windowBottom > ringTop, windowBottom .. " / " .. ringTop)

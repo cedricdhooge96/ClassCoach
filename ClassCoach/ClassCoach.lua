@@ -497,6 +497,12 @@ function C.legacyNow(now)
   return l
 end
 
+-- What to do with them. In a fight the professions of the last journey list still hold.
+function C.legacyPlan(now)
+  local who = { level = C.level or 1, class = C.class, professions = C.journey and C.journey.professions or API.professions() }
+  return Engine.legacy(ns.LegacyData, who, C.legacyNow(now), ClassCoachCharDB.legacyGoal)
+end
+
 -- Your bags, read again while the game cannot name everything in them: after a cold start of the
 -- client that comes later, and the first reading stayed ("No healing potion" with five in the bag).
 -- Not for ever: an item can stay without a name.
@@ -854,6 +860,14 @@ local function tick()
     end
     ns.Talents.update(C.talentState, ClassCoachDB, C.level)
     if ns.Trace.recording() then ns.Trace.change("talents", "%s", ns.Talents.describe()) end
+  end)
+  -- The game's Legacy window, the same way. While it is open the points are read again each second: no event is
+  -- known for sure to come when you click a perk and have not applied it.
+  safely("legacy marks", function()
+    if ClassCoachDB.talentMarks == false or not ns.LegacyWindow.open() then ns.LegacyWindow.hide() return end
+    if now - (C.legacyAt or 0) >= 1 then C.legacyStale = true end
+    ns.LegacyWindow.update(C.legacyPlan(now), ClassCoachDB)
+    if ns.Trace.recording() then ns.Trace.change("legacy", "%s", ns.LegacyWindow.describe()) end
   end)
 end
 

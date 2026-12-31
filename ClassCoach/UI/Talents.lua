@@ -1,391 +1,51 @@
 -- Guides you through your build inside the game's own talent window.
 --
 -- Forever's talent window is PlayerSpellsFrame.TalentsFrame; each talent is a
--- button that knows which talent it shows. ClassCoach reads that and lays its
--- own frames over the buttons:
---   the glow (your chosen look) and "Next" on the talent to take now,
---   a small round 2, 3, 4, 5 on the talents after it,
+-- button that knows which talent it shows. The marks on them and the card beside
+-- the window come from UI/Guide.lua. This file says what they show, and adds:
 --   a dark veil over talents that are not part of your build,
---   a card beside the window: the build, your progress, the next five points
---   with the level each one comes at, and (when you turn it on) "Learn now".
+--   on the card, the level each of the next five points comes at, and (when you turn it on) "Learn now".
 -- A level-up toast names the talent to take when you get a point.
 --
--- Nothing here changes the game's window. The marks are ClassCoach's own
--- frames, they are not children of the game's buttons and they let every click
--- through. A talent is only ever learned when you click "Learn now".
+-- A talent is only ever learned when you click "Learn now".
 local _, ns = ...
-
-local Talents = {}
-ns.Talents = Talents
 
 local S, C = ns.Style, ns.Style.COLORS
 
-local MARKS = 5          -- the next talent and four after it
-local LAYER, LAYER_LEVEL = "DIALOG", 20   -- where the marks are drawn (see create)
 local VEILS = 80         -- talents dimmed at most
-local ROWS = 5           -- points listed on the card
-local CARD_W, ROW_H = 240, 34   -- wide enough for "Improved Shadow Word: Pain", and still beside the window on a wide screen
 
-local function window()
-  local spells = _G.PlayerSpellsFrame
-  local talents = type(spells) == "table" and spells.TalentsFrame
-  if type(talents) ~= "table" or type(talents.EnumerateAllTalentButtons) ~= "function" then return nil end
-  return talents
-end
-Talents.window = window
+local Talents
+Talents = ns.Guide.new({
+  name = "Talent", label = "talent window", saved = "talentCardPos",
+  window = function()
+    local spells = _G.PlayerSpellsFrame
+    local talents = type(spells) == "table" and spells.TalentsFrame
+    if type(talents) ~= "table" or type(talents.EnumerateAllTalentButtons) ~= "function" then return nil end
+    return talents
+  end,
+  made = function(holder)
+    holder.veils = {}
+    holder.card.learn = S.button(holder.card, "Learn now")
+    S.on(holder.card.learn, "OnClick", function() Talents.learn() end)
+  end,
+})
+ns.Talents = Talents
 
-local function visible(frame)
-  local ok, shown = pcall(frame.IsVisible, frame)
-  return ok and shown == true
-end
-
--- A number the game frame gives about itself (its edge, its scale), or nil.
-local function read(f, method)
-  local fn = f[method]
-  if type(fn) ~= "function" then return nil end
-  local ok, v = pcall(fn, f)
-  return ok and type(v) == "number" and v == v and v or nil
-end
-
--- A round number badge for the talents after the next one, and the "Next" tag.
-local function mark(holder)
-  local m = CreateFrame("Frame", nil, holder)
-  m:EnableMouse(false)
-  m.disc = m:CreateTexture(nil, "OVERLAY")
-  m.disc:SetTexture(S.MEDIA .. "disc")
-  m.disc:SetSize(18, 18)
-  S.tint(m.disc, C.dark, 0.92)
-  m.edge = m:CreateTexture(nil, "OVERLAY", nil, 1)
-  m.edge:SetTexture(S.MEDIA .. "ring_bold")
-  m.edge:SetAllPoints(m.disc)
-  S.tint(m.edge, C.accent)
-  m.tag = S.text(m, 10, C.accent)
-  m.tag:SetJustifyH("CENTER")
-  m:Hide()
-  return m
-end
-
--- role "next": the tag sits on a small plate above the talent. Otherwise a numbered disc at its top right.
-local function dress(m, role, text)
-  m.disc:ClearAllPoints()
-  if role == "next" then
-    m.disc:SetSize(34, 16)
-    m.disc:SetPoint("BOTTOM", m, "TOP", 0, 3)
-    m.disc:SetTexture(nil)
-    local d = S.COLORS.dark
-    m.disc:SetColorTexture(d[1], d[2], d[3], 0.92)
-    m.edge:Hide()
-  else
-    m.disc:SetSize(18, 18)
-    m.disc:SetPoint("CENTER", m, "TOPRIGHT", -2, -2)
-    m.disc:SetTexture(S.MEDIA .. "disc")
-    S.tint(m.disc, S.COLORS.dark, 0.92)
-    m.edge:Show()
-  end
-  m.tag:ClearAllPoints()
-  m.tag:SetPoint("CENTER", m.disc, "CENTER", 0, 0)
-  m.tag:SetText(text)
-  m.role, m.text = role, text
-end
-
-local function veil(holder)
+local function newVeil(holder)
   local v = holder:CreateTexture(nil, "OVERLAY")
   v:SetColorTexture(0, 0, 0, 0.55)
   v:Hide()
   return v
 end
 
-local function row(card, i)
-  local r = CreateFrame("Frame", nil, card)
-  r:SetSize(CARD_W - 28, ROW_H)
-  r:SetPoint("TOPLEFT", card.rowsTop, "BOTTOMLEFT", 0, -(i - 1) * ROW_H)
-  r:EnableMouse(false)
-  r.icon = r:CreateTexture(nil, "ARTWORK")
-  r.icon:SetSize(20, 20)
-  r.icon:SetPoint("TOPLEFT", 0, -2)
-  r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  r.name = S.text(r, 12, C.ink)
-  r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 6, 1)
-  r.name:SetWidth(CARD_W - 28 - 26)
-  r.name:SetWordWrap(false)
-  r.detail = S.text(r, 10, C.muted)
-  r.detail:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
-  r.detail:SetWidth(CARD_W - 28 - 26)
-  r.detail:SetWordWrap(false)
-  return r
-end
-
--- The card beside the talent window.
-local function makeCard(holder)
-  local card = CreateFrame("Frame", "ClassCoachTalentCard", holder)
-  card:SetSize(CARD_W, 120)
-  S.panel(card)
-  card.kicker = S.text(card, 10, C.muted)
-  card.kicker:SetPoint("TOPLEFT", 14, -12)
-  card.kicker:SetWidth(CARD_W - 28)
-  card.kicker:SetWordWrap(true)
-  card.title = S.text(card, 14, C.accent)
-  card.title:SetPoint("TOPLEFT", card.kicker, "BOTTOMLEFT", 0, -4)
-  card.title:SetWidth(CARD_W - 28)
-  card.title:SetWordWrap(true)
-  card.bar = CreateFrame("StatusBar", nil, card)
-  card.bar:SetSize(CARD_W - 28, 4)
-  card.bar:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -10)
-  card.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
-  card.bar:SetStatusBarColor(C.accent[1], C.accent[2], C.accent[3])
-  card.bar.track = card.bar:CreateTexture(nil, "BACKGROUND")
-  card.bar.track:SetAllPoints()
-  card.bar.track:SetColorTexture(0.165, 0.114, 0.063, 1)
-  card.progress = S.text(card, 10, C.muted)
-  card.progress:SetPoint("TOPLEFT", card.bar, "BOTTOMLEFT", 0, -5)
-  card.rowsTop = CreateFrame("Frame", nil, card)
-  card.rowsTop:SetSize(1, 1)
-  card.rowsTop:SetPoint("TOPLEFT", card.progress, "BOTTOMLEFT", 0, -8)
-  card.rows = {}
-  for i = 1, ROWS do card.rows[i] = row(card, i) end
-  card.line = S.text(card, 11, C.warn)   -- "Next: ..." when nothing is listed, or a warning
-  card.line:SetWidth(CARD_W - 28)
-  card.line:SetWordWrap(true)
-  card.learn = S.button(card, "Learn now")
-  S.on(card.learn, "OnClick", function() Talents.learn() end)
-  -- The card is our own frame: it catches clicks on itself only, and you can
-  -- drag it anywhere. Where you put it is remembered.
-  card:EnableMouse(true)
-  card:SetMovable(true)
-  card:SetClampedToScreen(true)
-  card:RegisterForDrag("LeftButton")
-  S.on(card, "OnDragStart", function(self) self:StartMoving() end)
-  S.on(card, "OnDragStop", function(self)
-    self:StopMovingOrSizing()
-    local left, top = self:GetLeft(), self:GetTop()
-    if Talents.db and type(left) == "number" and type(top) == "number" then Talents.db.talentCardPos = { left, top } end
-  end)
-  return card
-end
-
-local function create()
-  local holder = CreateFrame("Frame", "ClassCoachTalentMarks", UIParent)
-  holder:EnableMouse(false)
-  holder:SetAllPoints(UIParent)   -- a frame with no place on screen may not draw what it holds
-  -- Above the whole talent window, not level by level inside its layer: in game,
-  -- marks a few levels above the talent buttons (in the same layer) still did not
-  -- show (0.15.4: button 1589, marks 1611, all "visible"). The game's dialogs (level
-  -- 100 and up in this layer) still come above the marks.
-  holder:SetFrameStrata(LAYER)
-  holder:SetFrameLevel(LAYER_LEVEL)
-  holder.marks, holder.veils = {}, {}
-  for i = 1, MARKS do holder.marks[i] = mark(holder) end
-  holder.glow = ns.Glow.new("ClassCoachTalentGlow")
-  holder.card = makeCard(holder)
-  holder:Hide()
-  Talents.holder = holder
-  return holder
-end
-
-function Talents.hide()
-  local holder = Talents.holder
-  if holder then ns.Glow.hide(holder.glow) end
-  if holder and Talents.shown then holder:Hide() end
-  Talents.shown = false
-end
-
--- For /coach check: what the marks found the last time the talent window was open.
-function Talents.describe()
-  if not Talents.seen then return "talent window: not opened yet this session" end
-  local holder = Talents.holder
-  local glow = holder and holder.glow
-  local function about(f)
-    if not f then return "-" end
-    local function v(m) local ok, x = pcall(f[m], f); return ok and tostring(x) or "?" end
-    return ("%s/%s lvl %s %sx%s vis %s"):format(v("IsShown"), v("GetFrameStrata"), v("GetFrameLevel"), v("GetWidth"), v("GetHeight"), v("IsVisible"))
-  end
-  local step = Talents.nextStep
-  local button = step and step.node and Talents.buttons and Talents.buttons[step.node]
-  local count = 0
-  for _ in pairs(Talents.buttons or {}) do count = count + 1 end
-  return ("talent window: %d buttons (%d talents), top level %d; next %s node %s known %s; its button %s; holder %s; mark %s; glow %s (%s); veils %s"):format(
-    Talents.seen, count, Talents.top or 0, step and tostring(step.name) or "-", step and tostring(step.node) or "-", step and tostring(step.known) or "-",
-    about(button), about(holder), about(holder and holder.marks[1]), about(glow), glow and tostring(glow.style) or "-", tostring(Talents.veiled))
-end
-
--- Is the game's talent window open right now?
-function Talents.open()
-  local t = window()
-  return t ~= nil and visible(t)
-end
-
--- Where you dragged it; else beside the window, on the side with room; else
--- inside its bottom left corner.
-local function place(card, t, db)
-  card:ClearAllPoints()
-  local pos = db.talentCardPos
-  if type(pos) == "table" and type(pos[1]) == "number" and type(pos[2]) == "number" then
-    card:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos[1], pos[2])
-    card.where = "yours"
-    return
-  end
-  local right, left = read(t, "GetRight"), read(t, "GetLeft")
-  local scale = read(t, "GetEffectiveScale") or 1
-  local screen = read(UIParent, "GetWidth") or 1365
-  local uiScale = read(UIParent, "GetEffectiveScale") or 1
-  local need = (CARD_W + 12) * uiScale
-  if right and right * scale + need <= screen * uiScale then
-    card:SetPoint("TOPLEFT", t, "TOPRIGHT", 10, -40)
-    card.where = "right"
-  elseif left and left * scale >= need then
-    card:SetPoint("TOPRIGHT", t, "TOPLEFT", -10, -40)
-    card.where = "left"
-  else
-    card:SetPoint("BOTTOMLEFT", t, "BOTTOMLEFT", 18, 44)
-    card.where = "inside"
-  end
-end
-
--- The height a text takes, measured (it may wrap).
-local function tall(fs, fallback)
-  local h = fs:GetStringHeight()
-  return type(h) == "number" and h > 0 and h or fallback
-end
-
--- Fills the card and lays it out from what its texts measure. Returns the
--- "Next: ..." line (also stored as card.text).
-local function fillCard(card, state, db, level)
-  local plan = state.plan
-  card.kicker:SetText(state.how == "auto" and "Your build, the one that fits your talents best" or "Your build")
-  card.title:SetText(tostring(state.build and state.build.name or "your build"))
-  local total = #plan.steps
-  card.bar:SetMinMaxValues(0, math.max(1, total))
-  card.bar:SetValue(plan.taken or 0)
-  card.progress:SetText(("%d of %d points"):format(plan.taken or 0, total))
-  local schedule = plan.readable and ns.Engine.talentSchedule(plan, level, ROWS, state.unspent) or {}
-  for i, r in ipairs(card.rows) do
-    local e = schedule[i]
-    if e then
-      r.icon:SetTexture(e.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-      r.icon:SetDesaturated(not e.known)
-      -- the one word that makes a name too long for the card
-      r.name:SetText(#e.name > 26 and e.name:gsub("Specialization$", "Spec.") or e.name)
-      r.detail:SetText(ns.Engine.describeTalentRow(e))
-      local c = e.due and C.accent or C.muted
-      r.detail:SetTextColor(c[1], c[2], c[3])
-      r:Show()
-    else
-      r:Hide()
-    end
-  end
-  local line
-  local nextStep = plan.next and plan.steps[plan.next]
-  Talents.nextStep = nextStep
-  if not plan.readable then
-    line = "The game did not give your talents, so nothing is marked."
-  elseif not plan.next then
-    line = "This build is complete."
-  elseif not nextStep.known then
-    line = "Next: " .. tostring(nextStep.label) .. "  (not in your talent window)"
-  else
-    line = "Next: " .. ns.Engine.nextTalent(plan)
-  end
-  local warn
-  if plan.readable and plan.extra > 0 then
-    warn = ("%d of your points are in talents this build never takes."):format(plan.extra)
-    if plan.extra == 1 then warn = "1 of your points is in a talent this build never takes." end
-  elseif plan.readable and plan.ahead > 0 then
-    warn = ("%d of your points are in talents this build takes later."):format(plan.ahead)
-    if plan.ahead == 1 then warn = "1 of your points is in a talent this build takes later." end
-  end
-  card.text = warn and (line .. "  " .. warn) or line
-  -- top to bottom, from measured heights
-  local y = 12
-  y = y + tall(card.kicker, 12) + 4 + tall(card.title, 16) + 10 + 4 + 5 + tall(card.progress, 12) + 8
-  y = y + #schedule * ROW_H
-  local below = warn or (#schedule == 0 and line) or nil
-  card.line:ClearAllPoints()
-  card.line:SetPoint("TOPLEFT", card.rowsTop, "BOTTOMLEFT", 0, -(#schedule * ROW_H) - 2)
-  card.line:SetText(below or "")
-  local c = warn and C.warn or C.muted
-  card.line:SetTextColor(c[1], c[2], c[3])
-  card.line:SetShown(below ~= nil)
-  local lineH = below and tall(card.line, 14) + 8 or 0
-  y = y + lineH
-  -- Learn now: only when you turned it on, out of combat, with a point to spend on the talent that is next
-  local first = schedule[1]
-  local points = type(state.unspent) == "number" and state.unspent or 0
-  local canLearn = db.learnNow == true and points > 0 and first and first.due and first.known and first.node and not ns.API.inCombat()
-  card.learn:ClearAllPoints()
-  card.learn:SetPoint("TOPLEFT", card.rowsTop, "BOTTOMLEFT", 0, -(#schedule * ROW_H) - 2 - lineH)
-  card.learn:SetWidth(CARD_W - 28)
-  if canLearn then card.learn.label:SetText("Learn " .. first.name) end
-  card.learn.node = canLearn and first.node or nil
-  card.learn:SetShown(canLearn and true or false)
-  if canLearn then y = y + 24 + 6 end
-  card:SetHeight(y + 12)
-  return line
-end
-
--- state = { build = { name }, plan, how, have }, see ClassCoach.lua. Returns true while marks are up.
-function Talents.update(state, db, level)
-  local t = window()
-  if not t or not visible(t) or not state or not state.plan or (db and db.talentMarks == false) then
-    Talents.hide()
-    return false
-  end
-  local holder = Talents.holder or create()
-  Talents.db = db
-  local plan = state.plan
-
-  -- which talent each of the game's buttons shows (and how high they are drawn, for /coach check)
-  local buttons, seen, top = {}, 0, read(t, "GetFrameLevel") or 0
-  for button in t:EnumerateAllTalentButtons() do
-    seen = seen + 1
-    if seen > 400 then break end
-    local ok, node = pcall(button.GetNodeID, button)
-    -- the game may keep more than one button for a talent: the one on screen wins
-    if ok and type(node) == "number" and (not buttons[node] or visible(button)) then
-      buttons[node] = button
-      top = math.max(top, read(button, "GetFrameLevel") or 0)
-    end
-  end
-  Talents.seen, Talents.top, Talents.buttons = seen, top, buttons
-  if holder:GetFrameStrata() ~= LAYER then holder:SetFrameStrata(LAYER) end
-  if holder:GetFrameLevel() ~= LAYER_LEVEL then holder:SetFrameLevel(LAYER_LEVEL) end
-
-  -- the next talent: the glow and its tag; then numbered discs on the ones after it
-  local wanted = {}
-  local nextStep = plan.next and plan.steps[plan.next]
-  Talents.nextStep = nextStep
-  if nextStep and nextStep.known and nextStep.node then
-    wanted[1] = { node = nextStep.node, role = "next", text = "Next" }
-  end
-  for _, up in ipairs(ns.Engine.upcomingTalents(plan, MARKS - 1)) do
-    wanted[#wanted + 1] = { node = up.node, role = "later", text = tostring(up.order) }
-  end
-  local used, glowOn = 0, nil
-  for _, w in ipairs(wanted) do
-    local button = buttons[w.node]
-    if button and used < MARKS and visible(button) then
-      used = used + 1
-      local m = holder.marks[used]
-      m:ClearAllPoints()
-      m:SetAllPoints(button)
-      dress(m, w.role, w.text)
-      m.node = w.node
-      m:Show()
-      if w.role == "next" then glowOn = button end
-    end
-  end
-  for i = used + 1, MARKS do holder.marks[i].node = nil; holder.marks[i]:Hide() end
-  -- the glow means "spend a point here now": with no point to spend, only the Next tag shows
-  local canSpend = state.unspent == nil or state.unspent > 0
-  ns.Glow.show(holder.glow, canSpend and glowOn or nil, ns.Glow.look(db), db.glowColor, LAYER_LEVEL - 10, LAYER)
-
-  -- a veil over every talent that is not part of the build
-  local outside = plan.readable and ns.Engine.outsideBuild(plan, state.have) or {}
+-- A veil over every talent that is not part of the build.
+local function veil(holder, outside)
   local veiled = 0
   for node in pairs(outside) do
-    local button = buttons[node]
-    if button and veiled < VEILS and visible(button) then
+    local button = Talents.buttons[node]
+    if button and veiled < VEILS and ns.Guide.visible(button) then
       veiled = veiled + 1
-      local v = holder.veils[veiled] or veil(holder)
+      local v = holder.veils[veiled] or newVeil(holder)
       holder.veils[veiled] = v
       v:ClearAllPoints()
       v:SetPoint("TOPLEFT", button, "TOPLEFT", 3, -3)
@@ -395,12 +55,69 @@ function Talents.update(state, db, level)
   end
   for i = veiled + 1, #holder.veils do holder.veils[i]:Hide() end
   Talents.veiled = veiled
+end
 
-  -- the card
-  place(holder.card, t, db)
-  fillCard(holder.card, state, db, level or 1)
-  if not Talents.shown then holder:Show() end
-  Talents.shown = true
+local function warning(plan)
+  if not plan.readable then return nil end
+  if plan.extra == 1 then return "1 of your points is in a talent this build never takes." end
+  if plan.extra > 0 then return ("%d of your points are in talents this build never takes."):format(plan.extra) end
+  if plan.ahead == 1 then return "1 of your points is in a talent this build takes later." end
+  if plan.ahead > 0 then return ("%d of your points are in talents this build takes later."):format(plan.ahead) end
+end
+
+local function nextLine(plan)
+  local step = Talents.nextStep
+  if not plan.readable then return "The game did not give your talents, so nothing is marked." end
+  if not step then return "This build is complete." end
+  if not step.known then return "Next: " .. tostring(step.label) .. "  (not in your talent window)" end
+  return "Next: " .. ns.Engine.nextTalent(plan)
+end
+
+-- What the card says. Its `text` is all of it in one line.
+local function cardSays(card, state, db, level)
+  local plan, rows = state.plan, {}
+  local schedule = plan.readable and ns.Engine.talentSchedule(plan, level, ns.Guide.ROWS, state.unspent) or {}
+  for i, e in ipairs(schedule) do
+    -- the one word that makes a name too long for the card
+    rows[i] = { icon = e.icon, name = #e.name > 26 and e.name:gsub("Specialization$", "Spec.") or e.name, detail = ns.Engine.describeTalentRow(e),
+      due = e.due, unknown = not e.known }
+  end
+  local line, warn = nextLine(plan), warning(plan)
+  card.text = warn and (line .. "  " .. warn) or line
+  -- Learn now: only when you turned it on, out of combat, with a point to spend on the talent that is next
+  local first = schedule[1]
+  local points = type(state.unspent) == "number" and state.unspent or 0
+  local canLearn = db.learnNow == true and points > 0 and first and first.due and first.known and first.node and not ns.API.inCombat()
+  if canLearn then card.learn.label:SetText("Learn " .. first.name) end
+  card.learn.node = canLearn and first.node or nil
+  card.learn:SetShown(canLearn and true or false)
+  return { title = tostring(state.build and state.build.name or "your build"),
+    about = state.how == "auto" and "The build that fits your talents best" or "Your build",
+    taken = plan.taken or 0, total = #plan.steps, progress = ("%d of %d points"):format(plan.taken or 0, #plan.steps),
+    rows = rows, line = warn or #rows == 0 and line or nil, warn = warn ~= nil, foot = canLearn and card.learn or nil }
+end
+
+-- state = { build = { name }, plan, how, have }, see ClassCoach.lua. Returns true while marks are up.
+function Talents.update(state, db, level)
+  if not Talents.open() or not state or not state.plan or (db and db.talentMarks == false) then
+    Talents.hide()
+    return false
+  end
+  local plan = state.plan
+  local holder = Talents.start(db)
+  local nextStep = plan.next and plan.steps[plan.next]
+  Talents.nextStep = nextStep
+  local wanted = {}
+  if nextStep and nextStep.known and nextStep.node then
+    wanted[1] = { node = nextStep.node, role = "next", text = "Next" }
+  end
+  for _, up in ipairs(ns.Engine.upcomingTalents(plan, ns.Guide.ROWS - 1)) do
+    wanted[#wanted + 1] = { node = up.node, role = "later", text = tostring(up.order) }
+  end
+  -- the glow means "spend a point here now": with no point to spend, only the Next tag shows
+  Talents.mark(wanted, state.unspent == nil or state.unspent > 0)
+  veil(holder, plan.readable and ns.Engine.outsideBuild(plan, state.have) or {})
+  Talents.show(cardSays(holder.card, state, db, level or 1))
   return true
 end
 
