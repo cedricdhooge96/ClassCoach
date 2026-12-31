@@ -36,7 +36,7 @@ end
 local C_Spell, C_SpellBook, C_Item, C_Container = group("C_Spell"), group("C_SpellBook"), group("C_Item"), group("C_Container")
 local C_ActionBar, C_UnitAuras, C_Secrets = group("C_ActionBar"), group("C_UnitAuras"), group("C_Secrets")
 local C_ClassTalents, C_Traits, C_CVar = group("C_ClassTalents"), group("C_Traits"), group("C_CVar")
-local C_PetInfo, C_SpellActivationOverlay = group("C_PetInfo"), group("C_SpellActivationOverlay")
+local C_PetInfo, C_SpellActivationOverlay, C_GameRules = group("C_PetInfo"), group("C_SpellActivationOverlay"), group("C_GameRules")
 local C_MajorFactions, C_AddOns, C_DeathInfo = group("C_MajorFactions"), group("C_AddOns"), group("C_DeathInfo")
 local C_SpecializationInfo = group("C_SpecializationInfo")
 
@@ -631,6 +631,12 @@ end
 function API.castTime(id)
   local ms = field(try(C_Spell.GetSpellInfo, id), "castTime")
   return type(ms) == "number" and ms > 0 and ms <= 20000 and ms / 1000 or nil
+end
+
+-- Has a spell lost its cast time for now (Nightfall)? nil when the game won't say.
+function API.instant(id)
+  local ms = field(try(C_Spell.GetSpellInfo, id), "castTime")
+  if type(ms) == "number" then return ms <= 0 end
 end
 
 -- From how many yards to how many a spell works, for one that does not work close by (a bow); else nil.

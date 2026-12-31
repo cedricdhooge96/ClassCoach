@@ -91,3 +91,19 @@ for _, p in ipairs(ns.Profiles.list) do
     if m.level == 40 and type(m.text) == "string" and m.text:find("second ", 1, true) then check(p.class .. ": the second set of talents has one line, the shared one", false, m.text) end
   end
 end
+
+-- Each side reads its own cities, in every milestone of every class
+local OTHERS = { Horde = { "Stormwind", "Ironforge", "Darnassus" }, Alliance = { "Orgrimmar", "Thunder Bluff", "Undercity" } }
+for side, cities in pairs(OTHERS) do
+  local wrong = {}
+  local function look(owner, list)
+    for _, m in ipairs(list or {}) do
+      local s = ns.Engine.newState({ level = m.level, faction = side, spells = {}, keys = {}, buffs = {}, check = {}, journey = {} })
+      local words = ns.Engine.text(m.hint, s) or ""
+      for _, city in ipairs(cities) do if words:find(city, 1, true) then wrong[#wrong + 1] = owner .. " " .. m.level .. ": " .. city end end
+    end
+  end
+  for _, p in ipairs(ns.Profiles.list) do look(p.class .. "/" .. tostring(p.spec), p.milestones) end
+  look("everybody", ns.JourneyData.milestones)
+  check(side .. " reads no city of the other side", #wrong == 0, table.concat(wrong, "; "))
+end

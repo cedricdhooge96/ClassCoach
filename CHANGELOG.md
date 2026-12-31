@@ -1,5 +1,45 @@
 # ClassCoach: what is new
 
+## 1.9.0
+
+**This update adds files: restart the game, a `/reload` is not enough.**
+
+**"How you fight" now teaches only what the coach really asks you to press**
+
+- The page showed every spell in the coach's list, also those it never gets to. A Frost Mage read Fireball beside Frostbolt, and other classes had lines like that too. Now the page asks the coach itself, in thousands of moments made for your level, talents and weapon, and shows only what comes up.
+- This is checked for all nine classes and every specialization: each spell on the page also has a place on your bars.
+
+**"Mana 53%" with a full bar**
+
+- The game hides your mana number, so the coach counts along. It could stay too low, and then asked you to drink for nothing. It now notices when your mana stops coming back, which means that your bar is full. A counted number now says "about".
+
+**Legacy points in the game's own window**
+
+- Open your Legacy window (Y): the next perk is lit, the ones after it have numbers, and a card beside the window shows the order. As in the talent window. You spend the points yourself.
+- Both cards now have the painted head of your class.
+- The build card could stay on your screen after you closed the talent window. It now goes with it.
+
+**Easier to read**
+
+- Long blocks of text are now short points, each with its name on top: your job in a dungeon group, Legacy points, "What to use", and the longer tips.
+- Your Legacy points stand on top as three numbers: earned, spent, free.
+- Where the advice comes from is one line. Point at it for the pages and their dates.
+
+**The window grows.** Drag its bottom right corner: to the side for bigger letters, down to see more. Right-click the corner for the first size.
+
+**The journey list**
+
+- What you put away stands in its own group at the end, with the word *Back*. Click a line to bring it back.
+- Alliance and Horde each read only their own cities, trainers and dungeons.
+- Your first dungeon group is no longer announced when you have been in one.
+
+**Also**
+
+- Affliction Warlocks: the coach has a second way to notice a free Shadow Bolt (Nightfall).
+- "It attacks you" waits five seconds before it sounds again.
+- Hardcore: no more advice about PvP, which is closed there.
+- Smaller mistakes repaired for Druids, Hunters, Paladins and Warriors.
+
 ## 1.8.0
 
 **For your first levels**

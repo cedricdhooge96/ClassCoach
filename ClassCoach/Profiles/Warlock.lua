@@ -479,7 +479,7 @@ local MILESTONES = {
     hint = function(s) return questGivers(s) .. " has it. Both do the same: pick one." end,
     done = function(s) return sayaad(s) ~= nil end },
   { level = 30, text = "Felhunter quest", icon = "Interface\\Icons\\Spell_Shadow_SummonFelHunter",
-    hint = "Gakin, Gan'rul or Carendin sends you to Strahad Farsan in Ratchet. This demon can stop enemies that cast.",
+    hint = function(s) return questGivers(s) .. " sends you to Strahad Farsan in Ratchet. This demon can stop enemies that cast." end,
     done = function(s) return s:known("Summon Felhunter") end },
   { level = 60, text = "Epic mount quest", icon = "Interface\\Icons\\Ability_Mount_Dreadsteed",
     hint = "Mor'zul Bloodbringer in the Burning Steppes starts it. It costs hundreds of gold and needs a group in Dire Maul, and it gives the riding skill too." },
@@ -572,8 +572,11 @@ ns.RegisterProfile({
         return s.manaLevel == "high" or s.level < 8 and s.manaLevel == "medium"
       end,
       why = function(s) return s.level < 10 and "Your main damage at this level: a hit, then it burns." or "A big first hit, then it burns." end },
-    -- Nightfall. Whether this client lights up the button for it, nobody has written down.
-    { spell = "Shadow Bolt", when = function(s) return s:lit("Shadow Bolt") == true end, why = "It is free of its cast time now: use it at once." },
+    -- Whether this client lights up the button for it, nobody has written down: so also when the game says that it takes no time.
+    -- Not right behind one, when the game may not have taken the free cast back yet.
+    { spell = "Shadow Bolt", talent = "Nightfall", when = function(s)
+        return s:lit("Shadow Bolt") == true or s:instant("Shadow Bolt") == true and s:sinceCast("Shadow Bolt") > 0.5
+      end, why = "It is free of its cast time now: use it at once." },
     STEP.shard,
     STEP.tap,
     OTHER,

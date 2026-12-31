@@ -193,6 +193,13 @@ for _ = 1, 4 do M.advance(2); M.fire("UNIT_POWER_UPDATE", "player", "MANA"); tic
 check("mana still comes back: not full yet", ns.C.lastState.manaPct < 60, ns.C.lastState.manaPct)
 M.fire("UNIT_POWER_UPDATE", "party1", "MANA"); M.advance(6); tick(ns)
 check("it stopped by itself: the bar is full, and nobody has to drink", ns.C.lastState.manaPct > 99 and not missing(ns):find("Mana", 1, true), ns.C.lastState.manaPct)
+L.mana = L.max * 0.53; M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", nil, next(M.P.spells)); L.lastSpend = M.now; M.advance(4); tick(ns)
+check("right after a cast silence says nothing: mana waits five seconds", ns.C.lastState.manaPct < 60, ns.C.lastState.manaPct)
+M.advance(7); tick(ns)
+check("then it does, also when nothing had to come back", ns.C.lastState.manaPct > 99, ns.C.lastState.manaPct)
+L.mana = L.max * 0.53; M.P.combat = true; M.fire("PLAYER_REGEN_DISABLED"); M.advance(12); tick(ns)
+check("in a fight it is not asked", ns.C.lastState.manaPct < 60, ns.C.lastState.manaPct)
+M.P.combat = false; M.fire("PLAYER_REGEN_ENABLED")
 ns.API.manaRegen = real
 
 check("no errors logged", T.errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

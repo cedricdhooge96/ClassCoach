@@ -476,7 +476,7 @@ local function nth(s, size)
   return math.max(1, math.min(size, blast - size * missiles + 1))
 end
 
-local MISSILES_LIT = { spell = "Arcane Missiles", when = function(s) return s:lit("Arcane Missiles") == true end,
+local MISSILES_LIT = { spell = "Arcane Missiles", talent = "Missile Barrage", when = function(s) return s:lit("Arcane Missiles") == true end,
   why = "Its button lights up: now it is free and twice as fast." }
 -- The coach cannot see the buff, the player can.
 local function missilesWhy(s)

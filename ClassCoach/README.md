@@ -41,13 +41,13 @@ The setup page opens by itself the first time you log in with a character. `/coa
 - On the card the one thing to do now, with a button when the coach can do it for you. *Later* shows the next thing.
 - Under it more things to do, and *Your road*: what you get at the next levels. Click a line to read more.
 - *Show more* opens the whole list. The minus at the top folds it away to one strip.
-- Right-click a line to put it away for good. Right-click "1 put away" at the bottom to bring it back.
+- Right-click a line to put it away. It then stands in the group "Put away" at the end of the open list: click it to bring it back.
 
-**The window** (`/coach`):
+**The window** (`/coach`). Drag its bottom right corner to make it bigger: to the side for bigger letters, down to see more. Right-click the corner for the first size.
 
 | Page | What it is for |
 |---|---|
-| How you fight | Your spells, in the order the coach looks at them, and why. Below: your job in a dungeon group |
+| How you fight | The spells the coach will ask you to press, in the order it looks at them, and why. Below: your job in a dungeon group |
 | What to use | Which blessing, armor, aura or stance to use now, and when another one is better |
 | Your road | What comes at the next levels, and what it is good for |
 | Start here | The setup, in three steps |

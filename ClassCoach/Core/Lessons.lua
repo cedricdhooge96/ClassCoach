@@ -8,7 +8,7 @@ local _, ns = ...
 
 local Engine = ns.Engine
 
-local MOMENTS = 3000   -- the rarest spell of all profiles needs fewer; tests/engine/sweep.lua compares with more
+local MOMENTS = 4000   -- the rarest spell of all profiles needs fewer; tests/engine/sweep.lua compares with more
 
 -- Numbers of our own, the same every time: with the game's the page could change while you read it.
 local function dice(seed)
@@ -32,8 +32,9 @@ local function moment(profile, real, fighting, roll)
     end
   end
   local function left() return either() and 0 or roll(40) end
-  local inGroup, elite = either(), roll(3) == 1
-  local pull = { exists = true, hostile = true, dead = false, key = "moment", level = roll(8) == 1 and -1 or real.level + roll(5) - 3, elite = elite,
+  local inGroup, boss = either(), roll(5) == 1   -- more bosses than you meet: what you press on one only is as true a lesson
+  local elite = boss or roll(4) == 1
+  local pull = { exists = true, hostile = true, dead = false, key = "moment", level = boss and -1 or real.level + roll(5) - 3, elite = elite,
     kind = KINDS[roll(#KINDS)], fighting = fighting }
   local form = roll(#real.lessonForms + 1)
   local s = {
@@ -43,10 +44,10 @@ local function moment(profile, real, fighting, roll)
     manaLevel = LEVELS[roll(3)], manaPct = roll(100), power = roll(100), maxPower = 100, healthPct = roll(100), planned = false,
     form = real.lessonForms[form], stealthed = real.lessonForms[form] == "stealth" or not real.lessonForms[form] and real.canHide and either() or false,
     lastFight = either() and { duration = 20, startPct = 90, endPct = roll(100) } or nil, atVendor = false, itemCount = function() return 1 end,
-    enemies = draw("enemies", function() return either() and 1 or roll(5) end), comboPoints = draw("points", function() return roll(6) - 1 end),
+    enemies = draw("enemies", function() return either() and 1 or roll(5) end), comboPoints = draw("points", function() return roll(3) == 1 and 5 or roll(6) - 1 end),
     timeOnTarget = draw("on", function() return roll(30) end), stacks = draw("stacks", function() return roll(6) - 1 end),
     buffLeft = draw("buff", left), debuffLeft = draw("debuff", left), hotLeft = draw("hot", left), totemUp = draw("totem", either), taken = draw("taken", either),
-    lit = draw("lit", either), queued = draw("queued", function() return false end), powerAtLeast = draw("power", either), inRange = draw("range", either),
+    lit = draw("lit", either), instant = draw("instant", either), queued = draw("queued", function() return false end), powerAtLeast = draw("power", either), inRange = draw("range", either),
     groupHas = draw("class", either), immune = function() return false end, justMissed = function() end,
     sinceCast = draw("since", function() return either() and math.huge or roll(60) end), castsOnTarget = draw("casts", function() return roll(6) - 1 end),
     swingsSince = draw("swings", function() return roll(6) - 1 end), cooldownLeft = draw("wait", left),
@@ -88,7 +89,8 @@ function Engine.lessons(profile, s, list, moments)
   end
   local out, seen = {}, {}
   for _, entry in ipairs(list) do
-    if turns[entry] then
+    local gone = entry.talent and (s:talent(entry.talent) or 0) == 0   -- its proc cannot happen to you; unknown counts as no: better a line less than a wrong one
+    if turns[entry] and not gone then
       local sp, before = s.spells[entry.spell], seen[entry.spell]
       -- A `why` that only knows an answer in a fight is left out.
       local fine, why = pcall(Engine.text, entry.why, s)

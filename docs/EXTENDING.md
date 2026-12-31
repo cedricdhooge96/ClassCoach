@@ -98,6 +98,7 @@ fixed at the moment of the cast, with the combo points you had. All timers are c
 | `spell`, `why` | the key; one short line for a beginner: what it does for him. Text or `function(s)` |
 | `when` | `function(s)`, true when it is right now |
 | `mana = "medium"` | at least that level: `"any"`, `"medium"`, `"high"` |
+| `talent = "Nightfall"` | the talent that makes this happen: "How you fight" leaves the line out for who does not have it. The ring does not look at it |
 | `points = 5`, `power = 30`, `enemies = 3` | at least so many combo points, so much rage or energy, so many enemies |
 | `stealth = true` / `false`, `form = "cat"` | only then. No step to change the form is shown, as the `form` of the spell does |
 | `minLevel`, `maxLevel` | levels |
@@ -124,7 +125,7 @@ Known, ready and affordable are checked for you. So are these, so do not write t
 | `s.level`, `s.role`, `s.inCombat`, `s.inGroup`, `s.fightTime` | |
 | `s:known(key)`, `s:ready(key)`, `s:usable(key)`, `s:inRange(key)` | your spells |
 | `s:cooldownLeft(key)`, `s:sinceCast(key)`, `s:castsOnTarget(key)` | by your own casts |
-| `s:queued(key)`, `s:lit(key)` | waits for your swing; the game lights up its button |
+| `s:queued(key)`, `s:lit(key)`, `s:instant(key)` | waits for your swing; the game lights up its button; it lost its cast time for now |
 | `s:have({ "A", "B" })` | "A and B": the names of the ones you know, or nil. For texts |
 | `s:talent("Name")` | your points in it, 0 to its last rank; nil while the game does not show your talents. `Kit.took(s, "Name", 27)` then goes by the level at which your build takes it |
 | `s.manaLevel`, `s.manaPct`, `s.usesMana` | `"low"`, `"medium"`, `"high"`; the % is often unknown |

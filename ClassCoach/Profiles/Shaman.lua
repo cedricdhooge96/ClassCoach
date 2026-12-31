@@ -526,7 +526,7 @@ ns.RegisterProfile({
       why = "It keeps burning while you cast. Again only when it has run out." },
     -- one enemy: more bolts, not Chain Lightning, which costs more than twice as much for about half as much damage again
     { spell = "Lightning Mastery", when = function(s) return lives(s, 15) end, why = "Faster bolts for 15 seconds. Use it often: it is back in 2 minutes." },
-    { spell = "Chain Lightning", when = function(s) return s:lit("Chain Lightning") == true end, why = "It lights up: this one is free." },
+    { spell = "Chain Lightning", talent = "Elemental Focus", when = function(s) return s:lit("Chain Lightning") == true end, why = "It lights up: this one is free." },
     { spell = "Lightning Bolt", mana = "medium",
       -- before 30, when a bolt costs double, the last seconds of an enemy are for your weapon
       when = function(s) return s.inGroup or s.level >= 30 or s.level >= 10 and (s.manaLevel == "high" or lives(s, 4)) end,

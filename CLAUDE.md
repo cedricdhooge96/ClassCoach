@@ -18,6 +18,8 @@ ClassCoach/            the addon (this folder is what gets installed)
   ClassCoach.toc       load order and version
   Core/API.lua         every read from the game (try, plain, NEEDS); UI files also call the frame, binding and settings functions they need
   Core/Engine.lua      advice in a fight, the report after it, the way back after a death; no game calls, no class knowledge
+  Core/Lessons.lua     the same engine: what "How you fight" teaches. It asks the ring's own choice (`Engine.pick`) in thousands of drawn moments and shows only what got a
+                       turn, so a fallback that the ring never reaches is never taught; the sweep checks each lesson has a button. An entry of a proc names its `talent`
   Core/Choices.lua     the same engine: "which one now" (Blessing, armor, stance...), for you, a friend and your group
   Core/Keys.lua        the same engine: bars, macros
   Core/Prepare.lua     the same engine: checklist, professions, the journey list (one function per subject; a line needs a lasting name, `what` plus `which`,
@@ -149,6 +151,12 @@ In the game's own window (`UI/LegacyWindow.lua`) the next perk is lit as a talen
 
 A `CC` macro is rewritten only while it still holds exactly the text ClassCoach last wrote (`ClassCoachCharDB.macros`): up to 1.1 a macro the player had changed was overwritten at the next login. A macro that ClassCoach stops making is never deleted or emptied, because it may sit on a button the player uses. There is no switch for the updates since 1.6; a saved `autoMacros = false` still says that a text from before 1.2, when nothing was written down, is not to be taken for ours (`C.macroState`).
 
+## Texts, and the size of the window
+
+- A long text is a list, not a block: `Style.list` makes a point of every line, and a line "Name: words" gets its name as a heading (`Style.split`), also in a tooltip of several lines. Write jobs, challenges and warnings in that form.
+- The corner of the window (`grip` in `UI/Window.lua`) changes its scale and its height, never the width of its lines: every page has fixed widths. `ClassCoachDB.window`, clamped to the screen.
+- A text that names a city, trainer or dungeon of one side goes through `Kit.side` or a function of `s.faction` (`API.faction`: the game's word, else by race).
+
 ## Bleeds, languages, Hardcore
 
 - A spell with `bleed = true` counts as immune on Elementals and Mechanicals (`State:immune`): no profile checks that itself.
@@ -157,7 +165,7 @@ A `CC` macro is rewritten only while it still holds exactly the text ClassCoach 
 
 ## Mana
 
-Forever hides mana from addons in combat, and on Cedric's client out of combat too. `Core/Mana.lua` keeps a ledger: exact readings when there are any, else the cost of every own cast, Life Tap's gift, regen from `GetManaRegen` (not `GetPowerRegen`: that is energy or rage in a form) (or a guess) outside the five-second rule, faster while drinking, what a channel such as Evocation gives as it runs (`Mana.pour`), fenced by which spells are affordable. After a login it is unknown (nil), not 100%, until a rest, a full drink or a spell you cannot pay for; it is saved over a `/reload`. In a fight the level may rise again, past a wide line (`Mana.FIGHT_PAD`). `Engine.plan` and the chain spend each step's cost from it (`Sim:pressed`, `Sim:usable`), so the pull plan on the ring follows the mana you have. The `CC Pull` macro does not follow the plan: it is written from the spells you know, so its key does the same thing every fight.
+Forever hides mana from addons in combat, and on Cedric's client out of combat too. `Core/Mana.lua` keeps a ledger: exact readings when there are any, else the cost of every own cast, Life Tap's gift, regen from `GetManaRegen` (not `GetPowerRegen`: that is energy or rage in a form) (or a guess) outside the five-second rule, faster while drinking, what a channel such as Evocation gives as it runs (`Mana.pour`), fenced by which spells are affordable. After a login it is unknown (nil), not 100%, until a rest, a full drink or a spell you cannot pay for; it is saved over a `/reload`. Out of combat `Mana.quiet` sees a full bar: the game hides the number but tells of each change (`UNIT_POWER_UPDATE`), and when mana that came back by itself stops, it is full. Whether Forever sends that event for hidden mana is not yet seen in the game. A counted number is shown as "about". In a fight the level may rise again, past a wide line (`Mana.FIGHT_PAD`). `Engine.plan` and the chain spend each step's cost from it (`Sim:pressed`, `Sim:usable`), so the pull plan on the ring follows the mana you have. The `CC Pull` macro does not follow the plan: it is written from the spells you know, so its key does the same thing every fight.
 
 ## Workflow for every change
 

@@ -475,7 +475,8 @@ local function readMana(now, inCombat, channelling)
     if short == true or can == true then probes[#probes + 1] = { cost = p.cost, affordable = short ~= true } end
   end
   Mana.fence(L, Mana.bracket(probes))
-  if not inCombat then Mana.quiet(L, now) end
+  -- in a form the bar is energy or rage, and nothing says that the game still tells of your mana
+  if not inCombat and not select(3, API.power()) then Mana.quiet(L, now) end
   C.manaPct = Mana.pct(L)
   return C.manaPct, false
 end
@@ -673,7 +674,7 @@ local function buildState(now)
     mainHandImbue = onMain.id and imbues[onMain.id], offHandImbue = onOff.id and imbues[onOff.id],
     keys = C.keys, spells = C.spells, bookReady = next(C.spells) ~= nil, tracker = C.tracker, fightTime = C.tracker:fightTime(now),
     check = { ready = once(API.ready), usable = once(API.usable), inRange = API.inRange, repeating = API.repeating,
-      queued = API.queued, lit = API.lit, texture = API.texture }, barPage = API.barPage(),
+      queued = API.queued, lit = API.lit, instant = API.instant, texture = API.texture }, barPage = API.barPage(),
     itemCount = API.itemCount, equipped = API.equipped, faction = C.faction, journey = (not inCombat) and C.journeyData(now) or nil,
     talentState = C.talentState, talents = C.talents,
   })

@@ -456,6 +456,14 @@ id = play("Affliction", 56, { pet = "Succubus", talents = SIPHON }); enemy(); ro
 check("no Shadow Bolt by itself", tick(ns).name.text == "Drain Life", ns.Panel.frame.name.text)
 M.P.lit = { [id["Shadow Bolt"]] = true }; M.advance(0.5)
 check("lit up: use it at once", tick(ns).name.text == "Shadow Bolt" and ns.Panel.frame.why.text:find("at once", 1, true) ~= nil, ns.Panel.frame.name.text)
+M.P.lit = nil; M.advance(0.5)
+check("not lit any more", tick(ns).name.text ~= "Shadow Bolt", ns.Panel.frame.name.text)
+local bolt = M.P.spells[id["Shadow Bolt"]]
+bolt.cast, ns.C.spells["Shadow Bolt"].cast = 0, 3; M.advance(0.5)
+check("no light, but the game says it takes no time: use it too", tick(ns).name.text == "Shadow Bolt", ns.Panel.frame.name.text)
+bolt.cast = 3; M.advance(0.5)
+check("...and only as long as it says so", tick(ns).name.text ~= "Shadow Bolt", ns.Panel.frame.name.text)
+bolt.cast = nil
 stop()
 
 -- Out of mana. One Life Tap, then the health has to come back: never one after another, though the bar stays low.

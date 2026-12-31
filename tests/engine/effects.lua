@@ -112,6 +112,8 @@ M.P.pet.dead = true; look(ns)
 check("...dead: nothing that needs it", s().pet.dead == true and s().hasPet == false and ring() ~= "Mend Pet", ring())
 M.P.lit = { [id["Raptor Strike"]] = true }; look(ns)
 check("a button the game lights up", s():lit("Raptor Strike") == true and s():lit("Mend Pet") == false and s():lit("Kill Command") == nil)
+M.P.spells[id["Raptor Strike"]].cast = nil
+check("instant: only said of a spell that takes time to cast", s():instant("Raptor Strike") == nil)
 leave(); noErrors("the Hunter")
 
 -- A Shaman: which buff is on which weapon. The game only gives it a number.

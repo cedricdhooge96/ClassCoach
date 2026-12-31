@@ -208,6 +208,12 @@ end
 -- Does the game light up this spell's button (a proc)? true / false / nil
 function State:lit(key) return self.spells[key] and self.check.lit(self.spells[key].id) end
 
+-- Did a spell that takes time to cast lose it for now? The second sign of a proc, for one whose button the game does not light.
+function State:instant(key)
+  local sp = self.spells[key]
+  if sp and sp.cast and self.check.instant then return self.check.instant(sp.id) end
+end
+
 -- Is this attack already waiting for your next swing? true / false / nil
 function State:queued(key) return self.spells[key] and self.check.queued(self.spells[key].id) end
 
@@ -747,6 +753,10 @@ end
 function Sim:lit(key)
   if self.virtualAt[key] then return false end
   return self.base:lit(key)
+end
+function Sim:instant(key)
+  if self.virtualAt[key] then return false end
+  return self.base:instant(key)
 end
 function Sim:usable(key, rank)
   local sp, meta = self.spells[key], self.profile.spells[key]
