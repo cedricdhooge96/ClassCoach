@@ -94,7 +94,8 @@ function API.level() return plain(try(UnitLevel, "player")) or 1 end
 function API.usesMana()
   local kind = plain(try(UnitPowerType, "player"))
   if kind ~= nil and kind ~= 0 then
-    -- Druids in forms report rage/energy; they still have mana underneath.
+    -- Only a Druid in a form has mana under its rage or energy. Asked for its maximum, a client may name one for a Warrior too.
+    if API.classToken() ~= "DRUID" then return false end
     local max = plain(try(UnitPowerMax, "player", 0))
     return max ~= nil and max > 0
   end

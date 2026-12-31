@@ -209,6 +209,15 @@ function Engine.checklist(profile, s, options)
   return missing
 end
 
+-- The line under the ring about the first of them. It stands under the name of another spell, so it says which one it
+-- is about; and nothing when the ring asks for that same spell already, with its own why.
+function Engine.firstThing(item, step)
+  if not item.spell or item.soft or not item.hint then return item.hint end
+  if step and step.label == item.spell then return nil end
+  if item.hint:find(item.spell, 1, true) then return item.hint end
+  return ("First %s. %s"):format(item.spell, item.hint)
+end
+
 ---------------------------------------------------------------------------
 -- Professions: which two to take, and what to do next in each
 ---------------------------------------------------------------------------

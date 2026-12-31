@@ -767,8 +767,7 @@ local function tick()
     elseif s.flying then
       view.status, view.statusKind = "Ready to pull.", "ok"
     elseif #missing > 0 then
-      -- the panel shows each as the icon of what fixes it; the line under them explains the first
-      view.status = missing[1].hint
+      view.status = Engine.firstThing(missing[1], view.chain and view.chain[1])
       view.statusKind = not missing[1].soft and "warn" or nil   -- the soft ones come last
     elseif s.usesMana and not s.manaPct then
       view.status = "Is your mana bar full? I can't read it yet. Then pull."

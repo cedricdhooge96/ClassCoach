@@ -31,7 +31,13 @@ local slot1, slot2 = f.missing[1], f.missing[2]
 check("the icon is the spell that fixes it", slot1.spell == "Lightning Shield" and slot1.icon.texture == ns.C.spells["Lightning Shield"].icon, tostring(slot1.spell))
 check("with its key, when it is on your bar", keyOn(slot1) == (ns.C.keys["Lightning Shield"] or ""), keyOn(slot1))
 check("weapon buff: the best one you know", slot2.spell == "Rockbiter Weapon", tostring(slot2.spell))
-check("one line explains the first", f.status.text == "It hits back at whoever hits you, for 10 minutes.", f.status.text)
+check("the ring asks for the shield already: the line under it does not say it again", f.name.text == "Lightning Shield" and f.status.text == "", f.name.text .. " / " .. f.status.text)
+do
+  local E, item = ns.Engine, { spell = "Mage Armor", hint = "More mana comes back." }
+  check("the line under another spell says which one it is about", E.firstThing(item, { label = "Frostbolt" }) == "First Mage Armor. More mana comes back.")
+  check("...a hint that names it is left alone", E.firstThing({ spell = "Life Tap", hint = "Use Life Tap." }, nil) == "Use Life Tap.")
+  check("...and one without a spell", E.firstThing({ hint = "Eat first." }, { label = "Frostbolt" }) == "Eat first.")
+end
 local C = ns.Style.COLORS
 check("what to do before the pull is a list in words, with an amber edge", ns.Panel.mood == "prepare" and f.todo.shown and slot1.words.text == "No shield" and slot1.edge.color[1] == C.warn[1],
   tostring(ns.Panel.mood) .. " / " .. slot1.words.text)
