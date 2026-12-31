@@ -372,13 +372,22 @@ local function carried(s, want)
   return total
 end
 
--- Is a buff on whose name holds these words? Names differ a little between ranks,
--- foods and clients. nil when buffs can't be read.
-local function buffWith(s, words)
+-- By number: in another language the English words are never found. The bonus XP of food is a buff of its own.
+local BUFF = { fed = { 19705, 1243969 }, rested = { 429959 }, camp = { 1229741 } }
+
+-- Is a buff on whose name holds these words, or the client's own name of one of these spells? Names differ a little
+-- between ranks and foods. nil when buffs can't be read, or a name is not loaded yet: it may be on.
+local function buffWith(s, words, ids)
   if not s.buffs then return nil end
-  for name in pairs(s.buffs) do
-    if name:find(words, 1, true) then return true end
+  local names, unknown = { words }, false
+  for _, id in ipairs(ids or {}) do
+    local name = ns.API.spellName(id)
+    if name then names[#names + 1] = name else unknown = true end
   end
+  for on in pairs(s.buffs) do
+    for _, name in ipairs(names) do if on:find(name, 1, true) then return true end end
+  end
+  if unknown then return nil end
   return false
 end
 
@@ -387,7 +396,7 @@ end
 -- old order of the code hid "Quest in" behind "Also learn First Aid".
 local ORDER = {}
 for i, what in ipairs({
-  "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "hearth", "rank", "weapon", "bare", "macro", "tip", "noxp", "markers", "milestone", "cap", "bed", "tent", "food", "learn",
+  "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "ranks", "hearth", "rank", "weapon", "bare", "macro", "tip", "noxp", "markers", "milestone", "flight", "cap", "bed", "tent", "food", "learn",
   "soon", "cast", "camp", "slots", "potion", "rest", "step", "rested", "supply", "later", "free",
 }) do ORDER[what] = i end
 
@@ -453,7 +462,7 @@ local function campItem(s, professions, options)
   local oneTwin = picks.oneTwin and picks.oneTwin[options.class]
   if oneTwin and not buffWith(s, oneTwin) then return nil end
   for _, c in ipairs(picks.camp or {}) do
-    local covered = buffWith(s, c.twin) or (c.from == options.class and not oneTwin)
+    local covered = buffWith(s, c.twin, { c.twinId }) ~= false or (c.from == options.class and not oneTwin)
     if (skill[c.profession] or 0) >= 20 and not covered and (not c.only or c.only[options.class]) then return c end
   end
 end
@@ -483,8 +492,25 @@ local function pointLines(add, s, j, options)
   end
 end
 
+-- Of your spells, the ranks above yours that the trainer sells at your level: their names, and the first and last level they came at.
+local function newRanks(profile, s)
+  local names, first, last = {}, nil, nil
+  for key, meta in pairs(profile.spells) do
+    local sp, mine, due = s.spells[key], nil, false
+    for i, id in ipairs(sp and meta.rankLevels and meta.ids or {}) do
+      local level = mine and meta.rankLevels[i - 1] or 0
+      if level > 0 and level <= s.level then due, first, last = true, math.min(first or level, level), math.max(last or level, level) end
+      if id == sp.id then mine = i end
+    end
+    if due then names[#names + 1] = sp.name end
+  end
+  table.sort(names)
+  return names, first, last
+end
+
 local function trainerLines(add, profile, s, j, options)
   if s.bookReady then
+    local ranks, first, last = newRanks(profile, s)
     local untrained = {}
     for key, meta in pairs(profile.spells) do
       if meta.learn and s.level >= meta.learn and not s:known(key) then untrained[#untrained + 1] = key end
@@ -492,7 +518,10 @@ local function trainerLines(add, profile, s, j, options)
     if #untrained > 0 then
       table.sort(untrained)
       add("train", "do", "Not trained: " .. few(untrained),
-        "Your class trainer can teach you now: " .. sentence(untrained) .. ".", { spell = untrained[1] })
+        "Your class trainer can teach you now: " .. sentence(untrained) .. "." .. (#ranks > 0 and " Also new ranks: " .. few(ranks) .. "." or ""), { spell = untrained[1] })
+    elseif #ranks > 0 then
+      -- Some class has a new rank at nearly every even level: for the first two it is no reason to walk back to town.
+      add("ranks", first <= s.level - 2 and "do" or "info", "New ranks to train: " .. few(ranks), "Your class trainer sells them: a higher rank does more.", ICON.trainer, tostring(last))
     end
   end
 
@@ -545,7 +574,7 @@ end
 
 -- XP: food, rested XP, the sleeping bag and the camp. Returns what the XP bar shows.
 local function xpLines(add, s, j, options)
-  if s.level >= 5 and s.level < 60 and buffWith(s, "Well Fed") == false then
+  if s.level >= 5 and s.level < 60 and buffWith(s, "Well Fed", BUFF.fed) == false then
     add("food", "do", "No food buff", "Eat cooked food (it says Nutritious) for 10 seconds: 5% more XP from kills for 15 minutes.", ICON.food)
   end
 
@@ -570,12 +599,12 @@ local function xpLines(add, s, j, options)
   end
 
   -- Forever calls the sleeping bag's buff "Well-Rested"
-  if j.hasItem and j.hasItem("Cozy Sleeping Bag") and buffWith(s, "Well-Rested") == false and s.level < 60 then
+  if j.hasItem and j.hasItem("Cozy Sleeping Bag") and buffWith(s, "Well-Rested", BUFF.rested) == false and s.level < 60 then
     add("bed", "do", "Sleeping bag buff missing", "Lie on your Cozy Sleeping Bag for 3 minutes: 3% more XP for two hours.", ICON.sleep)
   end
 
   -- You add one camp item an hour, so with a tent to pitch no other is named.
-  local camp = not tentNow and not (xp and xp.resting) and buffWith(s, "Camp Benefits") == false
+  local camp = not tentNow and not (xp and xp.resting) and buffWith(s, "Camp Benefits", BUFF.camp) == false
     and campItem(s, j.professions, options)
   if camp then
     add("camp", "info", ("Camp: %s for an hour"):format(camp.gives),
@@ -647,10 +676,17 @@ local function gearLines(add, profile, s, j, options)
   end
 end
 
+local function hasJunk(j) return j.atVendor and (j.junk or 0) > 0 end
 local function bagLines(add, j)
-  if j.freeSlots and j.freeSlots <= 2 then
+  if not hasJunk(j) and j.freeSlots and j.freeSlots <= 2 then
     add("bags", "do", j.freeSlots == 0 and "Bags full" or ("Bags nearly full (%d free)"):format(j.freeSlots), "Sell grey items at a vendor. The bank keeps what you gather.", ICON.bags)
   end
+end
+
+-- No count: whether the game counts items or stacks, nobody confirmed.
+local function junkLine(add, j)
+  if not hasJunk(j) then return end
+  add("vendor", "do", "Sell your grey items", ("Click the button \"%s\" at the bottom of the shop: point at it to read its name. Grey items are only good for their money."):format(ns.API.word("sellJunk")), ICON.bags)
 end
 
 -- Food and water: shout at a vendor, stay quiet elsewhere unless you are out.
@@ -746,6 +782,9 @@ local function settingLines(add, s, j)
     local word = ns.API.word
     add("markers", "info", "Quest markers are off", ("Your map can show where your quests are: Esc > %s > %s, %s."):format(word("options"), word("preset"), word("questMarkers")), ICON.map)
   end
+  if j.flightPoint and s.level >= 6 then
+    add("flight", "info", "New flight point: " .. j.flightPoint, "Talk to the flight master there once. From then on you can fly to this place. It is on your map (M).", ICON.map, j.flightPoint)
+  end
   -- Blizzard's hotfix of 14 November 2026, softer than the one of the day before: nobody gets XP from an enemy more than 12 levels below somebody in the group.
   if s.place == "party" and s.level < 60 and s.group and (s.group.top or 0) - s.level >= FAR_ABOVE then
     add("noxp", "info", "Enemies here can give no XP", "Somebody in your group is far above them. Your quests still count.", ICON.grey)
@@ -782,7 +821,11 @@ local function milestoneLines(add, profile, s, options)
     local show, finished = s.level - m.level <= 1, nil
     if m.done then finished = select(2, pcall(m.done, s)) end   -- after an error that is its message, which counts as done: no line
     if finished ~= nil then show = not finished and s.level - m.level <= 10 end
-    if show then add(m.done and "milestone" or "soon", m.done and "do" or "info", text(m.text, s), text(m.hint, s), milestoneIcon(m, s), which(m)) end
+    local gold = s.journey and s.journey.gold
+    local cost = m.cost
+    if type(cost) == "function" then cost = cost(s) end
+    local short = cost and gold and gold < cost
+    if show then add(m.done and "milestone" or "soon", m.done and not short and "do" or "info", text(m.text, s) .. (short and (": you have %d gold"):format(gold) or ""), text(m.hint, s), milestoneIcon(m, s), which(m)) end
   end
   for _, m in ipairs(profile.milestones or {}) do consider(m) end
   for _, m in ipairs((options.data or {}).milestones or {}) do consider(m) end
@@ -881,7 +924,7 @@ local function jobLine(profile, s, j, data)
 end
 
 -- s.journey = { xp = { cur, max, rested, resting }, talentPoints, durability (lowest %), worn (API.worn), refused(link), gearQuest,
---   freeSlots, hasItem(name), race, riding (you can ride), twoSets (you have a second set of talents),
+--   freeSlots, gold, home (where the Hearthstone brings you), junk (grey items the open shop takes), flightPoint (one you do not have here), hasItem(name), race, riding (you can ride), twoSets (you have a second set of talents),
 --   dungeons = { damage = n, tank = n, heal = n } (visits in that role) }. Every field may be nil when the game won't say.
 -- options.putAway = { [key of a line] = true }: what the player does not want to see any more.
 -- Returns { xp = { pct, restedPct, resting }, shown = n, lines = { { kind, text, hint, icon, why, key } }, away = { key } }:
@@ -906,6 +949,7 @@ function Engine.journey(profile, s, options)
     reagentLines(add, profile, s, j)
     emergencyLines(add, profile, s, j, options)
   end
+  junkLine(add, j)   -- after what to buy: water matters more
   bagSlotLines(add, s, j, options.data or {})
   settingLines(add, s, j)
   for _, line in ipairs(Engine.professionLines(j.professions, s.level, options)) do

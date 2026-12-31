@@ -472,11 +472,12 @@ local function readMana(now, inCombat, channelling)
   local probes, paid, list = {}, 0, C.probes or {}
   for i = #list, 1, -1 do   -- from the dearest down: the first one you can pay for settles it, and the others need no question
     local p = list[i]
+    if p.cost <= paid then break end
     -- "No, and not for lack of mana" (a resurrection in a fight, no reagent) says nothing about your
     -- mana: read as "you can pay for it", it kept the count high to the end of a long fight.
     local can, short = API.usable(p.id)
     if short == true then probes[#probes + 1] = { cost = p.cost, affordable = false }
-    elseif can == true and p.cost > paid then
+    elseif can == true then
       -- "You can cast it" while it is free says nothing about 400 mana: its cost of this moment does
       local cost = API.cost(p.id)
       if cost then paid = math.max(paid, cost); probes[#probes + 1] = { cost = cost, affordable = true } end
@@ -563,7 +564,8 @@ function C.journeyData(now)
     talentsSpent = talents and talents.have and talents.have.spent or nil, professions = API.professions(),
     race = API.race(), riding = API.riding(), fastRiding = API.fastRiding(), questMarkers = API.questMarkers(), twoSets = API.twoTalentSets(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
     legacy = C.legacyNow(now), oldRanks = C.oldRanks(), noHearth = C.noHearth(), macros = newMacros(),
-    selfCast = API.castKey("SELFCAST"), mouseoverKey = API.castKey("MOUSEOVERCAST"), mouseoverCast = API.mouseoverCast(), atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false }
+    selfCast = API.castKey("SELFCAST"), mouseoverKey = API.castKey("MOUSEOVERCAST"), mouseoverCast = API.mouseoverCast(), atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false,
+    junk = C.atVendor and API.junk() or nil, gold = API.gold(), home = API.home(), flightPoint = API.place() == "none" and API.newFlightPoint() or nil }
   C.journey = j
   return j
 end
@@ -969,12 +971,13 @@ local function castOn(t) return t.exists and not t.friend and t.key or Tracker.S
 
 -- What this cast takes, asked before it takes it: Clearcasting or Inner Focus makes a cast free, and the cost of the last scan
 -- then pulled the count of your mana down for nothing (a Shaman with a full bar read "Mana 53%"). Not while another cast runs:
--- this press waits behind it, and the buff that is still up is for the first one.
+-- this press waits behind it, and the buff that is still up is for the first one. A channel was paid when it began.
 function handlers.UNIT_SPELLCAST_SENT(unit, target, guid, spellID)
   local id = API.plain(spellID)
   guid = API.plain(guid)
   if API.plain(unit) ~= "player" or not (id and guid) then return end
-  C.sent = { guid = guid, cost = not API.casting(GetTime()) and (API.cost(id) or 0) or nil, on = API.unitNamed(target) }
+  local c = API.casting(GetTime())
+  C.sent = { guid = guid, cost = (not c or c.channel) and (API.cost(id) or 0) or nil, on = API.unitNamed(target) }
 end
 
 -- A spell with a cast time lands on the enemy it was started on, also when you
@@ -985,7 +988,7 @@ function handlers.UNIT_SPELLCAST_START(unit, guid, spellID)
   local id = API.plain(spellID)
   if not id then return end
   local sent = C.sent
-  C.castStart = { id = id, key = castOn(currentTarget()), at = GetTime(), cost = API.cost(id) or 0,
+  C.castStart = { id = id, guid = API.plain(guid), key = castOn(currentTarget()), at = GetTime(), cost = API.cost(id) or 0,
     on = sent and sent.guid == API.plain(guid) and sent.on or nil }
   API.noteCast(GetTime())
   ns.Trace.add("start", "%s on %s", tostring(castKey(id)), ns.Trace.unit("target"))
@@ -1000,8 +1003,9 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, guid, spellID)
   if not key then return end
   local started, sent = C.castStart, C.sent
   C.castStart = nil
-  if started and (started.id ~= id or GetTime() - started.at >= 10) then started = nil end
   if sent and sent.guid ~= API.plain(guid) then sent = nil else C.sent = nil end   -- another one's: that press still waits
+  -- The same spell can have been started, broken off and then cast at once (Nature's Swiftness): that start is not this cast's
+  if started and (started.id ~= id or GetTime() - started.at >= 10 or sent and started.guid ~= sent.guid) then started = nil end
   local cost = started and started.cost or sent and sent.cost
   if not cost then
     cost = C.costById[id]
@@ -1390,7 +1394,7 @@ function handlers.PLAYER_ENTERING_WORLD()
   rescanSoon()
 end
 -- These fire in bursts (every step of a sequence macro changes a button): keys only.
-for _, e in ipairs({ "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS", "UPDATE_MACROS" }) do
+for _, e in ipairs({ "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS", "UPDATE_MACROS", "INPUT_DEVICE_INTERFACE_TRANSITION" }) do
   handlers[e] = rescanKeysSoon
 end
 for _, e in ipairs({ "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "TRAIT_CONFIG_UPDATED" }) do

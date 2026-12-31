@@ -238,21 +238,21 @@ ns.ProfessionPicks = {
 
   -- What a profession of skill 20 or more adds to a campfire, the most useful first.
   -- You can add one an hour, so the coach names one. Each is a weaker copy of a class
-  -- buff (`twin`) and gives nothing while you have the real one: it is not for the
+  -- buff (`twin`, and its number for a client in another language) and gives nothing while you have the real one: it is not for the
   -- class that casts it (`from`), nor while the twin is on you.
   -- Engineering (a vendor) gives no buff, and Leatherworking's Camp Tent (rested XP) has its own line.
   -- Sources, 27 December 2026: the camping guides of wow-professions.com, Warcraft
   -- Tavern and Icy Veins; Blizzard's hotfix of 18 December. The order is this addon's own judgement.
   camp = {
-    { profession = "Fishing", item = "Fish Bowl", gives = "more of every stat", twin = "Blessing of Kings", from = "PALADIN" },
-    { profession = "Enchanting", item = "Enchanted Lute", gives = "more armor and stats", twin = "Mark of the Wild", from = "DRUID" },
-    { profession = "Mining", item = "Lodestone", gives = "harder hits", twin = "Blessing of Might", from = "PALADIN", only = MELEE },
-    { profession = "Blacksmithing", item = "Sharpening Wheel", gives = "more Strength", twin = "Strength of Earth", from = "SHAMAN", only = MELEE },
-    { profession = "Herbalism", item = "Incense Candle", gives = "more Intellect", twin = "Arcane Intellect", from = "MAGE", only = MANA },
-    { profession = "Skinning", item = "Camp Chair", gives = "more critical strikes", twin = "Moonkin Aura", from = "DRUID" },
-    { profession = "Alchemy", item = "Mana Well", gives = "faster mana", twin = "Blessing of Wisdom", from = "PALADIN", only = MANA },
-    { profession = "First Aid", item = "First Aid Kit", gives = "more health", twin = "Power Word: Fortitude", from = "PRIEST" },
-    { profession = "Tailoring", item = "Faction Banner", gives = "more Spirit", twin = "Divine Spirit", from = "PRIEST", only = MANA },
+    { profession = "Fishing", item = "Fish Bowl", gives = "more of every stat", twin = "Blessing of Kings", twinId = 20217, from = "PALADIN" },
+    { profession = "Enchanting", item = "Enchanted Lute", gives = "more armor and stats", twin = "Mark of the Wild", twinId = 1126, from = "DRUID" },
+    { profession = "Mining", item = "Lodestone", gives = "harder hits", twin = "Blessing of Might", twinId = 19740, from = "PALADIN", only = MELEE },
+    { profession = "Blacksmithing", item = "Sharpening Wheel", gives = "more Strength", twin = "Strength of Earth", twinId = 8076, from = "SHAMAN", only = MELEE },
+    { profession = "Herbalism", item = "Incense Candle", gives = "more Intellect", twin = "Arcane Intellect", twinId = 1459, from = "MAGE", only = MANA },
+    { profession = "Skinning", item = "Camp Chair", gives = "more critical strikes", twin = "Moonkin Aura", twinId = 24907, from = "DRUID" },
+    { profession = "Alchemy", item = "Mana Well", gives = "faster mana", twin = "Blessing of Wisdom", twinId = 19742, from = "PALADIN", only = MANA },
+    { profession = "First Aid", item = "First Aid Kit", gives = "more health", twin = "Power Word: Fortitude", twinId = 1243, from = "PRIEST" },
+    { profession = "Tailoring", item = "Faction Banner", gives = "more Spirit", twin = "Divine Spirit", twinId = 14752, from = "PRIEST", only = MANA },
   },
   -- A Paladin has one Blessing on at a time, so the copy of another one still helps:
   -- only the copy of the one that is on is left out, and nothing is said before one is.

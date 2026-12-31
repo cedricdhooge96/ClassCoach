@@ -39,6 +39,7 @@ local C_ClassTalents, C_Traits, C_CVar = group("C_ClassTalents"), group("C_Trait
 local C_PetInfo, C_SpellActivationOverlay, C_GameRules = group("C_PetInfo"), group("C_SpellActivationOverlay"), group("C_GameRules")
 local C_MajorFactions, C_AddOns, C_DeathInfo = group("C_MajorFactions"), group("C_AddOns"), group("C_DeathInfo")
 local C_SpecializationInfo, C_CurveUtil, C_PlayerInfo = group("C_SpecializationInfo"), group("C_CurveUtil"), group("C_PlayerInfo")
+local C_MerchantFrame, C_InputInterfaceStyle, C_Map, C_TaxiMap = group("C_MerchantFrame"), group("C_InputInterfaceStyle"), group("C_Map"), group("C_TaxiMap")
 
 local issecret = issecretvalue or function() return true end   -- never on Forever; elsewhere the addon is off
 
@@ -217,7 +218,8 @@ local NEEDS = {
   "C_Traits.GetConfigInfo", "C_Traits.GetDefinitionInfo", "C_Traits.GetEntryInfo", "C_Traits.GetNodeInfo",
   "C_Traits.GetTreeCurrencyInfo", "C_Traits.GetTreeNodes", "C_Traits.GetConfigIDByTreeID", "C_MajorFactions.GetCurrentRenownLevel", "GetAchievementInfo",
   "C_UnitAuras.GetAuraDataByIndex", "PlayerUtil.GetCurrentSpecID", "C_SpecializationInfo.GetActiveSpecGroup", "GetNumSpecGroups",
-  "GetCursorInfo", "IsMouseButtonDown", "GetModifiedClick",
+  "GetCursorInfo", "IsMouseButtonDown", "GetModifiedClick", "GetLocale", "GetMoney", "GetBindLocation", "C_InputInterfaceStyle.GetCurrentStyle",
+  "C_MerchantFrame.IsSellAllJunkEnabled", "C_MerchantFrame.GetNumJunkItems", "C_Map.GetBestMapForUnit", "C_TaxiMap.ShouldMapShowTaxiNodes", "C_TaxiMap.GetTaxiNodesForMap",
 }
 function API.missing()
   local out = {}
@@ -454,21 +456,27 @@ function API.targetKey()
   return "t:" .. targetSeq, "count"
 end
 
--- Your pet's kind ("Imp", "Voidwalker", ...) when the game tells us; English clients.
+-- A Warlock's demons by the game's own number (client table CreatureFamily, build 1.60.1.71619): the name comes in the client's language.
+local DEMONS = { [15] = "Felhunter", [16] = "Voidwalker", [17] = "Succubus", [23] = "Imp", [302] = "Incubus" }
+-- Your pet's kind ("Imp", "Voidwalker", ...) when the game tells us. A Hunter's pet: in the client's language.
 function API.petFamily()
-  local family = plain(try(UnitCreatureFamily, "pet"))
+  local family, id = try(UnitCreatureFamily, "pet")
+  family = DEMONS[plain(id) or 0] or plain(family)
   if type(family) ~= "string" or family == "" then return nil end
   return family
 end
 
--- How long a spell's damage over time lasts, read from its own tooltip text
--- ("... over 18 sec"). nil when the text isn't available or isn't English.
+-- The text can be empty just after the login and is not English for everybody. Then these count: the only two spells of the
+-- profiles whose ranks do not last equally long (client tables SpellMisc and SpellDuration, build 1.60.1.71619).
+-- For every other spell, and for the ranks left out here, the profile's one number is right.
+local RANK_LASTS = { [172] = 12, [6222] = 15,   -- Corruption
+  [772] = 9, [6546] = 12, [6548] = 18, [11572] = 21, [11573] = 21, [11574] = 21 }   -- Rend
+-- How long a spell's damage over time lasts: its text first ("... over 18 sec"), because a talent changes it there. nil: go by the profile.
 function API.dotDuration(id)
   local text = plain(try(C_Spell.GetSpellDescription, id))
-  if type(text) ~= "string" then return nil end
-  local seconds = tonumber(text:match("over (%d+) sec"))
+  local seconds = type(text) == "string" and tonumber(text:match("over (%d+) sec"))
   if seconds and seconds >= 3 and seconds <= 120 then return seconds end
-  return nil
+  return RANK_LASTS[id]
 end
 
 -- Mana per second a drink gives, from its buff's text ("Restores 151 mana over 18 sec"). nil when the text says no such thing.
@@ -999,6 +1007,11 @@ function API.unspentTalents()
   return count > 0 and count or true
 end
 
+-- By the game's own number (client table SkillLine, build 1.60.1.71619): the name comes in the client's language, and
+-- somebody with "Erste Hilfe" was told to learn First Aid.
+local PROFESSIONS = { [129] = "First Aid", [164] = "Blacksmithing", [165] = "Leatherworking", [171] = "Alchemy", [182] = "Herbalism", [185] = "Cooking",
+  [186] = "Mining", [197] = "Tailoring", [202] = "Engineering", [333] = "Enchanting", [356] = "Fishing", [393] = "Skinning" }
+
 -- Your professions: { { name, icon, skill, max } }, or nil when the game won't say.
 function API.professions()
   local out = {}
@@ -1009,8 +1022,8 @@ function API.professions()
   for i = 1, 8 do
     local index = plain(answer[i + 1])
     if type(index) == "number" then
-      local name, icon, skill, max = try(GetProfessionInfo, index)
-      name, skill, max = plain(name), plain(skill), plain(max)
+      local name, icon, skill, max, _, _, line = try(GetProfessionInfo, index)
+      name, skill, max = PROFESSIONS[plain(line) or 0] or plain(name), plain(skill), plain(max)
       if type(name) == "string" and type(skill) == "number" and skill >= 0 and skill <= 450 then
         -- the game lists your two main professions first, then the secondary ones
         out[#out + 1] = { name = name, icon = picture(icon), skill = skill, max = (type(max) == "number" and max >= skill) and max or nil,
@@ -1074,8 +1087,12 @@ end
 function API.freeBagSlots()
   local free, any = 0, false
   for bag = 0, 4 do
-    local slots = plain(try(C_Container.GetContainerNumFreeSlots, bag))
-    if type(slots) == "number" then free = free + slots; any = true end
+    local slots, family = try(C_Container.GetContainerNumFreeSlots, bag)
+    slots, family = plain(slots), plain(family)
+    if type(slots) == "number" then
+      any = true
+      if (family or 0) == 0 then free = free + slots end   -- a quiver or a soul bag takes no loot
+    end
   end
   if not any then return nil end
   return free
@@ -1095,6 +1112,25 @@ function API.emptyBagSlots()
   return empty
 end
 
+-- Whole gold pieces; nil when the game won't say.
+function API.gold()
+  local copper = plain(try(GetMoney))
+  return type(copper) == "number" and math.floor(copper / 10000) or nil
+end
+
+-- Grey items the open shop would take with one click; nil while the game does not offer that button.
+function API.junk()
+  if plain(try(C_MerchantFrame.IsSellAllJunkEnabled)) ~= true then return nil end
+  local n = plain(try(C_MerchantFrame.GetNumJunkItems))
+  return type(n) == "number" and n or nil
+end
+
+-- Where your Hearthstone brings you, in the client's language: to show, never to compare.
+function API.home()
+  local place = plain(try(GetBindLocation))
+  return type(place) == "string" and place ~= "" and place or nil
+end
+
 -- "Alliance" / "Horde", asked again and again: a Skyborne picks a side after the first login. When the game does not say,
 -- your race does; a Skyborne can be either, so then it is nil.
 local SIDE_OF = { Human = "Alliance", Dwarf = "Alliance", Gnome = "Alliance", NightElf = "Alliance", Orc = "Horde", Troll = "Horde", Tauren = "Horde", Scourge = "Horde" }
@@ -1102,6 +1138,20 @@ function API.faction()
   local side = plain((try(UnitFactionGroup, "player")))
   if side == "Alliance" or side == "Horde" then return side end
   return SIDE_OF[API.race() or ""]
+end
+
+-- A flight point of the zone you are in that you do not have yet, by name, picked as the game's own map picks them
+-- (FlightPointDataProvider.lua). nil: none, or unknown. Not yet seen in the game: whether isUndiscovered is right for the old zones.
+local FLIGHT_SIDE = { [1] = "Horde", [2] = "Alliance" }   -- Enum.FlightPathFaction; 0 is for both
+function API.newFlightPoint()
+  local map, side = plain(try(C_Map.GetBestMapForUnit, "player")), API.faction()
+  if type(map) ~= "number" or not side or plain(try(C_TaxiMap.ShouldMapShowTaxiNodes, map)) ~= true then return nil end
+  local nodes = plain(try(C_TaxiMap.GetTaxiNodesForMap, map))
+  if type(nodes) ~= "table" then return nil end
+  for i = 1, upTo(#nodes, 40) do
+    local name, whose = field(nodes[i], "name"), field(nodes[i], "faction")
+    if field(nodes[i], "isUndiscovered") == true and type(name) == "string" and name ~= "" and (whose == 0 or FLIGHT_SIDE[whose] == side) then return name end
+  end
 end
 
 -- Your race by the client's own name for it ("NightElf", "Scourge" for an Undead), the same in every language.
@@ -1125,6 +1175,10 @@ end
 -- Alchemy's "Discolored" healing potions are left out: they heal at a price.
 local WORD_OF = { drink = 430, food = 433, healing = 439, mana = 437 }
 local HEARTHSTONE, THISTLE_TEA = 6948, 7676
+-- Every rank, also those of the talent that makes them stronger (client table ItemSparse, build 1.60.1.71619).
+local HEALTHSTONES = { [9421] = true }
+for id = 5509, 5512 do HEALTHSTONES[id] = true end
+for id = 19004, 19013 do HEALTHSTONES[id] = true end
 local DRINK_USE = { Drink = true }
 local FOOD_USE = { Food = true }
 local BOTH_USE = { ["Food & Drink"] = true, Refreshment = true }
@@ -1183,7 +1237,7 @@ function API.supplies(playerLevel, known)
           elseif usable and (name:find("Mana Potion", 1, true) or use ~= nil and use == word.mana) then
             consider("manapotion", id, name, minLevel)
           end
-        elseif type(name) == "string" and name:find("Healthstone$") then
+        elseif type(name) == "string" and (HEALTHSTONES[id] or name:find("Healthstone$")) then
           consider("healthstone", id, name, minLevel)
         end
       end
@@ -1233,6 +1287,7 @@ local WORDS = {
   keybindings = { "SETTINGS_KEYBINDINGS_LABEL", "Keybindings" }, quickKeys = { "SETTINGS_QUICK_KEYBIND_BUTTON", "Quick Keybind Mode" },
   preset = { "PRESET_LABEL", "Preset" }, questMarkers = { "OPTIONS_MENU_QUEST_POIS_TEXT", "the box about quests on the map" },
   always = { "HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_ALWAYS", "Always Visible" },
+  sellJunk = { "SELL_ALL_JUNK_ITEMS", "Sell All Junk Items" },
 }
 function API.word(name)
   local text = plain(_G[WORDS[name][1]])
@@ -1561,12 +1616,20 @@ function API.talentKey(name)
   return key
 end
 
+-- The builds are lists of English names. In another language none of them matches, and up to 1.9 every point was called
+-- wrong and every talent dimmed: better to know nothing. An unknown language counts as English.
+local function englishClient()
+  local locale = plain(try(GetLocale))
+  return type(locale) ~= "string" or locale:find("^en") ~= nil
+end
+
 -- Every talent in your talent window, by name:
 --   { list = { { node, name, rank, bought, max, icon } }, byName = { [key] = entry }, spent = points }
 -- `rank` includes points you have clicked but not applied yet; `bought` does not.
--- nil when the game won't say.
+-- nil when the game won't say, or when its language is not English.
 local talentNames, talentIcons = {}, {}   -- node id -> name, icon (a talent keeps both for the whole session)
 function API.talents()
+  if not englishClient() then return nil end
   local out = { list = {}, byName = {}, spent = 0 }
   eachTalentTree(function(config, tree)
     local nodes = C_Traits.GetTreeNodes(tree)
@@ -1731,14 +1794,19 @@ function API.scanKeys()
   return API.keysNow()
 end
 
+-- The game's own interface for a controller hides the keyboard bars and draws others, which the coach does not know.
+local GAMEPAD = 1   -- Enum.InputDeviceInterfaceType.Gamepad
+function API.gamepad() return plain(try(C_InputInterfaceStyle.GetCurrentStyle)) == GAMEPAD end
+
 -- name -> key text, for what is on a bound button of the bars you see now. Also fills
 -- API.barIcons and API.barSlots (name -> slot, or the name of a button of the stance bar).
 function API.keysNow()
   local keys, icons, slots, main = {}, {}, {}, API.mainBar()
   API.barIcons, API.barSlots = icons, slots
+  local pad = API.gamepad()
   local function add(name, binding, where, icon)
     if keys[name] ~= nil then return end
-    keys[name], icons[name] = shortKey(plain(try(GetBindingKey, binding))) or false, icon
+    keys[name], icons[name] = not pad and shortKey(plain(try(GetBindingKey, binding))) or false, icon
     if not name:find("^item:") then slots[name] = where end
   end
   local function take(slot)

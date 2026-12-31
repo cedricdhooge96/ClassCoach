@@ -190,6 +190,11 @@ do
   check("a cast that nobody announced costs what the last scan said", math.abs(L.mana - 95) < 1, L.mana)
   done(172, "c")
   check("...and does not use up the word about another one", math.abs(L.mana - 95) < 1, L.mana)
+  M.P.free = nil; set(); sent(686, "e"); M.fire("UNIT_SPELLCAST_START", "player", "e", 686); M.advance(1)
+  M.P.free = true; sent(686, "f"); M.P.free = nil; done(686, "f")
+  check("broken off, then the same spell at once and free: free", math.abs(L.mana - 120) < 1, L.mana)
+  set(); M.P.channel = { id = 686, from = M.now, ends = M.now + 5 }; M.P.free = true; sent(172, "h"); M.P.channel, M.P.free = nil, nil; done(172, "h")
+  check("a free one pressed in a channel: free", math.abs(L.mana - 120) < 1, L.mana)
 end
 
 -- 9. A Druid rests in his form: his mana comes back, not his energy or rage

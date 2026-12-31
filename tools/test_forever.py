@@ -13,12 +13,14 @@ SITE_RACES = {"NightElf": "Night Elf", "Scourge": "Undead", "Skyborne": "High Or
 def page(cls, book, date="2026-12-22"):
     spells, prices = [], {}
     for i, (name, s) in enumerate(book.items()):
-        ranks = [{"rank": n, "forever": {"spell_id": spell_id, "cost": "1 Mana", "text": "Hits.", "level": s["level"],
+        levels = [s["level"], *(level or s["level"] for level in s["rankLevels"])]
+        ranks = [{"rank": n, "forever": {"spell_id": spell_id, "cost": "1 Mana", "text": "Hits.", "level": levels[n - 1],
                                          "cooldown": s["cooldown"] and f"{s['cooldown']:g} sec cooldown"}} for n, spell_id in enumerate(s["ids"], 1)]
         spells.append({"id": f"{cls}-{i}", "name": name, "level": s["level"], "status": "talent" if s["talent"] else "same",
                        "races": s["races"] and [SITE_RACES.get(r, r) for r in s["races"]], "ranks": ranks} | ({"pet": True} if s["taughtBy"] == "demon" else {}))
         sold = s["ids"][1 if s["taughtBy"] or s["talent"] else 0 : -1 if s["topRank"] else None]
-        prices |= {str(spell_id): [100, "forever"] for spell_id in sold}
+        unsold = {spell_id for spell_id, level in zip(s["ids"][1:], s["rankLevels"]) if not level}
+        prices |= {str(spell_id): [100, "forever"] for spell_id in sold if spell_id not in unsold}
     data = json.dumps({"book": spells, "prices": prices, "nav": [{"data-updated": "spellbook", "data-stamp": f"hotfix-{date}-1526"}]}, separators=(",", ":"))
     return f"<script>self.__next_f.push([1,{json.dumps(data)}])</script>"
 
@@ -250,7 +252,7 @@ class PullRequest(unittest.TestCase):
         self.assertTrue(pull["title"].startswith("Forever changed Riptide: cooldown 8 to 6 s (Shaman Restoration"), pull["title"])
         self.assertIn("All tests pass", pull["body"])
         self.assertIn("1 spell that no profile uses", pull["body"])
-        self.assertIn('["Riptide"] = { ids = { 408521, 1239242, 1239243 }, level = 40, cooldown = 6, talent = true }', self.on_branch("ClassCoach/Data/Spells.lua"))
+        self.assertIn('["Riptide"] = { ids = { 408521, 1239242, 1239243 }, level = 40, cooldown = 6, talent = true, rankLevels = {', self.on_branch("ClassCoach/Data/Spells.lua"))
         self.assertEqual("ClassCoach/Data/Spells.lua", self.git("diff", "--name-only", "main", self.branch(), cwd=os.path.join(self.dir, "origin")))
         before = self.state(), self.branch()
         self.run_job()

@@ -112,6 +112,9 @@ do
   wipe(); M.fire("UNIT_SPELLCAST_SENT", "player", "Anna", "slow", id["Rejuvenation"]); M.fire("UNIT_SPELLCAST_START", "player", "slow", id["Rejuvenation"])
   M.fire("UNIT_SPELLCAST_SENT", "player", "Marida", "next", id["Moonfire"]); M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "slow", id["Rejuvenation"]); look(ns)
   check("the next press before it lands changes nothing", s():hotLeft("Rejuvenation") == 0, s():hotLeft("Rejuvenation"))
+  wipe(); M.fire("UNIT_SPELLCAST_SENT", "player", "Anna", "z", id["Rejuvenation"]); M.fire("UNIT_SPELLCAST_START", "player", "z", id["Rejuvenation"]); M.advance(1)
+  castAt("Marida", "Rejuvenation"); look(ns)
+  check("broken off on her, then at once on you: on you", s():hotLeft("Rejuvenation") > 11, s():hotLeft("Rejuvenation"))
   local p = ns.C.profile
   local gives, buff = p.gives, p.spells["Wrath"].buff
   p.gives, p.spells["Wrath"].buff = { Wrath = true }, 600

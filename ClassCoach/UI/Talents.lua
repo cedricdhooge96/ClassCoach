@@ -67,7 +67,7 @@ end
 
 local function nextLine(plan)
   local step = Talents.nextStep
-  if not plan.readable then return "The game did not give your talents, so nothing is marked." end
+  if not plan.readable then return "The coach cannot read your talents, so nothing is marked. It only knows their English names." end
   if not step then return "This build is complete." end
   if not step.known then return "Next: " .. tostring(step.label) .. "  (not in your talent window)" end
   return "Next: " .. ns.Engine.nextTalent(plan)

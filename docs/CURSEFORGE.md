@@ -40,7 +40,7 @@ Log in: the setup opens by itself and has three steps. `/coach` opens the window
 
 - **Does it change my bars?** Only when you click *Fill* or *Reset*. One click puts yours back.
 - **Bartender4, Dominos or ElvUI?** It is made to work with them. Not yet tried in the game with each.
-- **My language?** The words are English. In another language a spell can be missing from the advice.
+- **My language?** The words are English. In another language a spell can be missing from the advice, and the coach does not read your talents: pick your spec yourself in the settings.
 - **A controller?** The advice works, but there are no keys and no light on the game's gamepad bars yet.
 
 ## Good to know

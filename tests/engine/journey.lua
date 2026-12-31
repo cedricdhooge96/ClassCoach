@@ -223,7 +223,7 @@ check("not with the buff on, in a rest area, or with a tent to pitch", camp("MAG
   and camp("MAGE", { Cooking = 1, ["First Aid"] = 20 }, { xp = { cur = 1, max = 9, rested = 0, resting = true } }) == ""
   and camp("MAGE", { Cooking = 1, ["First Aid"] = 20 }, { xp = { cur = 1, max = 9, rested = 0 }, hasItem = tent }) == "")
 for _, c in ipairs(ns.ProfessionPicks.camp) do
-  check(c.item .. " belongs to a profession", ns.ProfessionData[c.profession] ~= nil and type(c.gives) == "string" and type(c.twin) == "string")
+  check(c.item .. " belongs to a profession", ns.ProfessionData[c.profession] ~= nil and type(c.gives) == "string" and type(c.twin) == "string" and type(c.twinId) == "number")
 end
 
 -- 7. Professions: the trainer and the place of your own side
@@ -268,7 +268,7 @@ check("the page it sends you to for another goal exists", there, page)
 -- The hint of the first thing to do is drawn under the list, about 40 letters a line: three or four lines, not nine
 local function short(what, hint) if #hint > 150 then check(what .. " explains itself in a few lines", false, #hint .. ": " .. hint) end end
 for _, m in ipairs(data.milestones) do
-  for _, faction in ipairs({ "Alliance", "Horde" }) do short(m.text, E.text(m.hint, { faction = faction })) end
+  for _, faction in ipairs({ "Alliance", "Horde" }) do short(m.text, E.text(m.hint, { faction = faction, journey = { home = "Zwanzig Buchstaben.." } })) end
 end
 for _, faction in ipairs({ "Alliance", "Horde" }) do
   for name, guide in pairs(ns.ProfessionData) do
@@ -283,6 +283,11 @@ end
 M.P.race, M.P.faction = "Orc", "Horde"
 M.P.talentPoints, M.P.durability, M.P.freeSlots, M.P.xp, M.P.rested = 1, 12, 1, 430, 0
 M.P.professions = { { name = "Tailoring", skill = 62, max = 75 }, { name = "Enchanting", skill = 40, max = 75 } }
+M.P.bagFree = { [1] = { 12, 1 } }
+check("free slots of a quiver are no room for loot", ns.API.freeBagSlots() == 1, ns.API.freeBagSlots())
+M.P.bagFree = { [1] = { 12, 0 }, [2] = { 6 } }
+check("...those of a plain bag are, and of a bag the game says nothing about", ns.API.freeBagSlots() == 19, ns.API.freeBagSlots())
+M.P.bagFree = nil
 M.fire("PLAYER_ENTERING_WORLD"); ns.C.faction = ns.API.faction(); ns.C.journey = nil; M.advance(3); tick(ns)
 local f = ns.Journey.frame
 local view = ns.C.lastJourney
@@ -437,3 +442,72 @@ for _, m in ipairs(data.milestones) do
   if m.level == 11 then check("each side reads its own cities", m.hint({ faction = "Horde" }):find("Undercity", 1, true) ~= nil and not m.hint({ faction = "Horde" }):find("Stormwind", 1, true)
     and m.hint({ faction = "Alliance" }):find("Ironforge", 1, true) ~= nil) end
 end
+
+-- New ranks of spells you have
+local ranked = { spells = { X = { ids = { 1, 2, 3 }, rankLevels = { 6, 12 } } }, checklist = {}, trainer = {}, milestones = {} }
+local function ranks(level, id, more, putAway, levels)
+  ranked.spells.X.rankLevels = levels or { 6, 12 }
+  ranked.spells.Y = more
+  local s = E.newState({ level = level, spells = { X = { id = id, name = "X" } }, bookReady = true, journey = {} })
+  local j = E.journey(ranked, s, { putAway = putAway })
+  return line(j, "New ranks to train: X"), line(j, "Not trained")
+end
+check("a new rank at the trainer: news for two levels, then a thing to do", not ranks(5, 1) and ranks(6, 1).kind == "info" and ranks(7, 1).kind == "info" and ranks(8, 1).kind == "do")
+check("...not the rank you have, one the trainer does not sell, or a spell nobody knows the rank of", not ranks(20, 3) and ranks(12, 2).kind == "info" and not ranks(20, 1, nil, nil, { 0, 0 }) and not ranks(20, 99))
+local gone = { [ranks(8, 1).key] = true }
+check("...put away: until the ranks of a later level", not ranks(8, 1, nil, gone) and not ranks(11, 1, nil, gone) and ranks(12, 1, nil, gone) ~= nil)
+local newRank, notTrained = ranks(8, 1, { learn = 4 })
+check("one line about the trainer, with both", not newRank and notTrained.hint:find("Y. Also new ranks: X.", 1, true) ~= nil, notTrained and notTrained.hint)
+
+-- Gold for the two big buys
+local function buy(gold, words) return line(at(41, { riding = false, twoSets = false, gold = gold }), words) end
+check("not enough for the mount: it waits, and says what you have", buy(37, "first mount").kind == "info" and buy(37, "first mount").text == "Your first mount: you have 37 gold", buy(37, "first mount").text)
+check("...enough, or the game does not say: a thing to do", buy(90, "first mount").kind == "do" and buy(90, "first mount").text == "Your first mount" and buy(nil, "first mount").kind == "do")
+check("...and one name, so that it stays away when you put it away", buy(37, "first mount").key == buy(90, "first mount").key)
+local function dual(gold, riding) return line(at(41, { riding = riding, twoSets = false, gold = gold }), "Dual").kind end
+check("a second set of talents from 50 gold, but the mount comes first", dual(49, true) == "info" and dual(50, true) == "do" and dual(60, false) == "info" and dual(140, false) == "do")
+M.P.money = 379999
+check("the game counts in copper", ns.API.gold() == 37, ns.API.gold())
+M.P.money = nil
+check("...no answer: unknown", ns.API.gold() == nil)
+
+-- A flight point you do not have yet
+M.P.faction, M.P.map = "Horde", 1413
+local function point(...) M.P.taxi = { ... }; return ns.API.newFlightPoint() end
+local crossroads, theramore = { name = "Crossroads", faction = 1, isUndiscovered = true }, { name = "Theramore", faction = 2, isUndiscovered = true }
+check("a flight point of your side, or of both", point(theramore, crossroads) == "Crossroads" and point({ name = "Ratchet", faction = 0, isUndiscovered = true }) == "Ratchet")
+check("...not of the other side, and not one you have", point(theramore) == nil and point({ name = "Crossroads", faction = 1, isUndiscovered = false }) == nil)
+point(crossroads); M.P.map = nil
+check("...no map: unknown", ns.API.newFlightPoint() == nil)
+M.P.map = 1413
+ns.C.journey = nil
+check("the list gets it, but not in a dungeon", ns.C.journeyData(M.now).flightPoint == "Crossroads")
+local realPlace = ns.API.place
+ns.API.place, ns.C.journey = function() return "party" end, nil
+check("...", ns.C.journeyData(M.now).flightPoint == nil)
+ns.API.place, ns.C.journey, M.P.taxi, M.P.map = realPlace, nil, nil, nil
+check("...no map with flight points: nothing", ns.API.newFlightPoint() == nil)
+local flight = line(journey({ level = 14, flightPoint = "Crossroads" }), "New flight point: Crossroads")
+check("a line of its own for each place, from level 6", flight.kind == "info" and flight.key == "flight Crossroads" and not line(journey({ level = 5, flightPoint = "Crossroads" }), "flight point"))
+
+-- Grey items at a vendor
+local function shop(o) o.level, o.supplies = 20, o.supplies or { food = 9, drink = 0, best = {} }; return journey(o) end
+local function index(j, words) for i, l in ipairs(j.lines) do if l.text:find(words, 1, true) then return i end end end
+local full = shop({ atVendor = true, junk = 6, freeSlots = 0 })
+check("grey items at a vendor: sell them, after the water, and no second line about full bags", index(full, "Buy water") < index(full, "Sell your grey items") and not index(full, "Bags full"))
+check("...without junk, without that button or without a vendor: as before", index(shop({ atVendor = true, junk = 0, freeSlots = 0 }), "Bags full") and not index(shop({ atVendor = true, freeSlots = 0 }), "Sell your")
+  and not index(shop({ junk = 6, freeSlots = 0 }), "Sell your"))
+M.P.junk = 6
+check("the game's button is off: unknown", ns.API.junk() == nil)
+M.P.junkButton = true
+check("...on: how many", ns.API.junk() == 6)
+M.P.junk, M.P.junkButton = nil, nil
+
+-- Where the Hearthstone brings you
+check("the Hearthstone says where it brings you", line(journey({ level = 10, home = "Goldshire" }), "Set your Hearthstone").hint:find("^It brings you to Goldshire now%. Talk to the innkeeper") ~= nil
+  and line(journey({ level = 10 }), "Set your Hearthstone").hint:find("^Talk to the innkeeper") ~= nil)
+check("...no place: unknown", ns.API.home() == nil)
+M.P.home = "Goldshire"
+check("...", ns.API.home() == "Goldshire")
+M.P.home = nil
+check("still no errors", errors() == 0, ClassCoachDB.log and table.concat(ClassCoachDB.log, " || "))

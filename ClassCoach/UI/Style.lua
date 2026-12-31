@@ -477,6 +477,8 @@ function Style.scale(f)
 end
 function Style.put(f, pos)
   local scale = Style.scale(f)
+  -- The client also keeps the place of a named frame you dragged: one place for each frame is enough, ours.
+  pcall(f.SetDontSavePosition, f, true)
   f:ClearAllPoints()
   f:SetPoint(pos[1], UIParent, pos[2], pos[3] / scale, pos[4] / scale)
 end

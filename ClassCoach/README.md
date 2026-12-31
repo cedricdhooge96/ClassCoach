@@ -124,7 +124,7 @@ The coach picks your profile from your talents. You can pick one yourself: `/coa
 
 **How do I heal myself, or a friend I point at?** Hold Alt and press any heal: it goes to you. For a friend, switch on Mouseover Cast in Esc > Options > Combat. Both are options of the game itself.
 
-**Does it work in other languages?** The words are English. A spell is found by its number, then by its English name. In another language a spell can be missing from the advice.
+**Does it work in other languages?** The words are English. A spell is found by its number, then by its English name. In another language a spell can be missing from the advice, and the coach does not read your talents: pick your spec yourself in the settings.
 
 **Can I play with a controller?** The advice works, but the coach does not know the game's gamepad bars yet: it shows no keys and no light on them.
 

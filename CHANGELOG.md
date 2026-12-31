@@ -1,5 +1,37 @@
 # ClassCoach: what is new
 
+## 1.10.0
+
+**Before a fight**
+
+- **Low health:** "Low health: eat first" shows beside the ring when you are under half. The game hides your health from addons, so the coach could not say this before.
+- **Somebody else's enemy:** when another player hit it first, the coach says that you get nothing for it, before you spend mana on it.
+- "Grey to you: no XP" now follows the color that the game itself gives the enemy's level.
+
+**In a fight**
+
+- **Silenced, or your cast was stopped?** The ring shows a spell you can still use, or your wand, and not the one that is locked.
+- An enemy that dies to your damage over time while you fight another one no longer counts as alive.
+- A heal on the player under your mouse, or on yourself with the self-cast key, is remembered for the right person.
+- Corruption and Rend: the timer is right for every rank.
+- Your mana is counted better after a free cast (Clearcasting, Inner Focus).
+- Shaman: an empty totem slot is no longer taken for a standing totem.
+
+**The journey list**
+
+- **New ranks:** it tells you when your class trainer has a new rank of a spell you already have.
+- **Flight points:** it names one in your zone that you have not visited yet.
+- **At a shop** it tells you to sell your grey items, and which button does it.
+- "Your first mount" and "Dual Specialization" wait until you have the gold, and show how much you have. The mount comes first.
+- "Set your Hearthstone" says where the stone brings you now.
+- Free slots in a quiver or a soul bag no longer count as room for loot.
+
+**In other languages** the coach knows your professions, your demon, your Healthstone and your food and camp buffs. It cannot read your talents there, and now says so instead of calling your points wrong. Pick your specialization yourself in the settings.
+
+**With a controller** the coach shows no keys of bars that are not on your screen, and no longer says that your bars are gone.
+
+**The settings window** always fits on your screen, also after you change the UI scale.
+
 ## 1.9.0
 
 **This update adds files: restart the game, a `/reload` is not enough.**

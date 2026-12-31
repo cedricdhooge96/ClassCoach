@@ -272,9 +272,19 @@ check("more ranks than the talent has is not followed", plan.next == 3 and plan.
 local realNodes = C_Traits.GetTreeNodes
 C_Traits.GetTreeNodes = function() error("no talents for you") end
 M.fire("PLAYER_TALENT_UPDATE"); M.advance(3); ns.C.journey = nil; tick(ns)
-check("talents unreadable: no marks, and the line says why", #marks() == 0 and banner():find("did not give your talents", 1, true) ~= nil, banner())
+check("talents unreadable: no marks, and the line says why", #marks() == 0 and banner():find("cannot read your talents", 1, true) ~= nil, banner())
 check("and the suggestion goes by your level", journey(ns):find("Suggested:", 1, true) ~= nil and errors() == 0, journey(ns))
 C_Traits.GetTreeNodes = realNodes
+
+-- A client in another language: no name of a build matches, which is no reason to call a point wrong
+M.fire("PLAYER_TALENT_UPDATE"); M.advance(3); tick(ns)
+local marked = #marks()
+M.P.locale = "deDE"; M.fire("PLAYER_TALENT_UPDATE"); M.advance(3); tick(ns)
+check("in German the talents are unknown: no veil, no mark, no warning", marked > 0 and ns.API.talents() == nil and ns.C.talentState.plan.readable == false and ns.Talents.veiled == 0
+  and #marks() == 0 and not banner():find("never takes", 1, true) and banner():find("English names", 1, true) ~= nil, banner())
+M.P.locale = "enGB"; M.fire("PLAYER_TALENT_UPDATE"); M.advance(3); tick(ns)
+check("...and British English is English", #marks() == marked and errors() == 0, #marks())
+M.P.locale = nil
 M.talentWindow(nil)
 M.fire("PLAYER_TALENT_UPDATE"); M.advance(3); tick(ns)
 M.printed = {}
