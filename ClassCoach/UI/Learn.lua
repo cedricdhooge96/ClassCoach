@@ -77,25 +77,29 @@ local function lessons(page, profile, s)
   if page.known ~= about and not (s.inCombat and page.pulls) then
     page.known = about
     page.pulls, page.fights = ns.Engine.lessons(profile, s, profile.opener), ns.Engine.lessons(profile, s, profile.priority)
+    page.heals = ns.Engine.heals(profile, s)
   end
-  return withKeys(page.pulls), withKeys(page.fights)
+  return withKeys(page.pulls), withKeys(page.fights), withKeys(page.heals)
 end
 
 local function updateFight(page)
   local profile, s = ns.C.profile, ns.C.lastState
   if not profile or not s then return end
-  local pull, fight = lessons(page, profile, s)
+  local pull, fight, heal = lessons(page, profile, s)
   local known, card = pcall(ns.Engine.groupCard, profile, s, ns.JourneyData.jobs)
   local job = known and table.concat(card.lines, "\n") or ""
-  local sig = signature(pull, fight) .. job
+  local sig = signature(pull, fight, heal) .. job
   if sig == page.signature then return end
   page.signature = sig
   page.pullHead:SetText(#pull > 0 and "To begin" or "")
-  page.fightHead:SetText(#fight > 0 and "In the fight" or "")
+  page.fightHead:SetText(#fight > 0 and (#heal > 0 and "In the fight, when nobody needs a heal" or "In the fight") or "")
+  page.healHead:SetText(#heal > 0 and "When a friend is hurt: click that player, then" or "")
   page.jobHead:SetText(job ~= "" and "In a dungeon group: " .. card.name or "")
   page.job.set(job)
   page.flow = { { page.title, 0, 3 }, { page.about, 0, 14 }, { page.pullHead, 0, 8 } }
   fill(page, page.pull, pull, false, page.flow)
+  page.flow[#page.flow + 1] = { page.healHead, 0, 8 }
+  fill(page, page.heal, heal, false, page.flow)
   page.flow[#page.flow + 1] = { page.fightHead, 0, 8 }
   fill(page, page.fight, fight, false, page.flow)
   page.flow[#page.flow + 1] = { page.jobHead, 0, 8 }
@@ -106,14 +110,15 @@ end
 function Learn.page(content)
   local Window = ns.Window
   local page = Window.newPage(content)
-  page.pull, page.fight = {}, {}
+  page.pull, page.heal, page.fight = {}, {}, {}
   page.title = Window.para(page, 0, 0, "How you fight", 17, C.seal)
   page.about = Window.para(page, 0, 0, "Your spells, in the order the coach looks at them. The first one that fits the moment is on the ring.", 12, C.page, Window.WIDTH - 20)
   page.pullHead = Window.para(page, 0, 0, "", 14, C.seal)
+  page.healHead = Window.para(page, 0, 0, "", 14, C.seal)
   page.fightHead = Window.para(page, 0, 0, "", 14, C.seal)
   page.jobHead = Window.para(page, 0, 0, "", 14, C.seal)
   page.job = S.list(page, Window.WIDTH - 20, { dot = C.seal, head = C.page, text = C.page, flat = true })
-  for _, fs in ipairs({ page.title, page.about, page.pullHead, page.fightHead, page.jobHead }) do fs:SetShadowColor(0, 0, 0, 0) end
+  for _, fs in ipairs({ page.title, page.about, page.pullHead, page.healHead, page.fightHead, page.jobHead }) do fs:SetShadowColor(0, 0, 0, 0) end
   page.update = updateFight
   return Window.live(page)
 end

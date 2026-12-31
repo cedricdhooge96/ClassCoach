@@ -307,6 +307,7 @@ local function blocks(s)
   return fighting(s) and not noShield(s) and s.tanking ~= false and s.inMelee ~= false and s.targetCasting ~= true and s:usable("Revenge") ~= true
 end
 local function sunderCount(s)
+  if not (s.target and s.target.elite) then return "Every hit does more on it. Two on a normal enemy, all five on a strong one." end
   local have = s:stacks("Sunder Armor")
   if have >= 5 then return "Keep all five on it: every hit does more." end
   return ("%d of 5: every hit does more, and it stays on you."):format(have + 1)
@@ -491,13 +492,13 @@ ns.RegisterProfile({
   priority = join({
     JOIN, RUSH, SHOUT,
     { spell = "Sweeping Strikes", enemies = 2, power = 30, why = "Two enemies close together: your next five hits strike both." },
-    { spell = "Spearing Strike", when = function(s) return big(s) and gives(s) end, why = "A giant or a dragon: this hits it twice as hard, and gives rage." },
+    { spell = "Spearing Strike", when = function(s) return big(s) and gives(s) end, why = "A giant or a dragon: this hits it twice as hard. On every enemy it gives 15 rage, so use it whenever it is back." },
     { spell = "Rend", when = due("Rend"),
       why = function(s) return took(s, "Bloodthrill", 31) and "It bleeds, and while it does your swings can light up Overpower." or "It bleeds, and armor does not help against that." end },
     { spell = "Overpower", why = "It is lit up: a strong hit for 5 rage. Quick, the chance is gone after 5 seconds." },
     { spell = "Spearing Strike", when = gives, why = "It gives you 15 rage. Use it every time it is back." },
     { spell = "Mortal Strike", why = "Your hardest hit, every 6 seconds." },
-    { spell = "Whirlwind", when = whirl, why = "Many enemies: it hits up to four at once." },
+    { spell = "Whirlwind", when = whirl, why = "Only in a group, with many enemies: it hits up to four at once." },
     { spell = "Battle Stance", form = { "defensive", "berserker" }, when = function(s) return not shield(s) end,
       why = "Back to your own stance: most of your strikes only work here." },
     -- it takes all your rage, and a weak enemy falls to a swing or two; a humanoid runs for help
@@ -512,14 +513,15 @@ ns.RegisterProfile({
         if tough(s) then return not sundered(s) end
         return s.level < 40 and twice(s)
       end,
-      why = function(s) return tough(s) and sunderCount(s) or "Your hits do more on it. Two are enough for a normal enemy." end },
+      why = function(s) return s.target and s.target.elite and sunderCount(s) or s.level >= 40 and "Alone, only on a tough enemy, up to five: every hit does more."
+        or "Your hits do more on it. Two are enough for a normal enemy." end },
     SWINGS, BLOODRAGE,
   }, spare(MORTAL, function(s) return s.level < 40 and 30 or s.level < 60 and 45 or 60 end)),
   filler = FILLER,
 
   choices = {
     stances(function(s) return "Battle Stance", inBattle(s, { "Charge", "Overpower", "Spearing Strike", "Sweeping Strikes" }) end,
-      "Always, except for the moments below.", DEFENSE_ROW,
+      "Always, except to stop a cast or for Whirlwind.", DEFENSE_ROW,
       "Only for a moment: Pummel to stop a cast, Whirlwind in a group with many enemies. Then back."),
     SHOUTS, NEXT_SWING,
   },
@@ -638,7 +640,8 @@ ns.RegisterProfile({
         if tough(s) then return not sundered(s) end
         return not whirls(s) and twice(s)
       end,
-      why = function(s) return tough(s) and sunderCount(s) or "Your hits do more on it. Two are enough for a normal enemy." end },
+      why = function(s) return s.target and s.target.elite and sunderCount(s) or whirls(s) and "Alone, only on a tough enemy, up to five: every hit does more."
+        or "Your hits do more on it. Two are enough for a normal enemy." end },
     spaced(SWINGS), spaced(BLOODRAGE),
   }, spare(MAINS, function(s) return not whirls(s) and 30 or s.level < 60 and 50 or 65 end)),
   filler = FILLER,

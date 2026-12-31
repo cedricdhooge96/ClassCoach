@@ -61,7 +61,7 @@ local SPELLS = {
 
 local RIGHTEOUSNESS, COMMAND, CRUSADER = "Seal of Righteousness", "Seal of Command", "Seal of the Crusader"
 local FURY, WISDOM, LIGHT = "Seal of Fury", "Seal of Wisdom", "Seal of Light"
-local SEALS = { RIGHTEOUSNESS, COMMAND, CRUSADER, FURY, WISDOM, LIGHT, "Seal of Justice" }
+local SEALS = { FURY, COMMAND, RIGHTEOUSNESS, CRUSADER, WISDOM, LIGHT, "Seal of Justice" }   -- the order on the page "How you fight"; the ring asks for one at a time
 
 -- The Seal on you and its seconds left; nil when there is none, or nobody knows.
 local function seal(s)
@@ -107,7 +107,8 @@ local function sealUp(s) return seal(s) ~= nil end
 local function thriftySeal(s)
   local now, left = seal(s)
   local low = not s:manaAtLeast("medium")
-  if now and now ~= CRUSADER and left > RENEW and (low or now == WISDOM and not s:manaAtLeast("high")) then return now end
+  -- Before a pull the opener renews at RUN_IN: with RENEW here it would renew the old Seal, also a wrong one.
+  if now and now ~= CRUSADER and left > (s.inCombat and RENEW or RUN_IN) and (low or now == WISDOM and not s:manaAtLeast("high")) then return now end
   return low and tough(s) and s:known(WISDOM) and WISDOM or nil
 end
 
@@ -359,6 +360,10 @@ do
   end
   local function why(key, otherwise)
     return function(s)
+      if not s.inCombat and hasWrath(s) and key == otherSeal(s) then
+        local main = name(s, mainSeal(s))
+        return ("After three hits with %s, for one hit: it sets off what they stored. Then %s again."):format(main, main)
+      end
       local now = seal(s)
       if now == key then return "Your Seal runs out: cast it again." end
       if now == CRUSADER and marked(s) then return "The enemy is marked: now the Seal for your damage." end
@@ -559,7 +564,7 @@ do
     }, sealEntries(wanted, WHY, RENEW), {
       { spell = "Holy Shield", when = function(s) return s.offHand ~= "weapon" and s.twoHand ~= true end, why = "You block more hits, and each block hurts the enemy." },
       { spell = "Judgement", when = sealUp, why = function(s)
-          return seal(s) == FURY and "Damage, and it makes the enemy attack you. It takes no time: press it whenever it is ready." or JUDGEMENT.why(s)
+          return (seal(s) or wanted(s)) == FURY and "Damage, and it makes the enemy attack you. It takes no time: press it whenever it is ready." or JUDGEMENT.why(s)
         end },
       { spell = "Holy Strike", why = "Cheap damage that keeps the enemy on you, every time it is ready." },
       -- in a group it is kept for an enemy that runs to a friend
@@ -662,10 +667,11 @@ do
     return thriftySeal(s) or RIGHTEOUSNESS
   end
   local WHY = {
-    [RIGHTEOUSNESS] = "Holy damage with every hit, for 30 seconds.",
+    [RIGHTEOUSNESS] = function(s) return (not s.inGroup and s:known(WISDOM) and "Alone: " or "") .. "Holy damage with every hit, for 30 seconds." end,
     [LIGHT] = "Your hits heal you. After Judgement, everybody who hits that enemy gets health back.",
     [WISDOM] = function(s)
-      return s.inGroup and "Your hits give mana back. After Judgement, everybody's hits on that enemy do." or "Mana low in a long fight: your hits give some back."
+      if s.inGroup then return "Your hits give mana back. After Judgement, everybody's hits on that enemy do." end
+      return s.inCombat and "Mana low in a long fight: your hits give some back." or "In a group always: hits give mana back. Alone only in a long fight with little mana."
     end,
   }
   local function alone(s) return not s.inGroup end
@@ -731,8 +737,8 @@ do
       { label = "Melee", why = "Keep hitting: it costs nothing and your mana comes back meanwhile." },
     },
     support = {
-      { spell = SHOCK, when = vigilWaits, why = "Light's Vigil is on this player: Holy Shock now heals the whole group." },
-      { spell = "Holy Light", when = function(s) return s:lit("Holy Light") == true end, why = "Its button lights up: for a moment your big heal is faster." },
+      { spell = SHOCK, rare = true, when = vigilWaits, why = "Light's Vigil is on this player: Holy Shock now heals the whole group." },
+      { spell = "Holy Light", when = function(s) return s:lit("Holy Light") == true end, why = "Your big heal. When its button lights up it is faster for a moment." },
       -- a normal heal since its healing doubled on 15 December: older guides keep it for emergencies
       { spell = SHOCK, mana = "medium", why = "If this player is hurt: your instant heal, every time it is ready." },
       { spell = "Flash of Light", why = "If this player is hurt: quick and cheap. Badly hurt: Holy Light heals more." },

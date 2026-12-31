@@ -54,7 +54,7 @@ local function roomForShank(s)
 end
 
 local function garroteWhy(s)
-  return (rank(s, "Dirty Deeds") > 0 and "From any side" or "From behind") .. ": it bleeds for a long time, and you have a combo point."
+  return (rank(s, "Dirty Deeds") > 0 and "From any side" or "From behind") .. ", while you are hidden: it bleeds for a long time."
 end
 
 ---------------------------------------------------------------------------
@@ -115,16 +115,19 @@ local function firstStrike(s, bleedFirst)
   if s.stealthed and dagger(s) and s:known("Backstab") then return "Backstab" end
 end
 -- The same for a fixed key, which cannot know the enemy or the group of the moment: alone, an enemy like any other.
-local function usualStrike(s, bleedFirst)
-  return firstStrike(setmetatable({ inGroup = false, target = false, killTime = false, stealthed = true }, { __index = s }), bleedFirst)
+local function usualStrike(s, bleedFirst, hidden)
+  return firstStrike(setmetatable({ inGroup = false, target = false, killTime = false, stealthed = hidden ~= false }, { __index = s }), bleedFirst)
 end
+
+-- `bleedFirst` of Combat
+local function never() return false end
 
 -- Before the fight and in it: in a group the tank has the enemy before you strike, and Vanish hides you again.
 local function fromHiding(bleedFirst)
   local function when(key) return function(s) return s.stealthed == true and firstStrike(s, bleedFirst) == key end end
   return {
-    { spell = "Garrote", when = when("Garrote"), why = garroteWhy },
-    { spell = "Cheap Shot", when = when("Cheap Shot"), why = "It cannot move or hit for 4 seconds, and you have two combo points." },
+    { spell = "Garrote", when = when("Garrote"), why = function(s) return (bleedFirst == never and s:known("Cheap Shot") and "In a group. " or "") .. garroteWhy(s) end },
+    { spell = "Cheap Shot", when = when("Cheap Shot"), why = "While you are hidden: it cannot move or hit for 4 seconds, and you have two combo points." },
     { spell = "Ambush", when = when("Ambush"), why = "From behind, with your dagger: your hardest hit." },
     { spell = "Backstab", when = when("Backstab"), why = "From behind, with your dagger: it hits hard." },
   }
@@ -132,7 +135,9 @@ end
 local function sneak(bleedFirst)
   return { spell = "Stealth", when = function(s) return firstStrike(s, bleedFirst) ~= nil end,
     why = function(s)
-      return s.inGroup and "Hide, and walk behind it while the tank pulls." or "Hide first, well before it sees you. Then walk up to it."
+      if s.inGroup then return "Hide, and walk behind it while the tank pulls." end
+      if not usualStrike(s, bleedFirst, false) then return "A tough enemy: hide first, then walk up behind it. An easy one? No need to hide." end
+      return "Hide first, well before it sees you. Then walk up to it."
     end }
 end
 
@@ -413,8 +418,6 @@ end
 -- Combat
 ---------------------------------------------------------------------------
 
-local function never() return false end
-
 ns.RegisterProfile({
   class = "ROGUE", spec = "Combat", closeUp = true, default = true, role = "damage", power = "energy", freeDamage = "your melee swings",
   sources = sources("combat", "2026-11-30", "2026-12-09", "2026-12-09", "2026-12-18"),
@@ -422,7 +425,7 @@ ns.RegisterProfile({
   opener = join({ sneak(never) }, fromHiding(never), { WALK_UP }),
   priority = join(fromHiding(never), SAFETY, {
     RIPOSTE,
-    { spell = "Blade Flurry", when = bigFight, why = function(s) return crowd(s) and "Every hit also lands on a second enemy." or "You swing faster for 15 seconds." end },
+    { spell = "Blade Flurry", when = bigFight, why = "Every hit also lands on a second enemy, and you swing faster for 15 seconds." },
     -- not at the first press: with a full bar the extra energy is lost, and in a group the tank needs a moment
     { spell = "Adrenaline Rush", when = function(s) return bigFight(s) and s.fightTime > 3 and (not s.power or s.power < 60) end,
       why = "Your energy comes back twice as fast. Keep it for hard fights." },
@@ -482,7 +485,8 @@ ns.RegisterProfile({
     BACKSTAB,
     -- With daggers it waits for the energy of Mutilate: a cheaper strike each time would never get there.
     -- Enough energy and still no Mutilate: the game does not say what you hold, and it is no dagger.
-    { spell = "Sinister Strike", when = function(s) return building(s) and (not mutilates(s) or s:powerAtLeast(60) == true) end, why = STRIKE_WHY },
+    { spell = "Sinister Strike", when = function(s) return building(s) and (not mutilates(s) or s:powerAtLeast(60) == true) end,
+      why = function(s) return mutilates(s) and "No dagger in each hand? Then this instead of Mutilate." or STRIKE_WHY end },
   }),
   filler = FILLER,
   choices = choices(

@@ -43,8 +43,9 @@ local function walksIn(level) return level < 10 and tostring(profile.freeDamage)
 local ELSEWHERE = { ["Shoot"] = 1, ["Mana Gems"] = 28 }   -- 28: the first gem you can conjure
 -- When a character who follows this build knows each spell: from the trainer at its level, by a talent at
 -- the point of the build that takes it (point n comes at level n + 9). A talent the build leaves out: never.
+local order   -- the talents of the build being played, point by point
 local function levelsOf(build)
-  local order = build.points and ns.Engine.talentOrder(build.points) or build.link and ns.Engine.decodeBuild(build.link, CLASS, ns.TalentLinks) or {}
+  order = build.points and ns.Engine.talentOrder(build.points) or build.link and ns.Engine.decodeBuild(build.link, CLASS, ns.TalentLinks) or {}
   local point, learn = {}, {}
   for i, t in ipairs(order) do
     local talent = ns.API.talentKey(t.name)
@@ -215,13 +216,24 @@ end
 
 -- The page "How you fight" teaches: every spell on it is one the ring can ask for at this level, and has a button.
 local function lessonsHold(level)
-  local s = ns.C.lastState
+  -- with the talents this build has at this level, as the game tells them: lessons differ by them
+  local byName = {}
+  for i, t in ipairs(order) do
+    if i + 9 > level then break end
+    local key = ns.API.talentKey(t.name)
+    byName[key] = { name = t.name, rank = (byName[key] and byName[key].rank or 0) + 1 }
+  end
+  local s = setmetatable({ talents = { byName = byName } }, { __index = ns.C.lastState })
   local has = { macro = function() return false end, item = function() return nil end, book = function() return nil end }
   local place = {}
   local function put(state) for _, list in pairs(ns.Engine.bars(profile, state, has)) do for _, e in ipairs(list) do if e.index and e.spell then place[e.label] = true end end end end
   put(s)
+  put(setmetatable({ barForm = "none" }, { __index = s }))   -- the main bar without a form
   for form in pairs(profile.bars and profile.bars.forms or {}) do put(setmetatable({ barForm = form }, { __index = s })) end
   for form, keys in pairs(profile.forms) do for _, key in ipairs(form ~= "stealth" and keys or {}) do if s.spells[key] then place[s.spells[key].name] = true end end end
+  if os.getenv("SWEEP_PRINT") == "yes" and level % 20 == 0 then
+    for _, l in ipairs(ns.Engine.heals(profile, s)) do print_real(("LESSON %s/%s L%d On a friend | %s | %s"):format(CLASS, SPEC, level, l.label, l.why)) end
+  end
   for name, list in pairs({ ["To begin"] = profile.opener, ["In the fight"] = profile.priority }) do
     local lessons = ns.Engine.lessons(profile, s, list)
     for _, l in ipairs(lessons) do check(("%s L%d, %s: %s has a button"):format(SPEC, level, name, l.key), place[l.label] == true) end

@@ -80,7 +80,7 @@ local function focus(when)
   return { spell = "Inner Focus", when = function(s) return when(s) and s:known("Mind Blast") and s:ready("Mind Blast") ~= false end,
     why = "A tough fight: your next spell is free and hits hard more often." }
 end
-local FOCUS_BLAST = { spell = "Mind Blast", why = "This one is free, and it is your hardest hit.",
+local FOCUS_BLAST = { spell = "Mind Blast", rare = true, why = "This one is free, and it is your hardest hit.",
   when = function(s) return s:sinceCast("Inner Focus") < 6 and s:sinceCast("Mind Blast") > s:sinceCast("Inner Focus") end }
 
 -- In front of everything, in every spec.
@@ -359,7 +359,7 @@ end
 local HEALER_OPENER = {
   OPEN_SHIELD,
   { spell = "Holy Fire", mana = "high", when = function(s) return not s.inGroup end, why = "Slow but strong: start it while the enemy is still far away." },
-  { spell = PAIN, mana = "medium", when = function(s) return s.inGroup end, why = OPEN_PAIN.why },
+  { spell = PAIN, mana = "medium", when = function(s) return s.inGroup end, why = "In a group, after the tank's first hit: it costs little and keeps hurting the enemy." },
   { spell = "Mind Blast", mana = "medium", why = "Your hardest hit: start from as far away as you can." },
   { spell = "Smite", mana = "medium", when = function(s) return not s.inGroup end, why = OPEN_SMITE.why },
   OPEN_PAIN,
@@ -535,7 +535,7 @@ ns.RegisterProfile({
     OPEN_SHIELD,
     -- Mind Blast draws extra attention: the tank needs a moment first. Icy Veins and Warcraft Tavern open with Fade and
     -- Mind Blast at 60; Fade lasts 10 seconds and must be timed to the tank's pull, so here it waits for an enemy that turns to you.
-    { spell = PAIN, mana = "medium", when = function(s) return s.inGroup end, why = OPEN_PAIN.why },
+    { spell = PAIN, mana = "medium", when = function(s) return s.inGroup end, why = "In a group, after the tank's first hit: it costs little and keeps hurting the enemy." },
     { spell = "Mind Blast", mana = "medium", why = "Your hardest hit: start from as far away as you can." },
     { spell = "Smite", mana = "medium", maxLevel = 9, why = OPEN_SMITE.why },
     OPEN_PAIN,
@@ -552,7 +552,7 @@ ns.RegisterProfile({
       why = function(s) return (formed(s) or tough(s)) and "Your hardest hit: every time it is ready." or "Your hardest hit: once on every enemy." end },
     -- Dear without Shadowform: then only where the fight is long.
     { spell = PLAGUE, mana = "medium", when = function(s) return fresh(s, PLAGUE) and (formed(s) or hard(s) and s.manaLevel == "high") end,
-      why = "It hurts the enemy for 24 seconds and heals you." },
+      why = function(s) return formed(s) and "It hurts the enemy for 24 seconds and heals you." or "Only in a long fight, with mana to spare: it hurts the enemy and heals you." end },
     -- All five sources press it whenever it is ready at 60. Alone it stays the last blow (STAY_ALIVE).
     { spell = DEATH, mana = "medium", minLevel = 60, when = function(s) return s.inGroup end,
       why = "Press it when your health is good: if the enemy lives, you lose 30% of it." },
@@ -568,7 +568,9 @@ ns.RegisterProfile({
         if formed(s) then return s:castsOnTarget("Mind Flay") < 3 end
         return s.manaLevel == "high" and s:castsOnTarget("Mind Flay") == 0
       end,
-      why = function(s) return "It hurts and slows the enemy. Stand still until it is done" .. (has(s, "Improved Mind Flay") and ": the last part hits hardest." or ".") end },
+      why = function(s)
+        if s.hasWand and not formed(s) and not tough(s) then return "Mana to spare: one of these, then your wand. It also slows the enemy. Stand still until it is done." end
+        return "It hurts and slows the enemy. Stand still until it is done" .. (has(s, "Improved Mind Flay") and ": the last part hits hardest." or ".") end },
     { spell = "Smite", mana = "high", maxLevel = 9, when = function(s) return s.hasWand and not s.inGroup and s:castsOnTarget("Smite") < 2 end,
       why = "Mana to spare: two of these at most, then your wand." },
     LAST_RESORT,

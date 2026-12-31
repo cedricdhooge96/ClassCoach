@@ -149,6 +149,25 @@ local full = ns.C.lastState.manaPct
 press(ns, 686)
 check("right after a cast: the new count, not the one of a quarter second ago", ns.C.lastState.manaPct < full, full .. " -> " .. ns.C.lastState.manaPct)
 
+-- 8c. A cast that is free for now (Clearcasting)
+do
+  leave()
+  local L, id = ns.C.ledger, 686
+  L.mana, L.known, L.lastSpend = L.max * 0.8, true, M.now; M.advance(0.3); tick(ns)
+  local had, cost = L.mana, M.P.spells[id].cost
+  M.P.spells[id].cost = 0
+  M.fire("UNIT_SPELLCAST_SENT", "player", "Boar", "guid", id); M.P.spells[id].cost = cost
+  M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", id)
+  check("a free cast takes nothing from the count", math.abs(L.mana - had) < 1, had .. " " .. L.mana)
+  M.fire("UNIT_SPELLCAST_SENT", "player", "Boar", "guid", id); M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", id)
+  check("the next one does", math.abs(had - L.mana - cost) < 1, had .. " " .. L.mana)
+  local dear = M.P.spells[697]
+  local usual = dear.cost
+  L.mana, dear.cost = 60, 0; M.P.mana = 60; M.advance(0.5); tick(ns)
+  check("a dear spell that is free for now does not lift the count", L.mana < 120, L.mana)
+  dear.cost = usual
+end
+
 -- 9. A Druid rests in his form: his mana comes back, not his energy or rage
 for _, form in ipairs({ { "a cat", 3 }, { "a bear", 1 } }) do
   ns = login({ powerType = 0, manaToo = true, mana = 100, maxMana = 1000 })

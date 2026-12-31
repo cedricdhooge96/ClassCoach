@@ -91,6 +91,7 @@ local function rescan()
   local profile = C.profile
   local book = API.scanSpellbook()
   local spells, idToKey, costById = {}, {}, {}
+  local before = C.costById or {}   -- a scan while a cast is free sees no cost at all
   for key, spec in pairs(profile.spells) do
     for _, id in ipairs(spec.ids or {}) do idToKey[id] = key end
     local sp = API.resolveSpell(spec, book)
@@ -111,7 +112,7 @@ local function rescan()
   for _, entry in pairs(book) do
     local cost = API.cost(entry.id)
     if cost and not seen[cost] then seen[cost] = true; probes[#probes + 1] = { id = entry.id, cost = cost } end
-    costById[entry.id] = costById[entry.id] or cost
+    costById[entry.id] = costById[entry.id] or cost or before[entry.id]
   end
   table.sort(probes, function(a, b) return a.cost < b.cost end)
   C.spells, C.idToKey, C.costById, C.probes, C.book = spells, idToKey, costById, probes, book
@@ -472,7 +473,11 @@ local function readMana(now, inCombat, channelling)
     -- "No, and not for lack of mana" (a resurrection in a fight, no reagent) says nothing about your
     -- mana: read as "you can pay for it", it kept the count high to the end of a long fight.
     local can, short = API.usable(p.id)
-    if short == true or can == true then probes[#probes + 1] = { cost = p.cost, affordable = short ~= true } end
+    if short == true or can == true then
+      -- "You can cast it" while it is free says nothing about 400 mana: its cost of this moment does
+      local cost = short == true and p.cost or API.cost(p.id)
+      if cost then probes[#probes + 1] = { cost = cost, affordable = short ~= true } end
+    end
   end
   Mana.fence(L, Mana.bracket(probes))
   -- in a form the bar is energy or rage, and nothing says that the game still tells of your mana
@@ -955,6 +960,13 @@ function handlers.UNIT_SPELLCAST_START(unit, _, spellID)
   ns.Trace.add("start", "%s on %s", tostring(castKey(id)), ns.Trace.unit("target"))
 end
 
+-- What this cast takes, asked before it takes it: Clearcasting or Inner Focus makes a cast free, and the cost of the last scan
+-- then pulled the count of your mana down for nothing (a Shaman with a full bar read "Mana 53%").
+function handlers.UNIT_SPELLCAST_SENT(unit, _, _, spellID)
+  local id = API.plain(spellID)
+  if API.plain(unit) == "player" and id then C.sent = { id = id, cost = API.cost(id) or 0, at = GetTime() } end
+end
+
 function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
   if API.plain(unit) ~= "player" then return end
   local id = API.plain(spellID)
@@ -964,6 +976,9 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
   if not key then return end
   local cost = C.costById[id]
   if cost == nil then cost = API.cost(id); C.costById[id] = cost or false end
+  local sent = C.sent
+  C.sent = nil
+  if sent and sent.id == id and GetTime() - sent.at < 15 then cost = sent.cost end
   local meta = C.profile.spells[key]
   if meta and meta.summons then ClassCoachCharDB.demon = meta.summons end
   local t = currentTarget()
@@ -1547,7 +1562,7 @@ frame:SetScript("OnEvent", function(self, event, ...)
     self:SetScript("OnUpdate", onUpdate)
     for e in pairs(handlers) do
       local fine
-      if e == "UNIT_SPELLCAST_SUCCEEDED" or e == "UNIT_SPELLCAST_START" or e == "UNIT_AURA" then
+      if e == "UNIT_SPELLCAST_SUCCEEDED" or e == "UNIT_SPELLCAST_START" or e == "UNIT_SPELLCAST_SENT" or e == "UNIT_AURA" then
         fine = pcall(self.RegisterUnitEvent, self, e, "player")
       elseif e == "UNIT_COMBAT" then
         -- only your target: this event fires for every unit around you otherwise

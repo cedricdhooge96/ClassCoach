@@ -7,11 +7,13 @@
 **"How you fight" now teaches only what the coach really asks you to press**
 
 - The page showed every spell in the coach's list, also those it never gets to. A Frost Mage read Fireball beside Frostbolt, and other classes had lines like that too. Now the page asks the coach itself, in thousands of moments made for your level, talents and weapon, and shows only what comes up.
+- Each line now gives the everyday reason, and says so when it is only for a group, a strong enemy or a rare moment. Some lines were wrong: a Protection Paladin was taught to start with the wrong Seal, a Feral Druid read nothing about Cat Form, and Fury and Arms Warriors read "two Sunder Armor on every enemy" at levels where that is wasted rage.
+- **Healers** now also see their heals, and in which order.
 - This is checked for all nine classes and every specialization: each spell on the page also has a place on your bars.
 
 **"Mana 53%" with a full bar**
 
-- The game hides your mana number, so the coach counts along. It could stay too low, and then asked you to drink for nothing. It now notices when your mana stops coming back, which means that your bar is full. A counted number now says "about".
+- The game hides your mana number, so the coach counts along. It could stay too low, and then asked you to drink for nothing. One reason: a cast that was free (Clearcasting, Inner Focus) was counted as paid. It now notices when your mana stops coming back, which means that your bar is full. A counted number now says "about".
 
 **Legacy points in the game's own window**
 

@@ -775,7 +775,7 @@ check("your own shield is gone while the tank is targeted: put it back", fc.name
 cast(id["Water Shield"]); M.advance(1); fc = tick(ns)
 check("...once: it is on you, not on him", fc.name.text ~= "Water Shield" and ns.C.lastState:buffLeft("Water Shield") > 500, fc.name.text)
 over(); target(tank); M.advance(2); fc = tick(ns)
-check("the tank targeted before the pull: no Riptide, and the heal only when he is hurt", fc.name.text == "Healing Wave" and fc.why.text:find("^When he is hurt") ~= nil, fc.name.text .. " / " .. fc.why.text)
+check("the tank targeted before the pull: no Riptide, and the heal only when he is hurt", fc.name.text == "Healing Wave" and fc.why.text:find("^When they are hurt") ~= nil, fc.name.text .. " / " .. fc.why.text)
 M.P.party, M.P.group = nil, nil; M.advance(2); fc = tick(ns)
 check("alone, somebody walks by: no heal", fc.name.text ~= "Healing Wave" and fc.name.text ~= "Riptide", fc.name.text)
 check("the Fire totem of a healer is Searing Totem, as on the ring", use("fire") == "Searing Totem")

@@ -532,7 +532,7 @@ ns.RegisterProfile({
     PULL_MARK,
     { spell = "Sniper Shot", mana = "medium", when = function(s) return tough(s) or s.manaLevel == "high" end,
       why = "Your biggest hit takes 4 seconds: start with it, from as far away as you can." },
-    { spell = "Aimed Shot", mana = "medium", when = function(s) return s:buff("Rapid Killing") == true end, why = "You just made a kill: this shot hits harder now." },
+    { spell = "Aimed Shot", talent = "Rapid Killing", mana = "medium", when = function(s) return s:buff("Rapid Killing") == true end, why = "You just made a kill: this shot hits harder now." },
     PULL_STING, PULL_SHOT,
   },
   priority = join(FEIGN, REACHED, RAPID_FIRE, MARK, leveling(STING_LAST), leveling(STING),

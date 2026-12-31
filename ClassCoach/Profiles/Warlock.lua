@@ -119,7 +119,7 @@ local STEP = {
     when = function(s)
       return s:debuffLeft("Curse of the Elements") == 0 and (s.target.elite == true or boss(s)) and (s.inGroup or s.level >= 40)
     end,
-    why = "A tough enemy: all magic hurts it more. This lasts five minutes." },
+    why = function(s) return (s.level < 40 and "In a group, on a tough enemy" or "A tough enemy") .. ": all magic hurts it more. This lasts five minutes." end },
   -- No mana rule: it is the cheapest damage a Warlock has at every level.
   agony = { spell = "Bane of Agony", when = noBane, why = unlessScared("Cheap damage that grows: the last seconds hurt most.", DOT_AND_LEAVE) },
   -- Amplify Curse does nothing for Bane of Doom: after that one in every list.
@@ -159,7 +159,7 @@ local STEP = {
   -- for who stands between them already: nobody is sent in.
   hellfire = { spell = "Hellfire", mana = "high", enemies = 3,
     when = function(s) return s.inGroup and s.inMelee == true and s.tanking == false and s.fightTime >= 5 end,
-    why = "Much health? Burn all of them around you. It burns you too: move to stop it." },
+    why = "Three or more on the tank, and much health? Burn them all. It burns you too: move to stop it." },
   rain = { spell = "Rain of Fire", mana = "high", enemies = 3,
     when = function(s) return s.inGroup and s.tanking == false and s.fightTime >= 5 end,   -- the tank gets them first
     why = "Three or more on the tank: let it rain on all of them, from far away." },
@@ -571,7 +571,7 @@ ns.RegisterProfile({
         if s:debuffUp("Immolate") or scared(s) or s:known("Wrack") or s:known("Siphon Life") and not tough(s) then return false end
         return s.manaLevel == "high" or s.level < 8 and s.manaLevel == "medium"
       end,
-      why = function(s) return s.level < 10 and "Your main damage at this level: a hit, then it burns." or "A big first hit, then it burns." end },
+      why = function(s) return s.level < 10 and "Your main damage at this level: a hit, then it burns." or (s:known("Siphon Life") and "A strong enemy: a big" or "A big") .. " first hit, then it burns." end },
     -- Whether this client lights up the button for it, nobody has written down: so also when the game says that it takes no time.
     -- Not right behind one, when the game may not have taken the free cast back yet.
     { spell = "Shadow Bolt", talent = "Nightfall", when = function(s)
@@ -708,7 +708,7 @@ ns.RegisterProfile({
     STEP.corruption,
     -- Icy Veins and Maxroll keep it at 60 as well; Warcraft Tavern skips it there.
     { spell = "Immolate", mana = "high", when = function(s) return not s:debuffUp("Immolate") and not scared(s) and (tough(s) or s.level < 25) end,
-      why = "A big first hit, then it burns." },
+      why = function(s) return (s.level >= 25 and "A strong enemy: a big" or "A big") .. " first hit, then it burns." end },
     STEP.shard,
     STEP.tap,
     OTHER,
@@ -832,7 +832,9 @@ ns.RegisterProfile({
     { spell = "Corruption", maxLevel = 9, why = PULL.corruption.why },
     -- Icy Veins: two hits before it reaches you. Once Incinerate wants the fire first, Immolate opens.
     { spell = "Shadow Bolt", mana = "medium", when = function(s) return not s.inGroup and not s:known("Incinerate") end, why = PULL.bolt.why },
-    { spell = "Immolate", mana = "medium", why = pullWith("Immolate", "It burns, and your next spells need that.") },
+    { spell = "Immolate", mana = "medium", why = function(s)
+        return s:known("Incinerate") and pullWith("Immolate", "It burns, and your next spells need that.")(s) or "In a group, once the tank has the enemy: a hit, then it burns."
+      end },
     { spell = "Bane of Agony", why = "Little mana: this is the cheapest way to start." },
     PULL.bolt,
   },
@@ -854,7 +856,7 @@ ns.RegisterProfile({
     STEP.amplify,
     STEP.agony,
     { spell = "Corruption", when = missing("Corruption", function(s) return tough(s) or s.level < 10 end),
-      why = STEP.corruption.why },
+      why = function(s) return s.level >= 10 and not scared(s) and "A strong enemy: it keeps hurting it while you cast your other spells." or STEP.corruption.why(s) end },
     -- No mana rule for these two: Shadow Bolt stops in time to leave enough for the finish.
     { spell = "Conflagrate",
       when = function(s) local left = s:debuffLeft("Immolate") return left > 0 and (flame(s) or left <= 4) end,

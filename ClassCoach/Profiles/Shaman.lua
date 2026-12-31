@@ -94,13 +94,13 @@ local function totemsFirst(melee)
       -- `sinceCast`: with an empty totem bar it plants nothing, and would be asked for without end
       when = function(s)
         return s.inGroup and not (s:totemUp("earth") or s:totemUp("water") or s:totemUp("air")) and s:sinceCast("Call of the Elements") > 60
-      end, why = "One cast drops the four totems you chose on the totem bar." },
+      end, why = "In a group: one cast drops all the totems you chose on the totem bar." },
     { spell = "Strength of Earth Totem", mana = "high", when = when("earth", earth, "Strength of Earth Totem"),
-      why = forFive("Stronger swings") },
+      why = melee and forFive("Stronger swings") or "In a group: stronger swings for those who fight up close, for 5 minutes." },
     { spell = "Stoneskin Totem", mana = "high", when = when("earth", earth, "Stoneskin Totem"),
       why = forFive("Enemies hurt you less") },
     { spell = "Windfury Totem", mana = "high", when = when("air", air, "Windfury Totem"),
-      why = forFive("Extra swings up close") },
+      why = melee and forFive("Extra swings up close") or "In a group: extra swings for those who fight up close, for 5 minutes." },
     { spell = "Mana Spring Totem", mana = "high", when = when("water"), why = forFive("Mana back every few seconds") },
     { spell = "Healing Stream Totem", mana = "high",
       when = function(s) return s.inGroup and noTotem(s, "water") and not s:known("Mana Spring Totem") end,
@@ -155,7 +155,7 @@ local function mayNeedHeal(s) return s.inCombat or s.inGroup end
 local HEAL_FRIEND = {
   { spell = "Healing Wave", when = mayNeedHeal,
     why = function(s)
-      return "Heals the player you clicked, when he is hurt." .. (s:known("Lesser Healing Wave") and " In a hurry: Lesser Healing Wave." or "")
+      return "Heals the player you clicked, when they are hurt." .. (s:known("Lesser Healing Wave") and " In a hurry: Lesser Healing Wave." or "")
     end },
 }
 
@@ -526,7 +526,7 @@ ns.RegisterProfile({
       why = "It keeps burning while you cast. Again only when it has run out." },
     -- one enemy: more bolts, not Chain Lightning, which costs more than twice as much for about half as much damage again
     { spell = "Lightning Mastery", when = function(s) return lives(s, 15) end, why = "Faster bolts for 15 seconds. Use it often: it is back in 2 minutes." },
-    { spell = "Chain Lightning", talent = "Elemental Focus", when = function(s) return s:lit("Chain Lightning") == true end, why = "It lights up: this one is free." },
+    { spell = "Chain Lightning", talent = "Elemental Focus", when = function(s) return s:lit("Chain Lightning") == true end, why = "It is free when it lights up: then also on one enemy. Else only for two or more." },
     { spell = "Lightning Bolt", mana = "medium",
       -- before 30, when a bolt costs double, the last seconds of an enemy are for your weapon
       when = function(s) return s.inGroup or s.level >= 30 or s.level >= 10 and (s.manaLevel == "high" or lives(s, 4)) end,
@@ -669,9 +669,9 @@ ns.RegisterProfile({
     { spell = "Fire Nova", enemies = 3, mana = "high", when = function(s) return solo(s) and s:totemUp("fire") end,
       why = "Three or more: it hits everything around your Fire totem." },
     { spell = "Flame Shock", mana = "medium", when = function(s) return solo(s) and not s:debuffUp("Flame Shock") and lives(s, 12) end,
-      why = "It keeps burning while you swing." },
+      why = "Alone: it keeps burning while you swing." },
     { spell = "Lightning Bolt", minLevel = 10, mana = "medium",
-      when = function(s) return solo(s) and s:castsOnTarget("Lightning Bolt") < 3 end, why = "A few bolts, then let your weapon finish it." },
+      when = function(s) return solo(s) and s:castsOnTarget("Lightning Bolt") < 3 end, why = "Alone: a few bolts, then let your weapon finish it." },
   }, EARLY),
   filler = {
     { label = "Heal", icon = "Interface\\Icons\\Spell_Nature_MagicImmunity", when = function(s) return s.inGroup end, why = healOrder },
@@ -680,11 +680,11 @@ ns.RegisterProfile({
   support = {
     SHIELD_AGAIN,
     MANA_TIDE,
-    { spell = "Riptide", when = function(s) return s.inCombat and s:hotLeft("Riptide") < 2 end, why = "It heals him for 15 seconds, and makes Chain Heal on him stronger." },
+    { spell = "Riptide", when = function(s) return s.inCombat and s:hotLeft("Riptide") < 2 end, why = "It heals them for 15 seconds, and makes Chain Heal on them stronger." },
     SPRING_AGAIN,
     { spell = "Healing Wave", when = mayNeedHeal,
       why = function(s)
-        return "When he is hurt: your main heal." .. (s:known("Chain Heal") and s.inGroup and " Several hurt: Chain Heal." or "")
+        return "When they are hurt: your main heal." .. (s:known("Chain Heal") and s.inGroup and " Several hurt: Chain Heal." or "")
           .. (s:known("Lesser Healing Wave") and " Nearly dead: Lesser Healing Wave." or "")
       end },
   },

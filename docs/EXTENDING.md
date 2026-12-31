@@ -99,6 +99,7 @@ fixed at the moment of the cast, with the combo points you had. All timers are c
 | `when` | `function(s)`, true when it is right now |
 | `mana = "medium"` | at least that level: `"any"`, `"medium"`, `"high"` |
 | `talent = "Nightfall"` | the talent that makes this happen: "How you fight" leaves the line out for who does not have it. The ring does not look at it |
+| `rare = true` | an exception: "How you fight" takes its reason and its place from another entry of the same spell, when that gets a turn too. The ring does not look at it |
 | `points = 5`, `power = 30`, `enemies = 3` | at least so many combo points, so much rage or energy, so many enemies |
 | `stealth = true` / `false`, `form = "cat"` | only then. No step to change the form is shown, as the `form` of the spell does |
 | `minLevel`, `maxLevel` | levels |

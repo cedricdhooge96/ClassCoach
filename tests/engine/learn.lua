@@ -14,9 +14,9 @@ local out = ns.Engine.lessons(ns.C.profile, s, {
   { spell = "Bolt", why = "Your main spell." },
   { spell = "Fallback", why = "Nothing ever gets this far." },
 })
-check("each spell once, in order", #out == 2 and out[1].label == "Bolt" and out[2].label == "Nova", #out)
-check("the everyday reason, not the exception", out[1].why == "Your main spell.", out[1].why)
-check("a reason that is a function", out[2].why == "Freeze it.", out[2].why)
+check("each spell once, in order", #out == 2 and out[1].label == "Nova" and out[2].label == "Bolt", #out)
+check("the everyday reason, not the exception", out[2].why == "Your main spell.", out[2].why)
+check("a reason that is a function", out[1].why == "Freeze it.", out[1].why)
 local W = ns.Window
 local page = W.show("learn"); tick(ns)
 check("the page is on paper", W.frame.paper.shown)
@@ -40,3 +40,12 @@ for _, part in ipairs({ page.pull, page.fight }) do for _, l in ipairs(part) do 
 check("Frostbolt, and no Fireball", table.concat(taught, " ") == "Frostbolt Frostbolt", table.concat(taught, " "))
 local clock = os.clock(); ns.Engine.lessons(ns.C.profile, ns.C.lastState, ns.C.profile.priority)
 check("asking the ring takes no time you notice", os.clock() - clock < 1, os.clock() - clock)
+
+-- A healer reads what to cast on a friend, not only what to do alone
+local healer = { role = "heal", spells = { Mend = { self = true }, Ward = { one = "shield" }, Spring = { totem = "water" }, Now = {} }, support = {
+  { spell = "Now", rare = true, why = "It is lit." }, { spell = "Ward", why = "Yours." }, { spell = "Spring", why = "Mana." }, { spell = "Mend", why = "Your main heal." } } }
+local hs = ns.Engine.newState({ level = 20, spells = { Mend = { name = "Mend" }, Ward = { name = "Ward" }, Spring = { name = "Spring" }, Now = { name = "Now" } }, keys = {}, buffs = {}, check = {} })
+local heals = ns.Engine.heals(healer, hs)
+check("the heals, not the own shield, totems or a rare moment", #heals == 1 and heals[1].label == "Mend", #heals)
+healer.role = "damage"
+check("nobody else sees that part", #ns.Engine.heals(healer, hs) == 0)

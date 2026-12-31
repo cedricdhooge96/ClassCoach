@@ -228,9 +228,13 @@ local function roarOver(s)
   return asBear(s) and s.inMelee ~= false and s:sinceCast("Demoralizing Roar") >= math.min(27, s.fightTime + 3)
 end
 
+local function bearWhy(s, more)
+  return (s.role ~= "tank" and s:known("Cat Form") and "Two enemies, or a tough one: be a bear, with " or "First the bear: ") .. more .. " health and armor."
+end
+
 local FERAL_OPENER = {
-  { spell = "Dire Bear Form", when = function(s) return asBear(s) and not spellsFirst(s) end, why = "First the bear: much more health and armor." },
-  { spell = "Bear Form", when = function(s) return asBear(s) and not spellsFirst(s) and not s:known("Dire Bear Form") end, why = "First the bear: more health and armor." },
+  { spell = "Dire Bear Form", when = function(s) return asBear(s) and not spellsFirst(s) end, why = function(s) return bearWhy(s, "much more") end },
+  { spell = "Bear Form", when = function(s) return asBear(s) and not spellsFirst(s) and not s:known("Dire Bear Form") end, why = function(s) return bearWhy(s, "more") end },
   -- before the pull it costs you no armor yet (Icy Veins; Method: 10 seconds before)
   { spell = "Enrage", form = "bear", when = function(s) return s.role == "tank" and s:buff("Enrage") ~= true end, why = "30 rage, but less armor for 10 seconds. So press it now, then pull." },
   { spell = "Faerie Fire", form = "bear", when = asBear, why = "Pulls from far away, and all your hits land harder." },
@@ -262,10 +266,10 @@ local BEAR = {
   { spell = "Enrage", when = enrages, why = "30 rage, but less armor for 10 seconds. Best right at the start." },
   { spell = "Barkskin", form = "bear", when = function(s) return s.inMelee ~= false and (s:enemies() >= 2 or tough(s)) end,
     why = "Free: 20% less damage from weapons and claws for 15 seconds." },
-  { spell = "Lacerate", always = true, when = function(s) return asBear(s) and s:stacks("Lacerate") >= 5 and s:debuffLeft("Lacerate") <= 3 end,
+  { spell = "Lacerate", always = true, rare = true, when = function(s) return asBear(s) and s:stacks("Lacerate") >= 5 and s:debuffLeft("Lacerate") <= 3 end,
     why = "All five cuts are about to close: keep them open." },
   { spell = "Faerie Fire", form = "bear", mana = "medium", when = function(s) return asBear(s) and not s:debuffUp("Faerie Fire") end, why = "Takes armor away: all hits on it land harder." },
-  { spell = "Demoralizing Roar", enemies = 3, when = roarOver, why = "All of them hit you softer for 30 seconds." },
+  { spell = "Demoralizing Roar", enemies = 3, rare = true, when = roarOver, why = "All of them hit you softer for 30 seconds." },
   { spell = "Primal Bite", when = asBear, why = "Your strongest hit: each time it is ready." },
   -- After the bite: Maxroll and Method (December) against Icy Veins (4 November).
   { spell = "Demoralizing Roar", when = function(s)
@@ -276,7 +280,7 @@ local BEAR = {
       if s:enemies() >= 4 then return "Hits three of them at once. Press Tab between two swipes, so that all stay on you." end
       return "Hits up to three enemies at once. Rage to spare? Add Maul."
     end },
-  { spell = "Maul", when = function(s) return asBear(s) and (s.power or 0) >= 35 end, why = "Rage to spare: it goes with your next swing." },
+  { spell = "Maul", when = function(s) return asBear(s) and (s.power or 0) >= 35 and (s:known("Lacerate") or s:enemies() >= 2) end, why = "Rage to spare: it goes with your next swing." },
   { spell = "Lacerate", always = true, when = asBear, why = function(s)
       local on = s:stacks("Lacerate")
       if on >= 5 then return "Five cuts are open: keep pressing it. Rage to spare? Add Maul." end
@@ -607,7 +611,7 @@ ns.RegisterProfile({
     { spell = "Moonkin Form", mana = "high", why = "10% more damage and much more armor. Stay in it." },
   }, CASTER_REACT, CASTER_ROUND, {
     -- Without Eclipse it is too slow, unless it is free: Icy Veins and Warcraft Tavern
-    { spell = "Starfire", when = function(s) return s:lit("Starfire") == true end, why = "It is free now: your biggest spell." },
+    { spell = "Starfire", rare = true, when = function(s) return s:lit("Starfire") == true end, why = "It is free now: your biggest spell." },
     { spell = "Starfire", mana = "medium", when = eclipse, why = "Your last Wrath made it faster: two of these after each Wrath." },
     WRATH,
   }),
