@@ -367,7 +367,7 @@ local function bars(fight)
   return {
     fight = fight, react = REACT,
     prep = { { "macro:CC Poison", "Instant Poison" }, { "macro:CC Deadly", "Deadly Poison" } },
-    bag = { { "book:Pick Lock" }, { "book:Detect Traps" }, { "book:Disarm Trap" }, { "macro:CC Rest" }, { "item:hearth" }, { "racial:prep" } },
+    bag = { { "item:hearth" }, { "book:Pick Lock" }, { "book:Detect Traps" }, { "book:Disarm Trap" }, { "macro:CC Rest" }, { "racial:prep" } },
     forms = { stealth = { { "Cheap Shot" }, { "Garrote" }, { "Ambush" }, { "Backstab" }, { "Sap" }, { "book:Pick Pocket" }, { "book:Distract" } } },
   }
 end

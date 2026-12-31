@@ -1,7 +1,7 @@
 -- The journey panel: everything outside the fight. Your level, XP and rested
 -- XP, where to be, then two short lists: what to do now and what is coming (food
 -- buff, trainer, talent points, repairs, bags, milestones). The engine picks the few
--- lines shown; "+N more" holds the others. In combat it is not redrawn: it stays as
+-- lines shown; a click on "+N more" opens the others. In combat it is not redrawn: it stays as
 -- it was before the pull.
 local _, ns = ...
 
@@ -9,6 +9,10 @@ local Journey = {}
 ns.Journey = Journey
 
 local WIDTH, ROWS, ICON_SIZE, PAD = 244, 5, 20, 10
+local MOST = 16        -- opened with a click on "+N more"
+local ROW_STEP = ICON_SIZE + 8
+local OPEN_SHARE = 0.6 -- of the screen's height, at most: opened, the list may cover the chat, but not everything
+local INDENT = ICON_SIZE + 9   -- a text under a row starts where the row's own text does
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 -- A right-click: `change` puts lines away or brings them back. Not in a fight: the list stands still then.
@@ -117,13 +121,18 @@ function Journey.create(charDB, db)
   f.laterHead = S.text(f, 11, C.muted)
   f.laterHead:SetText("Coming up")
   f.rows = {}
-  for i = 1, ROWS do f.rows[i] = row(f) end
+  for i = 1, MOST do f.rows[i] = row(f) end
   f.more = row(f)
   f.more:SetHeight(14)
   f.more.icon:Hide()
   f.more.label:SetPoint("LEFT", 0, 0)
   f.more.label:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
-  f.more:SetScript("OnClick", S.guard(function(self)
+  f.more:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  f.more:SetScript("OnClick", S.guard(function(self, button)
+    if button ~= "RightButton" then
+      if self.leftClick then redraw(function() Journey.open = not Journey.open end) end
+      return
+    end
     local keys = self.away or {}
     if #keys > 0 then redraw(function(putAway) for _, key in ipairs(keys) do putAway[key] = nil end end) end
   end))
@@ -131,7 +140,7 @@ function Journey.create(charDB, db)
   f.hint = S.text(f, 11, C.muted)
   f.why = S.text(f, 11, C.muted)
   for _, long in ipairs({ f.hint, f.why }) do
-    long:SetWidth(WIDTH - 2 * PAD)
+    long:SetWidth(WIDTH - 2 * PAD - INDENT)
     long:SetWordWrap(true)
   end
 
@@ -215,7 +224,15 @@ function Journey.render(view)
   end
 
   local lines = view.lines or {}
-  local shown = math.min(ROWS, view.shown or #lines, #lines)
+  local few = math.min(ROWS, view.shown or #lines, #lines)
+  local open = Journey.open and #lines > few
+  local fits = math.floor(UIParent:GetHeight() * OPEN_SHARE / ns.Style.scale(f) / ROW_STEP)
+  local shown = open and math.max(few, math.min(MOST, #lines, fits)) or few
+  if open then   -- the engine puts the few to show first, whatever their kind; the whole list reads per kind
+    local sorted = {}
+    for _, kind in ipairs({ "where", "do", "info" }) do for _, l in ipairs(lines) do if l.kind == kind then sorted[#sorted + 1] = l end end end
+    lines = sorted
+  end
   local firstHint, busy
   local heads = { ["do"] = f.doHead, info = f.laterHead }
   for _, head in pairs(heads) do head:ClearAllPoints(); head:Hide() end
@@ -245,11 +262,19 @@ function Journey.render(view)
       r.rightClick = item.key and "put this away for this character"
       r:SetPoint("TOPLEFT", PAD, y)
       r:Show()
-      y = y - ICON_SIZE - 8
-      if now and firstHint == nil then firstHint = item.hint or false end
+      y = y - ROW_STEP
+      if now and firstHint == nil then
+        firstHint = item.hint or false
+        if firstHint then
+          f.hint:ClearAllPoints()
+          f.hint:SetText(firstHint)
+          f.hint:SetPoint("TOPLEFT", PAD + INDENT, y + 4)
+          y = y - (f.hint:GetStringHeight() or 12) - 4
+        end
+      end
       if item.why then
         f.why:SetText(item.why)
-        f.why:SetPoint("TOPLEFT", PAD, y + 3)
+        f.why:SetPoint("TOPLEFT", PAD + INDENT, y + 3)
         f.why:Show()
         y = y - (f.why:GetStringHeight() or 12) - 5
       end
@@ -261,13 +286,16 @@ function Journey.render(view)
   end
   f.more:ClearAllPoints()
   local away = view.away or {}
-  if #lines > shown or #away > 0 then
+  f.more.listed = true
+  f.more.leftClick = #lines > few and (open and "show less" or "show them all") or nil
+  if #lines > few or #away > 0 then
     local rest, says = {}, {}
     for i = shown + 1, #lines do rest[#rest + 1] = lines[i].text end
     if #rest > 0 then says[1] = ("+%d more"):format(#rest) end
+    if open then says[#says + 1] = "Show less" end
     if #away > 0 then says[#says + 1] = #away .. " put away" end
     f.more.label:SetText(table.concat(says, " · "))
-    f.more.title = #rest > 0 and "Also on your list" or "Put away by you"
+    f.more.title = #rest > 0 and "Also on your list" or open and "Your whole list" or "Put away by you"
     f.more.hint = table.concat(rest, "\n")
     f.more.away = away
     f.more.rightClick = #away > 0 and (#away == 1 and "bring back the line you put away" or ("bring back the %d lines you put away"):format(#away))
@@ -287,16 +315,8 @@ function Journey.render(view)
     f.allSet:SetText("")
     f.allSet:Hide()
   end
-  f.hint:ClearAllPoints()
-  if firstHint then
-    f.hint:SetText(firstHint)
-    f.hint:SetPoint("TOPLEFT", PAD, y - 2)
-    f.hint:Show()
-    y = y - 6 - (f.hint:GetStringHeight() or 12)
-  else
-    f.hint:SetText("")
-    f.hint:Hide()
-  end
+  if not firstHint then f.hint:SetText("") end
+  f.hint:SetShown(firstHint and true or false)
   f:SetHeight(-y + 8)
   Journey.drawn = true
 end

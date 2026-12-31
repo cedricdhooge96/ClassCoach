@@ -164,7 +164,8 @@ function Style.edges(f, layer, thickness, color)
 end
 
 -- The tooltip every icon shares. An icon sets what it has: title, spell (what
--- to cast), bind (its key), does (what a click does, on a clickable icon), hint.
+-- to cast), bind (its key), does (what a click does, on a clickable icon), hint (a paragraph a line; with `listed` a
+-- list), leftClick and rightClick (what they do).
 function Style.tooltip(self)
   if type(self.title) ~= "string" or not GameTooltip then return end
   local key = type(self.bind) == "string" and self.bind or nil
@@ -177,8 +178,17 @@ function Style.tooltip(self)
   elseif key then
     GameTooltip:AddLine("Key " .. key, 1, 1, 1)
   end
-  if type(self.hint) == "string" then GameTooltip:AddLine(self.hint, 0.9, 0.9, 0.9, true) end
-  if type(self.rightClick) == "string" then GameTooltip:AddLine("Right-click to " .. self.rightClick .. ".", 1, 1, 1) end
+  -- One idea, one paragraph: given as one text, the game sets the lines so close that a list reads as a single sentence.
+  if type(self.hint) == "string" then
+    for line in self.hint:gmatch("[^\n]+") do
+      if not self.listed then GameTooltip:AddLine(" ") end
+      GameTooltip:AddLine((self.listed and "\226\128\162 " or "") .. line, 0.9, 0.9, 0.9, true)
+    end
+  end
+  local does = Style.COLORS.accent
+  if type(self.leftClick) == "string" or type(self.rightClick) == "string" then GameTooltip:AddLine(" ") end
+  if type(self.leftClick) == "string" then GameTooltip:AddLine("Click to " .. self.leftClick .. ".", does[1], does[2], does[3]) end
+  if type(self.rightClick) == "string" then GameTooltip:AddLine("Right-click to " .. self.rightClick .. ".", does[1], does[2], does[3]) end
   GameTooltip:Show()
 end
 function Style.hideTooltip()

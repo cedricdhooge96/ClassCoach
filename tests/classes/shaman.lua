@@ -224,7 +224,7 @@ M.fire("BAG_UPDATE_DELAYED"); M.advance(1); tick(ns); M.advance(1); tick(ns)
 SlashCmdList.CLASSCOACH("bar")
 local rest = M.macros[GetMacroIndexByName("CC Rest")]
 check("rest macro: the best water you can use, then food", rest and rest.body == "#showtooltip\n/use item:1179\n/use item:4540", rest and rest.body)
-check("rest macro, bandage and Hearthstone on the prepare bar, right after the buffs", barRow(49) == "324 8017 CC Rest item:1251 item:6948", barRow(49))
+check("rest macro, Hearthstone and bandage on the prepare bar, right after the buffs", barRow(49) == "324 8017 CC Rest item:6948 item:1251", barRow(49))
 -- bags change: the macro follows, and a used-up or weaker item button is refreshed
 M.P.bag[2].count = 0; table.remove(M.P.bag, 2)
 M.P.bag[#M.P.bag + 1] = { id = 3530, count = 6, class = 0, sub = 7, name = "Wool Bandage", min = 1.5 }
@@ -233,7 +233,7 @@ ClassCoachDB.autoBar = true
 M.fire("BAG_UPDATE_DELAYED"); M.fire("ACTIONBAR_SLOT_CHANGED"); M.advance(1); tick(ns); M.advance(1); tick(ns)
 rest = M.macros[GetMacroIndexByName("CC Rest")]
 check("rest macro rewrites itself when your bags change", rest.body == "#showtooltip\n/use item:159\n/use item:4540", rest.body)
-check("a better bandage replaces the old one on its button", barRow(49) == "324 8017 CC Rest item:3530 item:6948", barRow(49))
+check("a better bandage replaces the old one on its button", barRow(49) == "324 8017 CC Rest item:6948 item:3530", barRow(49))
 ClassCoachDB.autoBar = false
 M.P.bag = { { id = 159, count = 2, class = 0, sub = 5, use = "Drink", name = "Refreshing Spring Water", min = 1 } }
 M.P.level = 16; M.fire("PLAYER_LEVEL_UP", 16); M.fire("MERCHANT_SHOW"); M.fire("BAG_UPDATE_DELAYED"); M.advance(3); tick(ns)

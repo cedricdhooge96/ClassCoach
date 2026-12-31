@@ -81,9 +81,9 @@ for _, p in ipairs(ns.Profiles.list) do
   local who = p.class .. "/" .. p.spec
   if p.bars then
     local n, hearth = #p.bars.prep + #(p.bars.bag or {}), false
-    for _, candidates in ipairs(p.bars.bag or {}) do hearth = hearth or candidates[1] == "item:hearth" end
+    for _, candidates in ipairs(p.bars.bag or {}) do hearth = hearth or candidates[1] == "item:hearth" and candidates == p.bars.bag[1] end
     check(who .. ": prep and bag fit on one bar", n <= (OVER[who] or 12), n)
-    check(who .. ": the way home has a button", hearth)
+    check(who .. ": the way home has the first button of its bar", hearth)
   end
 end
 for _, p in ipairs(ns.Profiles.list) do

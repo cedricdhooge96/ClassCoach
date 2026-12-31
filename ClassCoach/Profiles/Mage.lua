@@ -224,7 +224,7 @@ local MACROS = {
 local function prepBar(one, two)
   return { one, two, { "Arcane Intellect" }, GEM_SPELLS, { "book:Remove Lesser Curse" } }
 end
-local BAG = { { "Conjure Water" }, { "Conjure Food" }, { "macro:CC Rest" }, { "item:bandage" }, { "racial:prep" }, { "book:Slow Fall" }, { "item:hearth" } }
+local BAG = { { "item:hearth" }, { "Conjure Water" }, { "Conjure Food" }, { "macro:CC Rest" }, { "item:bandage" }, { "racial:prep" }, { "book:Slow Fall" } }
 
 -- The tips. Each may only blame a player for what the ring did ask of him: it is his goal for the next fight.
 local function strong(f, s) return f.elite or s.inGroup end

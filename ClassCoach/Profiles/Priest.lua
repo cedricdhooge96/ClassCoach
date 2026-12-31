@@ -280,7 +280,7 @@ local PREP = {
   { "Power Word: Fortitude" }, { "Inner Fire" }, { "Divine Spirit" }, { "book:Fear Ward" }, { "book:Shadow Protection" },
   { "book:Abolish Disease", "book:Cure Disease" }, { "Touch of Weakness", "Shadowguard" }, { "Prayer of Fortitude" },
 }
-local BAG = { { "book:Resurrection" }, { "racial:prep" }, { "macro:CC Rest", "item:bandage" }, { "item:hearth" } }
+local BAG = { { "item:hearth" }, { "book:Resurrection" }, { "racial:prep" }, { "macro:CC Rest", "item:bandage" } }
 
 -- Rank 1 of Prayer of Fortitude wants another candle, whose number no Forever source confirms: so only at 60.
 local SUPPLIES = { { item = 17029, name = "Sacred Candle", needs = "Prayer of Spirit", low = 5 } }

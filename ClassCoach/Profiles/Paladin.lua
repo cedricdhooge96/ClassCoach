@@ -13,7 +13,7 @@ local Kit = ns.Kit
 local n, tough = Kit.count, Kit.tough
 local join, rank, name = Kit.join, Kit.rank, Kit.name
 
-local BAG = { { "book:Redemption" }, { "book:Summon Charger", "book:Summon Warhorse" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } }
+local BAG = { { "item:hearth" }, { "book:Redemption" }, { "book:Summon Charger", "book:Summon Warhorse" }, { "macro:CC Rest" }, { "item:bandage" } }
 
 local function shorter(seconds, talent, each) return function(s) return seconds - each * rank(s, talent) end end
 

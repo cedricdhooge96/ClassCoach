@@ -11,6 +11,9 @@ C.PLACES = {
     why = "Food, your hearthstone, travel: click them when you have time. You can do without this bar: then they stand behind the buffs." },
 }
 local PLACES = C.PLACES
+-- Action Bar 4 was the player's own first and is often full. What finds no room there goes to a bar that is only
+-- used when the player has it on, and else beside the buffs: a reset once left the Hearthstone on no bar at all.
+local SPARE = 5
 
 -- What the coach would put on your bars right now. making: a macro that is not there yet counts too,
 -- as long as there is room for one: `place` makes it. Second answer: there was no room for them all.
@@ -62,6 +65,13 @@ function C.oldRanks()
   end
   table.sort(names)
   return names
+end
+
+-- You carry a Hearthstone and no button holds it. Only said to who lets the coach lay out bars: others may use it from the bags on purpose.
+function C.noHearth()
+  local best = C.suppliesCache and C.suppliesCache.best
+  local hearth = best and best.hearth
+  return hearth ~= nil and ClassCoachCharDB.barBackup ~= nil and not API.namesOn()["item:" .. hearth.id] and not API.namesOn((API.mainBar()))["item:" .. hearth.id]
 end
 
 -- Your own buttons, for /coach bar undo: ClassCoachCharDB.barBackup[talent set, 1 or 2] = {
@@ -180,6 +190,37 @@ local function aroundYours(entries, info)
   end
   return wanted, yours, left
 end
+local function spareBar()
+  local _, on = API.barTrouble(SPARE)
+  return on and API.barInfo(SPARE) or nil
+end
+-- What a reset puts where, for every target: wanted, yours (by button) and left (no room). Decided for all bars
+-- before the first button changes, because what finds no room on Action Bar 4 takes a free place on another.
+local function resetPlan(all)
+  local homeless, buffs, travel = {}, nil, nil
+  for _, t in ipairs(all) do
+    t.wanted, t.yours, t.left = {}, {}, {}
+    t.off = #t.entries > 0 and t.group ~= "fight" and API.barTrouble(PLACES[t.group].bar) ~= nil
+    if t.group == "bag" then
+      t.wanted, t.yours, t.left = aroundYours(t.entries, t.info)
+      if not t.off then homeless, travel = t.left, t end
+    else
+      for _, e in ipairs(t.entries) do if e.index and e.index <= t.info.size then t.wanted[e.index] = e else t.left[#t.left + 1] = e end end
+    end
+    if t.group == "prep" and not t.off and #t.entries > 0 then buffs = t end
+  end
+  local spare = #homeless > 0 and spareBar()
+  if spare then
+    local t = { group = "bag", title = PLACES.bag.title, info = spare, entries = homeless }
+    t.wanted, t.yours, homeless = aroundYours(homeless, spare)
+    t.left = {}
+    all[#all + 1] = t
+  end
+  for i = 1, buffs and buffs.info.size or 0 do
+    if not buffs.wanted[i] and homeless[1] then buffs.wanted[i] = table.remove(homeless, 1) end
+  end
+  if travel then travel.left = homeless end
+end
 -- Which bars such an addon shows cannot be told for sure (an empty button may be hidden), so this only asks.
 local function addonLine()
   local addon = API.barAddon()
@@ -295,10 +336,15 @@ function C.setupBar(mode, quiet)
   -- takes a free button on another coach bar (fight, react, prep order) rather
   -- than not being on any bar. The key then means a different kind of thing,
   -- which is the lesser harm; /coach bar reset sorts it out.
+  local spare, byGroup = spareBar(), {}
+  for _, t in ipairs(open) do byGroup[t.group] = t end
+  -- travel never goes to the fight bar while another has room: there it takes a key that a fight needs
+  local roomForTravel = { spare and { info = spare }, byGroup.prep, byGroup.react, byGroup.fight }
+  if not spare then roomForTravel = { byGroup.prep, byGroup.react, byGroup.fight } end
   for _, t in ipairs(shown) do
     for _, e in ipairs(t.homeless) do
       local done = false
-      for _, other in ipairs(open) do
+      for _, other in ipairs(t.group == "bag" and roomForTravel or open) do
         local info = other.info
         -- an item that spilled before is upgraded where it is, or each upgrade
         -- would take one more button
@@ -357,17 +403,15 @@ function C.resetBars()
   local plan, full = C.barPlan(s, true)
   local backup = memory() or { slots = {}, placed = {} }
   local off, few, lost, failed, unseen = {}, {}, 0, {}, false
-  for _, t in ipairs(targets(plan, s)) do
-    local entries, info = t.entries, t.info
-    if #entries > 0 and t.group ~= "fight" and API.barTrouble(PLACES[t.group].bar) then
+  local all = targets(plan, s)
+  resetPlan(all)
+  for _, t in ipairs(all) do
+    local entries, info, wanted, yours = t.entries, t.info, t.wanted, t.yours
+    if t.off then
       off[#off + 1] = t.group
     elseif #entries > 0 then
-      local wanted = {}
       local function fail(e) failed[#failed + 1] = t.other and ("%s (%s)"):format(e.label, info.name) or e.label end
-      local yours, left = {}, {}
-      if t.group == "bag" then wanted, yours, left = aroundYours(entries, info)
-      else for _, e in ipairs(entries) do if e.index and e.index <= info.size then wanted[e.index] = e else left[#left + 1] = e end end end
-      for _, e in ipairs(left) do fail(e); few[1] = few[1] or fewButtons(info) end
+      for _, e in ipairs(t.left) do fail(e); few[1] = few[1] or fewButtons(info) end
       local set, kept, cleared = 0, 0, 0
       for i = 1, info.size do if not yours[i] then
         local slot = info.first + i - 1

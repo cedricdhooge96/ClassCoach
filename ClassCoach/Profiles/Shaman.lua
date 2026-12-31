@@ -276,7 +276,7 @@ local REACT = {
   { "Grounding Totem" }, { "Tremor Totem" }, { "book:Purge" }, { "book:Cure Poison" }, { "book:Cure Disease" }, { "racial:react" },
 }
 local TOTEMS = { { "Call of the Elements" }, { "Totemic Recall" } }
-local BAG = { { "Ghost Wolf" }, { "book:Ancestral Spirit" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" } }
+local BAG = { { "item:hearth" }, { "Ghost Wolf" }, { "book:Ancestral Spirit" }, { "macro:CC Rest" }, { "item:bandage" } }
 
 local function learned(key) return function(s) return s:known(key) end end
 -- The totem quests stay on the list until they are done. The one for Air teaches no spell, so nobody can see that it is.

@@ -1,5 +1,12 @@
 # ClassCoach: what is new
 
+## 1.6.1
+
+- **Your Hearthstone is back on your bars.** When Action Bar 4 was full of your own buttons, a reset put it on no bar at all. Now it goes to Action Bar 5 if you have that on, and else beside your buffs. It always gets its button first. Missing it now? Type `/coach bar`. When it falls off your bars after a reset, the journey list says so.
+- **"+6 more" opens.** Click it to see your whole list, and click again to close it.
+- **Tooltips you can read:** one thing per line, with room between them, and what a click does at the end.
+- The advice for the first thing to do stands right under it, not at the foot of the list.
+
 ## 1.6.0
 
 **Playing with others**

@@ -289,6 +289,17 @@ check("five rows, then how many more", shown == 5 and f.more.shown and f.more.la
 local hidden = true
 for i = 6, #view.lines do hidden = hidden and f.more.hint:find(view.lines[i].text, 1, true) ~= nil end
 check("...with the names of all of them on mouse-over", hidden and #view.lines > 5, f.more.hint)
+f.more.scripts.OnClick(f.more, "LeftButton"); tick(ns)
+local every = 0
+for _, r in ipairs(f.rows) do if r.shown then every = every + 1 end end
+check("a click opens the whole list", every == #ns.C.lastJourney.lines and every > 5 and f.more.label.text == "Show less", every .. " " .. f.more.label.text)
+UIParent.height = 300; ns.C.journey = nil; M.advance(3); tick(ns)
+every = 0
+for _, r in ipairs(f.rows) do if r.shown then every = every + 1 end end
+check("...as far as the screen allows, and says how many are left", every < #ns.C.lastJourney.lines and f.more.label.text == ("+%d more · Show less"):format(#ns.C.lastJourney.lines - every), every .. " " .. f.more.label.text)
+UIParent.height = 768
+f.more.scripts.OnClick(f.more, "LeftButton"); tick(ns)
+check("...and closes it again", f.rows[6].shown == false and f.more.label.text:find("more", 1, true) ~= nil, f.more.label.text)
 -- the client's own Forever layout puts the chat's top edge 315 above the bottom of a 768 high screen
 local top = 768 / 2 + f.point[5]
 check("the longest list ends above the game's chat window", top - rawget(f, "height") - 24 > 315, top - rawget(f, "height"))

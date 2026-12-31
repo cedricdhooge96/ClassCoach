@@ -215,9 +215,9 @@ check("a second reset leaves it so", barRow(25) == once, barRow(25))
 coach("bar undo")
 check("undo: as it was", barRow(49) == behind and barRow(25) == "77002 - - Mine", barRow(49) .. " / " .. barRow(25))
 coach("bar reset"); GetActionBarToggles = function() return true, true, false end
-SetBinding("F9", "MULTIACTIONBAR3BUTTON2"); coach("bar")
+SetBinding("F9", "MULTIACTIONBAR3BUTTON3"); coach("bar")
 check("Action Bar 4 switched off again: what stood there gets a button you can see", has1(49, "Slow Fall") and item(49) == 2, barRow(49) .. " / " .. barRow(25))
-check("...but not a spell that still has a key there", A[26] == id["Conjure Water"] and not has1(49, "Conjure Water"), barRow(49) .. " / " .. barRow(25))
+check("...but not a spell that still has a key there", A[27] == id["Conjure Water"] and not has1(49, "Conjure Water"), barRow(49) .. " / " .. barRow(25))
 SetBinding("F9"); coach("bar undo")
 GetActionBarToggles = function() end
 check("a client that does not say whether it is on: as when it is off", #ns.C.barPlan(ns.C.lastState).bag == 0)
@@ -225,6 +225,31 @@ GetActionBarToggles = function() return true, true, true end
 edit("MultiBarRight", "visibility", "Hidden")
 check("hidden by Edit Mode: the same", #ns.C.barPlan(ns.C.lastState).bag == 0)
 edit("MultiBarRight", "visibility", "Always")
+
+-- Action Bar 4 full of your own buttons, as on Cedric's screen: the Hearthstone was on no bar after a reset
+login("MAGE", 30, MAGE)
+M.P.bag = BAG; M.fire("BAG_UPDATE_DELAYED"); wait(); wait()
+local function fillFourth() for slot = 25, 36 do M.P.spells[77000 + slot] = { name = "Mine " .. slot, cost = 0 }; A[slot] = 77000 + slot end end
+local function hearthAt() for slot = 1, 180 do if type(A[slot]) == "table" and A[slot].item == 6948 then return slot end end end
+GetActionBarToggles = function() return true, true, true, false end
+fillFourth(); coach("bar reset")
+check("no room for travel, no Action Bar 5: beside the buffs", hearthAt() ~= nil and hearthAt() >= 49 and hearthAt() <= 60 and not has("Could not be placed"), said)
+check("...your own stay", A[25] == 77025 and A[36] == 77036)
+coach("bar reset")
+check("...a second reset leaves it there", hearthAt() ~= nil and hearthAt() >= 49 and hearthAt() <= 60, hearthAt())
+coach("bar undo")
+check("...undo takes it away again", hearthAt() == nil, hearthAt())
+GetActionBarToggles = function() return true, true, true, true end
+A[38] = 77026; coach("bar reset")
+check("Action Bar 5 is on: it goes there, around what is yours", hearthAt() == 37 and A[38] == 77026 and not has1(49, "Conjure Water"), barRow(37))
+A[37] = nil; M.fire("ACTIONBAR_SLOT_CHANGED", 37); ns.C.journey = nil; wait(); wait()
+ns.C.lastJourney = ns.C.lastJourney or {}
+local told = false
+for _, l in ipairs(ns.C.lastJourney.lines) do told = told or l.text == "Your Hearthstone is on no bar" end
+check("it fell off: the journey list says so", told)
+coach("bar")
+check("...and /coach bar puts it back, not on the fight bar", hearthAt() == 37, hearthAt())
+GetActionBarToggles = function() return true, true, true end
 
 -- 8. The settings page says which spells go on which bar, and why
 page = ns.Window.show("Action bars")

@@ -423,7 +423,7 @@ end
 local function prep(...)
   return join({ { "Aspect of the Hawk", "Aspect of the Monkey" } }, { ... }, { { "Call Pet" }, { "Revive Pet" }, { "Feed Pet" } })
 end
-local BAG = { { "Aspect of the Cheetah" }, { "Track Beasts" }, { "Track Humanoids" }, { "racial:prep" }, { "macro:CC Rest" }, { "item:hearth" } }
+local BAG = { { "item:hearth" }, { "Aspect of the Cheetah" }, { "Track Beasts" }, { "Track Humanoids" }, { "racial:prep" }, { "macro:CC Rest" } }
 
 local function milestones(own)
   return join({

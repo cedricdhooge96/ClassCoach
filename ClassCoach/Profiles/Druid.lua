@@ -149,8 +149,8 @@ local PREP = {
   { "Mark of the Wild" }, { "Gift of the Wild" }, { "Thorns" }, { "Rebirth" },
 }
 local BAG = {
-  { "macro:CC Travel", "Travel Form" }, { "Aquatic Form" }, { "book:Revive" }, { "book:Teleport: Moonglade" }, { "racial:prep" }, { "macro:CC Rest" },
-  { "item:bandage" }, { "item:hearth" },
+  { "item:hearth" }, { "macro:CC Travel", "Travel Form" }, { "Aquatic Form" }, { "book:Revive" }, { "book:Teleport: Moonglade" }, { "racial:prep" }, { "macro:CC Rest" },
+  { "item:bandage" },
 }
 
 local MILESTONES = {
@@ -394,7 +394,7 @@ local BEAR_BAR = { { "Maul" }, { "Swipe" }, { "Lacerate" }, { "Primal Bite" }, {
 -- Your own main bar is gone while you are a bear, and the next pull may need Wrath: so it is the last of these.
 local FERAL_PREP = { { "Mark of the Wild" }, { "Gift of the Wild" }, { "Thorns" }, { "Rebirth" }, { "Wrath" } }
 local FERAL_BAG = {
-  { "macro:CC Travel", "Travel Form" }, { "Aquatic Form" }, { "book:Revive" }, { "book:Teleport: Moonglade" }, { "macro:CC Rest" }, { "item:bandage" }, { "item:hearth" },
+  { "item:hearth" }, { "macro:CC Travel", "Travel Form" }, { "Aquatic Form" }, { "book:Revive" }, { "book:Teleport: Moonglade" }, { "macro:CC Rest" }, { "item:bandage" },
 }
 -- No bar of its own for stealth: hidden, a cat keeps the bar of the cat, so a second list would overwrite the first.
 local FERAL_BARS = {

@@ -386,7 +386,7 @@ end
 -- old order of the code hid "Quest in" behind "Also learn First Aid".
 local ORDER = {}
 for i, what in ipairs({
-  "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "rank", "weapon", "bare", "macro", "tip", "milestone", "cap", "bed", "tent", "food", "learn",
+  "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "hearth", "rank", "weapon", "bare", "macro", "tip", "milestone", "cap", "bed", "tent", "food", "learn",
   "soon", "cast", "camp", "slots", "potion", "rest", "step", "rested", "supply", "later", "free",
 }) do ORDER[what] = i end
 
@@ -494,6 +494,9 @@ local function trainerLines(add, profile, s, j, options)
 
   -- One old rank and one macro at a time: each is put away by itself, and a visit to the trainer can bring five.
   local putAway = options.putAway or {}
+  if j.noHearth then
+    add("hearth", "do", "Your Hearthstone is on no bar", "It brings you home. Type /coach bar to put it on a free button.", "Interface\\Icons\\INV_Misc_Rune_01")
+  end
   for i, name in ipairs(j.oldRanks or {}) do
     local rest = {}
     for k = i + 1, #j.oldRanks do if not putAway["rank " .. j.oldRanks[k]] then rest[#rest + 1] = j.oldRanks[k] end end

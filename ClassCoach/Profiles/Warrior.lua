@@ -194,7 +194,7 @@ local PULL, STRIKE = { "macro:CC Pull", "Charge" }, { "macro:CC Strike", "Heroic
 local TURTLE = { PULL, { "Shield Block" }, { "Shield Wall" }, { "Revenge" }, { "Disarm" }, { "Taunt" }, { "Rend" }, STRIKE, { "Cleave" },
   { "Victory Rush" }, { "racial:fight" } }
 local PREP = { { "Battle Shout" }, { "Bloodrage" }, { "Battle Stance" }, { "Defensive Stance" }, { "Berserker Stance" }, { "book:Throw" } }
-local BAG = { { "item:bandage" }, { "macro:CC Rest" }, { "racial:prep" }, { "item:hearth" } }
+local BAG = { { "item:hearth" }, { "item:bandage" }, { "macro:CC Rest" }, { "racial:prep" } }
 local PREP_DAMAGE = join({ { "Recklessness" } }, PREP)
 
 -- [nocombat]: Charge only works before the fight, and there a second press must not take you out of your stance.
