@@ -41,6 +41,7 @@ ClassCoach/            the addon (this folder is what gets installed)
   ClassCoach.lua       wiring: scanning, events, refresh loop
   Game/*.lua           added to it: the bars (Bars), /coach (Commands), the demo (Demo)
 README.md              the front page; ClassCoach/README.md the player's guide (ships with the addon); CONTRIBUTING.md for developers
+docs/CURSEFORGE.md     the description on CurseForge (pasted by hand, as Markdown)
 docs/images/           the pictures of the README and the CurseForge gallery, made by tools/shots/gallery.sh
 docs/EXTENDING.md      the profile format, for who adds a class or spec; docs/ProfileTemplate.lua is the file to copy
 tools/gen_textures.py  draws the textures (python3, Pillow)

@@ -59,3 +59,4 @@ It proves the look, not the fight: it does not hide values as the client does.
 2. Give `ClassCoach/ClassCoach.toc` the same version.
 3. Tag the commit `v<version>` and push the tag. GitHub runs the tests, uploads to CurseForge and makes a release.
 4. Did the look change? Run `tools/shots/gallery.sh`, and put the new pictures in the gallery on CurseForge by hand: its upload interface only takes the addon itself.
+5. The description on CurseForge is `docs/CURSEFORGE.md`, pasted as Markdown. Change it there first.
