@@ -10,6 +10,10 @@ What a player sees is in [the guide](ClassCoach/README.md). This page is for who
 - **Never touch the game's own frames.** Look at them, never change them.
 - **Hidden values.** In a fight Forever hides mana, buffs and the enemy's health. An unreadable value means "unknown", never "no".
 
+## Made with AI
+
+Nearly all of ClassCoach is written by Claude Code, with a small council of agents for the larger changes: [docs/COUNCIL.md](docs/COUNCIL.md). What only the real game can prove is in [docs/IN-THE-GAME.md](docs/IN-THE-GAME.md).
+
 ## The parts
 
 ```

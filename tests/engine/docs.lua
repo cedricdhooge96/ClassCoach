@@ -68,7 +68,25 @@ local function listing(folder, ending)
   end
   return out
 end
-for _, name in ipairs(listing("tests/engine", ".lua")) do check("CLAUDE.md names the scenario " .. name, plain(claude, "`" .. name .. "`")) end
+local scenarios = read(".claude/rules/tests.md")
+for _, name in ipairs(listing("tests/engine", ".lua")) do check(".claude/rules/tests.md names the scenario " .. name, plain(scenarios, "`" .. name .. "`")) end
+
+-- The council: a seat that is named has its file, and a rule is about files that exist (else it never loads, and nobody notices)
+local skill, council = read(".claude/skills/council/SKILL.md"), read(".claude/workflows/council.js")
+for _, name in ipairs(listing(".claude/agents", ".md")) do
+  check("the council's skill and its workflow name " .. name, plain(skill, "`" .. name .. "`") and plain(council, "'" .. name .. "'"))
+end
+for name in skill:gmatch("\n| `([%a-]+)` |") do check("the seat " .. name .. " has its file", read(".claude/agents/" .. name .. ".md") ~= nil) end
+for _, name in ipairs(listing(".claude/rules", ".md")) do
+  check("CLAUDE.md names the rule " .. name, plain(claude, "`" .. name .. ".md`"))
+  for path in read(".claude/rules/" .. name .. ".md"):match("^%-%-%-\n(.-)\n%-%-%-"):gmatch('"([^"]+)"') do
+    local folder, files = path:match("^(.*/){([^}]+)}")
+    for file in (files or path):gmatch("[^,]+") do
+      local whole = (folder or "") .. file .. (files and path:match("}(.*)$") or "")
+      if not whole:find("*", 1, true) then check(name .. ".md is about a file that exists: " .. whole, read(whole) ~= nil) end
+    end
+  end
+end
 
 -- 5. Every picture is one that gallery.sh makes, and is used
 local pictures = listing("docs/images", ".png")
