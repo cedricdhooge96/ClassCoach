@@ -14,7 +14,6 @@ local function ink(fs, c) fs:SetTextColor(c[1], c[2], c[3]) end
 -- One line: a picture, a name, why, and something at its right end or before it.
 local function newLine(page, level)
   local l = CreateFrame("Frame", nil, page)
-  l:SetWidth(ns.Window.WIDTH)
   local x = level and 42 or 0
   if level then
     l.disc = S.disc(l, 32)
@@ -29,7 +28,11 @@ local function newLine(page, level)
   l.name:SetPoint("TOPLEFT", x + ICON + 12, 0)
   l.why = S.text(l, 12, level and C.muted or C.page)
   l.why:SetPoint("TOPLEFT", l.name, "BOTTOMLEFT", 0, -3)
-  for _, fs in ipairs({ l.name, l.why }) do fs:SetWidth(ns.Window.WIDTH - x - ICON - 12 - (level and 6 or 52)); fs:SetWordWrap(true) end
+  for _, fs in ipairs({ l.name, l.why }) do fs:SetWordWrap(true) end
+  function l.fit(width)
+    local room = width - x - ICON - 12 - (level and 6 or 52)
+    l:SetSize(width, math.max(ICON + 2, ns.Flow.wrap(l.name, room) + 3 + ns.Flow.wrap(l.why, room)))
+  end
   if not level then
     -- dark ink on parchment: the shadow the game gives its fonts makes it look smeared
     for _, fs in ipairs({ l.name, l.why }) do fs:SetShadowColor(0, 0, 0, 0) end
@@ -48,8 +51,7 @@ local function fill(page, lines, list, level, flow)
       l.name:SetText(item.label or item.text)
       l.why:SetText(item.why or item.hint or "")
       if level then l.disc.set(item.level) else S.setBadge(l.key, item.keybind) end
-      l:SetHeight(math.max(ICON + 2, (l.name:GetStringHeight() or 14) + 3 + (l.why:GetStringHeight() or 12)))
-      flow[#flow + 1] = { l, 0, 11, frame = true }
+      flow[#flow + 1] = { l, 0, 11, start = level }
     end
   end
 end
@@ -96,28 +98,28 @@ local function updateFight(page)
   page.healHead:SetText(#heal > 0 and "When a friend is hurt: click that player, then" or "")
   page.jobHead:SetText(job ~= "" and "In a dungeon group: " .. card.name or "")
   page.job.set(job)
-  page.flow = { { page.title, 0, 3 }, { page.about, 0, 14 }, { page.pullHead, 0, 8 } }
+  page.flow = { { page.title, 0, 3, wide = true }, { page.about, 0, 14, wide = true }, { page.pullHead, 0, 8, start = true } }
   fill(page, page.pull, pull, false, page.flow)
-  page.flow[#page.flow + 1] = { page.healHead, 0, 8 }
+  page.flow[#page.flow + 1] = { page.healHead, 0, 8, start = true }
   fill(page, page.heal, heal, false, page.flow)
-  page.flow[#page.flow + 1] = { page.fightHead, 0, 8 }
+  page.flow[#page.flow + 1] = { page.fightHead, 0, 8, start = true }
   fill(page, page.fight, fight, false, page.flow)
-  page.flow[#page.flow + 1] = { page.jobHead, 0, 8 }
-  page.flow[#page.flow + 1] = { page.job, 0, 20, list = true }
-  ns.Window.arrange(page)
+  page.flow[#page.flow + 1] = { page.jobHead, 0, 8, start = true }
+  page.flow[#page.flow + 1] = { page.job, 0, 20 }
+  ns.Flow.arrange(page)
 end
 
 function Learn.page(content)
   local Window = ns.Window
   local page = Window.newPage(content)
   page.pull, page.heal, page.fight = {}, {}, {}
-  page.title = Window.para(page, 0, 0, "How you fight", 17, C.seal)
-  page.about = Window.para(page, 0, 0, "Your spells, in the order the coach looks at them. The first one that fits the moment is on the ring.", 12, C.page, Window.WIDTH - 20)
-  page.pullHead = Window.para(page, 0, 0, "", 14, C.seal)
-  page.healHead = Window.para(page, 0, 0, "", 14, C.seal)
-  page.fightHead = Window.para(page, 0, 0, "", 14, C.seal)
-  page.jobHead = Window.para(page, 0, 0, "", 14, C.seal)
-  page.job = S.list(page, Window.WIDTH - 20, { dot = C.seal, head = C.page, text = C.page, flat = true })
+  page.title = ns.Flow.text(page, "How you fight", 17, C.seal)
+  page.about = ns.Flow.text(page, "Your spells, in the order the coach looks at them. The first one that fits the moment is on the ring.", 12, C.page)
+  page.pullHead = ns.Flow.text(page, "", 14, C.seal)
+  page.healHead = ns.Flow.text(page, "", 14, C.seal)
+  page.fightHead = ns.Flow.text(page, "", 14, C.seal)
+  page.jobHead = ns.Flow.text(page, "", 14, C.seal)
+  page.job = S.list(page, { dot = C.seal, head = C.page, text = C.page, flat = true })
   for _, fs in ipairs({ page.title, page.about, page.pullHead, page.healHead, page.fightHead, page.jobHead }) do fs:SetShadowColor(0, 0, 0, 0) end
   page.update = updateFight
   return Window.live(page)
@@ -132,17 +134,17 @@ local function updateRoad(page)
   page.signature = sig
   page.about:SetText(#list > 0 and "What comes at the next levels, and what it is good for." or "You have reached the end of it. The journey list says what is left to do at your level.")
   ink(page.about, C.muted)
-  page.flow = { { page.title, 0, 3 }, { page.about, 0, 14 } }
+  page.flow = { { page.title, 0, 3, wide = true }, { page.about, 0, 14, wide = true } }
   fill(page, page.lines, list, true, page.flow)
-  ns.Window.arrange(page)
+  ns.Flow.arrange(page)
 end
 
 function Learn.road(content)
   local Window = ns.Window
   local page = Window.newPage(content)
   page.lines = {}
-  page.title = Window.para(page, 0, 0, "Your road", 17, C.accent)
-  page.about = Window.para(page, 0, 0, "", 12, C.muted)
+  page.title = ns.Flow.text(page, "Your road", 17, C.accent)
+  page.about = ns.Flow.text(page, "", 12, C.muted)
   page.update = updateRoad
   return Window.live(page)
 end

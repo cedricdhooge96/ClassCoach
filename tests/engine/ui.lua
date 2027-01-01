@@ -149,7 +149,7 @@ check("...it does", W.isOpen() and W.current == "Coach")
 local page = W.show("Action bars")
 check("a section page lists its options", page.byKey.barGlow ~= nil and page.byKey.glowColor ~= nil and page.byKey.barFixed ~= nil and page.byKey.scale == nil)
 local tile = page.previews[1]
-W.scrollBy(tile.top - W.offset)
+W.scrollBy(tile.down - W.offset)
 check("the preview wears the glow you picked", tile.glow.shown and tile.glow.style == "glow" and tile.glow.target == tile.button)
 page.byKey.barGlow.step(1)
 check("a list steps through its choices and the preview follows", ClassCoachDB.barGlow == "sparkles" and tile.glow.style == "sparkles", tostring(ClassCoachDB.barGlow))
@@ -339,36 +339,58 @@ ns = T.frozen(); ns.Window.show("use"); M.advance(7)
 check("a page you opened yourself is not taken away; the setup comes at the next login", ns.Window.current == "use" and not ClassCoachCharDB.welcomed, ns.Window.current)
 check("no errors logged", errors() == 0, table.concat(ClassCoachDB.log or {}, " | "))
 
--- The corner of the window: bigger letters to the side, more of the page downwards
+-- The corner of the window: more room for the page, and never another size of letters
 W.show("learn")
 local win, g = W.frame, W.frame.grip
 local function drag(x, y)
-  win.GetLeft, win.GetTop = function() return 100 / win:GetScale() end, function() return 700 / win:GetScale() end
-  g.scripts.OnMouseDown(g, "LeftButton"); M.mouse = { x, y }; g.scripts.OnUpdate(g, 0.1); g.scripts.OnMouseUp(g, "LeftButton")
+  win.GetLeft, win.GetTop = function() return 100 end, function() return 700 end
+  M.mouse = { 100 + win:GetWidth() - 9, 700 - win:GetHeight() + 9 }; g.scripts.OnMouseDown(g, "LeftButton"); M.mouse = { x - 9, y + 9 }; g.scripts.OnUpdate(g, 0.1); g.scripts.OnMouseUp(g, "LeftButton")
 end
-check("it starts at its first size", win:GetScale() == 1 and win:GetHeight() == 440, win:GetScale())
-drag(100 + 660 * 1.25, 700 - 600)
-check("dragged: a quarter bigger, and taller", math.abs(win:GetScale() - 1.25) < 0.01 and math.abs(win:GetHeight() - 480) < 1 and g.scripts.OnUpdate == nil, win:GetScale() .. " " .. win:GetHeight())
-check("the size is kept", type(ClassCoachDB.window) == "table" and math.abs(ClassCoachDB.window.scale - 1.25) < 0.01)
+local function size() return win:GetWidth(), win:GetHeight() end
+local function is(w, h) local a, b = size() return a == w and b == h end
+check("it starts at its first size", is(660, 440), win:GetWidth())
+drag(100 + 660, 700 - 440)
+check("a click on the corner without a move changes nothing", is(660, 440), win:GetWidth() .. " " .. win:GetHeight())
+drag(100 + 1000, 700 - 600)
+check("dragged: as wide and as high as you pull it", is(1000, 600) and g.scripts.OnUpdate == nil, win:GetWidth() .. " " .. win:GetHeight())
+check("...the letters keep their size", win:GetScale() == 1)
+check("...and the page has the new room", W.frame.pages.learn.laid == 1000 - 660 + 456 and W.frame.pages.learn.columns == 2, W.frame.pages.learn.laid)
+check("the size is kept", ClassCoachDB.window.width == 1000 and ClassCoachDB.window.height == 600)
+W.show("Coach")
+check("another page opens in that room too", W.frame.pages.Coach.laid == 796 and W.frame.pages.Coach.columns == 2)
 drag(5000, -5000)
-check("never bigger than the screen", win:GetScale() * 660 <= 1366 and win:GetScale() * win:GetHeight() <= 768, win:GetScale() * win:GetHeight())
+check("never bigger than the screen", win:GetWidth() <= 1366 and win:GetHeight() <= 768 and W.frame.pages.Coach.columns == 3, win:GetWidth() .. " " .. win:GetHeight())
+W.show("learn")
+win.scripts.OnHide(win)
+check("Alt+Z hides the interface, and the window still knows its page", W.current == "learn")
 drag(110, 690)
-check("never too small to read", win:GetScale() == 0.8 and win:GetHeight() == 440, win:GetScale())
+check("never too narrow for its buttons", is(560, 400) and W.frame.pages.learn.columns == 1, win:GetWidth())
 g.scripts.OnMouseUp(g, "RightButton")
-check("a right-click: the first size", win:GetScale() == 1 and win:GetHeight() == 440 and ClassCoachDB.window == nil)
+check("a right-click: the first size", is(660, 440) and ClassCoachDB.window == nil and W.frame.pages.learn.laid == 456)
 g.scripts.OnMouseDown(g, "LeftButton")
 local pulled = g.scripts.OnUpdate ~= nil
 g.scripts.OnHide(g)
 check("Esc during a drag ends it", pulled and g.scripts.OnUpdate == nil)
 UIParent.width, UIParent.height = 2560, 1440
-drag(100 + 660 * 1.5, 700 - 1200)
-local large, kept = win:GetScale() * win:GetHeight(), ClassCoachDB.window
+drag(100 + 1700, 700 - 1200)
+local kept = ClassCoachDB.window
+check("a large screen gives more", is(1700, 1200))
 W.close(); UIParent.width, UIParent.height = 1365, 768; W.show("learn")
-check("a smaller screen at the next opening: the window fits on it", large > 1100 and win:GetScale() * win:GetHeight() <= 768 and win:GetScale() * 660 <= 1365, win:GetScale() * win:GetHeight())
+check("a smaller screen at the next opening: the window fits on it", win:GetHeight() <= 768 and win:GetWidth() <= 1365, win:GetWidth())
 W.close(); UIParent.width, UIParent.height = 2560, 1440; W.show("learn")
-check("...and the size you chose comes back with the screen", ClassCoachDB.window == kept and math.abs(win:GetScale() * win:GetHeight() - large) < 1, win:GetScale() * win:GetHeight())
+check("...and the size you chose comes back with the screen", ClassCoachDB.window == kept and is(1700, 1200), win:GetWidth())
+W.close(); ClassCoachDB.window = { scale = 1.5, height = 480 }; W.show("learn")
+check("what 1.9 and 1.10 kept, a size of letters, is not taken for a width", is(660, 480) and win:GetScale() == 1, win:GetWidth())
 UIParent.width, UIParent.height, ClassCoachDB.window = nil, 768, nil
 W.close()
+for _, saved in ipairs({ { { width = 1000, height = 600 }, 1000, 600 }, { { width = "wide" }, 660, 440 }, { { width = 0 / 0 }, 660, 440 }, { 7, 660, 440 } }) do
+  ClassCoachDB.window = saved[1]
+  local again = T.frozen()
+  again.Window.show("learn")
+  check("after a login the window has the size you gave it, and a broken one is forgotten", again.Window.frame:GetWidth() == saved[2] and again.Window.frame:GetHeight() == saved[3], again.Window.frame:GetWidth())
+end
+ClassCoachDB.window = nil
+ns = T.frozen(); W = ns.Window
 
 -- One place for the ring and the list: the client's own copy of it is not wanted
 for name, part in pairs({ ring = ns.Panel, list = ns.Journey }) do

@@ -1,5 +1,13 @@
 # ClassCoach: what is new
 
+## 1.10.1
+
+**This update adds a file: restart the game, a `/reload` is not enough.**
+
+**More room in the window, not bigger letters.** Drag the bottom right corner of the `/coach` window: the letters keep their size, and the page uses the room. Lines get longer, and in a wide window the parts of a page stand beside each other in two or three columns, so you scroll less. Every page does this. You can also make the window narrower than before. Right-click the corner for the first size.
+
+If you made the letters bigger with that corner before, they are back at the normal size. The game's own UI scale makes everything larger.
+
 ## 1.10.0
 
 **Before a fight**

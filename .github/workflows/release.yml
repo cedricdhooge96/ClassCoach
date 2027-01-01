@@ -41,6 +41,8 @@ jobs:
             echo "CHANGELOG.md has no heading '## $version': write what is new for players first" >&2
             exit 1
           fi
+      - name: The pictures show the screens of this version
+        run: tools/shots/gallery.sh --check
       - uses: ./.github/actions/check
       # Only a warning: a wrong value on somebody else's site must not block an urgent repair.
       - name: Is this Forever's spellbook of today?

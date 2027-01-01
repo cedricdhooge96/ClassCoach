@@ -179,44 +179,48 @@ function Style.sentences(text)
 end
 
 -- Short points under each other, with room between them: what was one block of text. set(words, plain): a point for each line of
--- `words`, its name as a heading (Style.split) unless plain. It stands in Window.arrange's flow as { list, x, gap, list = true }.
-function Style.list(parent, width, c)
+-- `words`, its name as a heading (Style.split) unless plain. fit(width) lays them out: UI/Flow.lua calls it.
+function Style.list(parent, c)
   local C = Style.COLORS
   c = c or { dot = C.accent, head = C.ink, text = C.muted }
   local f = CreateFrame("Frame", nil, parent)
-  f:SetSize(width, 1)
-  f.rows, f.words = {}, ""
+  f.rows, f.words, f.count = {}, "", 0
   function f.set(words, plain)
-    f.words = words or ""
-    local y, n = 0, 0
+    f.words, f.count = words or "", 0
     for line in f.words:gmatch("[^\n]+") do
-      n = n + 1
-      local r = f.rows[n]
+      f.count = f.count + 1
+      local r = f.rows[f.count]
       if not r then
         r = { dot = f:CreateTexture(nil, "ARTWORK"), head = Style.text(f, 12, c.head), text = Style.text(f, 12, c.text) }
         r.dot:SetTexture(Style.MEDIA .. "disc")
         r.dot:SetSize(5, 5)
         Style.tint(r.dot, c.dot)
         for _, fs in ipairs({ r.head, r.text }) do
-          fs:SetWidth(width - 14); fs:SetWordWrap(true)
+          fs:SetWordWrap(true)
           if c.flat then fs:SetShadowColor(0, 0, 0, 0) end
         end
-        f.rows[n] = r
+        f.rows[f.count] = r
       end
       local head, text = nil, line
       if not plain then head, text = Style.split(line) end
-      r.dot:SetPoint("TOPLEFT", 1, y - 5)
       r.head:SetText(head or "")
       r.text:SetText(text)
-      r.head:SetPoint("TOPLEFT", 14, y)
-      if head then y = y - (r.head:GetStringHeight() or 12) - 2 end
-      r.text:SetPoint("TOPLEFT", 14, y)
-      y = y - (r.text:GetStringHeight() or 12) - 8
-      for _, piece in ipairs({ r.dot, r.head, r.text }) do piece:Show() end
     end
-    for i = n + 1, #f.rows do for _, key in ipairs({ "dot", "head", "text" }) do f.rows[i][key]:Hide() end end
-    f:SetHeight(math.max(1, -y - 8))
+    for i, r in ipairs(f.rows) do for _, piece in pairs(r) do piece:SetShown(i <= f.count) end end
     return f
+  end
+  function f.fit(width)
+    local y = 0
+    for i = 1, f.count do
+      local r = f.rows[i]
+      r.dot:SetPoint("TOPLEFT", 1, y - 5)
+      r.head:SetPoint("TOPLEFT", 14, y)
+      local h = ns.Flow.wrap(r.head, width - 14)
+      if h > 0 then y = y - h - 2 end
+      r.text:SetPoint("TOPLEFT", 14, y)
+      y = y - ns.Flow.wrap(r.text, width - 14) - 8
+    end
+    f:SetSize(width, math.max(1, -y - 8))
   end
   return f
 end

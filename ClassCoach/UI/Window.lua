@@ -5,6 +5,7 @@
 -- plain frame: a sidebar of pages in three groups, under a painting of your class. The pages:
 -- "How you fight" and "Your road" (UI/Learn.lua), "What to use" (UI/Choices.lua), "Legacy points" (UI/Legacy.lua),
 -- a first-time setup, the settings (one row each, with its control on the right), and a page to report a mistake.
+-- A wider window does not make anything bigger: the pages lay themselves out again (UI/Flow.lua).
 -- Every control writes straight into the saved settings; the coach picks the
 -- change up on its next refresh.
 local _, ns = ...
@@ -15,9 +16,9 @@ ns.Window = Window
 -- It hangs from the top of the screen and ends above the ring, 312 units from the bottom
 -- where the ring reaches to 282: size, look and place are judged on the ring itself.
 local W, H, SIDE, HEAD, FROM_TOP = 660, 440, 156, 66, 8
-local BODY_W = W - SIDE - 48          -- content column
+local MARGIN = 24                      -- at both sides of the page
 local CONTROL_W = 220                  -- the right-hand column of a row
-local function textWidth(kind) return BODY_W - (kind == "check" and 36 or CONTROL_W) - 20 end   -- beside a switch there is far more room
+local STACK = 420                      -- a row narrower than this has its control under the words
 
 -- Sidebar pages. A section page lists the options under that header in UI/Options.lua.
 Window.PAGES = {
@@ -33,7 +34,7 @@ Window.PAGES = {
   { id = "report", name = "Report a mistake" },
 }
 
-local S, C = ns.Style, ns.Style.COLORS
+local S, C, Flow = ns.Style, ns.Style.COLORS, ns.Flow
 local function db() return ClassCoachDB or {} end
 local function charDB() return ClassCoachCharDB or {} end
 local function run(cmd) return function() ns.C.run(cmd) end end
@@ -181,55 +182,40 @@ local CONTROLS = { check = switch, slider = slider, choice = picker }
 -- Layout helpers
 ---------------------------------------------------------------------------
 
--- Text that wraps in the text column. Returns the font string and its height.
-local function para(parent, x, y, text, size, c, width)
-  local fs = S.text(parent, size, c)
-  fs:SetPoint("TOPLEFT", x, y)
-  fs:SetWidth(width or BODY_W)
-  fs:SetWordWrap(true)
-  fs:SetText(text)
-  local h = fs:GetStringHeight()
-  return fs, (type(h) == "number" and h > 0) and h or size + 2
-end
-
--- One option: its name and what it does on the left, the control on the right.
-local function optionRow(page, o, y, changed)
-  local width = textWidth(o.kind)
-  local name, h1 = para(page, 0, y, o.name, 13, C.ink, width)
-  local tip, h2 = para(page, 0, y - h1 - 3, o.tip or "", 11, C.muted, width)
-  local control = CONTROLS[o.kind](page, o, changed)
-  control:SetPoint("TOPRIGHT", page, "TOPLEFT", BODY_W, y - 1)
+-- One option: its name and what it does on the left, the control on the right. bare: no line under it, because more words follow.
+local function option(page, o, bare)
+  local f = CreateFrame("Frame", nil, page)
+  f.name, f.tip = Flow.text(f, o.name, 13, C.ink), Flow.text(f, not bare and o.tip or "", 11, C.muted)
+  f.name:SetPoint("TOPLEFT")
+  f.tip:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -3)
+  local control = CONTROLS[o.kind](f, o, page.changed)
   page.controls[#page.controls + 1] = control
   page.byKey[o.key] = control
-  local rule = page:CreateTexture(nil, "BORDER")
-  rule:SetColorTexture(C.line[1], C.line[2], C.line[3], 0.35)
-  rule:SetHeight(1)
-  local height = math.max(h1 + 3 + h2, 22) + 14
-  rule:SetPoint("TOPLEFT", 0, y - height + 7)
-  rule:SetWidth(BODY_W)
-  return y - height, name, tip
+  f.rule = f:CreateTexture(nil, "BORDER")
+  f.rule:SetColorTexture(C.line[1], C.line[2], C.line[3], bare and 0 or 0.35)
+  f.rule:SetPoint("BOTTOMLEFT", 0, 7); f.rule:SetPoint("BOTTOMRIGHT", 0, 7)
+  f.rule:SetHeight(1)
+  function f.fit(width)
+    local under = o.kind ~= "check" and width < STACK
+    local room = under and width or width - (o.kind == "check" and 36 or CONTROL_W) - 20
+    local words = Flow.wrap(f.name, room) + 3 + Flow.wrap(f.tip, room)
+    control:ClearAllPoints()
+    if under then control:SetPoint("TOPLEFT", 0, -words - 5) else control:SetPoint("TOPRIGHT", 0, -1) end
+    f:SetSize(width, (under and words + 5 + 22 or math.max(words, 22)) + 14)
+  end
+  return f
 end
 
--- The name of a page on the page itself, and one line about it. Returns the height of both.
-local function heading(page, title, about)
-  local _, h = para(page, 0, 0, title, 17, C.accent)
-  if not about then return h + 10 end
-  local _, h2 = para(page, 0, -h - 3, about, 12, C.muted)
-  return h + 3 + h2 + 14
-end
-
-local function button(page, label, x, y, onClick, width)
+local function button(page, label, onClick, width)
   local b = S.button(page, label, width)
-  b:SetPoint("TOPLEFT", x, y)
   S.on(b, "OnClick", onClick)
   return b
 end
 
+local TILE = 76
 -- A tile with one icon and the chosen highlight on it, so a look can be judged before a fight.
-local function preview(page, y, icon, style, caption)
+local function preview(page, icon, style, caption)
   local tile = CreateFrame("Frame", nil, page)
-  tile:SetSize(BODY_W, 76)
-  tile:SetPoint("TOPLEFT", 0, y)
   tile.bg = tile:CreateTexture(nil, "BACKGROUND")
   tile.bg:SetAllPoints()
   tile.bg:SetColorTexture(C.board[1], C.board[2], C.board[3], 1)
@@ -242,7 +228,6 @@ local function preview(page, y, icon, style, caption)
   tile.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   tile.caption = S.text(tile, 11, C.muted)
   tile.caption:SetPoint("LEFT", tile.button, "RIGHT", 26, 0)
-  tile.caption:SetWidth(BODY_W - 120)
   tile.caption:SetWordWrap(true)
   tile.caption:SetText(caption)
   tile.glow = ns.Glow.new()
@@ -252,9 +237,12 @@ local function preview(page, y, icon, style, caption)
     local level = Window.frame and Window.frame:GetFrameLevel()
     tile.glow:SetFrameLevel((type(level) == "number" and level or 10) + 20)
   end
-  tile.top = -y      -- where it sits in the page, to know when it is scrolled out of sight
+  function tile.fit(width)
+    tile:SetSize(width, TILE)
+    tile.caption:SetWidth(width - 120)
+  end
   page.previews[#page.previews + 1] = tile
-  return tile, y - 76 - 18
+  return tile
 end
 
 ---------------------------------------------------------------------------
@@ -264,15 +252,17 @@ end
 local function newPage(content)
   local page = CreateFrame("Frame", nil, content)
   page:SetPoint("TOPLEFT")
-  page:SetSize(BODY_W, 10)
+  page:SetSize(Flow.width, 10)
+  function page.changed() Window.refreshPage(page) end
   page.controls, page.byKey, page.previews, page.extra = {}, {}, {}, {}
   page:Hide()
   return page
 end
 
-local function refreshPage(page)
+function Window.refreshPage(page)
   for _, c in ipairs(page.controls) do c.refresh() end
   if page.update then page:update() end
+  if page.laid ~= Flow.width then Flow.arrange(page) end
   -- the previews follow the scroll position (Window.scrollBy shows only those in view)
   local f = Window.frame
   if f and f.pages[Window.current] == page then Window.scrollBy(0)
@@ -288,27 +278,34 @@ local function shiftButton(page)
   return b
 end
 
+-- The pictures of a bar: a bar is known by its pictures, not by its number.
+local function strip(page)
+  local f = CreateFrame("Frame", nil, page)
+  f.icons = {}
+  for b = 1, 12 do f.icons[b] = S.icon(f, 26) end
+  function f.fit(width)
+    local size = math.min(26, math.floor((width - 1) / 12) - 5)
+    for b, icon in ipairs(f.icons) do
+      icon:SetSize(size, size)
+      icon:SetPoint("TOPLEFT", (b - 1) * (size + 5) + 1, -1)
+    end
+    f:SetSize(width, size + 2)
+  end
+  return f
+end
+
 -- Which spells go on which bar, and why.
-local function whichBars(page, y)
+local function whichBars(page, add)
   page.places = {}
   for i, group in ipairs(ns.Engine.BAR_GROUPS) do
     local place = ns.C.PLACES[group]
-    local head, h = para(page, 0, y, " ", 13, C.ink)
-    local _, h2 = para(page, 0, y - h - 2, place.why, 11, C.muted)
-    page.places[i] = { head = head, place = place, buttons = {} }
-    y = y - h - 2 - h2 - 5
-    -- what stands on it now: a bar is known by its pictures, not by its number
-    for b = 1, 12 do
-      local icon = S.icon(page, 26)
-      icon:SetPoint("TOPLEFT", (b - 1) * 31 + 1, y)
-      page.places[i].buttons[b] = icon
-    end
-    y = y - 26 - 12
+    local head = add(Flow.text(page, " ", 13, C.ink), 2, "start")
+    add(Flow.text(page, place.why, 11, C.muted), 5)
+    page.places[i] = { head = head, place = place, buttons = add(strip(page), 11).icons }
   end
   local addon = ns.API.barAddon()
-  local _, h = para(page, 0, y, addon and ("%s draws your bars: turn bars on or off there."):format(addon)
-    or ("Is one switched off? Esc > %s > %s."):format(ns.API.word("options"), ns.API.word("bars")), 11, C.muted)
-  return y - h - 18
+  add(Flow.text(page, addon and ("%s draws your bars: turn bars on or off there."):format(addon)
+    or ("Is one switched off? Esc > %s > %s."):format(ns.API.word("options"), ns.API.word("bars")), 11, C.muted), 18, "wide")
 end
 local TROUBLE = { off = " (switched off)", hidden = " (hidden by %s)" }
 local function markBars(page)
@@ -327,93 +324,62 @@ local function markBars(page)
   end
 end
 
+-- The pieces of a page in page.flow (UI/Flow.lua): add(piece, gap under it, "start" or "wide", x).
+local function filler(page)
+  page.flow = {}
+  return function(piece, gap, how, x)
+    page.flow[#page.flow + 1] = { piece, x or 0, gap, start = how == "start", wide = how == "wide" }
+    return piece
+  end
+end
+
 local function sectionPage(content, info)
   local page = newPage(content)
-  local changed = function() refreshPage(page) end
-  local y = -heading(page, info.name, info.about)
+  local add = filler(page)
+  add(Flow.text(page, info.name, 17, C.accent), 3, "wide")
+  add(Flow.text(page, info.about, 12, C.muted), 14, "wide")
   if info.id == "Coach" then
-    button(page, "Play the demo", 0, y, run("demo"), 150)
-    button(page, "Put the panels back", 162, y, run("reset"), 170)
-    y = y - 24 - 18
+    add(Flow.row(page, button(page, "Play the demo", run("demo"), 150), button(page, "Put the panels back", run("reset"), 170)), 18, "wide")
   elseif info.id == "Action bars" then
-    y = whichBars(page, y)
+    whichBars(page, add)
     local icon = ns.C.lastView and ns.C.lastView.chain and ns.C.lastView.chain[1] and ns.C.lastView.chain[1].icon
-    _, y = preview(page, y, icon or "Interface\\Icons\\Spell_Shadow_ShadowBolt",
-      function(d) return d.barGlow end, "This is how the button to press looks on your action bars. Change the look or the colour below and watch it here.")
+    add(preview(page, icon or "Interface\\Icons\\Spell_Shadow_ShadowBolt",
+      function(d) return d.barGlow end, "This is how the button to press looks on your action bars. Change the look or the colour and watch it here."), 18, "start")
   elseif info.id == "Talents" then
     local state = ns.C.talentState
     local nextOne = state and state.plan and state.plan.readable and ns.Engine.talentSchedule(state.plan, ns.C.level or 1, 1)[1]
-    _, y = preview(page, y, nextOne and nextOne.icon or "Interface\\Icons\\Spell_Shadow_UnholyStrength",
-      ns.Glow.look, "This is how your next talent looks in the talent window. It follows the look you pick under Action bars.")
+    add(preview(page, nextOne and nextOne.icon or "Interface\\Icons\\Spell_Shadow_UnholyStrength",
+      ns.Glow.look, "This is how your next talent looks in the talent window. It follows the look you pick under Action bars."), 18, "start")
   end
   for _, section in ipairs(ns.Options.sections()) do
     if section.name == info.id then
-      for _, o in ipairs(section.options) do y = optionRow(page, o, y, changed) end
+      for _, o in ipairs(section.options) do add(option(page, o), 0, "start") end
     end
   end
   if info.id == "Action bars" then
-    y = y - 6
-    local _, h2 = para(page, 0, y, "Lay out your bars", 13, C.ink)
-    y = y - h2 - 8
-    button(page, "Fill empty buttons", 0, y, run("bar"), 150)
-    button(page, "Reset to the coach's layout", 162, y, run("bar reset"), 210)
-    y = y - 32
-    button(page, "Undo the reset", 0, y, run("bar undo"), 150)
-    y = y - 32
+    add(Flow.text(page, "Lay out your bars", 13, C.ink), 8, "start")
     page.shift = shiftButton(page)
-    page.shift:SetPoint("TOPLEFT", 0, y)
-    local keys = S.list(page, BODY_W)
-    keys:SetPoint("TOPLEFT", 0, y - 32)
-    keys.set("Emergencies sit above your fight spells: the same key, with Shift.\nA key you use for something else is left alone.\nA macro on these keys that does something else with Shift: then skip this.", true)
-    y = y - 32 - keys:GetHeight() - 18
-    local _, h3 = para(page, 0, y, "Your macros", 13, C.ink)
-    y = y - h3 - 8
-    local list, top = para(page, 0, y, "", 11, C.muted), y
-    page.macros = list
-    local make = button(page, "Make my macros", 0, 0, run("macros"), 150)
-    make:ClearAllPoints()
-    make:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -10)
+    add(Flow.row(page, button(page, "Fill empty buttons", run("bar"), 150), button(page, "Reset to the coach's layout", run("bar reset"), 210),
+      button(page, "Undo the reset", run("bar undo"), 150), page.shift), 8)
+    add(S.list(page).set("Emergencies sit above your fight spells: the same key, with Shift.\nA key you use for something else is left alone.\nA macro on these keys that does something else with Shift: then skip this.", true), 18)
+    add(Flow.text(page, "Your macros", 13, C.ink), 8, "start")
+    page.macros = add(Flow.text(page, "", 11, C.muted), 10)
+    add(Flow.row(page, button(page, "Make my macros", run("macros"), 150)), 12)
     function page.update()
       page.shift.refresh()
       markBars(page)
       local lines = ns.C.macroList()
-      list:SetText(#lines > 0 and table.concat(lines, "\n\n") or "None yet: you do not know the spells for them.")
-      local h = list:GetStringHeight()
-      page:SetHeight(-top + (type(h) == "number" and h or 14) + 10 + 24 + 12)
+      page.macros:SetText(#lines > 0 and table.concat(lines, "\n\n") or "None yet: you do not know the spells for them.")
+      Flow.arrange(page)
     end
+    return Window.live(page)
   elseif info.id == "Journey" then
-    button(page, "Show the plan for my professions in chat", 0, y - 6, run("professions"), 290)
-    y = y - 38
+    add(Flow.row(page, button(page, "Show the plan for my professions in chat", run("professions"), 290)), 12, "start")
   elseif info.id == "Talents" then
-    y = y - 6
-    local notes = S.list(page, BODY_W)
-    notes:SetPoint("TOPLEFT", 0, y)
-    notes.set("The build card: drag it anywhere, it stays where you put it.\nAnother build: type /coach build and then a talent calculator link of Icy Veins or Warcraft Tavern.")
-    y = y - notes:GetHeight() - 12
-    button(page, "Put the build card back", 0, y, function() db().talentCardPos = nil end, 190)
-    y = y - 32
+    add(S.list(page).set("The build card: drag it anywhere, it stays where you put it.\nAnother build: type /coach build and then a talent calculator link of Icy Veins or Warcraft Tavern."), 12, "start")
+    add(Flow.row(page, button(page, "Put the build card back", function() db().talentCardPos = nil end, 190)), 12)
   end
-  page:SetHeight(-y + 12)
-  return page.update and Window.live(page) or page
-end
-
--- A page whose texts change while it is open lists its pieces in page.flow, top to bottom, and
--- they are placed again after each change: { piece, x, gap under it, frame = true (not a text),
--- beside = true (the next one goes on the same line), list = true (Style.list and its like: `words` says whether it is empty) }. A text without words takes no room.
-local function arrange(page)
-  local y = 0
-  for _, e in ipairs(page.flow) do
-    local piece = e[1]
-    local empty = e.list and piece.words == "" or not e.list and not e.frame and (piece:GetText() or "") == ""
-    piece:SetShown(not empty)
-    if not empty then
-      piece:ClearAllPoints()
-      piece:SetPoint("TOPLEFT", e[2], y + (e.lift or 0))
-      local h = (e.frame or e.list) and piece:GetHeight() or not (e.frame or e.list) and piece:GetStringHeight()
-      if not e.beside then y = y - (type(h) == "number" and h or 14) - e[3] end
-    end
-  end
-  page:SetHeight(-y + 4)
+  return page
 end
 
 -- What such a page says also changes by itself: a buff was cast, a bar was filled.
@@ -428,15 +394,7 @@ local function live(page)
   end)
   return page
 end
--- The control of one setting, for such a page.
-local function control(page, key)
-  local o = ns.Options.find(key)
-  local c = CONTROLS[o.kind](page, o, function() refreshPage(page) end)
-  page.controls[#page.controls + 1] = c
-  page.byKey[key] = c
-  return c
-end
-Window.arrange, Window.live, Window.para, Window.newPage, Window.control, Window.WIDTH, Window.heading = arrange, live, para, newPage, control, BODY_W, heading
+Window.live, Window.newPage, Window.option = live, newPage, option
 
 -- Are the coach's fight spells on your bars? (Where does not matter.) Unknown counts as done: no nagging.
 local function barsDone()
@@ -450,20 +408,14 @@ end
 
 local function startPage(content)
   local page = newPage(content)
-  page.flow, page.steps = {}, {}
-  local function add(piece, x, gap, more)
-    local e = more or {}
-    e[1], e[2], e[3] = piece, x, gap
-    page.flow[#page.flow + 1] = e
-    return piece
-  end
+  local add = filler(page)
+  page.steps = {}
   local function step(title, body, under)
     local n = #page.steps + 1
-    local num = S.disc(page, 24)
-    add(num, 0, 0, { beside = true, frame = true, lift = 3 })
-    add(para(page, 0, 0, title, 13, C.ink, BODY_W - 34), 34, 4)
-    page.steps[n] = { num = num, n = n, body = add(para(page, 0, 0, body, 11, C.muted, BODY_W - 34), 34, under or 5),
-      line = add(para(page, 0, 0, "", 11, C.ok, BODY_W - 34), 34, 5) }
+    local num = add(S.disc(page, 24), 0, "start")
+    page.flow[#page.flow].beside, page.flow[#page.flow].lift = true, 3
+    add(Flow.text(page, title, 13, C.ink), 4, nil, 34)
+    page.steps[n] = { num = num, n = n, body = add(Flow.text(page, body, 11, C.muted), under or 5, nil, 34), line = add(Flow.text(page, "", 11, C.ok), 5, nil, 34) }
     return page.steps[n]
   end
   -- a step's own answer, green when it is done and amber when it needs you
@@ -473,23 +425,24 @@ local function startPage(content)
     s.num.set(s.n, not done)
   end
 
-  add(para(page, 0, 0, "Start here", 17, C.accent), 0, 3)
-  add(para(page, 0, 0, "Three steps, once for each character. After that the coach looks after itself.", 12, C.muted), 0, 14)
+  add(Flow.text(page, "Start here", 17, C.accent), 3, "wide")
+  add(Flow.text(page, "Three steps, once for each character. After that the coach looks after itself.", 12, C.muted), 14, "wide")
   local bars = step("Lay out your action bars",
     ("The fight on your main bar, emergencies on %s, buffs on %s. Fill uses empty buttons only. Undo puts back what a reset replaced."):format(ns.API.barInfo(2).name, ns.API.barInfo(3).name))
-  add(button(page, "Fill empty buttons", 0, 0, run("bar"), 144), 34, 0, { frame = true, beside = true })
-  add(button(page, "Reset to the coach's layout", 0, 0, run("bar reset"), 200), 186, 0, { frame = true, beside = true })
-  add(button(page, "Undo", 0, 0, run("bar undo"), 66), 390, 6, { frame = true })
-  page.shift = add(shiftButton(page), 34, 15, { frame = true })
+  page.shift = shiftButton(page)
+  add(Flow.row(page, button(page, "Fill empty buttons", run("bar"), 144), button(page, "Reset to the coach's layout", run("bar reset"), 200),
+    button(page, "Undo", run("bar undo"), 66), page.shift), 15, nil, 34)
   local build = step("Follow a talent build", "", 15)
   page.buildLine = build.body
   local spot = step("Place the coach", "Drag the ring, under this window, to where you like it, then lock it. The demo plays everything the coach can show.")
-  local lock = switch(page, ns.Options.find("locked"), function() refreshPage(page) end)
-  add(lock, 200, 0, { frame = true, beside = true, lift = -3 })
-  local lockText = S.text(page, 11, C.muted)
+  local held = CreateFrame("Frame", nil, page)
+  held:SetSize(150, 26)
+  local lock = switch(held, ns.Options.find("locked"), page.changed)
+  lock:SetPoint("LEFT")
+  local lockText = S.text(held, 11, C.muted)
   lockText:SetPoint("LEFT", lock, "RIGHT", 8, 0)
   lockText:SetText("Locked in place")
-  add(button(page, "Play the demo", 0, 0, run("demo"), 144), 34, 0, { frame = true })
+  add(Flow.row(page, button(page, "Play the demo", run("demo"), 144), held), 15, nil, 34)
   page.controls[#page.controls + 1] = lock
 
   function page.update()
@@ -512,20 +465,20 @@ local function startPage(content)
     page.buildLine:SetText(text)
     answer(build, state ~= nil)
     answer(spot, db().locked == true or charDB().focusPos ~= nil)
-    arrange(page)
+    Flow.arrange(page)
   end
   return live(page)
 end
 
 local function reportPage(content)
   local page = newPage(content)
-  local y = -heading(page, "Report a mistake", "Something wrong? The report holds what ClassCoach reads from the game and what went wrong. Its window says where to send it.")
-  button(page, "Make a report", 0, y, run("debug"), 150)
-  y = y - 24 - 18
-  y = optionRow(page, { key = "trace", kind = "check", name = "Record a debug trace",
+  local add = filler(page)
+  add(Flow.text(page, "Report a mistake", 17, C.accent), 3, "wide")
+  add(Flow.text(page, "Something wrong? The report holds what ClassCoach reads from the game and what went wrong. Its window says where to send it.", 12, C.muted), 14, "start")
+  add(Flow.row(page, button(page, "Make a report", run("debug"), 150)), 18)
+  add(option(page, { key = "trace", kind = "check", name = "Record a debug trace",
     tip = "Writes down what the coach sees and decides in your fights: your spells, their timers, your mana, its advice. It stays on this computer until you send it, and player names are never in it.",
-    get = function() return ns.Trace.consent() == true end, set = ns.Trace.answer }, y)
-  page:SetHeight(-y + 12)
+    get = function() return ns.Trace.consent() == true end, set = ns.Trace.answer }), 0)
   return page
 end
 
@@ -553,25 +506,27 @@ local function closeButton(f)
   return b
 end
 
--- The corner you drag. Wider makes everything bigger, so that the lines keep a length that reads well and a player who sees
--- small letters badly gets larger ones; taller shows more of the page. (Rejected: lines as wide as the window. Every piece of
--- every page would need a second layout, and a line of 150 letters is hard to read.)
-local MIN_SCALE, MAX_SCALE, MIN_H = 0.8, 2, H
+-- The corner you drag. The letters keep their size: who wants larger ones has the game's own UI scale, and up to 1.10 this corner
+-- did only that, which showed nothing more.
+local MIN_W, MIN_H = 560, 400        -- the narrowest page that holds its buttons, and the height of the list of pages
 local function fit(size)
   local screenW, screenH = UIParent:GetWidth(), UIParent:GetHeight()
   screenW, screenH = type(screenW) == "number" and screenW or 1365, type(screenH) == "number" and screenH or 768
-  local scale = math.max(MIN_SCALE, math.min(MAX_SCALE, (screenW - 20) / W, (screenH - 2 * FROM_TOP) / MIN_H, size.scale or 1))
-  return scale, math.max(MIN_H, math.min((screenH - 2 * FROM_TOP) / scale, size.height or H))
+  return math.max(MIN_W, math.min(screenW - 20, size.width or W)), math.max(MIN_H, math.min(screenH - 2 * FROM_TOP, size.height or H))
 end
 local function applySize(f)
-  local scale, height = fit(type(db().window) == "table" and db().window or {})
-  f:SetScale(scale)
-  f:SetSize(W, height)
+  local width, height = fit(type(db().window) == "table" and db().window or {})
+  f:SetSize(width, height)
+  f.painting:SetSize(width, width * 774 / 1612)
+  Flow.width = width - SIDE - 2 * MARGIN
+  f.content:SetWidth(Flow.width)
+  local page = f.pages[Window.current]
+  if page and page.laid ~= Flow.width then Flow.arrange(page) end
   Window.scrollBy(0)
 end
 local function hang(f)
   f:ClearAllPoints()
-  f:SetPoint("TOP", 0, -FROM_TOP / S.scale(f))
+  f:SetPoint("TOP", 0, -FROM_TOP)
 end
 local function grip(f)
   local b = CreateFrame("Button", nil, f)
@@ -582,26 +537,25 @@ local function grip(f)
   b.look = b:CreateTexture(nil, "OVERLAY")
   b.look:SetAllPoints()
   b.look:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-  b.title, b.hint = "Make the window bigger", "Drag to the side for bigger letters, down to see more of the page."
+  b.title, b.hint = "Change the size of the window", "Drag to the side for wider pages and more beside each other, down to see more of the page."
   b.rightClick = "go back to the first size"
   S.on(b, "OnEnter", function(self) self.look:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight"); S.tooltip(self) end)
   S.on(b, "OnLeave", function(self) self.look:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up"); S.hideTooltip() end)
   local function follow()
     local x, y = ns.API.cursor()
     if not x then return end
-    local wide = math.max(1, x - b.left) / W
-    db().window = { scale = wide }
-    local scale = fit(db().window)
-    db().window = { scale = scale, height = math.max(MIN_H, (b.top - y) / scale) }
+    local width, height = fit({ width = x + b.right - b.left, height = b.top - y + b.below })
+    db().window = { width = width, height = height }
     applySize(f)
-    f:ClearAllPoints()   -- the upper left corner stays: a place is counted in the window's own size, which just changed
-    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", b.left / S.scale(f), b.top / S.scale(f))
   end
   S.on(b, "OnMouseDown", function(_, button)
     if button ~= "LeftButton" then return end
-    local left, top, scale = f:GetLeft(), f:GetTop(), S.scale(f)
-    if type(left) ~= "number" or type(top) ~= "number" then return end
-    b.left, b.top = left * scale, top * scale
+    local left, top, x, y = f:GetLeft(), f:GetTop(), ns.API.cursor()
+    if type(left) ~= "number" or type(top) ~= "number" or not x then return end
+    b.left, b.top = left, top
+    b.right, b.below = left + f:GetWidth() - x, y - (top - f:GetHeight())   -- you hold the corner a little inside it: without this each click made the window smaller
+    f:ClearAllPoints()   -- it hangs from its middle: the upper left corner has to stay where it is
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
     S.on(b, "OnUpdate", follow)
   end)
   S.on(b, "OnMouseUp", function(_, button)
@@ -676,7 +630,6 @@ local function create()
   top:SetClipsChildren(true)
   f.painting = top:CreateTexture(nil, "BACKGROUND")
   f.painting:SetPoint("TOPLEFT", 0, 14)
-  f.painting:SetSize(W, W * 774 / 1612)
   f.side = f:CreateTexture(nil, "BORDER")
   f.side:SetPoint("TOPLEFT", 0, -HEAD); f.side:SetPoint("BOTTOMLEFT"); f.side:SetWidth(SIDE)
   f.side:SetColorTexture(0, 0, 0, 0.45)
@@ -694,8 +647,8 @@ local function create()
   outer:SetPoint("BOTTOMRIGHT", 4, -4)
   S.edges(outer, "BORDER", 1, { 0, 0, 0 })
   local words = CreateFrame("Frame", nil, f)   -- over the painting
-  words:SetPoint("TOPLEFT")
-  words:SetSize(W - 60, HEAD)
+  words:SetPoint("TOPLEFT"); words:SetPoint("TOPRIGHT", -60, 0)
+  words:SetHeight(HEAD)
   f.title = S.text(words, 17, C.ink)
   f.title:SetPoint("BOTTOMLEFT", 16, 25)
   f.sub = S.text(words, 11, C.ink)
@@ -704,10 +657,10 @@ local function create()
   navigation(f)
   -- the page area scrolls with the mouse wheel; a thin bar shows where you are
   f.scroll = CreateFrame("ScrollFrame", nil, f)
-  f.scroll:SetPoint("TOPLEFT", SIDE + 24, -HEAD - 20)
-  f.scroll:SetPoint("BOTTOMRIGHT", -24, 10)
+  f.scroll:SetPoint("TOPLEFT", SIDE + MARGIN, -HEAD - 20)
+  f.scroll:SetPoint("BOTTOMRIGHT", -MARGIN, 10)
   f.content = CreateFrame("Frame", nil, f.scroll)
-  f.content:SetSize(BODY_W, 10)
+  f.content:SetSize(Flow.width, 10)
   f.scroll:SetScrollChild(f.content)
   f.thumb = f:CreateTexture(nil, "OVERLAY")
   f.thumb:SetWidth(2)
@@ -715,7 +668,8 @@ local function create()
   f.scroll:EnableMouseWheel(true)
   S.on(f.scroll, "OnMouseWheel", function(_, delta) Window.scrollBy(-delta * 48) end)
   f.pages = {}
-  S.on(f, "OnHide", function() Window.current = nil end)
+  -- Alt+Z and a film hide the whole interface, and this runs too: then the page is still the one you were on
+  S.on(f, "OnHide", function(self) if not self:IsShown() then Window.current = nil end end)
   -- Esc closes it, out of combat. In a fight the window leaves the keyboard alone.
   S.on(f, "OnKeyDown", function(self, key)
     if InCombatLockdown() then return end
@@ -757,7 +711,7 @@ function Window.scrollBy(dy)
   -- A preview's highlight is drawn above the window, not inside its scrolling part:
   -- show it only while its tile is fully in view.
   for _, t in ipairs(page.previews) do
-    local inView = t.top >= Window.offset and t.top + 76 <= Window.offset + visible
+    local inView = t.down >= Window.offset and t.down + TILE <= Window.offset + visible
     if inView then t.refresh() else ns.Glow.hide(t.glow) end
   end
   f.thumb:SetShown(most > 0)
@@ -781,11 +735,7 @@ end
 -- Shows a page by its id in Window.PAGES.
 function Window.show(id)
   local f = Window.frame or create()
-  -- The screen can be smaller than the last time (UI scale, full screen to a window): the corner that makes the window
-  -- smaller was then below the screen.
-  local scale = S.scale(f)
-  applySize(f)
-  if S.scale(f) ~= scale then hang(f) end
+  applySize(f)   -- the screen can be smaller than the last time (UI scale, full screen to a window)
   local info
   for _, p in ipairs(Window.PAGES) do if p.id == id then info = p end end
   info = info or Window.PAGES[1]
@@ -812,8 +762,9 @@ function Window.show(id)
   end
   Window.current, Window.offset = info.id, 0
   charDB().page = info.id
-  refreshPage(page)   -- measures it, so the page has to be shown and current by now
+  Window.refreshPage(page)   -- measures it, so the page has to be shown and current by now
   f.paper:SetShown(info.paper == true)
+  S.tint(f.grip.look, info.paper and C.page or C.ink)   -- its own grey drowns in the parchment
   f.painting:SetShown(S.painting(f.painting))
   local title, sub = who()
   f.title:SetText(title)
@@ -845,7 +796,7 @@ function Window.isOpen() return Window.frame ~= nil and Window.frame:IsShown() e
 function Window.refresh()
   local f = Window.frame
   local page = f and f:IsShown() and f.pages[Window.current]
-  if page then refreshPage(page) end
+  if page then Window.refreshPage(page) end
 end
 
 -- A window opened during a fight gets its Esc key when the fight is over.

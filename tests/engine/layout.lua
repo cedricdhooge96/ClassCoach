@@ -146,15 +146,47 @@ ns.C.profile.choices = {
 M.P.buffs = { ["Blessing of Might"] = true }
 M.fire("UNIT_AURA", "player"); M.advance(1); tick(ns)
 check("the page has its families", #ns.Engine.choices(ns.C.profile, ns.C.lastState) == 2)
-for _, info in ipairs(W.PAGES) do
-  local page = W.show(info.id)
-  tick(ns)
-  fits(info.name); inside(info.name, page)
-  W.scrollBy(9999)
-  local _, bottom = M.rect(page)
-  local _, floor = M.rect(W.frame.scroll)
-  check(info.name .. ": the whole page can be scrolled into view", bottom >= floor - 1, bottom - floor)
+-- Two texts of a page may have different parents: Style.layoutCheck does not compare those.
+local function free(what, page)
+  local at = {}
+  for _, w in ipairs(M.widgets) do
+    local up = w
+    while up and up ~= page and up ~= UIParent do up = up:GetParent() end
+    if up == page and w:IsVisible() and type(rawget(w, "text")) == "string" and w.text ~= "" then
+      local l, b, r, t = M.rect(w)
+      if l then at[#at + 1] = { w.text, l, b, r, t } end
+    end
+  end
+  for i, a in ipairs(at) do
+    for j = i + 1, #at do
+      local o = at[j]
+      if math.min(a[4], o[4]) - math.max(a[2], o[2]) > 2 and math.min(a[5], o[5]) - math.max(a[3], o[3]) > 2 then
+        check(what .. ": each text has its own place", false, a[1]:sub(1, 30) .. " / " .. o[1]:sub(1, 30))
+      end
+    end
+  end
+  check(what .. ": it has texts", #at > 2, #at)
 end
+-- The narrowest window, the first one, just before and after a second column, three columns, and a very wide one
+for _, wide in ipairs({ 560, 660, 911, 912, 1100, 1280, 1345, 2400 }) do
+  UIParent.GetWidth = function() return wide + 20 end
+  ClassCoachDB.window = { width = wide, height = 440 }
+  for _, info in ipairs(W.PAGES) do
+    local page = W.show(info.id)
+    tick(ns)
+    local what = info.name .. ", " .. wide .. " wide"
+    fits(what); inside(what, page); free(what, page)
+    check(what .. ": the page fills the window", W.frame:GetWidth() == wide and page:GetWidth() == wide - 204, page:GetWidth())
+    W.scrollBy(9999)
+    local _, bottom = M.rect(page)
+    local _, floor = M.rect(W.frame.scroll)
+    check(what .. ": the whole page can be scrolled into view", bottom >= floor - 1, bottom - floor)
+  end
+end
+local settings = W.frame.pages.Coach
+check("a wide window puts settings beside each other", settings.columns == 3)
+ClassCoachDB.window = nil
+UIParent.GetWidth = function() return 1365 end
 W.show("start")
 
 -- the longest that page gets: points elsewhere, two perks that fade, and long challenges

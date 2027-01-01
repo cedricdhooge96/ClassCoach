@@ -44,7 +44,8 @@ local specs = {}
 for _, p in ipairs(ns.Profiles.forClass(C.class)) do specs[#specs + 1] = p.spec end
 SetActionBarToggles(true, true, true, true, true)
 for _, spec in ipairs(specs) do
-  for _, at in ipairs({ 5, 20, 40, 60 }) do
+  for i, at in ipairs({ 5, 20, 40, 60 }) do
+    ClassCoachDB.window = { width = ({ 660, 560, 1000, 2400 })[i] }   -- each level in another width: one, two and three columns
     level, where = at, spec .. " " .. at
     C.level = at
     SlashCmdList.CLASSCOACH("spec " .. spec)

@@ -4,7 +4,7 @@
 -- What to say comes from Engine.choices and the profile's `choices`; nothing here knows a class.
 local _, ns = ...
 
-local Choices = { width = ns.Window.WIDTH }
+local Choices = {}
 ns.Choices = Choices
 
 local S, C = ns.Style, ns.Style.COLORS
@@ -35,13 +35,11 @@ local function newRow(box)
   r.ring:SetPoint("TOPLEFT", r.icon, "TOPLEFT", -2, 2)
   r.ring:SetPoint("BOTTOMRIGHT", r.icon, "BOTTOMRIGHT", 2, -2)
   r.ring:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1)
-  local width = Choices.width - TEXT_X - RIGHT_W - 12
   r.name = S.text(r, 13, C.ink)
   r.name:SetPoint("TOPLEFT", TEXT_X, -PAD)
-  r.name:SetWidth(width)
+  r.name:SetWordWrap(true)
   r.text = S.text(r, 11, C.muted)
   r.text:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
-  r.text:SetWidth(width)
   r.text:SetWordWrap(true)
   r.pill = r:CreateTexture(nil, "ARTWORK")
   r.pill:SetTexture(S.MEDIA .. "pill")
@@ -64,7 +62,7 @@ local function whenLearned(key, s)
   return "not learned"
 end
 
--- Fills a row and returns its height. look = { name, text, icon, picked = the tag of the gold one ("now"),
+-- look = { name, text, icon, picked = the tag of the gold one ("now"),
 -- right = the words in that place on another one, off = not yours yet }
 local function fillRow(r, look, first)
   local picked = look.picked ~= nil
@@ -79,34 +77,36 @@ local function fillRow(r, look, first)
   r.text:SetText(look.text or "")
   r.now:SetText(look.picked or "")
   r.later:SetText(look.right or "")
-  local height = PAD + math.max(ICON, r.name:GetStringHeight() + 3 + r.text:GetStringHeight()) + PAD
-  r:SetHeight(height)
-  return height
 end
 
 -- Fills a box with rows, one under the other. rows: the frames it has; looks: what they say.
 local function fillBox(box, rows, looks)
-  local y = 0
+  box.rows, box.count = rows, #looks
   for i, look in ipairs(looks) do
-    local r = rows[i] or newRow(box)
-    rows[i] = r
-    r:ClearAllPoints()
-    r:SetPoint("TOPLEFT", 0, -y)
-    r:SetPoint("TOPRIGHT", 0, -y)
-    r:Show()
-    y = y + fillRow(r, look, i == 1)
+    rows[i] = rows[i] or newRow(box)
+    fillRow(rows[i], look, i == 1)
   end
-  for i = #looks + 1, #rows do rows[i]:Hide() end
-  box:SetHeight(y)
+  for i, r in ipairs(rows) do r:SetShown(i <= #looks) end
   box:Show()
 end
 
 local function newBox(page)
   local box = CreateFrame("Frame", nil, page)
-  box:SetWidth(Choices.width)
   box.bg = box:CreateTexture(nil, "BACKGROUND")
   box.bg:SetAllPoints()
   box.bg:SetColorTexture(C.board[1], C.board[2], C.board[3], 1)
+  function box.fit(width)
+    local y, room = 0, width - TEXT_X - RIGHT_W - 12
+    for i = 1, box.count or 0 do
+      local r = box.rows[i]
+      local high = PAD + math.max(ICON, ns.Flow.wrap(r.name, room) + 3 + ns.Flow.wrap(r.text, room)) + PAD
+      r:ClearAllPoints()
+      r:SetPoint("TOPLEFT", 0, -y)
+      r:SetSize(width, high)
+      y = y + high
+    end
+    box:SetSize(width, y)
+  end
   return box
 end
 Choices.newBox, Choices.fillBox = newBox, fillBox
@@ -122,11 +122,14 @@ end
 
 local function newFamily(page)
   local f = { rows = {} }
-  f.head = S.text(page, 13, C.ink)
-  f.status = S.text(page, 11, C.muted)
-  f.status:SetPoint("RIGHT", f.head, "LEFT", Choices.width, 0)   -- level with the name, at the page's right edge
+  f.top = CreateFrame("Frame", nil, page)
+  f.head = S.text(f.top, 13, C.ink)
+  f.head:SetPoint("LEFT")
+  f.status = S.text(f.top, 11, C.muted)
+  f.status:SetPoint("RIGHT")
+  function f.top.fit(width) f.top:SetSize(width, 15) end
   f.box = newBox(page)
-  f.note = S.list(page, Choices.width)
+  f.note = S.list(page)
   return f
 end
 
@@ -147,7 +150,7 @@ end
 local function hideFamily(f)
   for _, fs in ipairs({ f.head, f.status }) do fs:SetText("") end
   f.note.set("")
-  f.box:Hide()
+  f.top:Hide(); f.box:Hide()
 end
 
 local function day(iso)
@@ -159,11 +162,9 @@ end
 -- who doubts the advice, and it was half a page of dates for everybody else.
 local function newSources(page)
   local f = CreateFrame("Frame", nil, page)
-  f:SetWidth(Choices.width)
   f:EnableMouse(true)
   f.text = S.text(f, 11, C.muted)
   f.text:SetPoint("TOPLEFT")
-  f.text:SetWidth(Choices.width)
   f.text:SetWordWrap(true)
   f.words = ""
   S.on(f, "OnEnter", function(self) ink(f.text, C.ink); S.tooltip(self) end)
@@ -180,8 +181,8 @@ local function newSources(page)
     f.words = last and ("Sources: %s. Last read on %s."):format(#names > 0 and table.concat(names, ", ") .. " and " .. last or last, day(newest)) or ""
     f.text:SetText(f.words)
     f.title, f.hint, f.listed = "Where this comes from", table.concat(lines, "\n"), true
-    f:SetHeight(math.max(1, f.text:GetStringHeight() or 11))
   end
+  function f.fit(width) f:SetSize(width, math.max(1, ns.Flow.wrap(f.text, width))) end
   return f
 end
 Choices.newSources = newSources
@@ -207,31 +208,31 @@ local function update(page)
   page.signature = sig
   page.about:SetText(#list > 0 and "Only one of each can be on at a time. Gold is the one for now."
     or "There is nothing to choose between yet. When you learn a second armor, blessing or stance, this page says which one to use.")
-  page.flow = { { page.title, 0, 3 }, { page.about, 0, 18 } }
+  page.flow = { { page.title, 0, 3, wide = true }, { page.about, 0, 18, wide = true } }
   for i = 1, math.max(#list, #page.families) do
     local f = page.families[i] or newFamily(page)
     page.families[i] = f
     if list[i] then
       fillFamily(f, list[i], s)
       local flow = page.flow
-      flow[#flow + 1] = { f.head, 0, 7 }
-      flow[#flow + 1] = { f.box, 0, list[i].note and 7 or 22, frame = true }
-      flow[#flow + 1] = { f.note, 0, 22, list = true }
+      flow[#flow + 1] = { f.top, 0, 7, start = true }
+      flow[#flow + 1] = { f.box, 0, list[i].note and 7 or 22 }
+      flow[#flow + 1] = { f.note, 0, 22 }
     else
       hideFamily(f)
     end
   end
   page.sources.set(profile.sources)
-  page.flow[#page.flow + 1] = { page.sources, 0, 0, list = true }
-  ns.Window.arrange(page)
+  page.flow[#page.flow + 1] = { page.sources, 0, 0, wide = true }
+  ns.Flow.arrange(page)
 end
 
 function Choices.page(content)
   local Window = ns.Window
   local page = Window.newPage(content)
   page.families = {}
-  page.title = Window.para(page, 0, 0, "What to use", 17, C.accent)
-  page.about = Window.para(page, 0, 0, "", 12, C.muted)
+  page.title = ns.Flow.text(page, "What to use", 17, C.accent)
+  page.about = ns.Flow.text(page, "", 12, C.muted)
   page.sources = newSources(page)
   page.update = update
   return Window.live(page)

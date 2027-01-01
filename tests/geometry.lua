@@ -130,10 +130,12 @@ return function(M)
       return rawget(self, "width") ~= nil and widest > rawget(self, "width") + 0.5
     end,
   }
+  local TEXT_ONLY = { GetStringWidth = true, GetStringHeight = true, IsTruncated = true, SetWordWrap = true }
   function equip(w, parent, text)
     place[w] = { parent = parent, points = {}, text = text }
     M.widgets[#M.widgets + 1] = w
-    for name, fn in pairs(METHODS) do rawset(w, name, fn) end
+    -- a frame has no words, and the addon tells the two apart by that
+    for name, fn in pairs(METHODS) do if text or not TEXT_ONLY[name] then rawset(w, name, fn) end end
     for _, maker in ipairs({ "CreateTexture", "CreateFontString", "CreateMaskTexture" }) do
       local plain = w[maker]
       rawset(w, maker, function(self, ...) return equip(plain(self, ...), self, maker == "CreateFontString") end)

@@ -40,10 +40,10 @@ The setup page opens by itself the first time you log in with a character. `/coa
 - On top your level, where to be, and what matters most now. In a dungeon: your job.
 - On the card the one thing to do now, with a button when the coach can do it for you. *Later* shows the next thing.
 - Under it more things to do, and *Your road*: what you get at the next levels. Click a line to read more.
-- *Show more* opens the whole list. The minus at the top folds it away to one strip.
+- The last line, "Show 9 more", opens the whole list. The minus at the top folds it away to one strip.
 - Right-click a line to put it away. It then stands in the group "Put away" at the end of the open list: click it to bring it back.
 
-**The window** (`/coach`). Drag its bottom right corner to make it bigger: to the side for bigger letters, down to see more. Right-click the corner for the first size.
+**The window** (`/coach`). Drag its bottom right corner to give it more room. The letters keep their size: a wide window puts parts of a page beside each other, in two or three columns. Right-click the corner for the first size.
 
 | Page | What it is for |
 |---|---|

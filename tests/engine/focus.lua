@@ -32,11 +32,11 @@ local S = ns.Style
 check("one text in words, for /coach check", S.describe(f.name):find("^FRIZQT__%.TTF 12, %d+ letters, width %?, shown$") ~= nil, S.describe(f.name))
 local barsPage = ns.Window.show("Action bars")
 local tile = barsPage.previews[1]
-ns.Window.scrollBy(tile.top - ns.Window.offset)
+ns.Window.scrollBy(tile.down - ns.Window.offset)
 check("the preview shows its highlight while in view", tile.glow.shown)
 ns.Window.scrollBy(-9999)
 check("scrolled out of view, the preview's highlight goes too (it is drawn above the window)", not tile.glow.shown, tostring(ns.Window.offset))
-ns.Window.scrollBy(tile.top - ns.Window.offset)
+ns.Window.scrollBy(tile.down - ns.Window.offset)
 check("scrolled back, it is there again", tile.glow.shown)
 ns.Window.close()
 -- The game itself says which texts do not fit

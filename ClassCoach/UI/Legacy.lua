@@ -25,14 +25,21 @@ end
 -- Earned, spent, free: three numbers beside each other, where a sentence hid them.
 local function newNumbers(page)
   local f = CreateFrame("Frame", nil, page)
-  f:SetSize(ns.Window.WIDTH, 34)
   f.cells, f.words = {}, ""
   for i, name in ipairs({ "earned by your account", "spent here", "free" }) do
     local cell = { number = ns.Style.text(f, 17, C.accent), name = ns.Style.text(f, 11, C.muted) }
-    cell.number:SetPoint("TOPLEFT", (i - 1) * 150, 0)
     cell.name:SetPoint("TOPLEFT", cell.number, "BOTTOMLEFT", 0, -2)
     cell.name:SetText(name)
+    cell.name:SetWordWrap(true)
     f.cells[i] = cell
+  end
+  function f.fit(width)
+    local each, high = math.min(150, width / #f.cells), 0
+    for i, cell in ipairs(f.cells) do
+      cell.number:SetPoint("TOPLEFT", (i - 1) * each, 0)
+      high = math.max(high, ns.Flow.wrap(cell.number, each - 10) + 2 + ns.Flow.wrap(cell.name, each - 10))
+    end
+    f:SetSize(width, high)
   end
   function f.set(...)
     local all = {}
@@ -129,38 +136,34 @@ local function update(page)
   page.earnHead:SetText(#challenges > 0 and "The easiest points for you now" or "How to earn points")
   local lines = #challenges > 0 and table.concat(challenges, "\n") or not who.hardcore and data.earn or ""
   page.earn.set((who.hardcore and data.hardcore .. (lines ~= "" and "\n" or "") or "") .. lines)
-  ns.Window.arrange(page)
+  ns.Flow.arrange(page)
 end
 
 function Legacy.page(content)
   local Window = ns.Window
-  local para, WIDTH = Window.para, Window.WIDTH
+  local text = ns.Flow.text
   local page = Window.newPage(content)
   page.rows = {}
-  page.title = para(page, 0, 0, "Legacy points", 17, C.accent)
+  page.title = text(page, "Legacy points", 17, C.accent)
   page.numbers = newNumbers(page)
-  page.points = para(page, 0, 0, "", 12, C.muted)
-  page.goalHead = para(page, 0, 0, ns.Options.find("legacyGoal").name, 13, C.ink, WIDTH - 240)
-  page.goal = Window.control(page, "legacyGoal")
-  page.reason = para(page, 0, 0, "", 12, C.muted)
-  page.nextHead = para(page, 0, 0, "", 13, C.accent)
-  page.nextWhy = para(page, 0, 0, "", 12, C.ink)
+  page.points = text(page, "", 12, C.muted)
+  page.goal = Window.option(page, ns.Options.find("legacyGoal"), true)
+  page.reason = text(page, "", 12, C.muted)
+  page.nextHead = text(page, "", 13, C.accent)
+  page.nextWhy = text(page, "", 12, C.ink)
   page.box = ns.Choices.newBox(page)
-  page.warnHead = para(page, 0, 0, "Good to know", 13, C.ink)
-  page.warning = ns.Style.list(page, WIDTH)
-  page.earnHead = para(page, 0, 0, "", 13, C.ink)
-  page.earn = ns.Style.list(page, WIDTH)
+  page.warnHead = text(page, "Good to know", 13, C.ink)
+  page.warning = ns.Style.list(page)
+  page.earnHead = text(page, "", 13, C.ink)
+  page.earn = ns.Style.list(page)
   page.sources = ns.Choices.newSources(page)
   page.sources.set(ns.LegacyData.sources)
   page.flow = {
-    { page.title, 0, 10 }, { page.numbers, 0, 14, list = true }, { page.points, 0, 16 },
-    { page.goalHead, 0, 0, beside = true }, { page.goal, WIDTH - page.goal:GetWidth(), 8, frame = true, lift = 4 },
-    { page.reason, 0, 16 },
-    { page.nextHead, 0, 4 }, { page.nextWhy, 0, 12 },
-    { page.box, 0, 22, frame = true },
-    { page.earnHead, 0, 8 }, { page.earn, 0, 22, list = true },
-    { page.warnHead, 0, 8 }, { page.warning, 0, 22, list = true },
-    { page.sources, 0, 0, list = true },
+    { page.title, 0, 10, wide = true }, { page.numbers, 0, 14, wide = true }, { page.points, 0, 16, wide = true },
+    { page.goal, 0, 0, start = true }, { page.reason, 0, 16 }, { page.nextHead, 0, 4 }, { page.nextWhy, 0, 12 }, { page.box, 0, 22 },
+    { page.earnHead, 0, 8, start = true }, { page.earn, 0, 22 },
+    { page.warnHead, 0, 8, start = true }, { page.warning, 0, 22 },
+    { page.sources, 0, 0, wide = true },
   }
   page.update = update
   return Window.live(page)
