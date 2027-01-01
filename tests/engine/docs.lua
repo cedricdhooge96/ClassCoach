@@ -38,7 +38,7 @@ end
 -- 2. The commands of the guide are those of /coach help
 local told = {}
 for command in guide:gmatch("\n| `(/coach[^`]*)` |") do told[command] = true end
-for command in source:gmatch('help = "(/coach[ %a]*) %- ') do
+for command in (source:gsub("more = ", "help = ")):gmatch('help = "(/coach[ %a]*) %- ') do
   check("the guide names " .. command, told[command])
   told[command] = nil
 end
@@ -74,6 +74,10 @@ for _, name in ipairs(listing("tests/engine", ".lua")) do check(".claude/rules/t
 -- The council: a seat that is named has its file, and a rule is about files that exist (else it never loads, and nobody notices)
 local skill, council = read(".claude/skills/council/SKILL.md"), read(".claude/workflows/council.js")
 for _, name in ipairs(listing(".claude/agents", ".md")) do
+  local seat = read(".claude/agents/" .. name .. ".md")
+  local runsOn = (seat:match("\nmodel: (%w+)") or "?") .. " " .. (seat:match("\neffort: (%w+)") or "?")
+  check(name .. " runs on no more than Opus with medium effort (Cedric's hard rule)", ({ ["opus low"] = 1, ["opus medium"] = 1, ["sonnet low"] = 1, ["sonnet medium"] = 1, ["sonnet high"] = 1 })[runsOn] ~= nil, runsOn)
+  check("the workflow's fallback runs " .. name .. " as its file says", plain(council, ("'%s': '%s'"):format(name, runsOn)), runsOn)
   check("the council's skill and its workflow name " .. name, plain(skill, "`" .. name .. "`") and plain(council, "'" .. name .. "'"))
 end
 for name in skill:gmatch("\n| `([%a-]+)` |") do check("the seat " .. name .. " has its file", read(".claude/agents/" .. name .. ".md") ~= nil) end

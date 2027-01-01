@@ -660,8 +660,8 @@ function PickupAction(slot)
 end
 function PlaceAction(slot)
   assert(not P.combat, "the action bar cannot change in combat")
-  local held = M.cursor
-  M.cursor = P.actions[slot]          -- what was there ends up on the cursor
+  local held, was = M.cursor, P.actions[slot]
+  M.cursor = was and (type(was) == "table" and was or { spell = was }) or nil   -- what was there ends up on the cursor
   if held then P.actions[slot] = held.spell or held end   -- a spell id, { macro = name } or { item = id }
 end
 function UnitClassification(u) if u == "target" and P.target then return P.target.elite and "elite" or "normal" end end

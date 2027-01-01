@@ -316,6 +316,7 @@ tips = {
 ```lua
 bars = {
   fight = { { "Frostbolt" }, { "macro:CC Wand", "Shoot" }, { "Fire Blast" }, { "racial:fight" } },   -- the main bar
+  group = { { "Fire Blast" }, { "Frostbolt" }, { "macro:CC Wand", "Shoot" }, { "racial:fight" } },   -- optional: the same entries, heals first
   react = { { "book:Counterspell" }, { "item:healingpotion" }, { "racial:react" } },    -- Action Bar 2: emergencies
   prep  = { { "Mage Armor", "Frost Armor" }, { "Arcane Intellect" } },                  -- Action Bar 3: buffs, pets, stances
   bag   = { { "item:hearth" }, { "book:Portal: Stormwind" }, { "macro:CC Rest" } },     -- Action Bar 4: travel, rest, supplies
@@ -325,6 +326,10 @@ bars = {
   },
 },
 ```
+
+`fight` is the order for who plays alone. A healer does another job in a group: `group` holds exactly the same entries with the heals first. The player turns the order round
+on the page "Action bars" or with `/coach bar heals` and `/coach bar attacks`: the buttons change places, nothing is added or taken away. Put at most five attacks
+before the first heal, so that one hand reaches both.
 
 The first six of `react` get Shift+1 to 6, so put the urgent ones there, the same job in the same place as the other classes: what stops a cast, your
 defence, what holds or scares the enemy, what gets you away or saves the pet, the strongest save, the healing potion. Without one of them the rest moves up.
@@ -336,7 +341,7 @@ At most twelve entries a bar. An entry is a list: the first one you can use gets
 `book:` is a spell that is not in `spells`, `item:` the best `healingpotion`, `manapotion`, `healthstone`, `bandage`, `food`, `drink`, `tea` (Thistle Tea) or `hearth` you carry, `racial:` your race's ability.
 
 In a stance, a form and stealth the game shows another main bar. Name every one that has its own (`battle`, `defensive`, `berserker`, `bear`, `cat`, `stealth`) in `forms`, also
-when two hold the same. `/coach bar` fills them all, of each form the player has learned (`FORM_BAR` in `Core/API.lua` says which buttons). A Moonkin keeps the normal bar. Every spell the ring can name needs a button; a
+when two hold the same. `/coach bar` fills them all, of each form the player has learned (`FORM_BAR` in `Core/API.lua` says which buttons). A form whose bar the profile does not care about gets an empty list (`cat = {}`), or a fill puts the `fight` list on it. A Moonkin keeps the normal bar. Every spell the ring can name needs a button; a
 stance or form has one on the game's own stance bar, Stealth and Prowl need an entry.
 
 ## Macros

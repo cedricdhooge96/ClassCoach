@@ -1,8 +1,16 @@
 # ClassCoach: what is new
 
-## 1.10.1
+## 1.11.0
 
 **This update adds a file: restart the game, a `/reload` is not enough.**
+
+**Attacks first, or heals first.** A healer does two jobs: alone you attack, in a dungeon group you heal. The page *Action bars* in `/coach` now has two buttons that turn the order of your main bar round. The same buttons change places: nothing leaves your bar, and what you put there yourself stays where it is. For Priest (Discipline and Holy), Druid (Feral and Restoration), Paladin (Holy) and Shaman (Restoration). `/coach bar attacks` and `/coach bar heals` do the same, also from a macro.
+
+- Your keys never change by themselves. Nothing moves until you click, also not after this update.
+- A new layout for a healer now starts with the attacks, because most of the time you play alone. Do your heals stand first while you are alone, also after a dungeon? Then the journey list offers the other order, with a button.
+- Discipline: the heals now have a place on the main bar, behind the attacks. You get this with *Reset to the coach's layout*.
+- Balance and Restoration Druid: a fill no longer puts caster spells on the bar of the cat or the bear.
+- Is your main bar on another page? The coach no longer names keys that press something else there.
 
 **More room in the window, not bigger letters.** Drag the bottom right corner of the `/coach` window: the letters keep their size, and the page uses the room. Lines get longer, and in a wide window the parts of a page stand beside each other in two or three columns, so you scroll less. Every page does this. You can also make the window narrower than before. Right-click the corner for the first size.
 

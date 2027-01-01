@@ -22,7 +22,7 @@ A coach for beginners in **World of Warcraft: Forever** (patch 1.60.x). It shows
 
 ![The page How you fight](https://raw.githubusercontent.com/cedricdhooge96/ClassCoach/main/docs/images/how-you-fight.png)
 
-**Bars that make sense.** The fight, emergencies, buffs and travel each on their own bar. One click fills them, one click puts yours back.
+**Bars that make sense.** The fight, emergencies, buffs and travel each on their own bar. One click fills them, one click puts yours back. A healer turns the order round with a click: attacks first alone, heals first in a group.
 
 ![The page Action bars](https://raw.githubusercontent.com/cedricdhooge96/ClassCoach/main/docs/images/action-bars.png)
 

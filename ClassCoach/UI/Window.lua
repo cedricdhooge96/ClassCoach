@@ -301,7 +301,11 @@ local function whichBars(page, add)
     local place = ns.C.PLACES[group]
     local head = add(Flow.text(page, " ", 13, C.ink), 2, "start")
     add(Flow.text(page, place.why, 11, C.muted), 5)
-    page.places[i] = { head = head, place = place, buttons = add(strip(page), 11).icons }
+    page.places[i] = { head = head, place = place, buttons = add(strip(page), group == "fight" and 7 or 11).icons }
+    if group == "fight" then
+      page.orderWhy = add(Flow.text(page, "", 11, C.muted), 5)
+      page.orders = add(Flow.row(page, { "Attacks first", run("bar attacks"), 130 }, { "Heals first", run("bar heals"), 130 }), 11)
+    end
   end
   local addon = ns.API.barAddon()
   add(Flow.text(page, addon and ("%s draws your bars: turn bars on or off there."):format(addon)
@@ -309,6 +313,12 @@ local function whichBars(page, add)
 end
 local TROUBLE = { off = " (switched off)", hidden = " (hidden by %s)" }
 local function markBars(page)
+  local now = ns.C.orders() and (ns.C.orderNow() or "") or nil   -- nil: one order, no choice
+  page.orderWhy:SetText(not now and "" or (now == "fight" and "Now: your attacks on the first keys. " or now == "group" and "Now: your heals on the first keys. " or "")
+    .. (ns.C.profile.role == "heal" and "Alone you attack, in a dungeon group you heal. A click puts the same buttons in the other order."
+      or "Heals first is only for when your group asks you to heal. As a cat or a bear, keep your attacks first."))
+  page.orders.words = now and "shown" or ""
+  for i, order in ipairs({ "fight", "group" }) do page.orders.items[i].setOff(now == order) end
   for _, row in ipairs(page.places) do
     local trouble = ns.API.barTrouble(row.place.bar)
     local name = ns.API.barInfo(row.place.bar).name:gsub("^%l", string.upper)

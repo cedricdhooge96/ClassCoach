@@ -28,16 +28,53 @@ local Engine = ns.Engine
 -- you learn spells.
 -- profile.bars.forms = { bear = {...}, stealth = {...} }: the main bar of a stance or a form is
 -- another set of twelve buttons (s.barForm says which one shows now); its list stands in for `fight`.
+-- profile.bars.group = the entries of `fight` in another order: the heals first. `fight` is the order for who plays alone.
 Engine.BAR_GROUPS = { "fight", "react", "prep", "bag" }
 
+-- The place of what a button holds in such a list, whichever of an entry's candidates it is: an old Lesser Heal stands where Heal
+-- would. name: of a spell, or "macro:CC Wand".
+local function placeIn(list, name, s)
+  for place, candidates in ipairs(list) do
+    for _, c in ipairs(type(candidates) == "table" and candidates or { candidates }) do
+      local racial = c:match("^racial:(.+)$")
+      for _, r in ipairs(racial and ns.Racials and ns.Racials[racial] or {}) do if r == name then return place end end
+      if c == name or c == "book:" .. name or s.spells[c] and s.spells[c].name == name then return place end
+    end
+  end
+end
+
+-- The twelve buttons of the main bar in the order of `fight`, or of `group` (order = "group").
+-- names: { [button] = name or false }. Returns { [button] = the button whose content belongs there }, or nil when nothing has to move.
+-- Only what stands in the list changes places, among the buttons it has: nothing can be lost, and nothing of the player's own moves.
+function Engine.sortBar(profile, s, names, order)
+  local bars = profile.bars or {}
+  local list = order == "group" and bars.group or bars.fight or {}
+  local buttons, wanted, moves = {}, {}, false
+  for i = 1, 12 do
+    local place = names[i] and placeIn(list, names[i], s)
+    if place then buttons[#buttons + 1] = i; wanted[#wanted + 1] = { from = i, place = place } end
+  end
+  table.sort(wanted, function(a, b)
+    if a.place ~= b.place then return a.place < b.place end
+    return a.from < b.from
+  end)
+  local out = {}
+  for n, i in ipairs(buttons) do
+    out[i] = wanted[n].from
+    moves = moves or out[i] ~= i
+  end
+  return moves and out or nil
+end
+
 -- The main bars this character has: { [form, or "none"] = the profile's list }. Of a form you have not learned: no bar.
-local function mainBars(layout, forms, s)
-  local out = { none = layout.fight }
+local function mainBars(layout, forms, s, order)
+  local fight = order == "group" and layout.group or layout.fight
+  local out = { none = fight }
   for form, list in pairs(layout.forms or {}) do
     for _, key in ipairs(forms and forms[form] or {}) do if s.spells[key] then out[form] = list end end
   end
   local now = s.barForm or "none"
-  out[now] = layout.forms and layout.forms[now] or layout.fight
+  out[now] = layout.forms and layout.forms[now] or fight
   return out, now
 end
 
@@ -47,7 +84,7 @@ end
 -- is on no other bar. An entry past
 -- the twelfth has no index: a bar has 12 buttons, and button 13 would be the
 -- first button of another bar (C.setupBar finds it a free button, or says no room).
-function Engine.bars(profile, s, has, fixed)
+function Engine.bars(profile, s, has, fixed, order)
   local layout = profile.bars or {}
   local prep, bag = layout.prep, layout.bag
   if bag and not has.bag then
@@ -90,7 +127,7 @@ function Engine.bars(profile, s, has, fixed)
     end
     return list
   end
-  local mains, now = mainBars(layout, profile.forms, s)
+  local mains, now = mainBars(layout, profile.forms, s, order)
   local names, out, everywhere = {}, { forms = {} }, nil
   for form in pairs(mains) do if form ~= now then names[#names + 1] = form end end
   table.sort(names)

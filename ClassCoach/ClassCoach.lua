@@ -563,7 +563,8 @@ function C.journeyData(now)
   j = { at = now, dungeons = ClassCoachCharDB.dungeons, xp = API.xp(), talentPoints = API.unspentTalents(), durability = API.durability(), worn = API.worn(), refused = API.pawnRefuses, gearQuest = API.hasGearQuest(),
     talentsSpent = talents and talents.have and talents.have.spent or nil, professions = API.professions(),
     race = API.race(), riding = API.riding(), fastRiding = API.fastRiding(), questMarkers = API.questMarkers(), twoSets = API.twoTalentSets(), freeSlots = API.freeBagSlots(), emptyBagSlots = API.emptyBagSlots(), hasItem = API.hasItem, supplies = C.suppliesCache,
-    legacy = C.legacyNow(now), oldRanks = C.oldRanks(), noHearth = C.noHearth(), macros = newMacros(),
+    legacy = C.legacyNow(now), oldRanks = C.oldRanks(), noHearth = C.noHearth(),
+    healsFirst = not API.gamepad() and C.orderNow() == "group", macros = newMacros(),
     selfCast = API.castKey("SELFCAST"), mouseoverKey = API.castKey("MOUSEOVERCAST"), mouseoverCast = API.mouseoverCast(), atVendor = C.atVendor == true, canRepair = C.atVendor and API.canRepair() or false,
     junk = C.atVendor and API.junk() or nil, gold = API.gold(), home = API.home(), flightPoint = API.place() == "none" and API.newFlightPoint() or nil }
   C.journey = j

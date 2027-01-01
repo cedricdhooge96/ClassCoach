@@ -32,7 +32,7 @@ for what, names in pairs({
   entry = "spell label icon why rare when mana power points enemies stealth form minLevel maxLevel rank talent again always stay precast",
   choice = "id name of kind pick also rows friend note",
   check = "buff weapon item slot pet check needs minLevel min fix label hint icon tip",
-  bars = "fight react prep bag forms",
+  bars = "fight group react prep bag forms",
   build = "name link points",
   source = "site url read updated for_",
   macro = "name about why body was",

@@ -61,14 +61,15 @@ check("a reset does not touch a button you cannot see", A[58] == 99 and A[54] ~=
 check("...the rest is named, with where to get more buttons", has("Action Bar 3 shows 6 buttons. For more: Esc > Edit Mode, click the bar, # of Icons."), said)
 edit("MultiBarBottomRight", "numButtonsShowable", 12); coach("bar undo")
 
--- 3. The main bar's page is only set when it is another one
+-- 3. The main bar's page is never set by the coach: the game then runs the code that made the main bar vanish in fights
 local set = 0
 local real = C_ActionBar.SetActionBarPage
 C_ActionBar.SetActionBarPage = function(n) set = set + 1; return real(n) end
 coach("pages")
 check("page 1 already: the game's bar is not asked to change", set == 0, set)
 M.P.page = 2; coach("pages")
-check("on page 2: back to 1", set == 1 and M.P.page == 1, set)
+check("on page 2: it asks for a click on the arrow", set == 0 and has("Press the small arrow beside it until it says 1"), said)
+M.P.page = 1
 
 -- 4. Shift+1 to 6 for the emergencies
 local function does(key) return GetBindingAction(key) end

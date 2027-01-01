@@ -410,10 +410,12 @@ ns.RegisterProfile({
   tips = { TIPS.death, TIPS.wand, TIPS.smite, TIPS.flash, TIPS.shield, TIPS.shields },
   macros = { HEAL_ME, Kit.wandMacro() },
   bars = {
-    fight = { WAND, { PAIN }, { "Mind Blast" }, { "Smite" }, { "Penance" }, { "Holy Fire" }, { DEATH }, { PLAGUE }, RACE_FIGHT,
-      { "Inner Focus" }, { "Power Infusion" }, { "racial:fight", "book:Shackle Undead" } },
-    react = { { SHIELD }, { "Psychic Scream" }, { "Fade" }, { "macro:CC Heal Me" }, { "Flash Heal" }, { "item:healingpotion", "racial:react" }, BIG_HEAL, { "Renew" },
-      { "Lesser Heal" }, RACE_REACT, { "book:Dispel Magic" }, { "Prayer of Healing" }, { "item:manapotion" } },
+    fight = { WAND, { PAIN }, { "Mind Blast" }, { "Smite" }, { "Penance" }, BIG_HEAL, { "Flash Heal" }, { "Renew" }, { "Holy Fire" },
+      RACE_FIGHT, { "Power Infusion" }, { "Prayer of Healing" } },
+    group = { { "Penance" }, BIG_HEAL, { "Flash Heal" }, { "Renew" }, { "Prayer of Healing" }, { "Power Infusion" },
+      WAND, { PAIN }, { "Mind Blast" }, { "Smite" }, { "Holy Fire" }, RACE_FIGHT },
+    react = { { SHIELD }, { "Psychic Scream" }, { "Fade" }, { "macro:CC Heal Me" }, RACE_REACT, { "item:healingpotion", "racial:react" }, { "Inner Focus" }, { DEATH }, { PLAGUE },
+      { "Lesser Heal" }, { "book:Dispel Magic" }, { "item:manapotion" } },
     prep = PREP, bag = BAG,
   },
   supplies = SUPPLIES,
@@ -471,7 +473,10 @@ ns.RegisterProfile({
   tips = { TIPS.death, TIPS.mending, TIPS.mix, TIPS.wand, TIPS.flash, TIPS.shield },
   macros = { Kit.wandMacro() },
   bars = {
-    fight = { { "Flash Heal" }, BIG_HEAL, { "Renew" }, { "Prayer of Mending" }, { "Prayer of Healing" }, { "Holy Nova" }, WAND, { PAIN }, { "Smite" }, { "Holy Fire" },
+    -- The wand after the attacks: before the first wand its button does nothing, and that should not be key 1.
+    fight = { { PAIN }, { "Mind Blast" }, { "Smite" }, WAND, BIG_HEAL, { "Flash Heal" }, { "Renew" }, { "Holy Fire" }, { "Holy Nova" },
+      { "Penance", "racial:fight" }, { "Prayer of Healing" }, { "Prayer of Mending" } },
+    group = { { "Flash Heal" }, BIG_HEAL, { "Renew" }, { "Prayer of Mending" }, { "Prayer of Healing" }, { "Holy Nova" }, WAND, { PAIN }, { "Smite" }, { "Holy Fire" },
       { "Mind Blast" }, { "Penance", "racial:fight" } },
     react = { { SHIELD }, { "Psychic Scream" }, { "Fade" }, RACE_REACT, { "item:healingpotion", "racial:react" }, { "Lesser Heal" }, { "book:Dispel Magic" }, { "Inner Focus" },
       { DEATH }, { PLAGUE }, RACE_FIGHT, { "item:manapotion" } },

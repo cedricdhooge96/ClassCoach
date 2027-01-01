@@ -803,7 +803,9 @@ do
     },
 
     bars = {
-      fight = { { "Flash of Light" }, { "Holy Light" }, { SHOCK }, { VIGIL }, { "Divine Favor" }, { "Judgement" }, { RIGHTEOUSNESS },
+      fight = { { RIGHTEOUSNESS }, { "Judgement" }, { "Holy Strike" }, { "Holy Light" }, { "Flash of Light" }, { SHOCK }, { "Consecration" }, { "Exorcism" },
+        { WISDOM }, { LIGHT }, { "Divine Favor" }, { VIGIL } },
+      group = { { "Flash of Light" }, { "Holy Light" }, { SHOCK }, { VIGIL }, { "Divine Favor" }, { "Judgement" }, { RIGHTEOUSNESS },
         { WISDOM }, { LIGHT }, { "Holy Strike" }, { "Consecration" }, { "Exorcism" } },
       react = { { "Divine Shield", "Divine Protection" }, { "Hammer of Justice" }, { "Blessing of Protection" }, { "Lay on Hands" }, { "item:healingpotion" },
         { "book:Cleanse", "book:Purify" }, { "Blessing of Freedom" }, { "book:Blessing of Sacrifice" }, { "item:manapotion" }, { "racial:react" }, { "book:Divine Intervention" } },

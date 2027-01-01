@@ -2,7 +2,7 @@
 name: veteran
 description: Council seat for ClassCoach. Knows what this project decided, tried and broke before, what other addons already do, and whether a change is still useful at level 60.
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
-model: opus
+model: sonnet
 effort: medium
 maxTurns: 30
 ---

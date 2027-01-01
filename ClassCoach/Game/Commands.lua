@@ -213,7 +213,10 @@ SLASH_CLASSCOACH1, SLASH_CLASSCOACH2 = "/coach", "/classcoach"
 local COMMANDS
 local function printHelp()
   say("Coach for " .. C.profile.spec .. ". Commands:")
-  for _, c in ipairs(COMMANDS) do if c.help then print("  " .. c.help) end end
+  for _, c in ipairs(COMMANDS) do
+    if c.help then print("  " .. c.help) end
+    if c.more then print("  " .. c.more) end
+  end
 end
 
 COMMANDS = {
@@ -228,10 +231,12 @@ COMMANDS = {
     run = function() ns.Window.show("legacy") end },
   { "bar",
     help = "/coach bar - puts your spells on empty buttons of your action bars",
+    more = "/coach bar heals - for who can heal: your heals on the first keys, for a group. /coach bar attacks turns it back",
     run = function(arg)
       local mode = arg:lower()
       if mode == "reset" or mode == "replace" then C.resetBars()   -- "replace" (0.25) overwrote without a way back
       elseif mode == "undo" then C.undoBars()
+      elseif mode == "attacks" or mode == "heals" then C.orderBar(mode == "heals" and "group" or "fight")
       else C.setupBar(mode == "preview" and mode or nil) end
     end },
   { "build",

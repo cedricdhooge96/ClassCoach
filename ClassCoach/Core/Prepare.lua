@@ -396,7 +396,7 @@ end
 -- old order of the code hid "Quest in" behind "Also learn First Aid".
 local ORDER = {}
 for i, what in ipairs({
-  "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "ranks", "hearth", "rank", "weapon", "bare", "macro", "tip", "noxp", "markers", "milestone", "flight", "cap", "bed", "tent", "food", "learn",
+  "vendor", "talents", "legacy", "gear", "bags", "empty", "train", "order", "ranks", "hearth", "rank", "weapon", "bare", "macro", "tip", "noxp", "markers", "milestone", "flight", "cap", "bed", "tent", "food", "learn",
   "soon", "cast", "camp", "slots", "potion", "rest", "step", "rested", "supply", "later", "free",
 }) do ORDER[what] = i end
 
@@ -782,6 +782,10 @@ local function settingLines(add, s, j)
     local word = ns.API.word
     add("markers", "info", "Quest markers are off", ("Your map can show where your quests are: Esc > %s > %s, %s."):format(word("options"), word("preset"), word("questMarkers")), ICON.map)
   end
+  if j.healsFirst and not s.inGroup and s.place == "none" then
+    local line = add("order", "do", "You play alone: put your attacks first", "Your heals stand on your first keys now, and alone you attack far more than you heal. One click turns the order of your main bar round; nothing leaves it. In a group you turn it back: /coach, page Action bars.", ICON.key)
+    line.run, line.does = "bar attacks", "Attacks first"
+  end
   if j.flightPoint and s.level >= 6 then
     add("flight", "info", "New flight point: " .. j.flightPoint, "Talk to the flight master there once. From then on you can fly to this place. It is on your map (M).", ICON.map, j.flightPoint)
   end
@@ -908,6 +912,7 @@ function Engine.groupCard(profile, s, jobs)
   for _, row in ipairs(jobs[job]) do if (stops or not row.stops) and (closeUp or not row.closeUp) then lines[#lines + 1] = row[1] end end
   local own = text(profile.group, s)
   if own then lines[#lines + 1] = "Your class: " .. own end
+  if job == "heal" and profile.bars and profile.bars.group then lines[#lines + 1] = "Your keys: to have your healing on the first ones, open /coach, page Action bars." end
   for _, row in ipairs(jobs.all) do lines[#lines + 1] = row[1] end
   return { job = job, name = jobs[job].name, why = jobs[job].why, lines = lines }
 end

@@ -734,9 +734,13 @@ ns.RegisterProfile({
   }, MACROS),
   bars = {
     fight = {
+      { "Lightning Bolt" }, { "Flame Shock", "Earth Shock" }, { "Searing Totem" }, { "Healing Wave" }, { "Lesser Healing Wave" }, { "Chain Lightning" }, { "Fire Nova" },
+      { "Riptide" }, { "Chain Heal", "Earth Shock" }, { "macro:CC Swift Heal", "Nature's Swiftness" }, { "Mana Tide Totem" }, { "racial:fight" },
+    },
+    group = {
       -- Earth Shock itself: alone before 10 it is an attack, and the macro casts its weakest rank
       { "Healing Wave" }, { "Riptide" }, { "Chain Heal", "Earth Shock" }, { "Lesser Healing Wave" }, { "macro:CC Swift Heal", "Nature's Swiftness" }, { "Mana Tide Totem" },
-      { "Lightning Bolt" }, { "Flame Shock" }, { "Chain Lightning" }, { "Searing Totem" }, { "Fire Nova" }, { "racial:fight" },
+      { "Lightning Bolt" }, { "Flame Shock", "Earth Shock" }, { "Chain Lightning" }, { "Searing Totem" }, { "Fire Nova" }, { "racial:fight" },
     },
     react = {
       { "macro:CC Interrupt", "Earth Shock" }, { "Stoneclaw Totem" }, { "Earthbind Totem" }, { "Grounding Totem" }, { "item:healingpotion" }, { "Mana Spring Totem", "Healing Stream Totem" },

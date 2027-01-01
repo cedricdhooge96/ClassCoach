@@ -6,7 +6,7 @@ A beginner's coaching addon for **World of Warcraft: Forever** (patch 1.60.x, in
 
 Use the skill `council` at the start of every change, before the first edit: it says how much of the council the change needs, and that is often none. It runs the saved
 workflow `council` (`.claude/workflows/council.js`). Cedric asked for this on 1 January 2027 as a standing way of working: for a medium or large change start that workflow without asking again.
-Agents run on Opus with medium effort at most, the devil's advocate on Sonnet with high effort; never Fable. How it is built and why: `docs/COUNCIL.md`.
+**Hard rule: never an agent higher than Opus with medium effort, and never Fable.** Which model each step gets stands in the skill. How it is built and why: `docs/COUNCIL.md`.
 
 ## Rules that do not bend
 

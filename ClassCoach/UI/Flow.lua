@@ -95,11 +95,18 @@ function Flow.arrange(page)
   page.laid, page.columns = width, columns
 end
 
--- Buttons beside each other; what does not fit goes on the next line.
+-- Buttons beside each other; what does not fit goes on the next line. Each is a frame, or { its words, what a click does, its width }:
+-- then it belongs to the row, and hides with it.
 local HIGH = 26
 function Flow.row(parent, ...)
   local f = CreateFrame("Frame", nil, parent)
   f.items = { ... }
+  for i, item in ipairs(f.items) do
+    if not item.SetPoint then
+      f.items[i] = ns.Style.button(f, item[1], item[3])
+      ns.Style.on(f.items[i], "OnClick", item[2])
+    end
+  end
   function f.fit(width)
     local x, y = 0, 0
     for _, item in ipairs(f.items) do

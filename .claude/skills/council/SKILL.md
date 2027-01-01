@@ -25,6 +25,20 @@ In doubt the smaller one. Never more than five agents for a change, and one roun
 | `veteran` | Did we do this before, is it worth it? | git, the logs, other addons |
 | `devils-advocate` | Should it exist, and what breaks it? | The finished proposal |
 
+### Which model does what
+
+| Step | Model, effort | Why |
+|---|---|---|
+| Deciding and building (the main session) | Opus, medium | It holds the whole context, and one wrong decision costs more than all seats together |
+| `tactician`, `client-engineer` | Opus, medium | A mistake they miss teaches a player the wrong key, or loses his buttons |
+| `newcomer`, `veteran` | Sonnet, medium | They read words, pictures and history: easy to check, half the price |
+| `devils-advocate` | Sonnet, high | Has to dig; on its first run it broke the proposal of an Opus session |
+| Repetitive edits over many files, with a test that proves them | Sonnet, medium | The test judges, not the model |
+| A lookup, a build, a test run, a picture | No agent | A command is free |
+
+**Hard rule of Cedric: never higher than Opus with medium effort, in any step, also for agents outside the council.** So no Fable, and no Opus with high effort; only he changes that, for his own session with `/effort`. Sonnet may go to high. A seat costs about a dollar at list prices (measured on 1 January 2027), and most of that is what it reads. So give it the
+three files that matter in `material`, and not "look at the repository". A seat that proves nothing in ten runs goes down a model, or out.
+
 ## 2. Before you build
 
 1. **A screen, or something the player will see changing: show Cedric a picture or a sketch and say in one line how you read the request.** Up to 1.10 "make the
@@ -33,7 +47,7 @@ In doubt the smaller one. Never more than five agents for a change, and one roun
 
 ## 3. Run it
 
-Workflow `council`, with `args`: `{ request, seats, proposal, material, devil }`.
+Workflow `council` (not found? It was added after this session began: give `scriptPath` `.claude/workflows/council.js` in full), with `args`: `{ request, seats, proposal, material, devil }`.
 - Large, first time: `{ request: <his words>, seats: ["tactician", "client-engineer", ...] }`. Then the proposal, then `{ request, proposal: <path>, material: [<findings>], seats: [], devil: true }`.
 - Medium, or a review of what you built: `{ request, seats: [...], material: ["git diff main", <pictures>] }`.
 

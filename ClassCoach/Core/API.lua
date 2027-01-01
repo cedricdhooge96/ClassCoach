@@ -201,7 +201,7 @@ local NEEDS = {
   "UnitRace", "C_UI.Reload", "C_AddOns.GetAddOnMetadata", "C_AddOns.IsAddOnLoaded", "C_CVar.GetCVar", "C_GameRules.IsHardcoreActive", "GetCursorPosition",
   "UnitPowerPercent", "UnitPowerType", "UnitXP", "UnitXPMax", "GetManaRegen", "GetComboPoints", "IsStealthed", "GetNumShapeshiftForms", "GetShapeshiftFormInfo",
   "UnitThreatSituation", "UnitGroupRolesAssigned", "UnitIsConnected", "UnitIsVisible", "C_PetInfo.GetPetHappiness", "C_SpellActivationOverlay.IsSpellOverlayed",
-  "C_ActionBar.GetActionBarPage", "C_ActionBar.SetActionBarPage", "C_ActionBar.HasOverrideActionBar", "C_ActionBar.HasVehicleActionBar",
+  "C_ActionBar.GetActionBarPage", "C_ActionBar.HasOverrideActionBar", "C_ActionBar.HasVehicleActionBar",
   "C_ActionBar.HasTempShapeshiftActionBar", "C_ActionBar.HasBonusActionBar", "C_ActionBar.GetBonusBarIndex", "C_ActionBar.GetBonusBarOffset", "C_ActionBar.GetActionText", "C_ActionBar.GetActionTexture",
   "C_ClassTalents.GetActiveConfigID", "C_ClassTalents.HasUnspentTalentPoints",
   "C_ClassTalents.CommitConfig", "C_ClassTalents.GetLastSelectedSavedConfigID", "C_Traits.PurchaseRank", "C_Traits.CanPurchaseRank",
@@ -1419,9 +1419,9 @@ function API.barHasKeys(bar)
   for i = 1, SHIFTED do if plain((try(GetBindingKey, BARS[bar].keys .. i))) ~= nil then return true end end
   return false
 end
-function API.firstPage()
-  if (API.barPage() or 1) ~= 1 then try(C_ActionBar.SetActionBarPage, 1) end
-end
+-- Does the main bar show another page? Then none of its twelve buttons is on the screen. The coach never turns it back itself: the
+-- game then runs the code that made the main bar vanish in fights (WoWUIBugs 888). A bar addon has pages of its own.
+function API.otherPage() return (API.barPage() or 1) ~= 1 and not API.barAddon() end
 
 -- For a button of ClassCoach that is gone (named `button`): its keys would do nothing for ever, since
 -- the game keeps a binding without asking whether its button still exists.
@@ -1535,6 +1535,29 @@ function API.placeAction(slot, what)
   try(PlaceAction, slot)
   try(ClearCursor)
   return holds(slot, what)
+end
+
+-- Two buttons change places, whatever they hold: a mount, an old rank and one of two macros with the same name too. Returns true when they did.
+local function sameButton(slot, kind, id)
+  local nowKind, nowId = try(GetActionInfo, slot)
+  return plain(nowKind) == kind and (kind ~= "spell" or plain(nowId) == id)   -- the game numbers a macro as it likes
+end
+function API.swapActions(a, b)
+  if API.inCombat() then return false end
+  local kindA, idA = try(GetActionInfo, a)
+  local kindB, idB = try(GetActionInfo, b)
+  kindA, idA, kindB, idB = plain(kindA), plain(idA), plain(kindB), plain(idB)
+  local hadA, hadB = API.slotContent(a), API.slotContent(b)
+  try(ClearCursor)
+  try(PickupAction, a)
+  try(PlaceAction, b)     -- what stood there is on the mouse now
+  try(PlaceAction, a)
+  try(ClearCursor)
+  if sameButton(a, kindB, idB) and sameButton(b, kindA, idA) then return true end
+  for slot, had in pairs({ [a] = hadA or false, [b] = hadB or false }) do   -- halfway is worse than not at all
+    if had and not had.other then API.placeAction(slot, had) elseif not had then API.clearAction(slot) end
+  end
+  return false
 end
 
 -- Empties an action button. Returns true when it is empty afterwards.
@@ -1803,7 +1826,7 @@ function API.gamepad() return plain(try(C_InputInterfaceStyle.GetCurrentStyle)) 
 function API.keysNow()
   local keys, icons, slots, main = {}, {}, {}, API.mainBar()
   API.barIcons, API.barSlots = icons, slots
-  local pad = API.gamepad()
+  local pad, away = API.gamepad(), API.otherPage()   -- with another page on, a key of page 1 presses something else
   local function add(name, binding, where, icon)
     if keys[name] ~= nil then return end
     keys[name], icons[name] = not pad and shortKey(plain(try(GetBindingKey, binding))) or false, icon
@@ -1812,7 +1835,7 @@ function API.keysNow()
   local function take(slot)
     if not held[slot] then return end
     local bar, i = barOf(slot, main)
-    if bar then add(held[slot].name, bar.keys .. i, slot, held[slot].icon) end
+    if bar and not (away and bar == BARS[1]) then add(held[slot].name, bar.keys .. i, slot, held[slot].icon) end
   end
   for slot = main, main + 11 do take(slot) end   -- first: a key of the main bar wins over the same spell elsewhere
   for slot = 1, 180 do take(slot) end

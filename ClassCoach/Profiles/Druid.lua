@@ -404,6 +404,8 @@ local FERAL_BAG = {
 local FERAL_BARS = {
   fight = { { "Wrath" }, { "Moonfire" }, { "Cat Form" }, { "Dire Bear Form", "Bear Form" }, { "Regrowth", "Healing Touch" },
     { "Rejuvenation" }, { "Healing Touch" }, { "Entangling Roots" }, { "Faerie Fire" }, { "racial:fight" } },
+  group = { { "Regrowth", "Healing Touch" }, { "Rejuvenation" }, { "Healing Touch" }, { "Cat Form" }, { "Dire Bear Form", "Bear Form" },
+    { "Wrath" }, { "Moonfire" }, { "Entangling Roots" }, { "Faerie Fire" }, { "racial:fight" } },
   react = { { "Bash" }, { "Barkskin" }, { "Nature's Grasp" }, { "book:Dash" }, { "Growl" }, { "item:healingpotion" }, { "Innervate" }, { "racial:react" },
     { "book:Abolish Poison", "book:Cure Poison" }, { "book:Remove Curse" }, { "book:Hibernate" }, { "book:Cower" } },
   prep = FERAL_PREP, bag = FERAL_BAG,
@@ -515,6 +517,9 @@ ns.RegisterProfile({
 ---------------------------------------------------------------------------
 -- Balance and Restoration: the spells they share. In a group Restoration heals.
 ---------------------------------------------------------------------------
+
+-- A cat or a bear can cast nothing of these lists, and without this line a fill put them on the bar of the cat.
+local NO_FORM_BARS = { cat = {}, bear = {} }
 
 local function heals(s) return s.role == "heal" and s.inGroup end
 local function fights(s) return not heals(s) end
@@ -643,6 +648,7 @@ ns.RegisterProfile({
   macros = { TRAVEL },
   bars = {
     fight = { { "Wrath" }, { "Insect Swarm" }, { "Moonfire" }, { "Starfire" }, { "Hurricane" }, { "Moonkin Form" }, { "Faerie Fire" }, { "racial:fight" } },
+    forms = NO_FORM_BARS,
     react = CASTER_REACT_BAR, prep = PREP, bag = BAG,
   },
   milestones = join(MILESTONES, {
@@ -748,8 +754,11 @@ ns.RegisterProfile({
           :format(name(s, "Nature's Swiftness"), name(s, "Nature's Swiftness"), name(s, "Healing Touch"))
       end } },
   bars = {
-    fight = { { "Rejuvenation" }, { "Regrowth" }, { "Swiftmend" }, { "Wild Growth" }, { "Healing Touch" }, { "Wrath" }, { "Moonfire" },
+    fight = { { "Wrath" }, { "Moonfire" }, { "Insect Swarm" }, { "Rejuvenation" }, { "Regrowth" }, { "Healing Touch" }, { "Swiftmend" },
+      { "Hurricane", "Faerie Fire" }, { "Wild Growth" }, { "racial:fight" } },
+    group = { { "Rejuvenation" }, { "Regrowth" }, { "Swiftmend" }, { "Wild Growth" }, { "Healing Touch" }, { "Wrath" }, { "Moonfire" },
       { "Insect Swarm" }, { "Hurricane", "Faerie Fire" }, { "racial:fight" } },
+    forms = NO_FORM_BARS,
     react = { { "Barkskin" }, { "Nature's Grasp" }, { "Entangling Roots" }, { "macro:CC Emergency", "Nature's Swiftness" }, { "Tranquility" }, { "item:healingpotion" },
       { "Innervate" }, { "book:Abolish Poison", "book:Cure Poison" }, { "book:Remove Curse" }, { "racial:react" }, { "item:manapotion" }, { "Dire Bear Form", "Bear Form" } },
     prep = PREP, bag = BAG,

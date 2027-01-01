@@ -2,7 +2,7 @@
 name: newcomer
 description: Council seat for ClassCoach. Reads only pictures and the words a player sees, and says where a first-time player would be lost, press the wrong key or think the addon broke something.
 tools: Read, Glob
-model: opus
+model: sonnet
 effort: medium
 maxTurns: 15
 omitClaudeMd: true

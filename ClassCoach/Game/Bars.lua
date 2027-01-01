@@ -15,6 +15,9 @@ local PLACES = C.PLACES
 -- used when the player has it on, and else beside the buffs: a reset once left the Hearthstone on no bar at all.
 local SPARE = 5
 
+-- The order you chose for your main bar: "group" for the heals first. Kept for each talent set.
+local function chosenOrder() return (ClassCoachCharDB.barOrder or {})[API.talentSet()] end
+
 -- What the coach would put on your bars right now. making: a macro that is not there yet counts too,
 -- as long as there is room for one: `place` makes it. Second answer: there was no room for them all.
 function C.barPlan(s, making)
@@ -36,7 +39,7 @@ function C.barPlan(s, making)
     end,
     book = function(name) local entry = C.book and C.book[name]; return entry and entry.ids[#entry.ids] or nil end,
     item = function(kind) return supplies and supplies.best[kind] end,
-  }, ClassCoachDB.barFixed)
+  }, ClassCoachDB.barFixed, chosenOrder())
   return plan, full
 end
 local GO_THERE = "The game did not take everything for a bar you do not see now. Change to that stance or form and do this again."
@@ -458,6 +461,67 @@ function C.resetBars()
   return true
 end
 
+-- The buttons of your main bar without a form, for Engine.sortBar.
+local function mainNames()
+  local names = {}
+  for i = 1, 12 do
+    local had = API.slotContent(i)
+    names[i] = had and (had.spell and API.spellName(had.spell) or had.macro and "macro:" .. had.macro) or false
+  end
+  return names
+end
+-- Is there a choice for your spec, and which order does your bar have now: "fight", "group", or nil for neither.
+function C.orders() return C.profile and C.profile.bars and C.profile.bars.group ~= nil end
+function C.orderNow()
+  if not (C.orders() and C.lastState) then return nil end
+  local names = mainNames()
+  local fight, group = Engine.sortBar(C.profile, C.lastState, names, "fight"), Engine.sortBar(C.profile, C.lastState, names, "group")
+  return not fight and group and "fight" or not group and fight and "group" or nil
+end
+-- Puts your attacks or your heals on the first keys: what stands on your main bar changes places, and nothing leaves it. On a click only:
+-- a key that gets another meaning by itself, in front of a dungeon group, is the worst a beginner can meet.
+local ORDERS = { fight = { says = "attacks", other = "heals" }, group = { says = "heals", other = "attacks" } }
+function C.orderBar(order)
+  local s, words = C.lastState, ORDERS[order]
+  if not C.orders() then say(("Your keys as %s are the same alone and in a group: there is only one order."):format(C.profile.spec)) return false end
+  if not s then say("Still loading: try again in a moment.") return false end
+  if API.inCombat() then say("The action bars can only be changed out of combat.") return false end
+  if handsFull() then return false end
+  if select(2, API.mainBar()) then say("Leave your form first, then do this again: it has a main bar of its own.") return false end
+  ClassCoachCharDB.barOrder = ClassCoachCharDB.barOrder or {}
+  ClassCoachCharDB.barOrder[API.talentSet()] = order == "group" and "group" or nil
+  C.journey = nil
+  local wanted = Engine.sortBar(C.profile, s, mainNames(), order)
+  if not wanted and C.orderNow() == order then say(("Your %s already stand first on your main bar."):format(words.says)) return true end
+  if not wanted then
+    say(("Your main bar does not hold both attacks and heals, so there is nothing to turn round. /coach bar reset lays out your bars with your %s first."):format(words.says))
+    return false
+  end
+  local at = {}   -- where what stood on a button is now
+  for i = 1, 12 do at[i] = i end
+  for i = 1, 12 do
+    local from = wanted[i] and at[wanted[i]]
+    if from and from ~= i then
+      if not API.swapActions(i, from) then
+        notePlaced(i); notePlaced(from)   -- what the game left there is not your doing: undo must not take it for yours
+        say("The game did not let me move a button. Look at your main bar: /coach bar undo or your spellbook (P) puts back what you miss.")
+        C.rescanKeysSoon()
+        return false
+      end
+      -- what the coach left on a button goes with it: a button of your own must not pass for the coach's, or an undo forgets it
+      local placed = (memory() or {}).placed
+      if placed then placed[i], placed[from] = placed[from], placed[i] end
+      for was, now in pairs(at) do if now == i then at[was] = from break end end
+      at[wanted[i]] = i
+    end
+  end
+  local now = {}
+  for i, name in ipairs(mainNames()) do if name and #now < 5 then now[#now + 1] = ("%d %s"):format(i, (name:gsub("^macro:", ""))) end end
+  say(("Your %s stand first now: %s. The other way round: /coach bar %s"):format(words.says, table.concat(now, ", "), words.other))
+  C.rescanKeysSoon()
+  return true
+end
+
 function C.undoBars()
   local backup = memory()
   if not backup or not next(backup.slots) then
@@ -506,7 +570,7 @@ function C.shiftKeys(undo)
     say("Shift+1 to 6 do again what they did before.")
     return
   end
-  API.firstPage()
+  if API.otherPage() then say("Your main bar shows another page. Press the small arrow beside it until it says 1, then do this again.") return end
   local missing = C.barsMissing({ "react" })
   if missing then say(missing .. " Then do this again.") return end
   local took, busy = API.shiftKeys()

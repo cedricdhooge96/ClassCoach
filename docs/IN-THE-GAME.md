@@ -9,6 +9,9 @@ Cedric tries these; each line goes when it is answered. What was different goes 
 - [ ] Mana: does "about …%" go away when the bar is full?
 - [ ] "Low health: eat first": under half health, and gone after eating?
 - [ ] The Legacy window (Y): is the next perk lit, with the card beside it?
+- [ ] The corner of the `/coach` window: does the page get more room, and is the size kept after a login?
+- [ ] *Attacks first* and *Heals first*: do the buttons change places, also a mount or an old rank among them?
+- [ ] With a second talent set: does each set have its own buttons? (Nobody could prove it from the client's source.)
 - [ ] A flight point that the list names: is it really one you do not have?
 
 ## Learned

@@ -128,6 +128,7 @@ function Options.sanitize(db, charDB)
   local size = db.window
   local function length(v) return v == nil or type(v) == "number" and v == v end
   if size ~= nil and not (type(size) == "table" and length(size.width) and length(size.height)) then db.window = nil end
+  if type(charDB.barOrder) ~= "table" then charDB.barOrder = nil end
   if type(charDB.dungeons) ~= "table" then charDB.dungeons = {} end
   for key, n in pairs(charDB.dungeons) do if type(n) ~= "number" then charDB.dungeons[key] = nil end end
   if type(charDB.demon) ~= "string" then charDB.demon = nil end

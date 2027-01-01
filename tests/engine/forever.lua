@@ -110,7 +110,7 @@ M.P.page = 3
 check("bar page from C_ActionBar", ns.API.barPage() == 3)
 SetBinding("SHIFT-2", "ACTIONPAGE2")
 SlashCmdList.CLASSCOACH("pages")
-check("/coach pages goes back to page 1 through C_ActionBar", M.P.page == 1, M.P.page)
+check("/coach pages never turns the page itself (WoWUIBugs 888)", M.P.page == 3, M.P.page); M.P.page = 1
 M.printed = {}
 SlashCmdList.CLASSCOACH("check")
 local report = table.concat(M.printed, "\n")
